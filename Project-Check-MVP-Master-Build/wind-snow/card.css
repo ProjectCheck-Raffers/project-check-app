@@ -1,0 +1,17 @@
+/* Stage 1 "Wind and snow at your site" card. Reuses .card and the :root tokens; phone first, no fixed widths. */
+.ws-card{margin:0 0 18px}
+.ws-card h3{margin:0 0 14px}
+.ws-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:640px}
+.ws-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:96px;padding:12px 6px;border-radius:12px;background:var(--green2);text-align:center}
+.ws-tile strong{font-size:clamp(24px,7vw,32px);line-height:1.1;color:var(--ink)}
+.ws-tile span{font-size:13px;color:var(--muted);min-height:1em}
+.ws-tile small{font-size:13px;color:var(--muted)}
+.ws-sizes,.ws-guidance,.ws-missing{margin:14px 0 0;color:var(--muted);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.ws-missing{padding:10px 12px;border-radius:10px;background:var(--warn);color:var(--ink)}
+.ws-why-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;min-width:44px;margin-top:6px;padding:8px 2px;border:0;background:transparent;color:var(--green);font-weight:700;font-size:16px}
+.ws-why-btn svg{transition:transform .15s}
+.ws-why-btn[aria-expanded="true"] svg{transform:rotate(180deg)}
+.ws-why-btn:focus-visible{outline:2px solid var(--green);outline-offset:2px;border-radius:6px}
+.ws-why p{margin:10px 0 0;font-size:15px;line-height:1.55;overflow-wrap:anywhere}
+.ws-why .ws-credits{font-size:12px;color:var(--muted);line-height:1.45}
+@media (max-width:420px){.ws-tiles{gap:6px}.ws-tile{padding:10px 4px}}
