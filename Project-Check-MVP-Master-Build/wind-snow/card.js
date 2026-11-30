@@ -10,7 +10,7 @@
 })(typeof self !== 'undefined' ? self : this, function (WS) {
   'use strict';
 
-  /** Allowance added to the saved clear height to get the eaves height (m). Stated, not hidden. */
+  /** Allowance added to the design-page height to get the eaves height (m). 0 by Stuart's decision, 30 Nov 2026. */
   const EAVES_ALLOWANCE_M = 0;
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -21,8 +21,7 @@
   /**
    * Read the building sizes and site position the app has saved for a project.
    * width, length: facts.width / facts.length (geometry.* as back-up). Eaves: geometry.eaveHeight, else the
-   * clear height (facts.height); the app stores the clear height as the eaves height, so the line is marked
-   * "engineer to confirm". Ridge: geometry.ridgeHeight. Pitch: facts.roofPitch, else atan((ridge-eaves)/(width/2)).
+   * the design-page height (facts.height), used as the eaves height with no allowance (Stuart, 30 Nov 2026). Ridge: geometry.ridgeHeight. Pitch: facts.roofPitch, else atan((ridge-eaves)/(width/2)).
    * Position: confirmed Site Layout pin (facts.buildingPosition / buildingFootprint.center), else the postcode.
    * @param {Object} p project
    * @returns {{building:Object, notes:string[], pin:{lat:number,lon:number}|null, postcode:string}}
@@ -38,7 +37,6 @@
     let pitch = pos(f.roofPitch);
     if (ridge === null && pitch !== null && width && eaves) ridge = Math.round((eaves + (width / 2) * Math.tan(pitch * Math.PI / 180)) * 100) / 100;
     if (pitch === null && ridge !== null && width && eaves !== null && ridge >= eaves) pitch = Math.round(Math.atan((ridge - eaves) / (width / 2)) * 180 / Math.PI * 10) / 10;
-    if (fromClear) notes.push('Eaves height is taken from the clear height you entered' + (EAVES_ALLOWANCE_M ? ' plus ' + EAVES_ALLOWANCE_M + ' m' : ' (no allowance added)') + ': engineer to confirm.');
     const c = f.buildingPositionStatus === 'confirmed' ? ((f.buildingFootprint && f.buildingFootprint.center) || f.buildingPosition) : null;
     const lat = c ? num(c.lat) : null, lon = c ? num(c.lng != null ? c.lng : c.lon) : null;
     return {
@@ -48,8 +46,7 @@
     };
   }
 
-  const sizesLine = (b, eavesFromClear) => fmt(b.width_m) + ' × ' + fmt(b.length_m) + ' m, eaves ' + fmt(b.eaves_m) + ' m, ridge ' + fmt(b.ridge_m) + ' m, pitch ' + fmt(b.pitch_deg) + '°'
-    + (eavesFromClear ? ' (eaves from clear height: engineer to confirm)' : '');
+  const sizesLine = (b, eavesFromClear) => fmt(b.width_m) + ' × ' + fmt(b.length_m) + ' m, eaves ' + fmt(b.eaves_m) + ' m, ridge ' + fmt(b.ridge_m) + ' m, pitch ' + fmt(b.pitch_deg) + '°';
 
   /** Plain-English "why" text (array of paragraphs, already HTML-escaped). */
   function whyParagraphs(r, ctx) {
