@@ -648,3 +648,63 @@ Carried forward unchanged from the previous nightly record and not re-checked by
 ### Note
 
 This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
+
+## Nightly continuity record – 2026-12-01
+
+### Date and stopping point
+
+1 December 2026, recorded by the GitHub Actions workflow `nightly-continuity.yml` (run 46683991089). The current stopping point visible in the repository is as follows.
+
+Live `approved` HEAD when this run read the branch is `8d96dbc0c8b72673578cdfe97ec3dcd78bca49aa` ("docs(continuity): nightly continuity record – 2026-11-30 [skip ci]", 30 November 2026 07:55 Europe/London). The last non-continuity commit on `approved` within the fetched history is `554253e7f2dbd7bc5556ce7cc08820a18670702d` ("Merge pull request #10 from ProjectCheck-Raffers/review", 26 November 2026 22:27 Europe/London).
+
+Commits on `approved` in the 24 hours before this run:
+
+- None.
+
+Pull requests closed or merged in the same 24 hours:
+
+- None.
+
+This run has no access to private chats, so any Project Check work outside GitHub cannot be determined from the repository.
+
+### Live-verified approved HEAD
+
+`8d96dbc0c8b72673578cdfe97ec3dcd78bca49aa` on `approved` ("docs(continuity): nightly continuity record – 2026-11-30 [skip ci]", 30 November 2026 07:55 Europe/London), read live from GitHub immediately before this entry was written.
+
+### Open PRs
+
+Read live: 1 open PR(s); none touched by this record. Check-run results were not read by this run.
+
+PR #13, "Stage 1: wind and snow card (BS EN 1991-1-3/1-4 UK NA)", head `review` (`dfadae3306d572134d9bd8ab0ffb57d87371b426`), base `approved` (`8d96dbc0c8b72673578cdfe97ec3dcd78bca49aa`); created 30 November 2026 13:18 Europe/London, last updated 1 December 2026 00:31 Europe/London; open, not draft, unmerged; not touched.
+
+### Unresolved blockers
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+- None recorded in the previous nightly record.
+
+### Note
+
+This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
