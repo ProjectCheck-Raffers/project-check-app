@@ -22,7 +22,7 @@
   const UNKNOWN = 'UNKNOWN';
   const H_MAX = 50;
   const BUILDING_KEYS = ['width', 'length', 'eaves', 'ridge', 'pitch'];
-  const GUIDANCE = 'Calculated to BS EN 1991-1-3 and 1991-1-4 with UK National Annexes. Final design loads confirmed by the building supplier.';
+  const GUIDANCE = 'Estimate using the method of BS EN 1991-1-3/1-4 and the UK NA. Final design loads confirmed by the building supplier.';
   const CREDITS = [
     'Postcode and map position: postcodes.io, using OS Open Postcodes data under the Open Government Licence v3.0. Contains OS data © Crown copyright and database right.',
     'Built-up areas: Office for National Statistics, Built-up Areas 2022, Open Government Licence v3.0. Contains OS data © Crown copyright 2022.',
@@ -513,6 +513,13 @@
     return { value_km: maxKm, in_built_up_area: here };
   }
 
+  /** compute() on the server (api/wind-snow), so the map data never reaches the browser. */
+  async function computeRemote(inp, api) {
+    const r = await fetch(api || 'api/wind-snow', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(inp) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }
+
   /**
    * Everything for one site: position (pin, else postcode), height, town; then compute().
    * @param {Object} o
@@ -522,14 +529,13 @@
    * @param {string} [o.altitudeApi]
    */
   async function assess(o) {
-    const data = await loadData(o.dataUrl);
     let pos = o.pin && inUk(o.pin.lat, o.pin.lon) ? { lat: o.pin.lat, lon: o.pin.lon, from: 'pin' } : null;
     if (!pos) {
       const g = o.postcode ? await geocodePostcode(o.postcode) : null;
       if (g) pos = { lat: g.lat, lon: g.lon, from: 'postcode' };
     }
     if (!pos || !inUk(pos.lat, pos.lon)) {
-      const r = compute({ building: o.building, lat: NaN, lon: NaN }, data);
+      const r = await computeRemote({ building: o.building, lat: null, lon: null }, o.computeApi);
       if (r.building.status === 'ok') { r.reason = 'The site position could not be found (no map pin and the postcode could not be looked up).'; r.missing = ['site position']; }
       return r;
     }
@@ -538,8 +544,8 @@
       lookupAltitude(pos.lat, pos.lon, o.altitudeApi),
       inNorthernIreland(pos.lat, pos.lon) ? Promise.resolve({ value_km: 'NI' }) : lookupTown(Math.round(E), Math.round(N))
     ]);
-    const r = compute({ lat: pos.lat, lon: pos.lon, altitude_m: alt ? alt.value_m : null,
-      town_km: typeof town.value_km === 'number' || town.value_km === 'NI' ? town.value_km : null, building: o.building }, data);
+    const r = await computeRemote({ lat: pos.lat, lon: pos.lon, altitude_m: alt ? alt.value_m : null,
+      town_km: typeof town.value_km === 'number' || town.value_km === 'NI' ? town.value_km : null, building: o.building }, o.computeApi);
     r.position_from = pos.from;
     r.altitude_source = alt ? alt.source : null;
     r.town_name = town.in_built_up_area || null;

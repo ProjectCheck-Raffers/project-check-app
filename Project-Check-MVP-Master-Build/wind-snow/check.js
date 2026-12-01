@@ -14,7 +14,7 @@ const CASES = [
 ];
 
 (async () => {
-  const data = await WS.loadData();
+  const data = await require('../api/wind-snow.js').loadData();
   let fail = 0;
   const rows = [];
   for (const c of CASES) {
