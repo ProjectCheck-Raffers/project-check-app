@@ -2265,6 +2265,7 @@ ${projectReuseNeedsEvidenceAnswer(p.facts)?`<div><b>Drawings, surveys or site in
 // approval, certification or final position.
 app.innerHTML=`<div class="container"><div class="pagehead"><div class="workspace-identity"><img class="workspace-logo" src="assets/project-check-logo.png" alt="Project Check — Know before you build."><div><div class="eyebrow">Stage 1 complete · Free report</div><h1>Project Check — Stage 1 Free Report</h1><p class="meta">${esc(p.name)} · ${esc(p.address)}</p></div></div><button class="btn secondary" onclick="route('project','${esc(id)}')">Project workspace</button></div>
 
+<div id="stage1WindSnow"></div>
 <div class="card"><h3>Project summary</h3><div class="grid2 small-list">
 <div><b>Customer:</b> ${esc(p.facts.name||p.customerName||(accountRecord()||state.user||{}).name||'Not supplied')}${p.facts.role?` — ${esc(p.facts.role)}`:''}</div>
 <div><b>Site (as typed by customer):</b> ${esc(p.address||'Not confirmed')}</div>
@@ -2304,6 +2305,8 @@ ${stage1SteelEnvelopeMarkup(p)+stage1SteelSiteMarkup(p)+stage1BaseFoundationsMar
 ${drawing?`<div class="card" style="margin-top:18px"><h3>Preliminary building illustration</h3><p class="meta">Preliminary Stage 1 illustration only, based on the dimensions supplied — not a construction or fabrication drawing.</p><div class="svg-wrap">${drawing}</div></div>`:''}
 
 <div class="card" style="margin-top:18px"><h3>Download your Stage 1 Free Report</h3><button class="btn" onclick="downloadReport('${esc(id)}','s1')">Download Stage 1 PDF</button></div></div>`
+
+if(window.ProjectCheckWindSnowCard)ProjectCheckWindSnowCard.mount(document.getElementById('stage1WindSnow'),p);
 }
 
 const stage2Questions=[
