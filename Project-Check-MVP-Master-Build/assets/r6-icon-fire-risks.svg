@@ -1,0 +1,11 @@
+<svg width="72" height="72" viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<g clip-path="url(#r6-fire)">
+<path d="M36 72C55.8823 72 72 55.8823 72 36C72 16.1177 55.8823 0 36 0C16.1177 0 0 16.1177 0 36C0 55.8823 16.1177 72 36 72Z" fill="#EBF1E6"/>
+<path d="M21 15V16.9091M21 57V55.0909M21 21.4909V25.3091M21 29.8909V33.7091M21 38.2909V42.1091M21 46.6909V50.5091" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#2A7B1C"/>
+<path d="M45 18C48 25.5 55.5 30 55.5 40.5C55.5 48 50.25 54 43.5 54C36.75 54 31.5 48 31.5 41.25C31.5 36 34.5 33 37.5 29.25C38.25 33 39.75 34.5 42 35.25C42 29.25 42 23.25 45 18Z" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#2A7B1C"/>
+<path d="M43.5 40.5C45.75 43.5 47.25 45 47.25 47.25C47.25 49.5 45.75 51 43.5 51C41.25 51 39.75 49.5 39.75 47.25C39.75 44.25 42 43.5 43.5 40.5Z" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#2A7B1C"/>
+</g>
+<defs>
+<clipPath id="r6-fire"><rect width="72" height="72" fill="white"/></clipPath>
+</defs>
+</svg>
