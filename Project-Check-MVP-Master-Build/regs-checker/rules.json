@@ -1,6 +1,13 @@
 {
   "version": "regs-checker-20261126",
   "note": "Stage 1 text must show potential problems only - never solutions, methods, products or costs. Placeholders: {elevation} {distance} {travel}. Set approved to true only when the rule has been signed off.",
+  "planningTiming": {
+    "note": "Data only, no screen shows this yet (no planning timing screen exists in the app). Read with planningTiming() in checker.js. Verified 5 Dec 2026: DMPO 2015 art 2 (major development) and art 34 (decision period); TCPA 1990 s91(5) (time to start). Scotland is UNKNOWN: show get professional support.",
+    "major": { "floorSpaceM2": 1000, "siteAreaHa": 1, "rule": "Major development is 1,000 m2 or more floor space OR a site of 1 hectare or more." },
+    "decisionWeeks": { "major": 13, "other": 8 },
+    "startYears": { "England": 3, "Wales": 5, "Scotland": "UNKNOWN", "Northern Ireland": "UNKNOWN" },
+    "unknownText": "Get professional support"
+  },
   "rules": [
     {
       "id": "B_BOUNDARY",
@@ -126,11 +133,14 @@
       "id": "PLAN_PD",
       "part": "Planning",
       "regsRef": "GPDO 2015 Sch 2 Part 7 Class H (legislation.gov.uk/uksi/2015/596)",
-      "trigger": "England only. Reads Building Design / Site Layout data: footprint (width x length), ridge height, boundary distance on each elevation, free-standing or extension, existing building floor area and height. New free-standing building over 200 m2 = not PD. Extension over the lesser of 50% of the existing floor area or 1,000 m2 = not PD. Any part within 5 m of the boundary = not PD. Within 10 m of the boundary: max height 5 m. Otherwise a new building is no higher than the tallest building on site and max 15 m; an extension is no higher than the building it extends. Any missing answer, or an unmarked boundary side = need info. Scotland or Wales = need info (different rules).",
+      "trigger": "England only. Reads Project details, Building Design and Site Layout data: footprint (width x length), ridge height, boundary distance on each elevation, free-standing or extension, existing building floor area and height, the height of the tallest building on the site now, what the site is used for now, and whether the building takes parking or turning space. New free-standing building over 200 m2 (100 m2 on protected land) = not PD. Extension over the lesser of 50% of the existing floor area or 1,000 m2 (10% or 500 m2 on protected land) = not PD. Any part within 5 m of the boundary = not PD. Within 10 m of the boundary: max height 5 m. Otherwise a new building is no taller than the tallest building on the site now and max 15 m; an extension is no higher than the building it extends. Site not an existing industrial or warehouse site, or building takes parking or turning space = not PD (planning probably needed). Protected land is not asked of the client: it is read from facts.protectedLand when a map lookup sets it, and is need info until then. Any missing answer, or an unmarked boundary side = need info. Scotland, Wales or Northern Ireland = need info (different rules). Building types other than free-standing or extension: planning probably needed, not checked.",
       "limits": {
         "maxNewM2": 200,
+        "maxNewProtectedM2": 100,
         "maxExtensionFraction": 0.5,
         "maxExtensionM2": 1000,
+        "maxExtensionProtectedFraction": 0.1,
+        "maxExtensionProtectedM2": 500,
         "minBoundaryM": 5,
         "nearBoundaryM": 10,
         "maxHeightNearM": 5,
@@ -138,19 +148,18 @@
       },
       "anyNation": true,
       "scope": "customer",
-      "stage1Problem": "Full planning permission is likely to be needed – get professional support.",
-      "stage1WhyItMatters": "Permitted development limits on size, boundary distance and height look to be exceeded.",
+      "stage1Problem": "Planning probably needed – get professional support.",
+      "stage1WhyItMatters": "Permitted development limits look to be exceeded, or the site does not meet the permitted development conditions.",
       "stage2Solution": "",
       "approved": false
     },
     {
       "id": "BR_SCHED2_EXEMPT",
       "part": "Regs",
-      "regsRef": "Building Regulations 2010 Sch 2 Class 4 (temporary) and Class 6 (small detached)",
-      "trigger": "Detached, no sleeping accommodation, floor area up to 30 m2; OR temporary building up 28 days or less.",
+      "regsRef": "Building Regulations 2010 Sch 2 Class 6 (small detached)",
+      "trigger": "England and Wales: detached, no sleeping accommodation, floor area up to 30 m2. Temporary buildings are now handled by BR_DURATION.",
       "limits": {
-        "detachedM2": 30,
-        "temporaryDays": 28
+        "detachedM2": 30
       },
       "scope": "customer",
       "stage1Problem": "",
@@ -158,7 +167,54 @@
       "stage1Note": "This building may be exempt from building regs. Get professional support to confirm.",
       "stage2Solution": "",
       "approved": false,
-      "needInfo": "Whether the building is detached, has sleeping accommodation, or is temporary"
+      "needInfo": "Whether the building is detached and has no sleeping accommodation"
+    },
+    {
+      "id": "BR_DURATION",
+      "part": "Regs",
+      "regsRef": "Building Regulations 2010 Sch 2 Class 4 (England and Wales); Building Regulations (Northern Ireland) 2012 Sch 2 Class 5; Building (Scotland) Regulations 2004 Sch 1 type 16",
+      "trigger": "Question: How long do you need the building? (28 days or less / Up to 1 year / 1 to 5 years / Permanent / Not sure). All nations. England, Wales and Northern Ireland: only 28 days or less may be exempt from building regs; anything longer needs building regs. Scotland: 28 days or less, then follow-up 'Will it be up for more than 60 days in total in any year?' (Yes / No / Not sure); exempt only if it is up for no more than 28 days in a row AND no more than 60 days in total in any 12 months; Yes or Not sure = not exempt, may need building regs. A PVC building is never treated as a tent or marquee. Not sure or blank = need info, never a problem. The nation comes from the site postcode, never asked.",
+      "anyNation": true,
+      "scope": "customer",
+      "stage1Problem": "",
+      "stage1WhyItMatters": "",
+      "stage2Solution": "Stuart to write",
+      "approved": false,
+      "needInfo": "How long the building is needed (Project details)",
+      "needInfoScotland": "Whether the building will be up for more than 60 days in total in any year (Project details)",
+      "messages": {
+        "longer": {
+          "ew": {
+            "problem": "Building regs are needed: only a building up for 28 days or less may be exempt.",
+            "why": "A building that stays longer than 28 days is not exempt as a temporary building. Source: Building Regulations 2010 Sch 2 Class 4."
+          },
+          "ni": {
+            "problem": "Building regs are needed: only a building up for 28 days or less may be exempt.",
+            "why": "A building that stays longer than 28 days is not exempt as a temporary building. Source: Building Regulations (Northern Ireland) 2012 Sch 2 Class 5."
+          },
+          "scotland": {
+            "problem": "Building regs are needed: a temporary building is only exempt if it is up for no more than 28 days in a row and no more than 60 days in total in any 12 months.",
+            "why": "A building up for longer than 28 days in a row is not exempt as a temporary building. Source: Building (Scotland) Regulations 2004 Sch 1 type 16."
+          },
+          "unknown": {
+            "problem": "Building regs are needed: only a building up for 28 days or less may be exempt.",
+            "why": "A building that stays longer than 28 days is not exempt as a temporary building."
+          }
+        },
+        "ew": {
+          "note": "This building may be exempt from building regs because it is up for 28 days or less. Get professional support to confirm. Source: Building Regulations 2010 Sch 2 Class 4."
+        },
+        "ni": {
+          "note": "This building may be exempt from building regs because it is up for 28 days or less. Get professional support to confirm. Source: Building Regulations (Northern Ireland) 2012 Sch 2 Class 5."
+        },
+        "scotland": {
+          "note": "This building may be exempt from building regs: up for no more than 28 days in a row and no more than 60 days in total in any 12 months. Get professional support to confirm. Source: Building (Scotland) Regulations 2004 Sch 1 type 16."
+        },
+        "scotlandOver60": {
+          "problem": "This building may need building regs: it may be up for more than 60 days in total in any year.",
+          "why": "In Scotland a temporary building is only exempt if it is up for no more than 28 days in a row and no more than 60 days in total in any 12 months. Source: Building (Scotland) Regulations 2004 Sch 1 type 16."
+        }
+      }
     },
     {
       "id": "A_LOADS_QUOTE",

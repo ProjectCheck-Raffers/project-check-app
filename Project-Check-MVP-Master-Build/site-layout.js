@@ -21,10 +21,10 @@ async function geocodeSitePostcode(postcode){
  return {lat:Number(result.latitude),lng:Number(result.longitude),label:result.postcode||postcode,source:"postcode",country:String(result.country||"")}
 }
 // Nation comes from the postcodes.io country for the site postcode (no question is asked).
-// England, Scotland and Wales only; anything else (including Northern Ireland) clears the stored value.
+// England, Scotland, Wales and Northern Ireland are stored; anything else clears the stored value.
 function recordSiteNation(p,country){
  if(!p||!country)return;
- const facts=projectFacts(p),nation=["England","Scotland","Wales"].includes(country)?country:"";
+ const facts=projectFacts(p),nation=["England","Scotland","Wales","Northern Ireland"].includes(country)?country:"";
  const rerun=()=>{if(p.backgroundChecks&&p.backgroundChecks.regsChecker&&typeof runRegsChecker==='function')runRegsChecker(p);};
  if(nation){if(facts.regsNation!==nation){facts.regsNation=nation;rerun();save()}}
  else if(facts.regsNation){delete facts.regsNation;rerun();save()}
