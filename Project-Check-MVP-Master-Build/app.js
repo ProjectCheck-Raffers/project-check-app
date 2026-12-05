@@ -185,7 +185,7 @@ PC_BUILDING_REPORT_DATA_URL=await new Promise((resolve,reject)=>{let reader=new 
 }catch(e){/* reference image optional at runtime; PDF simply omits it */}
 }
 loadBuildingReportDataUrl();
-const SITE_SHELL_ROUTES=new Set(["home","signin","create","createProject","dashboard","project","projectSettings","projectDocuments","stage1Workspace","stage1","stage1Summary","stage1Confirm","siteLayout","buildingLayout","stage2","stage2Summary","profile","profileEdit","terms","privacy"]);
+const SITE_SHELL_ROUTES=new Set(["home","signin","create","createProject","dashboard","project","projectSettings","projectDocuments","stage1Workspace","stage1","stage1Summary","stage1Confirm","siteLayout","buildingLayout","stage2","stage2Summary","profile","profileEdit","terms","privacy","disclaimer","contact"]);
 let drawerReturnFocus=null;
 function route(name,id){const next=id?`${name}/${id}`:name;if(location.hash.slice(1)===next)render();else location.hash=next}
 function closeSiteDrawer(restoreFocus=true){
@@ -331,12 +331,12 @@ const journeyCardsHtml=HOMEPAGE_JOURNEY.map(j=>`<article class="stagecard"><div 
 const startAction=state.user?"route('dashboard')":"authModal('create')";
 const heroButtons=`<div class="home-action-row"><button class="home-action home-action-primary" onclick="${startAction}"><img src="assets/home-start-project.svg" alt="" aria-hidden="true">Start a project</button></div>`;
 app.innerHTML=`<div class="figma-homepage">
-<section class="home-figma-hero" aria-label="Project Check introduction"><img class="home-hero-circle" src="assets/home-hero-circle.svg" alt="" aria-hidden="true"><div class="home-hero-dots" aria-hidden="true"></div><img class="home-hero-lines" src="assets/home-hero-building-lines.svg" alt="" aria-hidden="true"><img class="home-figma-hero-logo" src="assets/project-check-logo.png" alt="Project Check — Know before you build."><span class="home-divider" aria-hidden="true"></span><p class="home-hero-statement">Understand the risks, requirements and missing information before you commit to your industrial building project.</p>${heroButtons}</section>
+<section class="home-figma-hero" aria-label="Project Check introduction"><img class="home-hero-circle" src="assets/home-hero-circle.svg" alt="" aria-hidden="true"><div class="home-hero-dots" aria-hidden="true"></div><img class="home-hero-lines" src="assets/home-hero-building-lines.svg" alt="" aria-hidden="true"><img class="home-figma-hero-logo" src="assets/project-check-logo.png" alt="Project Check — Know before you build."><span class="home-divider" aria-hidden="true"></span><h1 class="home-seo-h1">Know the risks before you buy your building</h1><p class="home-hero-statement">Understand the risks, requirements and missing information before you commit to your industrial building project.</p>${heroButtons}</section>
 <div class="home-prefab-layout"><figure class="home-building-card"><img src="assets/project-check-building-homepage.png" alt="Modern prefabricated industrial building with loading doors and a glazed entrance"></figure><article class="home-info-card"><div class="home-info-heading"><h2>Need more space for your business?</h2></div><p>Prefabricated buildings can provide storage, workshop or production space sooner than traditional construction.</p><p>They are manufactured off site and assembled at your premises. Some systems need less foundation work, and an existing concrete slab may be suitable once checked by an engineer.</p><div class="home-info-callout">Installation can take weeks. Getting the site ready is often what takes longer.</div><p class="home-qualification">Planning permission, ground conditions, drainage and access can all affect the work needed before installation.</p><p class="home-final-statement">Project Check helps you understand what your project needs before you commit.</p></article></div>
 <section class="home-journey-overview"><h2><span>From idea to</span> informed decision.</h2><span class="home-divider" aria-hidden="true"></span><div class="home-journey-list">${journeyStepsHtml}</div></section>
 <section class="home-how"><h2>How Project Check works</h2><span class="home-divider" aria-hidden="true"></span><div class="home-stage-grid">${journeyCardsHtml}</div></section>
 <section class="home-closing"><h2>Know before you build.</h2><span class="home-divider" aria-hidden="true"></span>${heroButtons}</section>
-<footer class="home-footer"><img src="assets/project-check-banner-logo.png" alt="Project Check — Know before you build."><nav aria-label="Homepage footer"><button data-route="home">Home</button><button onclick="${state.user?"logout()":"authModal()"}">${state.user?'Sign out':'Sign in'}</button></nav><span></span><div class="home-footer-legal"><div></div><small>© 2026 Project Check</small></div></footer>
+<footer class="home-footer"><img src="assets/project-check-banner-logo.png" alt="Project Check — Know before you build."><nav aria-label="Homepage footer"><button data-route="home">Home</button><button onclick="${state.user?"logout()":"authModal()"}">${state.user?'Sign out':'Sign in'}</button></nav><span></span><div class="home-footer-legal"><div><button data-route="terms">Terms</button><button data-route="privacy">Privacy</button><button data-route="disclaimer">Disclaimer</button><button data-route="contact">Contact</button></div><small>© 2026 Project Check</small></div></footer>
 </div>`}
 // Two-stage journey shared by the homepage and the sign-in sidebar.
 // Green line-art shield/check icon for the new "confidence strip" (Rev 3)
@@ -689,7 +689,7 @@ const PROJECT_ROOF_PITCH_MAX=22;
 const PROJECT_ROOF_PITCH_DEFAULT=10;
 const BUILDING_USE_OPTIONS=["Warehousing and general storage","Distribution and logistics","Manufacturing or factory use","Workshop or vehicle repair","Vehicle or plant wash facility","Timber or materials storage","Food production or chilled storage","Spray room or process enclosure","Indoor sports or leisure use","Other industrial or commercial use"];
 const BUILDING_TYPE_OPTIONS=["Free-standing building","Extension to an existing building","Building linked to existing premises","Loading or dispatch canopy","Covered loading bay","Service-yard canopy","Enclosed workshop or process building","Temporary or demountable building","Other building type"];
-function projectFacts(p){if(!p.facts||typeof p.facts!=="object")p.facts={};if(p.facts.regsNation==="Northern Ireland")delete p.facts.regsNation;return p.facts}
+function projectFacts(p){if(!p.facts||typeof p.facts!=="object")p.facts={};return p.facts}
 function extractProjectPostcode(value){
  const match=String(value||"").toUpperCase().match(/\b([A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2})\b/);
  return match?match[1].replace(/\s+/g," ").replace(/^(.*?)(\d[A-Z]{2})$/,(_,outward,inward)=>outward.trim()+" "+inward):""
@@ -719,7 +719,7 @@ app.innerHTML=`<div class="container customer-area workspace-dashboard" data-cus
 ${p?`<h2 class="dashboard-active-name">${esc(p.name)}</h2><div class="stage-progress" aria-label="Stage 1 progress: ${progress(p)} percent"><span style="width:${progress(p)}%"></span></div><div class="workspace-progress-label"><span>Stage 1 progress · ${progress(p)}%</span><strong>${status(p)}</strong></div><ol class="dashboard-journey" aria-label="Your project journey">${["Check","Understand","Decide","Move forward"].map((name,i)=>`<li ${i===(p.stage2Complete?2:p.stage1Complete?1:0)?'aria-current="step"':""}><span>${i+1}</span>${name}</li>`).join("")}</ol>`:`<p class="meta">Your customer workspace is ready. Create your first project when you have its name, building use and site location.</p><button class="btn secondary" onclick="newProject()">Create project</button>`}</section>
 ${p?`<section class="card dashboard-next"><div class="eyebrow">Your next step</div><h2>Continue your project check</h2><p>Review your saved project details, edit anything that has changed and upload drawings you already have. Then continue when you are ready.</p><button class="btn green" onclick="route('stage1Workspace','${p.id}')">Open project overview</button></section>`:""}
 <section class="workspace-section"><div class="eyebrow">Your projects</div><div class="project-list">${ps.length?ps.map(function(item){return `<article class="project-summary card"><div><h2>${esc(item.name||"Untitled project")}</h2><p>${esc(item.address||"Site address not added")}</p><p class="meta">${lastSaved(item)}</p><p class="project-file-count">${(item.evidence||[]).length} project document(s)</p></div><div class="project-summary-actions"><strong>${status(item)} · Stage 1: ${progress(item)}%</strong></div></article>`}).join(""):`<article class="project-summary project-summary-empty card"><div><h2>No projects yet</h2><p>Your first project will appear here after you create it.</p></div><button class="btn green" onclick="newProject()">Create project</button></article>`}</div></section>
-<details class="card dashboard-guide"><summary>Stage 1 guide <span>View guide</span></summary><ol><li><strong>Check your project details.</strong> Open your Project Overview and use Edit to update your building information.</li><li><strong>Add any drawings you have.</strong> Upload drawings or supporting information from Project Overview. You can add them later if they are not ready.</li><li><strong>Continue Stage 1.</strong> Review your Project Summary, then use Site Layout to position the building and mark the nearby boundaries that matter.</li></ol></details></div><footer class="home-footer"><img src="assets/project-check-banner-logo.png" alt="Project Check — Know before you build."><nav aria-label="Account footer"><button data-route="home">Home</button><button data-route="signin">Sign in</button></nav><span></span><div class="home-footer-legal"><div></div><small>© 2026 Project Check</small></div></footer>`;
+<details class="card dashboard-guide"><summary>Stage 1 guide <span>View guide</span></summary><ol><li><strong>Check your project details.</strong> Open your Project Overview and use Edit to update your building information.</li><li><strong>Add any drawings you have.</strong> Upload drawings or supporting information from Project Overview. You can add them later if they are not ready.</li><li><strong>Continue Stage 1.</strong> Review your Project Summary, then use Site Layout to position the building and mark the nearby boundaries that matter.</li></ol></details></div><footer class="home-footer"><img src="assets/project-check-banner-logo.png" alt="Project Check — Know before you build."><nav aria-label="Account footer"><button data-route="home">Home</button><button data-route="signin">Sign in</button></nav><span></span><div class="home-footer-legal"><div><button data-route="terms">Terms</button><button data-route="privacy">Privacy</button><button data-route="disclaimer">Disclaimer</button><button data-route="contact">Contact</button></div><small>© 2026 Project Check</small></div></footer>`;
 }
 function projectBriefModal(existingId,openUpload,embedded=false){
 if(!requireUser())return;if(existingId)return route('projectDocuments',existingId);const account=accountRecord()||{};let d=document.createElement('div');d.className=embedded?'create-project-screen':'modal';
@@ -1004,29 +1004,65 @@ const STAGE1_ADJACENT_JUNCTION_NOTES=[
   'Where the new building links to or sits close to an existing building, the junction needs designing to keep water out: flashings at roof and wall junctions, any gap or void between the buildings capped or given a route for water to drain away, and sealed service and cable entries.',
   'This should be agreed with the designer and installer before the building is ordered.'
 ];
+// Health and safety on site (CDM), from the CDM content pack (5 Dec 2026). Same Stage 1 text for every nation; only the source line differs.
+// Great Britain: CDM 2015 and HSE L153. Northern Ireland: CDM (Northern Ireland) Regulations 2016 and HSENI. Information only.
+const STAGE1_CDM_HEADING='Health and safety on site';
+const STAGE1_CDM_CLIENT_LINE='As the client, you have legal health and safety duties for this build.';
+const STAGE1_CDM_DOMESTIC_LINE='Domestic client: your duties pass to the contractors.';
+const STAGE1_CDM_SITE_INFO_INTRO='Site information to gather before work starts:';
+const STAGE1_CDM_SITE_INFO=['site boundaries and access','existing services','an asbestos survey (if there is an existing structure)','a ground conditions report','live site traffic and staff routes'];
+const STAGE1_CDM_FILE_NOTE='You keep the health and safety file at the end of the job. Hand it on if the building is sold.';
+function stage1CdmSource(p){
+  return projectFacts(p).regsNation==='Northern Ireland'
+    ?'Source: Construction (Design and Management) Regulations (Northern Ireland) 2016 and HSENI.'
+    :'Source: Construction (Design and Management) Regulations 2015 and HSE guidance L153.'
+}
+function stage1CdmLines(p){
+  const lines=[STAGE1_CDM_CLIENT_LINE];
+  if(projectFacts(p).buildingFor==='Me personally')lines.push(STAGE1_CDM_DOMESTIC_LINE);
+  return lines
+}
+function stage1CdmMarkup(p){
+  return `<section class="stage1-tech-card stage1-cdm" aria-label="${esc(STAGE1_CDM_HEADING)}"><h2>${esc(STAGE1_CDM_HEADING)}</h2><ul>${stage1CdmLines(p).map(item=>`<li>${esc(item)}</li>`).join('')}</ul><p>${esc(STAGE1_CDM_SITE_INFO_INTRO)}</p><ul>${STAGE1_CDM_SITE_INFO.map(item=>`<li>${esc(item)}</li>`).join('')}</ul><p>${esc(STAGE1_CDM_FILE_NOTE)}</p><p class="meta">${esc(stage1CdmSource(p))}</p></section>`
+}
 function stage1AdjacentJunctionApplies(p){const facts=projectFacts(p);return projectIsSteelFreeStanding(facts)&&projectAdjacentBuildingNeedsJunction(facts)}
 // Permitted development (England, Class H) wording, from the saved regs checker record. Never says "no planning needed".
 function stage1PermittedDevelopment(p){
   const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker;
+  // Class H is only checked for free-standing buildings and extensions. Every other type (temporary, canopies, enclosed workshop, other) says planning probably needed.
+  {const facts=projectFacts(p),type=facts.buildingType||facts.structure||'';
+   if(type&&!['Free-standing building','Extension to an existing building','Building linked to existing premises','Extension','Link / tunnel'].includes(type))
+    return {status:'not-pd',text:'Planning probably needed. Permitted development (Class H) is only checked for free-standing buildings and extensions. Get professional support.'}}
   if(typeof describePermittedDevelopment==='function')return describePermittedDevelopment(saved);
-  return {status:'unknown',text:"We can't yet say whether this is permitted development. Missing: the permitted development check. Get professional support."}
+  return {status:'unknown',text:"Planning probably needed. It will be needed if this is not permitted development, and we can't yet say whether it is. Missing: the permitted development check. Get professional support."}
 }
 // What the regs checker found, for the Stage 1 report and PDF. Returns null when nothing has been run.
 // Only approved rules are ever in the saved results. Customer-scope items read "get professional support",
 // missing data is listed as need info, and "no potential issues" is only said when nothing is need info.
+// Wales, Scotland and Northern Ireland never get silence: the regs checks are England only, so those nations always show this line.
+function stage1NationRegsLine(nation){return nation&&nation!=='England'?`Building regulations differ in ${nation}. Get professional support.`:''}
 function stage1RegsFindings(p){
   const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker;
-  if(!saved)return null;
+  const factsNation=projectFacts(p).regsNation||'';
+  if(!saved){
+    const line=stage1NationRegsLine(factsNation);
+    return line?{problems:[],support:[line],needInfo:[],allClear:false}:null
+  }
   const results=(saved.results||[]).filter(item=>item.ruleId!=='PLAN_PD');
-  if(saved.nation==='Scotland'||saved.nation==='Wales')return {problems:[],support:[saved.nation+' has different rules. These checks cover England only \u2013 get professional support.'],needInfo:[],allClear:false};
-  if(!results.length)return null;
+  const nationLine=stage1NationRegsLine(saved.nation||factsNation);
+  if(!results.length&&!nationLine)return null;
   const withSupport=text=>/professional support/i.test(text)?text:text.replace(/[.\s]*$/,'')+' \u2013 get professional support.';
   const problems=results.filter(item=>item.result==='potential problem'&&item.scope!=='customer').map(item=>({text:item.stage1Problem,why:item.stage1WhyItMatters}));
   const support=[...new Set(results.filter(item=>item.scope==='customer'&&(item.result==='note'||item.result==='potential problem')).map(item=>withSupport(item.stage1Note||item.stage1Problem||'')).filter(Boolean))];
+  if(nationLine)support.unshift(nationLine);
   const needInfo=[...new Set(results.filter(item=>item.result==='need info'&&item.needInfo).map(item=>item.needInfo))];
   if(!saved.nation)needInfo.unshift('The site country (set from the postcode in Site Layout)');
-  return {problems,support,needInfo,allClear:!problems.length&&!support.length&&!needInfo.length}
+  // allClear is never true: an empty result is not a clearance (see STAGE1_NOT_A_CLEARANCE).
+  return {problems,support,needInfo,allClear:false,empty:!problems.length&&!support.length&&!needInfo.length}
 }
+// Shown in place of any "nothing found" line. An empty result only means these questions were not asked or did not trigger.
+const STAGE1_NOT_A_CLEARANCE='Nothing was flagged here. That is not a clearance: Stage 1 does not check everything. Get professional support.';
+const STAGE1_NO_GAPS_LISTED='No information gaps are listed. That does not mean nothing is missing. Get professional support.';
 function stage1RegsCheckerMarkup(p){
   const found=stage1RegsFindings(p);
   if(!found)return '';
@@ -1036,7 +1072,7 @@ function stage1RegsCheckerMarkup(p){
   if(found.problems.length)parts.push(`<ul class="stage1-regs-list">${found.problems.map(item=>`<li><strong>${esc(item.text)}</strong><br>${esc(item.why)}</li>`).join('')}</ul>`);
   if(found.support.length)parts.push(`<h3>Get professional support</h3><ul class="stage1-regs-list stage1-regs-support">${found.support.map(text=>`<li>${esc(text)}</li>`).join('')}</ul>`);
   if(found.needInfo.length)parts.push(`<h3>Need info</h3><p>We can't check these yet. Missing:</p><ul class="stage1-regs-list stage1-regs-need">${found.needInfo.map(text=>`<li>${esc(text)}</li>`).join('')}</ul>`);
-  if(found.allClear)parts.push('<p>No potential issues found from the information given.</p>');
+  if(found.empty)parts.push(`<p>${esc(STAGE1_NOT_A_CLEARANCE)}</p>`);
   return `<section class="stage1-tech-card stage1-regs-checker" aria-label="Potential issues to review">${head}${parts.join('')}${foot}</section>`
 }
 // Regs and planning answers still missing, for the Project Summary. Read from the project facts only.
@@ -1159,6 +1195,25 @@ function stage1RollerOpeningListMarkup(p,drawing=p.geometry,drawingLabel='Saved 
     <h3>${esc(drawingLabel)} · ${drawn?.length??'Not recorded'}</h3>${drawn?list(drawn):''}
     ${needsReview.length?`<p><strong>Needs checking</strong></p><ul>${needsReview.map(note=>`<li>${esc(note)}</li>`).join('')}</ul>`:''}</section>`;
 }
+// Site and use answers (all building types, all optional). Feed the Class H planning check, the building regs duration check,
+// the drains and services flag and the CDM client line. "Not sure" is need info, never a problem. Nation is never asked: it comes from the postcode (Site Layout).
+const PROJECT_SITE_USE_OPTIONS=['Industrial or warehouse with buildings already on it','Other business use','Farm','Empty land','Not sure'];
+const PROJECT_YES_NO_NOT_SURE=['Yes','No','Not sure'];
+const PROJECT_DURATION_OPTIONS=['28 days or less','Up to 1 year','1 to 5 years','Permanent','Not sure'];
+const PROJECT_SERVICES_DISTANCE_OPTIONS=['Under 10m','10–30m','Over 30m','Not sure'];
+const PROJECT_BUILDING_FOR_OPTIONS=['Our business','Me personally','Not sure'];
+function projectSiteUseCardMarkup(facts){
+const sel=(id,label,options,current,note)=>`<div class="field"><label for="${id}">${label}</label><select id="${id}"><option value="">Choose… (optional)</option>${options.map(value=>`<option value="${esc(value)}" ${current===value?'selected':''}>${esc(value)}</option>`).join('')}</select>${note?`<p class="field-note">${note}</p>`:''}</div>`;
+return `<section id="psSiteUse" class="project-requirements-group"><div class="project-requirement-card"><h3>Site and use</h3>
+${sel('psBuildingFor','Who is the building for?',PROJECT_BUILDING_FOR_OPTIONS,facts.buildingFor||'')}
+${sel('psSiteUseNow','What is the site used for now?',PROJECT_SITE_USE_OPTIONS,facts.siteUseNow||'')}
+${sel('psParking','Will the building sit on parking, loading or vehicle turning space?',PROJECT_YES_NO_NOT_SURE,facts.parkingTurning||'')}
+<div class="field"><label for="psTallest">How tall is the tallest building on the site now? (m)</label><input id="psTallest" type="number" min="0" step="0.1" inputmode="decimal" value="${esc(facts.tallestBuildingHeight??'')}"><p class="field-note">Leave blank if you are not sure.</p></div>
+${sel('psDuration','How long do you need the building?',PROJECT_DURATION_OPTIONS,facts.buildingDuration||'')}
+<div id="psOver60Wrap" ${facts.buildingDuration==='28 days or less'&&facts.regsNation==='Scotland'?'':'hidden'}>${sel('psOver60','Will it be up for more than 60 days in total in any year?',PROJECT_YES_NO_NOT_SURE,facts.tempOver60Days||'')}</div>
+${sel('psServicesDistance','How far are the nearest drains and mains services?',PROJECT_SERVICES_DISTANCE_OPTIONS,facts.servicesDistance||'')}
+</div></section>`
+}
 function projectSettings(id){
 if(!requireUser())return;const p=getP(id);if(!p)return route("dashboard");const facts=projectFacts(p),pitch=projectRoofPitch(p),ridge=projectRidgeHeight(p),returnRoute=projectEditReturnRoute||"stage1Workspace";projectEditReturnRoute="stage1Workspace";
 const temperatureCondition=projectTemperatureCondition(facts),existingBase=projectExistingBase(facts),steelFree=projectIsSteelFreeStanding(facts);
@@ -1181,6 +1236,7 @@ app.innerHTML=`<div class="container customer-area project-management-page ceo-p
 <div class="field"><label for="psAdjacentBuilding">Will the new building link to, or sit close to, an existing building?</label><select id="psAdjacentBuilding"><option value="">Choose… (optional)</option>${PROJECT_ADJACENT_BUILDING_OPTIONS.map(value=>`<option value="${esc(value)}" ${projectAdjacentExistingBuilding(facts)===value?'selected':''}>${esc(value)}</option>`).join('')}</select><p class="field-note">Optional. If it links to or sits close to another building, the report will flag the junction so water can be kept out.</p></div>
 </div>
 </section>
+${projectSiteUseCardMarkup(facts)}
 <div class="field"><label for="psAddress">Proposed building site address</label><input id="psAddress" autocomplete="street-address" value="${esc(p.address||"")}" placeholder="Enter the full proposed site address including postcode"><p class="field-note">This project address is used for Site Layout. Changing it requires the site layout to be confirmed again.</p></div><div class="field"><label for="psLength">Length (m)</label><input id="psLength" type="number" min="0.1" step="0.1" value="${esc(facts.length||"")}"></div><div class="field"><label for="psWidth">Width (m)</label><input id="psWidth" type="number" min="0.1" step="0.1" value="${esc(facts.width||"")}"></div><div class="field"><label for="psHeight">Clear height needed (m)</label><input id="psHeight" type="number" min="0.1" step="0.1" value="${esc(facts.height||"")}"></div><div class="field"><label for="psPitch">Roof pitch (degrees)</label><input id="psPitch" type="number" min="${PROJECT_ROOF_PITCH_MIN}" max="${PROJECT_ROOF_PITCH_MAX}" step="0.5" value="${pitch}" aria-describedby="psPitchHelp"><p class="field-note" id="psPitchHelp">Minimum 5° · standard 10° · maximum 22°.</p></div><div class="project-ridge-preview" aria-live="polite"><span>Calculated ridge height</span><strong id="psRidgeHeight">${ridge===null?"Add width and clear height":`${ridge.toFixed(2)} m`}</strong><p>Calculated from the customer dimensions and selected roof pitch.</p></div></div><div class="actions"><button class="btn green" id="saveProjectSettings">${returnRoute==="stage1Confirm"?"Save and return to Project Summary":"Save and return to overview"}</button><button class="btn secondary" id="cancelProjectSettings">Cancel</button></div></section>
 <section class="card management-card"><h2>Project Documents</h2><p class="meta">${(p.evidence||[]).length} document(s) are currently recorded for this project.</p><button class="btn secondary" onclick="openProjectDocuments('${p.id}','${returnRoute}')">Open Project Documents</button></section>
 <section class="card management-card project-settings-danger"><h2>Delete project</h2><p>Deletion is permanent and requires a separate warning and confirmation.</p><button type="button" class="project-settings-delete" onclick="confirmProjectDeletion('${p.id}')">Delete project</button></section></div>`;
@@ -1201,6 +1257,9 @@ const reuse=document.querySelector("#psBaseReuse").value;
 document.querySelector("#psSiteEvidenceWrap").hidden=!reuse||reuse==="No — a new base is planned";
 document.querySelector("#saveProjectSettings").textContent=reuse&&reuse!=="No — a new base is planned"&&document.querySelector("#psSiteEvidence").value==="Yes — upload them now"?"Save and upload documents":`${returnRoute==="stage1Confirm"?"Save and return to Project Summary":"Save and return to overview"}`
 };
+// Scottish postcodes only: after "28 days or less", ask the 60 days in total follow-up (nation comes from the Site Layout postcode lookup).
+const updateOver60Visibility=()=>{document.querySelector("#psOver60Wrap").hidden=!(facts.regsNation==="Scotland"&&document.querySelector("#psDuration").value==="28 days or less")};
+document.querySelector("#psDuration").addEventListener("change",updateOver60Visibility);
 document.querySelector("#psType").addEventListener("change",updateSteelRequirementVisibility);
 document.querySelector("#psTemperatureCondition").addEventListener("change",updateTemperatureRequirementVisibility);
 document.querySelector("#psBaseReuse").addEventListener("change",updateSiteEvidenceVisibility);
@@ -1225,6 +1284,18 @@ if([length,width,height].some(value=>value!==""&&(!Number.isFinite(Number(value)
 if(!Number.isFinite(roofPitch)||roofPitch<PROJECT_ROOF_PITCH_MIN||roofPitch>PROJECT_ROOF_PITCH_MAX)return alert(`Roof pitch must be between ${PROJECT_ROOF_PITCH_MIN}° and ${PROJECT_ROOF_PITCH_MAX}°.`);
 const siteAddressChanged=address!==p.address;
 const nextFacts={...facts,role,buildingUse:use,buildingType:type,length,width,height,roofPitch:String(roofPitch)};
+// Site and use answers: optional; a blank answer removes the saved value so it reads as unknown, never guessed.
+{const setOrClear=(key,value)=>{if(value!==""&&value!==undefined)nextFacts[key]=value;else delete nextFacts[key]};
+const tallest=document.querySelector("#psTallest").value.trim();
+if(tallest!==""&&(!Number.isFinite(Number(tallest))||Number(tallest)<0))return alert("Enter the height of the tallest building on the site in metres, or leave it blank.");
+setOrClear("buildingFor",document.querySelector("#psBuildingFor").value);
+setOrClear("siteUseNow",document.querySelector("#psSiteUseNow").value);
+setOrClear("parkingTurning",document.querySelector("#psParking").value);
+setOrClear("tallestBuildingHeight",tallest===""?"":Number(tallest));
+const duration=document.querySelector("#psDuration").value;
+setOrClear("buildingDuration",duration);
+setOrClear("tempOver60Days",facts.regsNation==="Scotland"&&duration==="28 days or less"?document.querySelector("#psOver60").value:"");
+setOrClear("servicesDistance",document.querySelector("#psServicesDistance").value)}
 let nextAssessments={...(p.stage1Assessments&&typeof p.stage1Assessments==="object"?p.stage1Assessments:{})};
 if(steelFree){
 Object.assign(nextFacts,{temperatureCondition,base:existingBase,intendsToReuseExistingBase});
@@ -2150,6 +2221,8 @@ return corners
 }
 async function geocode(q){let res=await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&addressdetails=1&q=${encodeURIComponent(q)}`,{headers:{Accept:'application/json'}});if(!res.ok)throw new Error('search unavailable');let x=await res.json();return x[0]||null}
 
+const STAGE1_YEARLY_MAINTENANCE_NOTE='Temporary and aluminium buildings need maintenance every year.';
+function stage1NeedsYearlyMaintenanceNote(f){return f.buildingType==='Temporary or demountable building'||/aluminium|aluminum/i.test([f.buildingType,f.structure,f.buildingUse,f.use].filter(Boolean).join(' '))}
 function runStage1Risks(p){
 let f=p.facts,risks=[];
 // `discipline` (2026-08-27, Stage 1 report restructuring — see MASTER-SPEC.md/
@@ -2174,7 +2247,15 @@ if(projectReuseIntention(f)==='Not sure')add('Reuse of the existing surface is u
 const steel=projectIsSteelFreeStanding(f);
 let specialistLowTemperatureFlag=steel?stage1SteelEnvelope(f).label==='Get professional support':Boolean(p.stage1Assessments?.specialistLowTemperatureFlag);
 if(specialistLowTemperatureFlag)add('The stated internal temperature is below 2°C and requires specialist low-temperature envelope and temperature-control review.','cost','engineering');
-if(!risks.length)add(steel?'No immediate high-level issue was triggered by the information supplied. The project still needs competent verification before firm commitments.':'No immediate high-level issue was triggered by the information supplied, but Stage 2 evidence is still required before major commitments.','issue','general');
+// Drains and mains services distance (Project details). Over 30 m or Not sure = Stage 1 flag only: no solutions, no figures.
+if(f.servicesDistance==='Over 30m')add('The nearest drains and mains services are a long way from the building: connection costs can be high.','cost','civils');
+else if(f.servicesDistance==='Not sure')add('The distance to the nearest drains and mains services is not known: connection costs can be high.','cost','civils');
+// Existing base: when reuse is possible or undecided, nothing at Stage 1 shows the base can carry the building.
+if(steel&&['Yes — assess it for reuse','Not sure'].includes(projectReuseIntention(f)))add('The existing base may not take the building. Its suitability is not known.','cost','civils');
+// Yearly maintenance note for temporary or aluminium buildings, from the existing building-type and use answers.
+if(stage1NeedsYearlyMaintenanceNote(f))add(STAGE1_YEARLY_MAINTENANCE_NOTE,'cost','general');
+// Never reads as all clear: an empty list only means nothing was triggered by the answers given.
+if(!risks.length)add(steel?'Nothing was flagged from the answers given. That is not a clearance: the project still needs competent verification before firm commitments.':'Nothing was flagged from the answers given. That is not a clearance: Stage 2 evidence is still required before major commitments.','issue','general');
 let actions=[steel?'Resolve the evidence gaps and obtain competent checks before making a firm supplier commitment.':'Complete Stage 2 before relying on the project as ready for firm supplier commitment.'];
 if(projectReuseNeedsEvidenceAnswer(f)&&!p.evidence.length)actions.push('Upload any available topographical, utility, drainage, slab/foundation, ground-investigation or existing-site information for review.');
 if(f.buildingPositionStatus==='skipped'||f.siteBoundaryStatus!=='confirmed')actions.push('Confirm the building position and site boundary on a map as soon as possible.');
@@ -2286,19 +2367,19 @@ ${stage1RollerOpeningListMarkup(p)}
 <div><b>Building position:</b> ${p.facts.buildingPositionStatus==='confirmed'?'Confirmed on map (customer-placed)':'Not yet confirmed on a map — typed address only'}</div>
 <div><b>Site boundary:</b> ${p.facts.siteBoundaryStatus==='confirmed'?'Confirmed on map (customer-drawn)':'Not yet confirmed on a map'}</div>
 </div><p class="meta" style="margin-top:8px">Map-drawn positions/boundaries reflect the customer's own placement on a satellite map at typical residential/commercial accuracy — they are not a professional survey.</p></div>
-${stage1SteelEnvelopeMarkup(p)+stage1SteelSiteMarkup(p)+stage1BaseFoundationsMarkup(p)+stage1AdjacentJunctionMarkup(p)+stage1RegsCheckerMarkup(p)}
+${stage1SteelEnvelopeMarkup(p)+stage1SteelSiteMarkup(p)+stage1BaseFoundationsMarkup(p)+stage1AdjacentJunctionMarkup(p)+stage1RegsCheckerMarkup(p)+stage1CdmMarkup(p)}
 
 <div class="card" style="margin-top:18px"><h3>Industrial building reference visual</h3><p class="meta">Illustrative reference image of a modern industrial/warehouse-style building, shown for general context only — this is not a depiction of your specific proposed building. Your project-specific preliminary illustration, based on the dimensions you supplied, is shown separately below.</p><img class="report-building" src="assets/project-check-building-reports.png" alt="Illustrative modern industrial building, shown for general reference only"></div>
 
 <div class="card stage1-permitted-development" style="margin-top:18px"><h3>Permitted development</h3><p class="stage1-pd-${stage1PermittedDevelopment(p).status}">${esc(stage1PermittedDevelopment(p).text)}</p></div>
 
-<div class="card" style="margin-top:18px"><h3>Civils &amp; site observations — at Stage 1 level</h3><p class="meta">Based only on what is visible/known about the site so far — not a ground investigation or civils design.</p>${stage1DisciplineBlock(p,'civils','Preliminary civils-adjacent flags','No civils-adjacent flag was identified from the answers supplied.')}</div>
+<div class="card" style="margin-top:18px"><h3>Civils &amp; site observations — at Stage 1 level</h3><p class="meta">Based only on what is visible/known about the site so far — not a ground investigation or civils design.</p>${stage1DisciplineBlock(p,'civils','Preliminary civils-adjacent flags',STAGE1_NOT_A_CLEARANCE)}</div>
 
-<div class="card" style="margin-top:18px"><h3>Engineering &amp; Compliance — preliminary flags</h3><p class="meta">Project Check identifies matters that may need coordination — it does not provide structural, fire or Building Regulations approval.</p>${stage1DisciplineBlock(p,'engineering','Preliminary engineering/compliance flags','No engineering/compliance flag was identified from the answers supplied.')}</div>
+<div class="card" style="margin-top:18px"><h3>Engineering &amp; Compliance — preliminary flags</h3><p class="meta">Project Check identifies matters that may need coordination — it does not provide structural, fire or Building Regulations approval.</p>${stage1DisciplineBlock(p,'engineering','Preliminary engineering/compliance flags',STAGE1_NOT_A_CLEARANCE)}</div>
 
 <div class="card" style="margin-top:18px"><h3>Other preliminary flags</h3>${stage1DisciplineBlock(p,'site','Site/map confirmation','')}${stage1DisciplineBlock(p,'general','General/programme','')}</div>
 
-<div class="card" style="margin-top:18px"><h3>Assumptions / information not yet established</h3>${missing.length?`<div class="action-list">${missing.map(m=>`<div class="risk">${esc(m)}</div>`).join('')}</div>`:'<p class="meta">No outstanding information gaps were identified from the answers supplied.</p>'}</div>
+<div class="card" style="margin-top:18px"><h3>Assumptions / information not yet established</h3>${missing.length?`<div class="action-list">${missing.map(m=>`<div class="risk">${esc(m)}</div>`).join('')}</div>`:`<p class="meta">${esc(STAGE1_NO_GAPS_LISTED)}</p>`}</div>
 
 
 ${drawing?`<div class="card" style="margin-top:18px"><h3>Preliminary building illustration</h3><p class="meta">Preliminary Stage 1 illustration only, based on the dimensions supplied — not a construction or fabrication drawing.</p><div class="svg-wrap">${drawing}</div></div>`:''}
@@ -2726,18 +2807,24 @@ else add(emptyNote,9,false,5.6)
     found.problems.forEach(item=>{add(`• ${item.text}`,9,true,5.6);if(item.why)add(item.why,9,false,5.6)});
     if(found.support.length){subhead('Get professional support');found.support.forEach(text=>add(`• ${text}`,9,false,5.6))}
     if(found.needInfo.length){subhead('Need info');add("We can't check these yet. Missing:",9,false,5.6);found.needInfo.forEach(text=>add(`• ${text}`,9,false,5.6))}
-    if(found.allClear)add('No potential issues found from the information given.',9,false,5.6)
+    if(found.empty)add(STAGE1_NOT_A_CLEARANCE,9,false,5.6)
   }
 }
+heading(STAGE1_CDM_HEADING.toUpperCase());
+stage1CdmLines(p).forEach(item=>add(`• ${item}`,9,false,5.6));
+add(STAGE1_CDM_SITE_INFO_INTRO,9,false,5.6);
+STAGE1_CDM_SITE_INFO.forEach(item=>add(`• ${item}`,9,false,5.6));
+add(STAGE1_CDM_FILE_NOTE,9,false,5.6);
+add(stage1CdmSource(p),8,false,5);
 heading('PERMITTED DEVELOPMENT');
 add(stage1PermittedDevelopment(p).text,9,false,5.6);
 
 heading('CIVILS & SITE OBSERVATIONS — AT STAGE 1 LEVEL');
-printDiscipline('civils','Preliminary civils-adjacent flags','No civils-adjacent flag was identified from the answers supplied.');
+printDiscipline('civils','Preliminary civils-adjacent flags',STAGE1_NOT_A_CLEARANCE);
 
 heading('ENGINEERING & COMPLIANCE — PRELIMINARY FLAGS');
 add('Project Check identifies matters that may need coordination — it does not provide structural, fire or Building Regulations approval.',8,false,5);
-printDiscipline('engineering','Preliminary engineering/compliance flags','No engineering/compliance flag was identified from the answers supplied.');
+printDiscipline('engineering','Preliminary engineering/compliance flags',STAGE1_NOT_A_CLEARANCE);
 
 heading('OTHER PRELIMINARY FLAGS');
 printDiscipline('site','Site/map confirmation','');
@@ -2745,7 +2832,7 @@ printDiscipline('general','General/programme','');
 
 heading('ASSUMPTIONS / INFORMATION NOT YET ESTABLISHED');
 let missing=[...stage1MissingInfo(p),...stage1RegsMissingInfo(p)];
-if(missing.length)missing.forEach(m=>add(`• ${m}`,9,false,5.6));else add('No outstanding information gaps were identified from the answers supplied.',9,false,6);
+if(missing.length)missing.forEach(m=>add(`• ${m}`,9,false,5.6));else add(STAGE1_NO_GAPS_LISTED,9,false,6);
 
 let pdfProject={...p,facts:{...p.facts,structure:stage1KnownValue(p,"structure"),use:stage1KnownValue(p,"use")}};
 let svg=buildingDrawingSVG(pdfProject);
@@ -2814,6 +2901,38 @@ function label(k){return ({name:'Your name',role:'Role',structure:'Structure typ
 // compared with `===`, and it is never used to look up or invoke anything
 // — unrecognised routes fall through to `default` exactly like the old
 // `||home` fallback did.
+// Disclaimer: only the existing "guidance only, not professional advice" sentence (front-page footer copy). No new legal wording.
+function disclaimerPage(){
+app.innerHTML=`<div class="container"><div class="pagehead"><div><div class="eyebrow">Legal</div><h1>Disclaimer</h1></div></div><div class="card legal-doc"><p>Project Check gives guidance only, not professional advice.</p></div></div>`}
+// Contact / free 10 minute consultation. No enquiry mechanism exists yet (no enquiries table or api route), so nothing is sent or saved.
+// TODO: connect this form to the enquiry route once one exists (Supabase table or api/ route). Until then it only shows the message below.
+function contactPage(){
+app.innerHTML=`<div class="container"><div class="pagehead"><div><div class="eyebrow">Contact</div><h1>Free 10 minute consultation</h1></div></div><div class="card"><form class="contact-form profile-form" id="contactForm" novalidate>
+<div class="field"><label for="contactName">Name</label><input id="contactName" name="name" autocomplete="name" required></div>
+<div class="field"><label for="contactEmail">Email</label><input id="contactEmail" name="email" type="email" autocomplete="email" required></div>
+<div class="field"><label for="contactPhone">Phone</label><input id="contactPhone" name="phone" type="tel" autocomplete="tel"></div>
+<div class="field"><label for="contactPostcode">Postcode</label><input id="contactPostcode" name="postcode" autocomplete="postal-code"></div>
+<div class="field"><label for="contactMessage">Message</label><textarea id="contactMessage" name="message" rows="5"></textarea></div>
+<button type="submit" class="btn green">Send</button>
+<p class="contact-status" id="contactStatus" role="status" aria-live="polite"></p>
+</form></div></div>`;
+document.querySelector('#contactForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ const status=document.querySelector('#contactStatus');
+ if(!contactName.value.trim()||!contactEmail.value.trim()){status.textContent='Enter your name and email.';return}
+ status.textContent='Enquiries are not switched on yet. Nothing has been sent.'
+})}
+// Unknown routes: plain Page not found view with a link home (and no index signal for search engines, see setRobotsMeta).
+function notFoundPage(){
+app.innerHTML=`<div class="container"><div class="card notfound-view"><h1>Page not found</h1><p>We could not find that page.</p><button type="button" class="btn green" data-route="home">Go to the home page</button></div></div>`}
+// Search engines: only the public pages may be indexed. Every other route (questions, reports, quotes, sign-in, drafts, unknown) gets noindex.
+// The app uses hash routes, so robots.txt cannot block them; this meta is set each time a route shows.
+const INDEXABLE_ROUTES=new Set(['home','contact','disclaimer']);
+function setRobotsMeta(route,known){
+let tag=document.querySelector('meta[name="robots"]');
+if(INDEXABLE_ROUTES.has(route)&&known){if(tag)tag.remove();return}
+if(!tag){tag=document.createElement('meta');tag.name='robots';document.head.appendChild(tag)}
+tag.content='noindex, nofollow'}
 function render(){syncAuth();let [r,id]=(location.hash.slice(1)||'home').split('/');if(id&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))id=undefined;
 // Pricing Back/Home Navigation Fix (2026-08-30) continued: exposes the
 // current route on <body> so the mobile Home-nav-button exemption below
@@ -2831,6 +2950,7 @@ if(['stage2','stage2Summary','quotes','doors'].includes(r)){
   const p=id&&getP(id);
   if(p)return route('stage1Workspace',id);
 }
+let notFound=false;
 switch(r){
 case 'signin':authModal('signin',true);break;
 case 'create':authModal('create',true);break;
@@ -2855,8 +2975,12 @@ case 'doors':doorReview(id);break;
 case 'evidenceLedger':evidenceLedgerPage(id);break;
 case 'terms':termsPage();break;
 case 'privacy':privacyPage();break;
-default:home(id)
+case 'disclaimer':disclaimerPage();break;
+case 'contact':contactPage();break;
+case 'home':home(id);break;
+default:notFound=true;notFoundPage()
 }
+setRobotsMeta(r,!notFound);
 const sharedFooter=document.querySelector('.sitefooter');
 if(sharedFooter)sharedFooter.hidden=!!app.querySelector('.home-footer');
 document.querySelectorAll(':is(.home-footer nav,.sitefooter-primary) button:is([data-route="signin"],[data-route="dashboard"])').forEach(button=>{button.dataset.route=state.user?'dashboard':'signin';button.textContent=state.user?'My Projects':'Sign in'});

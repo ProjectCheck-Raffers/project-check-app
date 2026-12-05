@@ -1,15 +1,24 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-GB">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Project Check — Know Before You Build</title>
-  <meta name="description" content="Independent industrial building project support from early project definition through deeper assessment, supplier comparison and project support.">
+  <title>Free 10 minute consultation before you build | Project Check</title>
+  <meta name="description" content="Independent, step-by-step advice for your first industrial or commercial building. Spot the costly problems before you pick a quote.">
+  <link rel="canonical" href="https://project-check-app.vercel.app/">
+  <link rel="icon" type="image/png" href="/assets/project-check-logo.png">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="en_GB">
+  <meta property="og:title" content="Know the risks before you buy your building | Project Check">
+  <meta property="og:description" content="Independent, step-by-step advice before you pick a quote.">
+  <meta property="og:url" content="https://project-check-app.vercel.app/">
+  <meta property="og:image" content="https://project-check-app.vercel.app/assets/project-check-logo.png">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Project Check","url":"https://project-check-app.vercel.app/"}</script>
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" integrity="sha384-p5cy4wHtKSqjnLUNjQ+8ffCwUp0vlLS+6lg1lc3qqXax2E1EmVCMCAimU+R0MOZH" crossorigin="anonymous">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="styles.css?v=journey-menu-20261114">
+  <link rel="stylesheet" href="styles.css?v=gap-fixes-20261205">
   <link rel="stylesheet" href="site-layout-presentation.css?v=s1-report-workspace-btn-20261118">
   <link rel="stylesheet" href="building-layout.css?v=mobile-action-bar-20261118">
   <link rel="stylesheet" href="cross-device-audit.css?v=20261107">
@@ -52,6 +61,7 @@
       <button type="button" id="drawerHome" data-route="home" data-drawer-route="home">Home</button>
       <button type="button" id="projectsBtn" data-route="dashboard" data-drawer-route="dashboard">My Projects</button>
       <button type="button" id="profileBtn" data-route="profile" data-drawer-route="profile">Profile &amp; Settings</button>
+      <button type="button" id="drawerContact" data-route="contact" data-drawer-route="contact">Free 10 minute consultation</button>
       <div class="drawer-signout-separator" id="drawerSignoutSeparator" hidden aria-hidden="true"></div>
       <button type="button" class="drawer-signout" id="authBtn">Sign out</button>
       <button type="button" id="drawerSignIn">Sign in</button>
@@ -68,6 +78,12 @@
     <nav class="sitefooter-primary" aria-label="Footer navigation">
       <button type="button" data-route="home">Home</button>
       <button type="button" data-route="dashboard">My Projects</button>
+      <button type="button" data-route="contact">Contact</button>
+    </nav>
+    <nav class="sitefooter-links" aria-label="Legal">
+      <button type="button" data-route="terms">Terms</button>
+      <button type="button" data-route="privacy">Privacy</button>
+      <button type="button" data-route="disclaimer">Disclaimer</button>
     </nav>
     <span class="sitefooter-copy">&copy; 2026 Project Check</span>
   </footer>
@@ -82,10 +98,10 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="platform-config.js?v=20260911-3"></script>
   <script src="platform.js?v=events-slim-20261126"></script>
-  <script src="site-layout.js?v=regs-fix-20261126"></script>
+  <script src="site-layout.js?v=gap-fixes-20261205"></script>
   <script src="building-layout.js?v=regs-move-20261126"></script>
-  <script src="regs-checker/checker.js?v=regs-fix-20261126b"></script>
-  <script src="app.js?v=anon-20261126"></script>
+  <script src="regs-checker/checker.js?v=gap-fixes-20261205"></script>
+  <script src="app.js?v=gap-fixes-20261205"></script>
   <script src="site-layout-presentation.js?v=roller-page-removed-20261114"></script>
 </body>
 </html>

@@ -38,7 +38,7 @@
     if (!ridge && eaves && W) ridge = eaves + (W / 2) * Math.tan(pitch * Math.PI / 180);
     var doors = Array.isArray(g.doors) ? g.doors.filter(Boolean) : [];
     return {
-      nation: (f.regsNation === 'England' || f.regsNation === 'Scotland' || f.regsNation === 'Wales') ? f.regsNation : '',
+      nation: (f.regsNation === 'England' || f.regsNation === 'Scotland' || f.regsNation === 'Wales' || f.regsNation === 'Northern Ireland') ? f.regsNation : '',
       stored: f.regsStored || '', heating: temperatureCondition(f),
       existingArea: num(f.regsExistingArea), existingHeight: num(f.regsExistingHeight),
       use: String(f.buildingUse || f.use || ''), W: W, L: L, eaves: eaves, ridge: ridge, doors: doors,
@@ -49,7 +49,11 @@
       base: f.base === 'Existing building' ? 'Existing building / structure' : String(f.base || ''),
       postcode: String(p.postcode || f.postcode || ''), altitude: num(f.regsAltitude), exposure: String(f.regsExposure || ''), solar: f.regsSolar || '',
       buildingType: String(f.buildingType || f.structure || ''), adjacent: String(f.adjacentExistingBuilding || ''),
-      detached: f.regsDetached || '', sleeping: f.regsSleeping || '', tempDays: num(f.regsTempDays),
+      detached: f.regsDetached || '', sleeping: f.regsSleeping || '',
+      // Project details answers (app.js Site and use card). Never guessed: blank = unknown.
+      tallest: num(f.tallestBuildingHeight), siteUse: String(f.siteUseNow || ''), parking: String(f.parkingTurning || ''),
+      protectedLand: f.protectedLand === true || f.protectedLand === 'Yes' ? 'Yes' : (f.protectedLand === false || f.protectedLand === 'No' ? 'No' : ''),
+      duration: String(f.buildingDuration || ''), over60: String(f.tempOver60Days || ''),
       rooflights: f.regsRooflights || '', fireWall: f.regsFireWall || '', services: f.regsServices || '', vehiclesWet: f.regsVehiclesWet || ''
     };
   }
@@ -176,14 +180,14 @@
         var result = status === 'not-pd' ? PROBLEM : status === 'likely-pd' ? OK : NEED;
         return [entry(r, result, { status: status, reasons: reasons, missing: missing })];
       }
-      if (i.nation === 'Scotland' || i.nation === 'Wales') {
+      if (i.nation === 'Scotland' || i.nation === 'Wales' || i.nation === 'Northern Ireland') {
         missing.push(i.nation + ' has different planning rules (Class H is for England) \u2013 get professional support');
         return done('unknown');
       }
       if (i.nation !== 'England') missing.push('the nation (set from the site postcode in Site Layout)');
       var ext = i.buildingType === 'Extension to an existing building' || i.buildingType === 'Building linked to existing premises' || i.adjacent.indexOf('Yes \u2014 links') === 0;
       var fresh = i.buildingType === 'Free-standing building' && !ext;
-      if (!ext && !fresh) missing.push('a building type this check covers (free-standing or extension)');
+      if (!ext && !fresh) { missing.push('a building type this check covers (free-standing or extension)'); var nc = done('unknown'); nc[0].measured.notCovered = true; return nc; }
       var area = i.W && i.L ? i.W * i.L : null, H = i.ridge || null;
       if (area === null) missing.push('the building width and length');
       if (H === null) missing.push('the building height');
@@ -191,15 +195,26 @@
       var known = [], unmarked = [];
       WALLS.forEach(function (w) { var d = i.distances ? num(i.distances[w]) : null; if (d === null) unmarked.push(w); else known.push({ w: w, d: d }); });
       if (unmarked.length) missing.push('a marked site boundary on elevation ' + unmarked.join(', ') + ' (mark every site boundary in Site Layout)');
+      // Class H.2(a): must be within an existing industrial or warehouse site. H.1(f): no loss of parking or turning space.
+      if (i.siteUse === 'Industrial or warehouse with buildings already on it') { /* ok */ }
+      else if (i.siteUse && i.siteUse !== 'Not sure') reasons.push('the site is not an existing industrial or warehouse site');
+      else missing.push('what the site is used for now');
+      if (i.parking === 'Yes') reasons.push('the building takes parking, loading or vehicle turning space');
+      else if (i.parking !== 'No') missing.push('whether the building takes parking, loading or vehicle turning space');
+      // Protected land (article 2(3) land): reduced limits. Not asked of the client; read from facts.protectedLand if a map lookup has set it.
+      if (!i.protectedLand) missing.push('whether the site is on protected land (conservation area, National Landscape, National Park, listed building curtilage or SSSI)');
+      var prot = i.protectedLand === 'Yes';
       if (ext) {
         if (i.existingArea === null) missing.push('the existing building floor area');
         if (i.existingHeight === null) missing.push('the existing building height');
       }
       // Size
-      if (area !== null && fresh && area > L.maxNewM2) reasons.push('the new building is ' + r1(area) + ' m\u00b2, over the ' + L.maxNewM2 + ' m\u00b2 limit for a new building');
+      var maxNew = prot ? L.maxNewProtectedM2 : L.maxNewM2;
+      if (area !== null && fresh && area > maxNew) reasons.push('the new building is ' + r1(area) + ' m\u00b2, over the ' + maxNew + ' m\u00b2 limit for a new building' + (prot ? ' on protected land' : ''));
       if (area !== null && ext && i.existingArea !== null) {
-        var lim = Math.min(i.existingArea * L.maxExtensionFraction, L.maxExtensionM2);
-        if (area > lim) reasons.push('the extension is ' + r1(area) + ' m\u00b2, over the limit of ' + r1(lim) + ' m\u00b2 (the lesser of 50% of the existing ' + r1(i.existingArea) + ' m\u00b2 and ' + L.maxExtensionM2.toLocaleString('en-GB') + ' m\u00b2)');
+        var frac = prot ? L.maxExtensionProtectedFraction : L.maxExtensionFraction, cap = prot ? L.maxExtensionProtectedM2 : L.maxExtensionM2;
+        var lim = Math.min(i.existingArea * frac, cap);
+        if (area > lim) reasons.push('the extension is ' + r1(area) + ' m\u00b2, over the limit of ' + r1(lim) + ' m\u00b2 (the lesser of ' + Math.round(frac * 100) + '% of the existing ' + r1(i.existingArea) + ' m\u00b2 and ' + cap.toLocaleString('en-GB') + ' m\u00b2' + (prot ? ', protected land' : '') + ')');
       }
       // Boundary: any part within 5 m
       known.forEach(function (k) { if (k.d < L.minBoundaryM) reasons.push('elevation ' + k.w + ' is ' + r1(k.d) + ' m from the boundary, within the ' + L.minBoundaryM + ' m limit'); });
@@ -213,8 +228,8 @@
             if (i.existingHeight !== null && H > i.existingHeight) reasons.push('the extension is ' + r1(H) + ' m high, higher than the existing building (' + r1(i.existingHeight) + ' m)');
           } else if (fresh) {
             if (H > L.maxHeightM) reasons.push('the new building is ' + r1(H) + ' m high, over the ' + L.maxHeightM + ' m limit');
-            if (i.existingHeight === null) missing.push('the height of the tallest building on site');
-            else if (H > i.existingHeight) reasons.push('the new building is ' + r1(H) + ' m high, higher than the tallest building on site (' + r1(i.existingHeight) + ' m)');
+            if (i.tallest === null) missing.push('the height of the tallest building on the site now');
+            else if (H > i.tallest) reasons.push('the new building is ' + r1(H) + ' m high, higher than the tallest building on the site now (' + r1(i.tallest) + ' m)');
           }
         }
       }
@@ -224,11 +239,34 @@
     BR_SCHED2_EXEMPT: function (r, i) {
       var area = i.W && i.L ? i.W * i.L : null, lim = r.limits;
       var small = i.detached === 'Yes' && i.sleeping === 'No' && area !== null && area <= lim.detachedM2;
-      var temp = i.tempDays !== null && i.tempDays <= lim.temporaryDays;
-      if (small || temp) return [entry(r, NOTE, { smallDetached: small, temporary: temp, floorArea: area === null ? null : r1(area) })];
-      var smallKnown = i.detached && i.sleeping && area !== null, tempKnown = i.tempDays !== null;
-      if (!smallKnown && !tempKnown) return [entry(r, NEED)];
+      // Temporary buildings are handled by BR_DURATION (all nations); this rule is the small detached building (England and Wales Class 6).
+      if (small) return [entry(r, NOTE, { smallDetached: small, floorArea: area === null ? null : r1(area) })];
+      var smallKnown = i.detached && i.sleeping && area !== null;
+      if (!smallKnown) return [entry(r, NEED)];
       return [entry(r, OK, { floorArea: area === null ? null : r1(area) })];
+    },
+    // How long the building is needed. Runs for every nation (rules.json anyNation). Never treats a PVC building as a tent or marquee.
+    // England and Wales: only 28 days or less may be exempt. Northern Ireland: same at 28 days. Scotland: 28 days or less AND no more than 60 days in total in any year.
+    // Not sure or blank = need info (never a problem).
+    BR_DURATION: function (r, i) {
+      var M = r.messages, n = i.nation, key = n === 'Scotland' ? 'scotland' : n === 'Northern Ireland' ? 'ni' : n ? 'ew' : 'unknown';
+      function out(result, which, sub) {
+        var e = entry(r, result, { nation: n, duration: i.duration, over60: i.over60 });
+        var m = M[which] || {};
+        if (sub) m = m[sub] || {};
+        if (result === PROBLEM) { e.stage1Problem = m.problem || ''; e.stage1WhyItMatters = m.why || ''; }
+        if (result === NOTE) e.stage1Note = m.note || '';
+        return [e];
+      }
+      if (!i.duration || i.duration === 'Not sure') return [entry(r, NEED)];
+      if (i.duration !== '28 days or less') return out(PROBLEM, 'longer', key);
+      if (key === 'scotland') {
+        if (i.over60 === 'No') return out(NOTE, 'scotland');
+        if (i.over60 === 'Yes' || i.over60 === 'Not sure') return out(PROBLEM, 'scotlandOver60');
+        var e = entry(r, NEED); e.needInfo = r.needInfoScotland; return [e];
+      }
+      if (key === 'unknown') return [entry(r, NEED)];
+      return out(NOTE, key);
     },
     A_LOADS_QUOTE: function (r, i) {
       if (!i.postcode || i.altitude === null || !i.exposure || !i.solar) return [entry(r, NEED, { postcode: i.postcode, altitude: i.altitude, exposure: i.exposure, solar: i.solar })];
@@ -401,25 +439,47 @@
   // Words for the Permitted development section (Stage 1 report and PDF). Takes the saved regsChecker record.
   function describePermittedDevelopment(saved) {
     var tail = ' Get professional support.';
-    if (!saved) return { status: 'unknown', text: "We can't yet say whether this is permitted development. Missing: the Building Design confirmation." };
+    var lead = "Planning probably needed. It will be needed if this is not permitted development, and we can't yet say whether it is.";
+    if (!saved) return { status: 'unknown', text: lead + ' Missing: the Building Design confirmation.' };
     var e = (saved.results || []).filter(function (x) { return x.ruleId === 'PLAN_PD'; })[0];
     if (!e) {
-      if (saved.pdApproved === false) return { status: 'unknown', text: "We can't yet say whether this is permitted development. Missing: the permitted development check has not been approved yet." + tail };
-      return { status: 'unknown', text: "We can't yet say whether this is permitted development. Missing: the information needed for the check." };
+      if (saved.pdApproved === false) return { status: 'unknown', text: lead + ' Missing: the permitted development check has not been approved yet.' + tail };
+      return { status: 'unknown', text: lead + ' Missing: the information needed for the check.' };
     }
     var m = e.measured || {};
-    if (m.status === 'not-pd') return { status: 'not-pd', text: 'Full planning permission is likely to be needed: ' + (m.reasons || []).join('; ') + '. Get professional support.' };
+    if (m.notCovered) return { status: 'not-pd', text: 'Planning probably needed. Permitted development (Class H) is only checked for free-standing buildings and extensions.' + tail };
+    if (m.status === 'not-pd') return { status: 'not-pd', text: 'Planning probably needed: ' + (m.reasons || []).join('; ') + '. Get professional support.' };
     if (m.status === 'likely-pd') return { status: 'likely-pd', text: "On the information given, this looks likely to fall within permitted development (Class H). This isn't confirmed \u2013 get professional support to confirm." };
-    return { status: 'unknown', text: "We can't yet say whether this is permitted development. Missing: " + ((m.missing || []).join('; ') || 'the information needed for the check') + '.' };
+    return { status: 'unknown', text: lead + ' Missing: ' + ((m.missing || []).join('; ') || 'the information needed for the check') + '.' };
   }
 
+  // Planning timing facts (rules.json planningTiming). Data only: no screen reads this yet.
+  // Major = 1,000 m2 or more floor space OR a site of 1 ha or more. Decision 13 weeks (major) / 8 weeks (other).
+  // Time to start: England 3 years, Wales 5 years, Scotland UNKNOWN (get professional support). Never guessed: missing inputs return null.
+  function planningTiming(projectData, rules) {
+    var t = (rules && rules.planningTiming) || (root.PC_REGS_RULES && root.PC_REGS_RULES.planningTiming);
+    if (!t) return null;
+    var i = inputs(projectData), f = (projectData && projectData.facts) || {};
+    var area = i.W && i.L ? i.W * i.L : null, siteHa = num(f.siteAreaHa), major = null;
+    if ((area !== null && area >= t.major.floorSpaceM2) || (siteHa !== null && siteHa >= t.major.siteAreaHa)) major = true;
+    else if (area !== null && siteHa !== null) major = false;
+    var years = i.nation ? t.startYears[i.nation] : undefined;
+    return {
+      major: major,
+      decisionWeeks: major === null ? null : (major ? t.decisionWeeks.major : t.decisionWeeks.other),
+      startYears: typeof years === 'number' ? years : null,
+      startNote: typeof years === 'number' ? '' : 'Get professional support'
+    };
+  }
+
+  root.planningTiming = planningTiming;
   root.describePermittedDevelopment = describePermittedDevelopment;
   root.stage1AnswerChecks = stage1AnswerChecks;
   root.loadRegsRules = loadRules;
   root.runChecks = runChecks;
   root.buildQuoteRequest = buildQuoteRequest;
   root.runRegsChecker = runRegsChecker;
-  if (typeof module !== 'undefined' && module.exports) module.exports = { runChecks: runChecks, buildQuoteRequest: buildQuoteRequest, describePermittedDevelopment: describePermittedDevelopment, stage1AnswerChecks: stage1AnswerChecks };
+  if (typeof module !== 'undefined' && module.exports) module.exports = { planningTiming: planningTiming, runChecks: runChecks, buildQuoteRequest: buildQuoteRequest, describePermittedDevelopment: describePermittedDevelopment, stage1AnswerChecks: stage1AnswerChecks };
   // Browser: load rules.json straight away so the Stage 1 report can use it synchronously.
   if (typeof window !== 'undefined' && typeof fetch === 'function') loadRules();
 })(typeof window !== 'undefined' ? window : globalThis);

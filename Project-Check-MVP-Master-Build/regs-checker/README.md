@@ -27,7 +27,10 @@ New result value `note` = the rule applies but is not a problem (exemption flag,
 | Rule | What it does |
 | --- | --- |
 | `PLAN_PD` | Permitted development, England, GPDO 2015 Sch 2 Part 7 Class H. Reads footprint (width x length), ridge height, per-elevation boundary distance, free-standing or extension, and existing building floor area and height. New building over 200 m2, extension over the lesser of 50% of existing or 1,000 m2, any part within 5 m of the boundary, height over 5 m within 10 m of the boundary (otherwise new building no higher than the tallest building on site and 15 m max; extension no higher than the one it extends) = full planning likely. Scotland or Wales = need info. An unmarked boundary side or any missing answer = need info. Customer scope; runs for every nation (`anyNation`). |
-| `BR_SCHED2_EXEMPT` | "May be exempt from building regs": detached, no sleeping, up to 30 m2; or temporary up to 28 days. Customer scope. |
+| `BR_SCHED2_EXEMPT` | "May be exempt from building regs": detached, no sleeping, up to 30 m2 (England and Wales Class 6). Customer scope. Temporary buildings moved to `BR_DURATION`. |
+| `BR_DURATION` | All nations (`anyNation`). Fact `buildingDuration` (28 days or less / Up to 1 year / 1 to 5 years / Permanent / Not sure). England, Wales, Northern Ireland: only 28 days or less may be exempt. Scotland: 28 days or less AND `tempOver60Days` No. Not sure = need info. `approved:false` until Stuart signs off. |
+
+New Project details facts (Site and use card): `buildingFor`, `siteUseNow`, `parkingTurning`, `tallestBuildingHeight` (m, used by `PLAN_PD`), `buildingDuration`, `tempOver60Days`, `servicesDistance`. `protectedLand` (Yes/No) is read by `PLAN_PD` if a map lookup sets it; no lookup exists yet. `planningTiming()` reads the `planningTiming` data in rules.json (no screen uses it yet).
 | `A_LOADS_QUOTE` | Quote: postcode, altitude, exposure, roof solar (added load). |
 | `B_BOUNDARY_FIRERATED_QUOTE` | Quote: "fire-rated wall needed on elevation X" when under `closeM` from boundary and cladding not stated as rated. Only drawn boundary lines (or the per-elevation answers) count; other buildings on the site are not boundaries. |
 | `B_DOORS_QUOTE` | Quote: roller/sectional doors are not fire exits; over 25 m deep = a personnel door on each long side. |
