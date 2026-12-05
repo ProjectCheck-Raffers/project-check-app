@@ -463,8 +463,19 @@
   // Browser runner: loads rules.json once, runs the checks and saves the result at
   // project.backgroundChecks.regsChecker (all other backgroundChecks fields are kept).
   var rulesPromise = null;
+  // Stage 2 answers are not shown in Stage 1. Placeholders count as empty; never attach an empty answer to results.
+  function stage2Answer(rule) {
+    var t = String((rule && rule.stage2Solution) || '').trim();
+    if (!t) return '';
+    if (/to write$/i.test(t)) return '';
+    return t;
+  }
+  function blankStage2Placeholders(rules) {
+    if (rules && Array.isArray(rules.rules)) rules.rules.forEach(function (r) { if (r && 'stage2Solution' in r && !stage2Answer(r)) r.stage2Solution = ''; });
+    return rules;
+  }
   function loadRules() {
-    if (!rulesPromise) rulesPromise = fetch('regs-checker/rules.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (rules) { if (rules) root.PC_REGS_RULES = rules; return rules; }).catch(function () { rulesPromise = null; return null; });
+    if (!rulesPromise) rulesPromise = fetch('regs-checker/rules.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (rules) { if (rules) { blankStage2Placeholders(rules); root.PC_REGS_RULES = rules; } return rules; }).catch(function () { rulesPromise = null; return null; });
     return rulesPromise;
   }
   function runRegsChecker(p) {
