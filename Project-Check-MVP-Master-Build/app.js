@@ -343,7 +343,7 @@ app.innerHTML=`<div class="r5-home">
 <section class="r5-section r5-center" aria-labelledby="r5RealH"><div class="r5-wrap r5-narrow"><h2 id="r5RealH" class="r5-h2">Built on real projects</h2><p class="r5-body">Project Check is built by Stuart Rathbone, who has spent around 13 years overseeing and managing more than 200 industrial building projects. It asks the questions he asks on every job.</p><div class="r5-stats">${stats.map(s=>`<div class="r5-stat"><strong>${s[0]}</strong><span>${s[1]}</span></div>`).join("")}</div></div></section>
 <section class="r5-band" aria-labelledby="r5TalkH"><div class="r5-wrap r5-narrow"><h2 id="r5TalkH">Talk it through before you commit</h2><p>A free 10 minute consultation. Tell us about your site and the building you have in mind, and we'll show you what to check first.</p><div class="r5-cta-row">${consult("r5-btn-white")}${start("r5-btn-link")}</div></div></section>
 <section class="r5-section r5-center" aria-labelledby="r5FaqH"><div class="r5-wrap r5-faq-wrap"><h2 id="r5FaqH" class="r5-h2">Questions people ask before choosing a supplier</h2><div class="r5-faq">${faqs.map(f=>`<div class="r5-faq-item"><h3>${f[0]}</h3><p>${f[1]}</p></div>`).join("")}</div></div></section>
-<footer class="home-footer r5-footer"><img src="assets/project-check-banner-logo.png" alt="Project Check — Know before you build."><nav aria-label="Homepage footer"><button data-route="home">Home</button><button onclick="${state.user?"logout()":"authModal()"}">${state.user?'Sign out':'Sign in'}</button></nav><span></span><div class="home-footer-legal"><div><button data-route="terms">Terms</button><button data-route="privacy">Privacy</button><button data-route="disclaimer">Disclaimer</button><button data-route="contact">Contact</button></div><small>© 2026 Project Check</small></div></footer>
+<footer class="home-footer r5-footer"><img src="assets/project-check-banner-logo.png" alt="Project Check — Know before you build."><nav aria-label="Homepage footer"><button data-route="home">Home</button><button onclick="${state.user?"logout()":"authModal()"}">${state.user?'Sign out':'Sign in'}</button></nav><span></span><div class="home-footer-legal"><div><button data-route="contact">Contact</button></div><small>© 2026 Project Check</small></div></footer>
 <p class="r5-guidance">Guidance only, not professional advice.</p>
 </div>`}
 // Two-stage journey shared by the homepage and the sign-in sidebar.
@@ -727,7 +727,7 @@ app.innerHTML=`<div class="container customer-area workspace-dashboard" data-cus
 ${p?`<h2 class="dashboard-active-name">${esc(p.name)}</h2><div class="stage-progress" aria-label="Stage 1 progress: ${progress(p)} percent"><span style="width:${progress(p)}%"></span></div><div class="workspace-progress-label"><span>Stage 1 progress · ${progress(p)}%</span><strong>${status(p)}</strong></div><ol class="dashboard-journey" aria-label="Your project journey">${["Check","Understand","Decide","Move forward"].map((name,i)=>`<li ${i===(p.stage2Complete?2:p.stage1Complete?1:0)?'aria-current="step"':""}><span>${i+1}</span>${name}</li>`).join("")}</ol>`:`<p class="meta">Your customer workspace is ready. Create your first project when you have its name, building use and site location.</p><button class="btn secondary" onclick="newProject()">Create project</button>`}</section>
 ${p?`<section class="card dashboard-next"><div class="eyebrow">Your next step</div><h2>Continue your project check</h2><p>Review your saved project details, edit anything that has changed and upload drawings you already have. Then continue when you are ready.</p><button class="btn green" onclick="route('stage1Workspace','${p.id}')">Open project overview</button></section>`:""}
 <section class="workspace-section"><div class="eyebrow">Your projects</div><div class="project-list">${ps.length?ps.map(function(item){return `<article class="project-summary card"><div><h2>${esc(item.name||"Untitled project")}</h2><p>${esc(item.address||"Site address not added")}</p><p class="meta">${lastSaved(item)}</p><p class="project-file-count">${(item.evidence||[]).length} project document(s)</p></div><div class="project-summary-actions"><strong>${status(item)} · Stage 1: ${progress(item)}%</strong></div></article>`}).join(""):`<article class="project-summary project-summary-empty card"><div><h2>No projects yet</h2><p>Your first project will appear here after you create it.</p></div><button class="btn green" onclick="newProject()">Create project</button></article>`}</div></section>
-<details class="card dashboard-guide"><summary>Stage 1 guide <span>View guide</span></summary><ol><li><strong>Check your project details.</strong> Open your Project Overview and use Edit to update your building information.</li><li><strong>Add any drawings you have.</strong> Upload drawings or supporting information from Project Overview. You can add them later if they are not ready.</li><li><strong>Continue Stage 1.</strong> Review your Project Summary, then use Site Layout to position the building and mark the nearby boundaries that matter.</li></ol></details></div><footer class="home-footer"><img src="assets/project-check-banner-logo.png" alt="Project Check — Know before you build."><nav aria-label="Account footer"><button data-route="home">Home</button><button data-route="signin">Sign in</button></nav><span></span><div class="home-footer-legal"><div><button data-route="terms">Terms</button><button data-route="privacy">Privacy</button><button data-route="disclaimer">Disclaimer</button><button data-route="contact">Contact</button></div><small>© 2026 Project Check</small></div></footer>`;
+<details class="card dashboard-guide"><summary>Stage 1 guide <span>View guide</span></summary><ol><li><strong>Check your project details.</strong> Open your Project Overview and use Edit to update your building information.</li><li><strong>Add any drawings you have.</strong> Upload drawings or supporting information from Project Overview. You can add them later if they are not ready.</li><li><strong>Continue Stage 1.</strong> Review your Project Summary, then use Site Layout to position the building and mark the nearby boundaries that matter.</li></ol></details></div><footer class="home-footer"><img src="assets/project-check-banner-logo.png" alt="Project Check — Know before you build."><nav aria-label="Account footer"><button data-route="home">Home</button><button data-route="signin">Sign in</button></nav><span></span><div class="home-footer-legal"><div><button data-route="contact">Contact</button></div><small>© 2026 Project Check</small></div></footer>`;
 }
 function projectBriefModal(existingId,openUpload,embedded=false){
 if(!requireUser())return;if(existingId)return route('projectDocuments',existingId);const account=accountRecord()||{};let d=document.createElement('div');d.className=embedded?'create-project-screen':'modal';
@@ -906,6 +906,7 @@ const PROJECT_STEEL_BASE_OPTIONS=[
 'Hardcore or stone',
 'Soil or grass',
 'Mixed surfaces',
+'Existing building on the site',
 'Not sure'
 ];
 const PROJECT_STEEL_REUSE_OPTIONS=[
@@ -939,7 +940,7 @@ return ({Yes:'Heated throughout for people',No:'No heating','Not sure':'Not sure
 }
 function projectExistingBase(facts){
 const value=facts?.base||'';
-return ({'Concrete slab':'Concrete slab or concrete hardstanding','Tarmac / asphalt':'Tarmac or asphalt','Hardcore / stone':'Hardcore or stone','Soil / grass':'Soil or grass','Mixed':'Mixed surfaces','Existing foundations':'Not sure','Existing building':'Not sure','Existing building / structure':'Not sure'})[value]||value
+return ({'Concrete slab':'Concrete slab or concrete hardstanding','Tarmac / asphalt':'Tarmac or asphalt','Hardcore / stone':'Hardcore or stone','Soil / grass':'Soil or grass','Mixed':'Mixed surfaces','Existing foundations':'Not sure'})[value]||value
 }
 function projectReuseIntention(facts){
 return ({Yes:'Yes — assess it for reuse',No:'No — a new base is planned'})[facts?.intendsToReuseExistingBase]||facts?.intendsToReuseExistingBase||''
@@ -1064,10 +1065,15 @@ function stage1AnswerGroups(p){
     {title:'Site and use',rows:[
       ['What the site is used for now',text(f.siteUseNow)],
       ['Building on parking, loading or vehicle turning space',text(f.parkingTurning)],
+      ['Conservation area, National Park, National Landscape (AONB), the Broads or World Heritage Site',text(f.protectedLand)],
+      ['Within, or next to, a Site of Special Scientific Interest (SSSI)',text(f.sssi)],
+      ['Listed building on the site',text(f.listedBuilding)],
       ['Tallest building on the site now',has(f.tallestBuildingHeight)?`${f.tallestBuildingHeight} m`:''],
       ['How long the building is needed',duration],
       ['When the building is needed up',text(f.buildingNeededBy)],
-      ['Nearest drains and mains services',text(f.servicesDistance)]]},
+      ['Nearest drains and mains services',text(f.servicesDistance)],
+      ...(f.sssi==='Yes'&&(!f.regsNation||f.regsNation==='England')?[['Flag',PROJECT_SSSI_FLAG]]:[]),
+      ...(f.listedBuilding==='Yes'&&(!f.regsNation||f.regsNation==='England')?[['Flag',PROJECT_LISTED_FLAG]]:[])]},
     {title:'Initial questions',rows:[
       ['People working inside for most of the day',text(f.regsPeopleInside),true],
       ['People inside at the busiest time',text(f.regsPeopleBusiest),true],
@@ -1167,6 +1173,11 @@ function stage1RegsMissingInfo(p){
   if(!stage1HasValue(facts.regsSleeping))missing.push('Building Regulations and planning: whether anyone will sleep in the building (Initial Questions)');
   if(unsure(facts.regsPeopleBusiest))missing.push('Building Regulations and planning: roughly how many people will be inside at the busiest time (Initial Questions)');
   if(unsure(facts.regsFinish))missing.push('Building Regulations and planning: what the walls and roof will be finished with (Initial Questions)');
+  if(facts.regsNation==='England'){
+    if(unsure(facts.protectedLand))missing.push('Building Regulations and planning: whether the site is in a conservation area, National Park, National Landscape, the Broads or a World Heritage Site (Project Details)');
+    if(unsure(facts.sssi))missing.push('Building Regulations and planning: whether the site is within, or next to, an SSSI (Project Details)');
+    if(unsure(facts.listedBuilding))missing.push('Building Regulations and planning: whether there is a listed building on the site (Project Details)')
+  }
   if(!facts.temperatureCondition&&!facts.heated)missing.push('Building Regulations and planning: the temperature conditions the building will need (Project Details)');
   if(!stage1HasValue(facts.buildingDuration)||facts.buildingDuration==='Not sure')missing.push('Building Regulations and planning: how long the building is needed (Project Details)');
   else if(projectNeedsOver60Question(facts.regsNation,facts.buildingDuration)&&unsure(facts.tempOver60Days))missing.push('Building Regulations and planning: whether the building will be up for more than 60 days in total in any year (Project Details)');
@@ -1305,8 +1316,10 @@ const PROJECT_NEEDED_BY_OPTIONS=['Within 3 months','3 to 6 months','6 to 12 mont
 const PROJECT_OTHER_FIRMS_OPTIONS=['Groundworks','Electrician','Drainage','Fire alarm','Racking','None yet','Not sure'];
 const PROJECT_OTHER_FIRMS_REAL=['Groundworks','Electrician','Drainage','Fire alarm','Racking'];
 const PROJECT_HS_MANAGER_OPTIONS=['Our own staff','A consultant','No','Not sure'];
-// Existing building on the area: the Project Details base list has no such answer (round 1 open point), so this only reads an older saved Stage 1 base answer.
-function projectBaseIsExistingBuilding(facts){return ['Existing building','Existing building / structure'].includes(facts?.base)}
+// Existing building on the area: the new Project Details answer, plus the older saved Stage 1 base answers.
+function projectBaseIsExistingBuilding(facts){return ['Existing building on the site','Existing building','Existing building / structure'].includes(facts?.base)}
+const PROJECT_SSSI_FLAG='Size limit of 100 m\u00b2 for a new building may apply';
+const PROJECT_LISTED_FLAG='Permitted development may not apply';
 const PROJECT_ASBESTOS_FLAG='An existing building is on the area: asbestos and services information is needed before work starts.';
 // Scottish follow-up (Sch 1 type 16): asked for Scottish postcodes when the building is up for longer than 28 days or the length is not known. "Permanent" is never exempt, so no follow-up.
 function projectNeedsOver60Question(nation,duration){return nation==='Scotland'&&['Up to 1 year','1 to 5 years','Not sure'].includes(duration)}
@@ -1325,6 +1338,9 @@ if(part==='safety')return `<section id="psSafety" class="project-requirements-gr
 return `<section id="psSiteUse" class="project-requirements-group"><div class="project-requirement-card"><h3>Site and use</h3>
 ${sel('psSiteUseNow','What is the site used for now?',PROJECT_SITE_USE_OPTIONS,facts.siteUseNow||'')}
 ${sel('psParking','Will the building sit on parking, loading or vehicle turning space?',PROJECT_YES_NO_NOT_SURE,facts.parkingTurning||'')}
+<div id="psProtectedWrap" ${facts.regsNation&&facts.regsNation!=='England'?'hidden':''}>${sel('psProtectedLand','Is the site in a conservation area, National Park, Area of Outstanding Natural Beauty (National Landscape), the Broads or a World Heritage Site?',PROJECT_YES_NO_NOT_SURE,facts.protectedLand||'')}
+${sel('psSssi','Is the site within, or next to, a Site of Special Scientific Interest (SSSI)?',PROJECT_YES_NO_NOT_SURE,facts.sssi||'')}
+${sel('psListedBuilding','Is there a listed building on the site?',PROJECT_YES_NO_NOT_SURE,facts.listedBuilding||'')}</div>
 <div class="field"><label for="psTallest">How tall is the tallest building on the site now? (m)</label><input id="psTallest" type="number" min="0" step="0.1" inputmode="decimal" value="${esc(facts.tallestBuildingHeight??'')}"><p class="field-note">Leave blank if you are not sure.</p></div>
 ${sel('psDuration','How long do you need the building?',PROJECT_DURATION_OPTIONS,facts.buildingDuration||'')}
 <div id="psOver60Wrap" ${projectNeedsOver60Question(facts.regsNation,facts.buildingDuration)?'':'hidden'}>${sel('psOver60','Will it be up for more than 60 days in total in any year?',PROJECT_YES_NO_NOT_SURE,facts.tempOver60Days||'')}</div>
@@ -1416,6 +1432,9 @@ if(tallest!==""&&(!Number.isFinite(Number(tallest))||Number(tallest)<0))return a
 setOrClear("buildingFor",document.querySelector("#psBuildingFor").value);
 setOrClear("siteUseNow",document.querySelector("#psSiteUseNow").value);
 setOrClear("parkingTurning",document.querySelector("#psParking").value);
+setOrClear("protectedLand",document.querySelector("#psProtectedLand").value);
+setOrClear("sssi",document.querySelector("#psSssi").value);
+setOrClear("listedBuilding",document.querySelector("#psListedBuilding").value);
 setOrClear("tallestBuildingHeight",tallest===""?"":Number(tallest));
 const duration=document.querySelector("#psDuration").value;
 setOrClear("buildingDuration",duration);
@@ -3122,6 +3141,7 @@ case 'quotes':quotes(id);break;
 case 'quotationSummary':quotationSummary(id);break;
 case 'doors':doorReview(id);break;
 case 'evidenceLedger':evidenceLedgerPage(id);break;
+case 'stage3':if(id)evidenceLedgerPage(id);else home();break;
 case 'terms':termsPage();break;
 case 'privacy':privacyPage();break;
 case 'disclaimer':disclaimerPage();break;

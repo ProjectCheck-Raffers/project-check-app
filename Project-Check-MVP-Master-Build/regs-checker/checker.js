@@ -7,11 +7,14 @@
 // Stage 1 text never contains solutions, methods, products or costs.
 (function (root) {
   var WALLS = ['A', 'B', 'C', 'D'];
-  // Temperature answers (Project details, 5 Dec 2026). Older saved answers are read as the nearest new one; 'Other temperature requirement' stays as an old value.
-  var NO_HEATING = 'No heating', FROST_ONLY = 'Frost protection only', WORKSTATION_HEAT = 'Heaters at workstations only';
-  var HEATED = 'Heated throughout for people', COOLED = 'Cooled or chilled', UNHEATED = NO_HEATING;
+  var HEATED = 'Ambient working temperature \u2014 heated', UNHEATED = 'Ambient storage \u2014 unheated';
   var OTHER_TEMP = 'Other temperature requirement';
-  var OLD_TEMP = { 'Ambient working temperature \u2014 heated': HEATED, 'Ambient storage \u2014 unheated': NO_HEATING, 'Not sure yet': 'Not sure' };
+  // Adapter: the new Project details temperature answers (facts.temperatureCondition) are mapped onto the old labels the approved rules read.
+  var TEMP_MAP = {
+    'Heated throughout for people': HEATED, 'No heating': UNHEATED, 'Frost protection only': UNHEATED,
+    'Cooled or chilled': OTHER_TEMP, 'Other temperature requirement': OTHER_TEMP,
+    'Heaters at workstations only': 'Not sure yet', 'Not sure': 'Not sure yet'
+  };
   var NEED = 'need info', PROBLEM = 'potential problem', OK = 'ok', NOTE = 'note';
   // L_ENERGY: building uses inside the ADL low-energy-demand exemption when unheated (industrial sites, workshops,
   // non-residential agricultural). Storage and distribution are not named in ADL, so they get the check line (Stuart, 26 Nov 2026). Options are BUILDING_USE_OPTIONS in app.js; free text (older projects) uses the word test.
@@ -26,8 +29,8 @@
 
   // Same fallback as projectTemperatureCondition in app.js
   function temperatureCondition(f) {
-    if (f.temperatureCondition) return OLD_TEMP[f.temperatureCondition] || f.temperatureCondition;
-    return ({ Yes: HEATED, No: NO_HEATING, 'Not sure': 'Not sure' })[f.heated] || '';
+    if (f.temperatureCondition) return TEMP_MAP[f.temperatureCondition] || f.temperatureCondition;
+    return ({ Yes: HEATED, No: UNHEATED, 'Not sure': 'Not sure yet' })[f.heated] || '';
   }
   // Manual per-wall distances (Building Design) fill any wall the map did not measure. The map figure always wins.
   function mergeWalls(mapped, manual) {
@@ -68,10 +71,12 @@
       // Project details answers (app.js Site and use card). Never guessed: blank = unknown.
       tallest: num(f.tallestBuildingHeight), siteUse: String(f.siteUseNow || ''), parking: String(f.parkingTurning || ''),
       protectedLand: f.protectedLand === true || f.protectedLand === 'Yes' ? 'Yes' : (f.protectedLand === false || f.protectedLand === 'No' ? 'No' : ''),
+      sssi: f.sssi === true || f.sssi === 'Yes' ? 'Yes' : (f.sssi === false || f.sssi === 'No' ? 'No' : ''),
+      listedBuilding: f.listedBuilding === true || f.listedBuilding === 'Yes' ? 'Yes' : (f.listedBuilding === false || f.listedBuilding === 'No' ? 'No' : ''),
       duration: String(f.buildingDuration || ''), over60: String(f.tempOver60Days || ''),
       // Rooflights come from the drawing (Building Design skylights) unless an answer was saved. Fire wall = the "split inside or fire wall" answer.
       rooflights: f.regsRooflights || (Array.isArray(g.skylights) ? (g.skylights.length ? 'Yes' : 'No') : ''), fireWall: f.regsFireWall || '',
-      services: f.regsOfficesWelfare || f.regsServices || '', vehiclesWet: f.regsVehiclesWet || ''
+      services: f.regsServices || '', vehiclesWet: f.regsVehiclesWet || ''
     };
   }
 
@@ -172,16 +177,16 @@
     },
     L_ENERGY: function (r, i) {
       // ADL Vol 2: the test is fixed heating or cooling (2021 para 0.11 / 2026 para 0.12, and 2.27-2.29 / 2.26-2.28).
-      // Reads the temperature answer (Project details), "will people work inside for most of the day?" (Initial Questions) and the building use.
-      // - heated throughout for people, cooled or chilled, (old: other temperature) or people work inside = note (energy review may be needed)
-      // - no heating or frost protection only, nobody working inside, and a use inside the exemption (industrial, workshop, agricultural) = ok
-      // - no heating or frost protection only, nobody working inside, any other use (e.g. storage, distribution, sports or leisure) = check line, never an all-clear
-      // - anything unknown (temperature, people inside, use) or "Heaters at workstations only" (no rule behind it yet) = need info, never ok
-      var m = { heating: i.heating, peopleInside: i.peopleInside, use: i.use };
-      if (i.heating === HEATED || i.heating === COOLED || i.heating === OTHER_TEMP || i.peopleInside === 'Yes') return [entry(r, NOTE, m)];
+      // Reads the Stage 1 heated / temperature answer, the Building Design services answer and the building use.
+      // - heated, other temperature (heating or cooling) or services Yes = note (energy calculation may be needed)
+      // - unheated, services No, and a use inside the exemption (industrial, workshop, agricultural) = ok
+      // - unheated, services No, any other use (e.g. storage, distribution, sports or leisure) = check line, never an all-clear
+      // - anything unknown (heated answer, services answer or use) = need info, never ok
+      var m = { heating: i.heating, services: i.services, use: i.use };
+      if (i.services === 'Yes' || i.heating === HEATED || i.heating === OTHER_TEMP) return [entry(r, NOTE, m)];
       var missing = [];
-      if (i.heating !== NO_HEATING && i.heating !== FROST_ONLY) missing.push(r.needInfoHeating);
-      if (i.peopleInside !== 'No') missing.push(r.needInfo);
+      if (i.heating !== UNHEATED) missing.push(r.needInfoHeating);
+      if (i.services !== 'No') missing.push(r.needInfo);
       if (!String(i.use).trim()) missing.push(r.needInfoUse);
       if (missing.length) { var e = entry(r, NEED, m); e.needInfo = missing.filter(Boolean).join('; '); return [e]; }
       var use = String(i.use), exempt = USE_EXEMPT.indexOf(use) !== -1 || (USE_OPTIONS.indexOf(use) === -1 && USE_EXEMPT_TEXT.test(use) && !USE_NOT_EXEMPT_TEXT.test(use));
@@ -192,10 +197,10 @@
     // Permitted development, England, GPDO 2015 Sch 2 Part 7 Class H. Reads Building Design / Site Layout data.
     // measured.status: 'not-pd' (reasons with figures), 'unknown' (missing list) or 'likely-pd'. Never "no planning needed".
     PLAN_PD: function (r, i) {
-      var L = r.limits, reasons = [], missing = [];
+      var L = r.limits, reasons = [], missing = [], flags = [];
       function done(status) {
         var result = status === 'not-pd' ? PROBLEM : status === 'likely-pd' ? OK : NEED;
-        return [entry(r, result, { status: status, reasons: reasons, missing: missing })];
+        return [entry(r, result, { status: status, reasons: reasons, missing: missing, flags: flags })];
       }
       // GUARD: the Class H limits (heights, 15 m cap, protected land, 200 m2 / size limits) are England only.
       // Wales, Scotland and Northern Ireland: "Planning probably needed" and nothing else, no England figures. Unknown nation: no figures either.
@@ -220,16 +225,23 @@
       else missing.push('what the site is used for now');
       if (i.parking === 'Yes') reasons.push('the building takes parking, loading or vehicle turning space');
       else if (i.parking !== 'No') missing.push('whether the building takes parking, loading or vehicle turning space');
-      // Protected land (article 2(3) land): reduced limits. Not asked of the client; read from facts.protectedLand if a map lookup has set it.
+      // Protected land (article 2(3) land): reduced limits. Client question (Yes = reduced limits, No = full limits, blank or Not sure = need info).
       if (!i.protectedLand) missing.push('whether the site is on protected land (conservation area, National Landscape, National Park, listed building curtilage or SSSI)');
       var prot = i.protectedLand === 'Yes';
+      // SSSI (client question): Yes applies the 100 m2 new-building cap; Not sure or blank = need info; No = nothing extra.
+      if (i.sssi === 'Yes') { if (fresh) flags.push('Size limit of 100 m² for a new building may apply'); }
+      else if (i.sssi !== 'No') missing.push('whether the site is in a Site of Special Scientific Interest (SSSI)');
+      // Listed building (client question): Yes = permitted development may not apply; Not sure or blank = need info.
+      if (i.listedBuilding === 'Yes') reasons.push('Permitted development may not apply');
+      else if (i.listedBuilding !== 'No') missing.push('whether the building or site is listed');
       if (ext) {
         if (i.existingArea === null) missing.push('the existing building floor area');
         if (i.existingHeight === null) missing.push('the existing building height');
       }
       // Size
-      var maxNew = prot ? L.maxNewProtectedM2 : L.maxNewM2;
-      if (area !== null && fresh && area > maxNew) reasons.push('the new building is ' + r1(area) + ' m\u00b2, over the ' + maxNew + ' m\u00b2 limit for a new building' + (prot ? ' on protected land' : ''));
+      var sssiNew = i.sssi === 'Yes' && fresh;
+      var maxNew = (prot || sssiNew) ? L.maxNewProtectedM2 : L.maxNewM2;
+      if (area !== null && fresh && area > maxNew) reasons.push('the new building is ' + r1(area) + ' m\u00b2, over the ' + maxNew + ' m\u00b2 limit for a new building' + (prot ? ' on protected land' : sssiNew ? ' on an SSSI' : ''));
       if (area !== null && ext && i.existingArea !== null) {
         var frac = prot ? L.maxExtensionProtectedFraction : L.maxExtensionFraction, cap = prot ? L.maxExtensionProtectedM2 : L.maxExtensionM2;
         var lim = Math.min(i.existingArea * frac, cap);
@@ -323,7 +335,7 @@
       return [entry(r, unknown || !i.fireWall ? NEED : OK, { nearBoundary: near, fireWall: i.fireWall })];
     },
     L_ROOFLIGHT_U_QUOTE: function (r, i) {
-      if (!i.rooflights || i.heating === 'Not sure' || !i.heating) return [entry(r, NEED)];
+      if (!i.rooflights || i.heating === 'Not sure yet' || !i.heating) return [entry(r, NEED)];
       return [entry(r, i.rooflights === 'Yes' && i.heating === HEATED ? NOTE : OK)];
     },
     M_ACCESS: function (r, i) {
@@ -331,7 +343,7 @@
       return [entry(r, i.services === 'Yes' ? PROBLEM : OK, { services: i.services })];
     },
     F_CONDENSATION: function (r, i) {
-      if (i.heating !== NO_HEATING && i.heating !== FROST_ONLY) return [entry(r, i.heating && i.heating !== 'Not sure' ? OK : NEED)];
+      if (i.heating !== UNHEATED) return [entry(r, i.heating ? OK : NEED)];
       if (!i.vehiclesWet) return [entry(r, NEED)];
       return [entry(r, i.vehiclesWet === 'Yes' ? NOTE : OK)];
     },
@@ -345,7 +357,7 @@
     },
     L_2027_HEATED: function (r, i) {
       // Heated jobs only: a customer-scope note. No dates are asked.
-      if (!i.heating || i.heating === 'Not sure') return [entry(r, NEED)];
+      if (!i.heating || i.heating === 'Not sure yet') return [entry(r, NEED)];
       return [entry(r, i.heating === HEATED ? NOTE : OK, { heating: i.heating })];
     }
   };
