@@ -1,5 +1,5 @@
 let activeSiteLayoutMap=null,activeSiteLayoutMarker=null,activeSiteLayoutAngle=0,activeSiteLayoutOrigin=null;
-let activeSiteLayoutBoundaries=[],activeSiteLayoutBoundaryDraft=[],activeSiteLayoutBuildingConfirmed=false,activeSiteLayoutRotateHandle=null;
+let activeSiteLayoutBoundaries=[],activeSiteLayoutBoundaryTypes=[],activeSiteLayoutBoundaryDraft=[],activeSiteLayoutBuildingConfirmed=false,activeSiteLayoutRotateHandle=null;
 let activeSiteLayoutBaseLayer='satellite',activeSiteLayoutProjectId=null;
 
 function siteLayoutDims(p){
@@ -95,6 +95,22 @@ const project=getP(activeSiteLayoutProjectId);
 if(project?.facts?.siteLayoutStatus==='confirmed')return 'done';
 return activeSiteLayoutBuildingConfirmed?'boundaries':'building'
 }
+// What each boundary line is (asked after each line is drawn). Saved with the project at facts.relevantBoundaryTypes, same order as relevantBoundaries. Optional; blank = not answered.
+const SITE_LAYOUT_BOUNDARY_TYPES=['Site edge','Road, railway, canal or river','Another building on this site used by another business'];
+function renderSiteLayoutBoundaryTypes(){
+const host=document.querySelector('#siteLayoutBoundaryTypes');
+if(!host)return;
+while(activeSiteLayoutBoundaryTypes.length<activeSiteLayoutBoundaries.length)activeSiteLayoutBoundaryTypes.push('');
+activeSiteLayoutBoundaryTypes.length=activeSiteLayoutBoundaries.length;
+host.innerHTML=activeSiteLayoutBoundaries.map((line,index)=>'<div class="field"><label for="siteLayoutBoundaryType'+index+'">Boundary '+(index+1)+': what is this boundary?</label><select id="siteLayoutBoundaryType'+index+'" onchange="setSiteLayoutBoundaryType('+index+',this.value)"><option value="">Choose… (optional)</option>'+SITE_LAYOUT_BOUNDARY_TYPES.map(type=>'<option value="'+esc(type)+'"'+(activeSiteLayoutBoundaryTypes[index]===type?' selected':'')+'>'+esc(type)+'</option>').join('')+'</select></div>').join('')
+}
+function setSiteLayoutBoundaryType(index,value){
+if(index<0||index>=activeSiteLayoutBoundaries.length)return;
+activeSiteLayoutBoundaryTypes[index]=SITE_LAYOUT_BOUNDARY_TYPES.includes(value)?value:'';
+const p=getP(activeSiteLayoutProjectId);
+if(p&&p.facts&&Array.isArray(p.facts.relevantBoundaries)&&p.facts.relevantBoundaries.length===activeSiteLayoutBoundaries.length){p.facts.relevantBoundaryTypes=activeSiteLayoutBoundaryTypes.slice();save()}
+}
+window.setSiteLayoutBoundaryType=setSiteLayoutBoundaryType;
 function refreshSiteLayoutBoundaryUI(){
 const panel=document.querySelector('#siteLayoutBoundaryStep'),main=document.querySelector('#siteLayoutMainBtn');
 const confirmedState=document.querySelector('#siteLayoutBuildingConfirmedState');
@@ -111,6 +127,7 @@ const finish=document.querySelector('#finishSiteLayoutBoundaryBtn');
 if(finish)finish.disabled=activeSiteLayoutBoundaryDraft.length<2;
 const undo=document.querySelector('#undoSiteLayoutBoundaryBtn');
 if(undo)undo.disabled=!activeSiteLayoutBoundaryDraft.length&&!activeSiteLayoutBoundaries.length;
+renderSiteLayoutBoundaryTypes();
 updateSiteLayoutReadouts()
 }
 function siteLayoutPointInPolygon(point,polygon){
@@ -357,6 +374,7 @@ if(activeSiteLayoutBoundaryDraft.length){
 }else if(activeSiteLayoutBoundaries.length){
  invalidateSiteLayoutHandoff();
  activeSiteLayoutBoundaries.pop();
+ activeSiteLayoutBoundaryTypes.pop();
  siteLayoutBoundaryStatus('Boundary removed.')
 }
 redrawSiteLayoutBoundaries();
@@ -365,6 +383,7 @@ refreshSiteLayoutBoundaryUI()
 function finishSiteLayoutBoundary(){
 if(activeSiteLayoutBoundaryDraft.length<2)return;
 activeSiteLayoutBoundaries.push(activeSiteLayoutBoundaryDraft.map(point=>({lat:point.lat,lng:point.lng})));
+activeSiteLayoutBoundaryTypes.push('');
 activeSiteLayoutBoundaryDraft=[];
 redrawSiteLayoutBoundaries();
 siteLayoutBoundaryStatus('Boundary added. Draw another, or confirm.');
@@ -381,9 +400,10 @@ if(!activeSiteLayoutBuildingConfirmed||!p.facts.buildingFootprint?.center)return
 // A finished-enough draft is kept, a stray single point is dropped. Unmarked sides stay need info.
 if(activeSiteLayoutBoundaryDraft.length>=2)finishSiteLayoutBoundary();
 else if(activeSiteLayoutBoundaryDraft.length){activeSiteLayoutBoundaryDraft=[];redrawSiteLayoutBoundaries()}
-if(skip)activeSiteLayoutBoundaries=[];
+if(skip){activeSiteLayoutBoundaries=[];activeSiteLayoutBoundaryTypes=[]}
 const count=activeSiteLayoutBoundaries.length;
 p.facts.relevantBoundaries=activeSiteLayoutBoundaries.map(line=>line.map(point=>({lat:point.lat,lng:point.lng})));
+p.facts.relevantBoundaryTypes=activeSiteLayoutBoundaries.map((line,index)=>SITE_LAYOUT_BOUNDARY_TYPES.includes(activeSiteLayoutBoundaryTypes[index])?activeSiteLayoutBoundaryTypes[index]:'');
 p.facts.siteBoundaryStatus=count?'confirmed':'skipped';
 p.facts.siteLayoutStatus='confirmed';
 p.facts.siteLayoutSiteAddress=String(p.address||'').trim();
@@ -417,7 +437,9 @@ const restoreSavedBuilding=['in_progress','confirmed'].includes(facts.siteLayout
 const restoreConfirmedLayout=facts.siteLayoutStatus==='confirmed'&&restoreSavedBuilding;
 activeSiteLayoutAngle=restoreSavedBuilding?(Number(saved?.angle)||0):0;
 activeSiteLayoutBaseLayer=['satellite','street'].includes(savedView?.baseLayer)?savedView.baseLayer:'satellite';
-activeSiteLayoutBoundaries=restoreConfirmedLayout&&Array.isArray(facts.relevantBoundaries)?facts.relevantBoundaries.filter(line=>Array.isArray(line)&&line.length>=2).map(line=>line.map(point=>({lat:Number(point.lat),lng:Number(point.lng)}))):[];
+{const keep=restoreConfirmedLayout&&Array.isArray(facts.relevantBoundaries)?facts.relevantBoundaries.map((line,index)=>({line,type:Array.isArray(facts.relevantBoundaryTypes)?facts.relevantBoundaryTypes[index]:''})).filter(item=>Array.isArray(item.line)&&item.line.length>=2):[];
+activeSiteLayoutBoundaries=keep.map(item=>item.line.map(point=>({lat:Number(point.lat),lng:Number(point.lng)})));
+activeSiteLayoutBoundaryTypes=keep.map(item=>SITE_LAYOUT_BOUNDARY_TYPES.includes(item.type)?item.type:'')}
 const savedMatches=restoreSavedBuilding&&dims.ready&&Number(saved.width)===dims.width&&Number(saved.length)===dims.length;
 activeSiteLayoutBuildingConfirmed=Boolean(savedMatches);
 if(!dims.ready){
@@ -456,6 +478,7 @@ ${stage1SteelSiteMarkup(p)}
  <h2>Mark every site boundary</h2>
  <p id="siteLayoutBoundaryCount" class="map-status"></p>
  <p id="siteLayoutBoundaryStatus" class="map-status">Tap the map to mark each boundary, then Done.</p>
+ <div id="siteLayoutBoundaryTypes" class="site-layout-boundary-types"></div>
  <div class="site-layout-boundary-controls"><button id="undoSiteLayoutBoundaryBtn" class="btn secondary" onclick="undoSiteLayoutBoundaryPoint()">Undo</button><button id="finishSiteLayoutBoundaryBtn" class="btn secondary" onclick="finishSiteLayoutBoundary()">Done</button><button class="btn secondary" onclick="skipSiteLayoutBoundaries('${esc(id)}')">Skip</button></div>
 </section>
 <div class="site-layout-sticky-actions">

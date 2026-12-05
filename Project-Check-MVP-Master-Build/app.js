@@ -879,12 +879,18 @@ projectDocumentsReturnRoute="stage1Workspace";
 route(target,id)
 }
 
+// Temperature conditions (5 Dec 2026, steel questions round 1). Replaces the old four answers; older saved answers are read as the nearest new one.
 const PROJECT_STEEL_TEMPERATURE_OPTIONS=[
-'Ambient working temperature — heated',
-'Ambient storage — unheated',
-'Other temperature requirement',
-'Not sure yet'
+'No heating',
+'Frost protection only',
+'Heaters at workstations only',
+'Heated throughout for people',
+'Cooled or chilled',
+'Not sure'
 ];
+// The °C field is shown for these two answers only (round 1 open point: "Heaters at workstations only" is not given a °C until Stuart confirms).
+const PROJECT_TEMPERATURE_NEEDS_C=['Heated throughout for people','Cooled or chilled'];
+const PROJECT_OLD_TEMPERATURE_ANSWERS={'Ambient working temperature — heated':'Heated throughout for people','Ambient storage — unheated':'No heating','Not sure yet':'Not sure'};
 const PROJECT_STEEL_BASE_OPTIONS=[
 'Concrete slab or concrete hardstanding',
 'Newly designed concrete base suitable for structure',
@@ -919,8 +925,9 @@ function projectIsSteelFreeStanding(facts){
 return facts?.buildingType==='Free-standing building'||(!facts?.buildingType&&facts?.structure==='Free-standing building')
 }
 function projectTemperatureCondition(facts){
-if(facts?.temperatureCondition)return facts.temperatureCondition;
-return ({Yes:'Ambient working temperature — heated',No:'Ambient storage — unheated','Not sure':'Not sure yet'})[facts?.heated]||''
+// An old "Other temperature requirement" answer has no new equivalent, so it reads as unanswered and is asked again.
+if(facts?.temperatureCondition)return PROJECT_OLD_TEMPERATURE_ANSWERS[facts.temperatureCondition]||(PROJECT_STEEL_TEMPERATURE_OPTIONS.includes(facts.temperatureCondition)?facts.temperatureCondition:'');
+return ({Yes:'Heated throughout for people',No:'No heating','Not sure':'Not sure'})[facts?.heated]||''
 }
 function projectExistingBase(facts){
 const value=facts?.base||'';
@@ -935,13 +942,12 @@ function projectSteelRequirementsComplete(facts){
 if(!projectIsSteelFreeStanding(facts))return true;
 const condition=projectTemperatureCondition(facts),reuse=projectReuseIntention(facts);
 if(!condition||!projectExistingBase(facts)||!reuse)return false;
-if(condition==='Other temperature requirement'&&(facts.requiredTemperatureC===undefined||facts.requiredTemperatureC===null||String(facts.requiredTemperatureC).trim()===''||!Number.isFinite(Number(facts.requiredTemperatureC))))return false;
 if(projectReuseNeedsEvidenceAnswer(facts)&&!projectSiteEvidenceAvailability(facts))return false;
 return true
 }
 function projectTemperatureSummary(facts){
 const condition=projectTemperatureCondition(facts);
-return condition==='Other temperature requirement'&&facts?.requiredTemperatureC!==undefined&&String(facts.requiredTemperatureC).trim()!==''?`${condition} — ${facts.requiredTemperatureC}°C`:condition
+return PROJECT_TEMPERATURE_NEEDS_C.includes(condition)&&facts?.requiredTemperatureC!==undefined&&String(facts.requiredTemperatureC).trim()!==''?`${condition} — ${facts.requiredTemperatureC}°C`:condition
 }
 function stage1SteelEnvelope(facts){
   const condition=projectTemperatureCondition(facts);
@@ -952,12 +958,15 @@ function stage1SteelEnvelope(facts){
     'Spray room or process enclosure':' Check process and ventilation requirements.',
     'Warehousing and general storage':' Check the goods’ temperature and moisture limits.'
   }[use]||'';
-  if(condition==='Other temperature requirement'&&stage1HasValue(facts.requiredTemperatureC)&&Number.isFinite(Number(facts.requiredTemperatureC))){
+  if(PROJECT_TEMPERATURE_NEEDS_C.includes(condition)&&stage1HasValue(facts.requiredTemperatureC)&&Number.isFinite(Number(facts.requiredTemperatureC))){
     if(Number(facts.requiredTemperatureC)<2)return {label:'Get professional support',text:'Below 2°C: specialist controlled-temperature and envelope review is needed.'+useNote};
     return {label:'Needs checking',text:'Check the envelope and temperature control against the specified internal temperature and building use.'+useNote};
   }
-  if(condition==='Ambient working temperature — heated')return {label:'Needs checking',text:'Allow for an insulated envelope at concept stage. Check the heating and insulation requirements for the intended use.'+useNote};
-  if(condition==='Ambient storage — unheated')return {label:'Needs checking',text:'Heating is not requested. Check stored goods and condensation needs before assuming an uninsulated envelope is suitable.'+useNote};
+  if(condition==='Heated throughout for people')return {label:'Needs checking',text:'Allow for an insulated envelope at concept stage. Check the heating and insulation requirements for the intended use.'+useNote};
+  if(condition==='Cooled or chilled')return {label:'Needs checking',text:'Allow for an insulated envelope at concept stage. Check the cooling and insulation requirements for the intended use.'+useNote};
+  if(condition==='Heaters at workstations only')return {label:'Needs checking',text:'Heating is local to workstations. Check the heating and insulation requirements for the intended use.'+useNote};
+  if(condition==='Frost protection only')return {label:'Needs checking',text:'Only frost protection is requested. Check stored goods and condensation needs before assuming an uninsulated envelope is suitable.'+useNote};
+  if(condition==='No heating')return {label:'Needs checking',text:'Heating is not requested. Check stored goods and condensation needs before assuming an uninsulated envelope is suitable.'+useNote};
   return {label:'Needs checking',text:'Confirm the required internal conditions before selecting an envelope.'+useNote};
 }
 function stage1SteelSiteObservations(facts){
@@ -1017,18 +1026,69 @@ function stage1CdmSource(p){
     ?'Source: Construction (Design and Management) Regulations (Northern Ireland) 2016 and HSENI.'
     :'Source: Construction (Design and Management) Regulations 2015 and HSE guidance L153.'
 }
+// Stage 1 lines follow CDM pack section 2 exactly (problems only). Unanswered or "Not sure" safety answers are also listed as missing information (stage1RegsMissingInfo).
 function stage1CdmLines(p){
-  const lines=[STAGE1_CDM_CLIENT_LINE];
-  if(projectFacts(p).buildingFor==='Me personally')lines.push(STAGE1_CDM_DOMESTIC_LINE);
+  const facts=projectFacts(p),lines=[STAGE1_CDM_CLIENT_LINE];
+  const firms=(Array.isArray(facts.otherFirms)?facts.otherFirms:[]).filter(name=>PROJECT_OTHER_FIRMS_REAL.includes(name));
+  if(firms.length>=2)lines.push('A principal designer and principal contractor must be appointed in writing.');
+  if(facts.hsManager==='No'||facts.hsManager==='Not sure')lines.push('No one is managing health and safety on site yet.');
+  if(facts.siteInUseDuringBuild==='Yes'||facts.siteInUseDuringBuild==='Not sure')lines.push('Your site stays in use during the works.');
+  if(projectBaseIsExistingBuilding(facts))lines.push('Asbestos and services information is needed before work starts.');
+  if(facts.buildingFor==='Me personally')lines.push(STAGE1_CDM_DOMESTIC_LINE);
   return lines
 }
 function stage1CdmMarkup(p){
   return `<section class="stage1-tech-card stage1-cdm" aria-label="${esc(STAGE1_CDM_HEADING)}"><h2>${esc(STAGE1_CDM_HEADING)}</h2><ul>${stage1CdmLines(p).map(item=>`<li>${esc(item)}</li>`).join('')}</ul><p>${esc(STAGE1_CDM_SITE_INFO_INTRO)}</p><ul>${STAGE1_CDM_SITE_INFO.map(item=>`<li>${esc(item)}</li>`).join('')}</ul><p>${esc(STAGE1_CDM_FILE_NOTE)}</p><p class="meta">${esc(stage1CdmSource(p))}</p></section>`
 }
+// Every steel-question answer for the Project Summary (review page) and the Stage 1 report. Rows are [label, value, required]; an empty value reads "Not answered".
+function stage1AnswerGroups(p){
+  const f=projectFacts(p),has=stage1HasValue;
+  const text=value=>has(value)?String(value):'';
+  const bounds=Array.isArray(f.relevantBoundaries)?f.relevantBoundaries:[],types=Array.isArray(f.relevantBoundaryTypes)?f.relevantBoundaryTypes:[];
+  const mapped=(p.backgroundChecks&&p.backgroundChecks.buildingRegs&&p.backgroundChecks.buildingRegs.boundaryDistances)||{};
+  const manual=f.regsBoundaryDist&&typeof f.regsBoundaryDist==='object'?f.regsBoundaryDist:{};
+  const wall=w=>{const m=Number(mapped[w]),h=manual[w];
+    if(mapped[w]!==null&&mapped[w]!==undefined&&Number.isFinite(m))return `${m.toFixed(1)} m (from your site map)`;
+    if(has(h)&&Number.isFinite(Number(h)))return `${Number(h)} m (entered)`;
+    return ''};
+  const duration=f.buildingDuration?(projectNeedsOver60Question(f.regsNation,f.buildingDuration)&&f.tempOver60Days?`${f.buildingDuration} (more than 60 days in total in any year: ${f.tempOver60Days})`:f.buildingDuration):'';
+  return [
+    {title:'Site and use',rows:[
+      ['What the site is used for now',text(f.siteUseNow)],
+      ['Building on parking, loading or vehicle turning space',text(f.parkingTurning)],
+      ['Tallest building on the site now',has(f.tallestBuildingHeight)?`${f.tallestBuildingHeight} m`:''],
+      ['How long the building is needed',duration],
+      ['When the building is needed up',text(f.buildingNeededBy)],
+      ['Nearest drains and mains services',text(f.servicesDistance)]]},
+    {title:'Initial questions',rows:[
+      ['People working inside for most of the day',text(f.regsPeopleInside),true],
+      ['People inside at the busiest time',text(f.regsPeopleBusiest),true],
+      ['Anyone sleeping in the building',text(f.regsSleeping),true],
+      ['Offices, canteen or welfare inside',text(f.regsOfficesWelfare),true],
+      ['Split inside for different businesses, or a fire wall',text(f.regsFireWall),true],
+      ['Anything flammable or hazardous stored or used inside',text(f.regsFlammable),true],
+      ['Wall and roof finish',text(f.regsFinish),true],
+      ['Mezzanine or upper floor',text(f.regsMezzanine),true],
+      ['Overhead crane',text(f.regsCrane),true],
+      ['Significant racking',text(f.regsRacking),true]]},
+    {title:'Safety duties',rows:[
+      ['Who the building is for',text(f.buildingFor)],
+      ['Other firms working on site',Array.isArray(f.otherFirms)?f.otherFirms.join(', '):''],
+      ['Someone managing health and safety on site',text(f.hsManager)],
+      ['Your business keeps working on site during the build',text(f.siteInUseDuringBuild)],
+      ...(projectBaseIsExistingBuilding(f)?[['Existing building on the area',PROJECT_ASBESTOS_FLAG]]:[])]},
+    {title:'Site boundaries',rows:[
+      ...bounds.map((line,index)=>[`Boundary ${index+1}`,text(types[index])]),
+      ...['A','B','C','D'].map(w=>[`Distance from wall ${w} to the nearest boundary`,wall(w)])]}
+  ]
+}
 function stage1AdjacentJunctionApplies(p){const facts=projectFacts(p);return projectIsSteelFreeStanding(facts)&&projectAdjacentBuildingNeedsJunction(facts)}
 // Permitted development (England, Class H) wording, from the saved regs checker record. Never says "no planning needed".
 function stage1PermittedDevelopment(p){
   const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker;
+  // GUARD: Class H and its limits are England only. Wales, Scotland and Northern Ireland show this line and no England figures.
+  {const nation=projectFacts(p).regsNation||(saved&&saved.nation)||'';
+   if(nation&&nation!=='England')return {status:'not-pd',text:'Planning probably needed.'}}
   // Class H is only checked for free-standing buildings and extensions. Every other type (temporary, canopies, enclosed workshop, other) says planning probably needed.
   {const facts=projectFacts(p),type=facts.buildingType||facts.structure||'';
    if(type&&!['Free-standing building','Extension to an existing building','Building linked to existing premises','Extension','Link / tunnel'].includes(type))
@@ -1039,11 +1099,18 @@ function stage1PermittedDevelopment(p){
 // What the regs checker found, for the Stage 1 report and PDF. Returns null when nothing has been run.
 // Only approved rules are ever in the saved results. Customer-scope items read "get professional support",
 // missing data is listed as need info, and "no potential issues" is only said when nothing is need info.
-// Wales, Scotland and Northern Ireland never get silence: the regs checks are England only, so those nations always show this line.
-function stage1NationRegsLine(nation){return nation&&nation!=='England'?`Building regulations differ in ${nation}. Get professional support.`:''}
+// By nation (Stuart, 4 and 5 Dec 2026):
+// - England: all checks. Wales: the same boundary and energy checks with Welsh references (checker.js, rules.json "alsoWales").
+// - Scotland: "Scottish rules differ, get professional support." plus the Scottish temporary-building result (building warrant). No England figures.
+// - Northern Ireland: exactly ONE line, nothing else.
+const STAGE1_NI_REGS_LINE='Northern Ireland has its own building regulations. Please seek professional advice.';
+const STAGE1_SCOTLAND_REGS_LINE='Scottish rules differ, get professional support.';
+function stage1NationRegsLine(nation){return nation==='Northern Ireland'?STAGE1_NI_REGS_LINE:nation==='Scotland'?STAGE1_SCOTLAND_REGS_LINE:''}
 function stage1RegsFindings(p){
   const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker;
   const factsNation=projectFacts(p).regsNation||'';
+  // Northern Ireland: the one line only. No other regs finding, need-info item or "nothing flagged" line is added.
+  if((saved&&saved.nation||factsNation)==='Northern Ireland')return {problems:[],support:[STAGE1_NI_REGS_LINE],needInfo:[],allClear:false,oneLine:true};
   if(!saved){
     const line=stage1NationRegsLine(factsNation);
     return line?{problems:[],support:[line],needInfo:[],allClear:false}:null
@@ -1051,9 +1118,10 @@ function stage1RegsFindings(p){
   const results=(saved.results||[]).filter(item=>item.ruleId!=='PLAN_PD');
   const nationLine=stage1NationRegsLine(saved.nation||factsNation);
   if(!results.length&&!nationLine)return null;
+  const withSource=(text,item)=>item.source&&!/source:/i.test(text)?text.replace(/\s*$/,'')+' Source: '+item.source+'.':text;
   const withSupport=text=>/professional support/i.test(text)?text:text.replace(/[.\s]*$/,'')+' \u2013 get professional support.';
-  const problems=results.filter(item=>item.result==='potential problem'&&item.scope!=='customer').map(item=>({text:item.stage1Problem,why:item.stage1WhyItMatters}));
-  const support=[...new Set(results.filter(item=>item.scope==='customer'&&(item.result==='note'||item.result==='potential problem')).map(item=>withSupport(item.stage1Note||item.stage1Problem||'')).filter(Boolean))];
+  const problems=results.filter(item=>item.result==='potential problem'&&item.scope!=='customer').map(item=>({text:item.stage1Problem,why:withSource(item.stage1WhyItMatters||'',item)}));
+  const support=[...new Set(results.filter(item=>item.scope==='customer'&&(item.result==='note'||item.result==='potential problem')).map(item=>withSource(withSupport(item.stage1Note||item.stage1Problem||''),item)).filter(Boolean))];
   if(nationLine)support.unshift(nationLine);
   const needInfo=[...new Set(results.filter(item=>item.result==='need info'&&item.needInfo).map(item=>item.needInfo))];
   if(!saved.nation)needInfo.unshift('The site country (set from the postcode in Site Layout)');
@@ -1080,12 +1148,34 @@ function stage1RegsMissingInfo(p){
   const facts=projectFacts(p),missing=[];
   if(!facts.regsNation)missing.push('Building Regulations and planning: the site country (set from the postcode in Site Layout)');
   if(facts.siteBoundaryStatus!=='confirmed'||!(Array.isArray(facts.relevantBoundaries)&&facts.relevantBoundaries.length))missing.push('Building Regulations and planning: every site boundary marked in Site Layout');
-  if(!facts.regsStored)missing.push('Building Regulations and planning: what will be stored (Building Design)');
-  if(!facts.regsServices||facts.regsServices==='Not sure')missing.push('Building Regulations and planning: whether the building will have heating, toilets, offices or any services (Building Design)');
+  const unsure=value=>!stage1HasValue(value)||value==='Not sure';
+  const regsRows=[
+    ['regsFlammable','whether anything flammable or hazardous will be stored or used inside'],
+    ['regsPeopleInside','whether people will work inside the building for most of the day'],
+    ['regsOfficesWelfare','whether there will be offices, a canteen or welfare inside'],
+    ['regsFireWall','whether the building will be split inside for different businesses, or need a fire wall']
+  ];
+  regsRows.forEach(([key,text])=>{if(unsure(facts[key]))missing.push(`Building Regulations and planning: ${text} (Initial Questions)`)});
+  if(!stage1HasValue(facts.regsSleeping))missing.push('Building Regulations and planning: whether anyone will sleep in the building (Initial Questions)');
+  if(unsure(facts.regsPeopleBusiest))missing.push('Building Regulations and planning: roughly how many people will be inside at the busiest time (Initial Questions)');
+  if(unsure(facts.regsFinish))missing.push('Building Regulations and planning: what the walls and roof will be finished with (Initial Questions)');
+  if(!facts.temperatureCondition&&!facts.heated)missing.push('Building Regulations and planning: the temperature conditions the building will need (Project Details)');
+  if(!stage1HasValue(facts.buildingDuration)||facts.buildingDuration==='Not sure')missing.push('Building Regulations and planning: how long the building is needed (Project Details)');
+  else if(projectNeedsOver60Question(facts.regsNation,facts.buildingDuration)&&unsure(facts.tempOver60Days))missing.push('Building Regulations and planning: whether the building will be up for more than 60 days in total in any year (Project Details)');
   if(typeof buildingDesignLinksExisting==='function'&&buildingDesignLinksExisting(facts)){
     if(!stage1HasValue(facts.regsExistingArea))missing.push('Building Regulations and planning: existing building floor area (Building Design)');
     if(!stage1HasValue(facts.regsExistingHeight))missing.push('Building Regulations and planning: existing building height (Building Design)')
   }
+  // Northern Ireland has its own building regulations (one line shown), so none of the regs questions above are listed for it.
+  if(facts.regsNation==='Northern Ireland')missing.length=0;
+  // Health and safety on site (CDM) questions apply in every nation.
+  const cdmRows=[
+    [facts.buildingFor,'who the building is for'],
+    [Array.isArray(facts.otherFirms)&&facts.otherFirms.length&&!facts.otherFirms.includes('Not sure')?'ok':'','who else will work on site'],
+    [facts.hsManager,'who will manage health and safety on site'],
+    [facts.siteInUseDuringBuild,'whether your business keeps working on site during the build']
+  ];
+  cdmRows.forEach(([value,text])=>{if(unsure(value))missing.push(`Health and safety on site: ${text} (Project Details)`)});
   return missing
 }
 // Personnel doors come from Building Design (the saved drawing), not the retired Stage 1 question.
@@ -1202,15 +1292,35 @@ const PROJECT_YES_NO_NOT_SURE=['Yes','No','Not sure'];
 const PROJECT_DURATION_OPTIONS=['28 days or less','Up to 1 year','1 to 5 years','Permanent','Not sure'];
 const PROJECT_SERVICES_DISTANCE_OPTIONS=['Under 10m','10–30m','Over 30m','Not sure'];
 const PROJECT_BUILDING_FOR_OPTIONS=['Our business','Me personally','Not sure'];
-function projectSiteUseCardMarkup(facts){
+const PROJECT_NEEDED_BY_OPTIONS=['Within 3 months','3 to 6 months','6 to 12 months','Not sure'];
+// Safety duties (CDM), CDM content pack section 1. Information only; "Not sure" is need info, never a problem.
+const PROJECT_OTHER_FIRMS_OPTIONS=['Groundworks','Electrician','Drainage','Fire alarm','Racking','None yet','Not sure'];
+const PROJECT_OTHER_FIRMS_REAL=['Groundworks','Electrician','Drainage','Fire alarm','Racking'];
+const PROJECT_HS_MANAGER_OPTIONS=['Our own staff','A consultant','No','Not sure'];
+// Existing building on the area: the Project Details base list has no such answer (round 1 open point), so this only reads an older saved Stage 1 base answer.
+function projectBaseIsExistingBuilding(facts){return ['Existing building','Existing building / structure'].includes(facts?.base)}
+const PROJECT_ASBESTOS_FLAG='An existing building is on the area: asbestos and services information is needed before work starts.';
+// Scottish follow-up (Sch 1 type 16): asked for Scottish postcodes when the building is up for longer than 28 days or the length is not known. "Permanent" is never exempt, so no follow-up.
+function projectNeedsOver60Question(nation,duration){return nation==='Scotland'&&['Up to 1 year','1 to 5 years','Not sure'].includes(duration)}
+// part 'site' = the Site and use card (shown before the steel cards); part 'safety' = the Safety duties card (shown after them), as in the Figma page "Steel questions round 1".
+function projectSiteUseCardMarkup(facts,part){
 const sel=(id,label,options,current,note)=>`<div class="field"><label for="${id}">${label}</label><select id="${id}"><option value="">Choose… (optional)</option>${options.map(value=>`<option value="${esc(value)}" ${current===value?'selected':''}>${esc(value)}</option>`).join('')}</select>${note?`<p class="field-note">${note}</p>`:''}</div>`;
-return `<section id="psSiteUse" class="project-requirements-group"><div class="project-requirement-card"><h3>Site and use</h3>
+const firms=Array.isArray(facts.otherFirms)?facts.otherFirms:[];
+const safety=`<div class="project-requirement-card"><h3>Safety duties</h3>
 ${sel('psBuildingFor','Who is the building for?',PROJECT_BUILDING_FOR_OPTIONS,facts.buildingFor||'')}
+<fieldset class="field ps-checks" id="psOtherFirms"><legend>Apart from the building supplier, who else will work on site?</legend><p class="field-note">Tick all that apply.</p>${PROJECT_OTHER_FIRMS_OPTIONS.map(value=>`<label class="ps-check"><input type="checkbox" name="psOtherFirms" value="${esc(value)}" ${firms.includes(value)?'checked':''}> ${esc(value)}</label>`).join('')}</fieldset>
+${sel('psHsManager','Have you got someone to manage health and safety on site?',PROJECT_HS_MANAGER_OPTIONS,facts.hsManager||'')}
+${sel('psSiteInUse','Will your business keep working on site during the build?',PROJECT_YES_NO_NOT_SURE,facts.siteInUseDuringBuild||'')}
+${projectBaseIsExistingBuilding(facts)?`<p class="project-flag" role="note"><strong>${esc(PROJECT_ASBESTOS_FLAG)}</strong></p>`:''}
+</div>`;
+if(part==='safety')return `<section id="psSafety" class="project-requirements-group">${safety}</section>`;
+return `<section id="psSiteUse" class="project-requirements-group"><div class="project-requirement-card"><h3>Site and use</h3>
 ${sel('psSiteUseNow','What is the site used for now?',PROJECT_SITE_USE_OPTIONS,facts.siteUseNow||'')}
 ${sel('psParking','Will the building sit on parking, loading or vehicle turning space?',PROJECT_YES_NO_NOT_SURE,facts.parkingTurning||'')}
 <div class="field"><label for="psTallest">How tall is the tallest building on the site now? (m)</label><input id="psTallest" type="number" min="0" step="0.1" inputmode="decimal" value="${esc(facts.tallestBuildingHeight??'')}"><p class="field-note">Leave blank if you are not sure.</p></div>
 ${sel('psDuration','How long do you need the building?',PROJECT_DURATION_OPTIONS,facts.buildingDuration||'')}
-<div id="psOver60Wrap" ${facts.buildingDuration==='28 days or less'&&facts.regsNation==='Scotland'?'':'hidden'}>${sel('psOver60','Will it be up for more than 60 days in total in any year?',PROJECT_YES_NO_NOT_SURE,facts.tempOver60Days||'')}</div>
+<div id="psOver60Wrap" ${projectNeedsOver60Question(facts.regsNation,facts.buildingDuration)?'':'hidden'}>${sel('psOver60','Will it be up for more than 60 days in total in any year?',PROJECT_YES_NO_NOT_SURE,facts.tempOver60Days||'')}</div>
+${sel('psNeededBy','When do you need the building up?',PROJECT_NEEDED_BY_OPTIONS,facts.buildingNeededBy||'')}
 ${sel('psServicesDistance','How far are the nearest drains and mains services?',PROJECT_SERVICES_DISTANCE_OPTIONS,facts.servicesDistance||'')}
 </div></section>`
 }
@@ -1219,11 +1329,12 @@ if(!requireUser())return;const p=getP(id);if(!p)return route("dashboard");const 
 const temperatureCondition=projectTemperatureCondition(facts),existingBase=projectExistingBase(facts),steelFree=projectIsSteelFreeStanding(facts);
 app.innerHTML=`<div class="container customer-area project-management-page ceo-project-settings">${projectJourneyNav(p,"details",returnRoute)}<div class="customer-heading"><div><div class="eyebrow">Project Settings</div><h1>Edit project details</h1><p class="meta">Change your building details below. Save to return to the project journey.</p></div></div>
 <section class="card management-card"><div class="project-settings-section-head"><div><h2>Edit project details</h2><p class="meta">These are the details you entered when creating this project.</p></div><button class="btn secondary" id="cancelProjectSettingsTop">${returnRoute==="stage1Confirm"?"Back to Project Summary":"Back to project overview"}</button></div><div class="profile-form project-specification-form"><div class="field"><label for="psName">Project name</label><input id="psName" value="${esc(p.name||"")}"></div><div class="field"><label for="psRole">Your role in this project</label><input id="psRole" value="${esc(facts.role||"")}" placeholder="e.g. Managing Director, Facilities Manager or Project Manager"><p class="field-note">This belongs to this project, not your account profile.</p></div><div class="field"><label for="psStatus">Project status</label><select id="psStatus"><option ${p.status==="Active"||!p.status?"selected":""}>Active</option><option ${p.status==="On hold"?"selected":""}>On hold</option><option ${p.status==="Completed"?"selected":""}>Completed</option><option ${p.status==="Archived"?"selected":""}>Archived</option></select><p class="field-note">Put the project on hold, mark it completed or archive it here.</p></div><div class="field"><label for="psUse">Building use</label><select id="psUse">${projectOptionMarkup(BUILDING_USE_OPTIONS,facts.buildingUse||facts.use||"")}</select></div><div class="field"><label for="psType">Building type</label><select id="psType">${projectOptionMarkup(BUILDING_TYPE_OPTIONS,facts.buildingType||(projectIsSteelFreeStanding(facts)?"Free-standing building":""))}</select></div>
+${projectSiteUseCardMarkup(facts,'site')}
 <section id="psSteelRequirements" class="project-requirements-group" ${steelFree?'':'hidden'}>
 <div class="project-requirement-card">
 <h3>Temperature and building envelope</h3>
-<div class="field"><label for="psTemperatureCondition">What temperature conditions will the building need?</label><select id="psTemperatureCondition"><option value="">Choose…</option>${PROJECT_STEEL_TEMPERATURE_OPTIONS.map(value=>`<option value="${esc(value)}" ${temperatureCondition===value?'selected':''}>${esc(value)}${value==='Other temperature requirement'?' — enter required °C':''}</option>`).join('')}</select></div>
-<div class="field" id="psRequiredTemperatureWrap" ${temperatureCondition==='Other temperature requirement'?'':'hidden'}><label for="psRequiredTemperature">Required internal temperature (°C)</label><input id="psRequiredTemperature" type="number" step="0.1" inputmode="decimal" value="${esc(facts.requiredTemperatureC??'')}"><p class="field-note">Temperatures below 2°C will be flagged for specialist controlled-temperature review.</p></div>
+<div class="field"><label for="psTemperatureCondition">What temperature conditions will the building need?</label><select id="psTemperatureCondition"><option value="">Choose…</option>${PROJECT_STEEL_TEMPERATURE_OPTIONS.map(value=>`<option value="${esc(value)}" ${temperatureCondition===value?'selected':''}>${esc(value)}</option>`).join('')}</select></div>
+<div class="field" id="psRequiredTemperatureWrap" ${PROJECT_TEMPERATURE_NEEDS_C.includes(temperatureCondition)?'':'hidden'}><label for="psRequiredTemperature">Required internal temperature (°C)</label><input id="psRequiredTemperature" type="number" step="0.1" inputmode="decimal" placeholder="e.g. 18" value="${esc(facts.requiredTemperatureC??'')}"><p class="field-note">Optional. Temperatures below 2°C will be flagged for specialist controlled-temperature review.</p></div>
 </div>
 <div class="project-requirement-card">
 <h3>Existing surface and supporting evidence</h3>
@@ -1236,7 +1347,7 @@ app.innerHTML=`<div class="container customer-area project-management-page ceo-p
 <div class="field"><label for="psAdjacentBuilding">Will the new building link to, or sit close to, an existing building?</label><select id="psAdjacentBuilding"><option value="">Choose… (optional)</option>${PROJECT_ADJACENT_BUILDING_OPTIONS.map(value=>`<option value="${esc(value)}" ${projectAdjacentExistingBuilding(facts)===value?'selected':''}>${esc(value)}</option>`).join('')}</select><p class="field-note">Optional. If it links to or sits close to another building, the report will flag the junction so water can be kept out.</p></div>
 </div>
 </section>
-${projectSiteUseCardMarkup(facts)}
+${projectSiteUseCardMarkup(facts,'safety')}
 <div class="field"><label for="psAddress">Proposed building site address</label><input id="psAddress" autocomplete="street-address" value="${esc(p.address||"")}" placeholder="Enter the full proposed site address including postcode"><p class="field-note">This project address is used for Site Layout. Changing it requires the site layout to be confirmed again.</p></div><div class="field"><label for="psLength">Length (m)</label><input id="psLength" type="number" min="0.1" step="0.1" value="${esc(facts.length||"")}"></div><div class="field"><label for="psWidth">Width (m)</label><input id="psWidth" type="number" min="0.1" step="0.1" value="${esc(facts.width||"")}"></div><div class="field"><label for="psHeight">Clear height needed (m)</label><input id="psHeight" type="number" min="0.1" step="0.1" value="${esc(facts.height||"")}"></div><div class="field"><label for="psPitch">Roof pitch (degrees)</label><input id="psPitch" type="number" min="${PROJECT_ROOF_PITCH_MIN}" max="${PROJECT_ROOF_PITCH_MAX}" step="0.5" value="${pitch}" aria-describedby="psPitchHelp"><p class="field-note" id="psPitchHelp">Minimum 5° · standard 10° · maximum 22°.</p></div><div class="project-ridge-preview" aria-live="polite"><span>Calculated ridge height</span><strong id="psRidgeHeight">${ridge===null?"Add width and clear height":`${ridge.toFixed(2)} m`}</strong><p>Calculated from the customer dimensions and selected roof pitch.</p></div></div><div class="actions"><button class="btn green" id="saveProjectSettings">${returnRoute==="stage1Confirm"?"Save and return to Project Summary":"Save and return to overview"}</button><button class="btn secondary" id="cancelProjectSettings">Cancel</button></div></section>
 <section class="card management-card"><h2>Project Documents</h2><p class="meta">${(p.evidence||[]).length} document(s) are currently recorded for this project.</p><button class="btn secondary" onclick="openProjectDocuments('${p.id}','${returnRoute}')">Open Project Documents</button></section>
 <section class="card management-card project-settings-danger"><h2>Delete project</h2><p>Deletion is permanent and requires a separate warning and confirmation.</p><button type="button" class="project-settings-delete" onclick="confirmProjectDeletion('${p.id}')">Delete project</button></section></div>`;
@@ -1250,7 +1361,7 @@ const steelRequirements=document.querySelector("#psSteelRequirements");
 const updateSteelRequirementVisibility=()=>{steelRequirements.hidden=document.querySelector("#psType").value!=="Free-standing building"};
 const updateTemperatureRequirementVisibility=()=>{
 const condition=document.querySelector("#psTemperatureCondition").value;
-document.querySelector("#psRequiredTemperatureWrap").hidden=condition!=="Other temperature requirement"
+document.querySelector("#psRequiredTemperatureWrap").hidden=!PROJECT_TEMPERATURE_NEEDS_C.includes(condition)
 };
 const updateSiteEvidenceVisibility=()=>{
 const reuse=document.querySelector("#psBaseReuse").value;
@@ -1258,8 +1369,14 @@ document.querySelector("#psSiteEvidenceWrap").hidden=!reuse||reuse==="No — a n
 document.querySelector("#saveProjectSettings").textContent=reuse&&reuse!=="No — a new base is planned"&&document.querySelector("#psSiteEvidence").value==="Yes — upload them now"?"Save and upload documents":`${returnRoute==="stage1Confirm"?"Save and return to Project Summary":"Save and return to overview"}`
 };
 // Scottish postcodes only: after "28 days or less", ask the 60 days in total follow-up (nation comes from the Site Layout postcode lookup).
-const updateOver60Visibility=()=>{document.querySelector("#psOver60Wrap").hidden=!(facts.regsNation==="Scotland"&&document.querySelector("#psDuration").value==="28 days or less")};
+const updateOver60Visibility=()=>{document.querySelector("#psOver60Wrap").hidden=!projectNeedsOver60Question(facts.regsNation,document.querySelector("#psDuration").value)};
 document.querySelector("#psDuration").addEventListener("change",updateOver60Visibility);
+// "None yet" and "Not sure" stand alone; ticking a trade clears them, and ticking either clears the trades.
+document.querySelectorAll('input[name="psOtherFirms"]').forEach(box=>box.addEventListener("change",()=>{
+if(!box.checked)return;
+const alone=["None yet","Not sure"];
+document.querySelectorAll('input[name="psOtherFirms"]').forEach(other=>{if(other!==box&&(alone.includes(box.value)||alone.includes(other.value)))other.checked=false})
+}));
 document.querySelector("#psType").addEventListener("change",updateSteelRequirementVisibility);
 document.querySelector("#psTemperatureCondition").addEventListener("change",updateTemperatureRequirementVisibility);
 document.querySelector("#psBaseReuse").addEventListener("change",updateSiteEvidenceVisibility);
@@ -1276,7 +1393,7 @@ const siteEvidenceAvailability=document.querySelector("#psSiteEvidence").value;
 const adjacentExistingBuilding=document.querySelector("#psAdjacentBuilding").value;
 if(!name||!role||!use||!type||!address)return alert("Enter the project name, your role in this project, building use, building type and proposed building site address.");
 if(steelFree&&!temperatureCondition)return alert("Select the temperature conditions the building will need.");
-if(steelFree&&temperatureCondition==="Other temperature requirement"&&(requiredTemperatureC===""||!Number.isFinite(Number(requiredTemperatureC))))return alert("Enter the required internal temperature in °C.");
+if(steelFree&&PROJECT_TEMPERATURE_NEEDS_C.includes(temperatureCondition)&&requiredTemperatureC!==""&&!Number.isFinite(Number(requiredTemperatureC)))return alert("Enter the required internal temperature in °C, or leave it blank.");
 if(steelFree&&!existingBase)return alert("Select what is currently on the proposed building area.");
 if(steelFree&&!intendsToReuseExistingBase)return alert("Answer whether you would like to use the existing surface if it proves suitable.");
 if(steelFree&&intendsToReuseExistingBase!=="No — a new base is planned"&&!siteEvidenceAvailability)return alert("Answer whether you have drawings, surveys or other information for the proposed building area.");
@@ -1294,17 +1411,22 @@ setOrClear("parkingTurning",document.querySelector("#psParking").value);
 setOrClear("tallestBuildingHeight",tallest===""?"":Number(tallest));
 const duration=document.querySelector("#psDuration").value;
 setOrClear("buildingDuration",duration);
-setOrClear("tempOver60Days",facts.regsNation==="Scotland"&&duration==="28 days or less"?document.querySelector("#psOver60").value:"");
-setOrClear("servicesDistance",document.querySelector("#psServicesDistance").value)}
+setOrClear("tempOver60Days",projectNeedsOver60Question(facts.regsNation,duration)?document.querySelector("#psOver60").value:"");
+setOrClear("servicesDistance",document.querySelector("#psServicesDistance").value);
+setOrClear("buildingNeededBy",document.querySelector("#psNeededBy").value);
+setOrClear("hsManager",document.querySelector("#psHsManager").value);
+setOrClear("siteInUseDuringBuild",document.querySelector("#psSiteInUse").value);
+const firmsTicked=[...document.querySelectorAll('input[name="psOtherFirms"]:checked')].map(box=>box.value);
+if(firmsTicked.length)nextFacts.otherFirms=firmsTicked;else delete nextFacts.otherFirms}
 let nextAssessments={...(p.stage1Assessments&&typeof p.stage1Assessments==="object"?p.stage1Assessments:{})};
 if(steelFree){
 Object.assign(nextFacts,{temperatureCondition,base:existingBase,intendsToReuseExistingBase});
-nextFacts.heated=({"Ambient working temperature — heated":"Yes","Ambient storage — unheated":"No","Other temperature requirement":"Not sure","Not sure yet":"Not sure"})[temperatureCondition];
-if(temperatureCondition==="Other temperature requirement")nextFacts.requiredTemperatureC=requiredTemperatureC;else delete nextFacts.requiredTemperatureC;
+nextFacts.heated=({"Heated throughout for people":"Yes","No heating":"No","Frost protection only":"No","Heaters at workstations only":"Not sure","Cooled or chilled":"Not sure","Not sure":"Not sure"})[temperatureCondition];
+if(PROJECT_TEMPERATURE_NEEDS_C.includes(temperatureCondition)&&requiredTemperatureC!=="")nextFacts.requiredTemperatureC=requiredTemperatureC;else delete nextFacts.requiredTemperatureC;
 delete nextFacts.ambientProtectionNeeded;
 if(adjacentExistingBuilding)nextFacts.adjacentExistingBuilding=adjacentExistingBuilding;else delete nextFacts.adjacentExistingBuilding;
 if(intendsToReuseExistingBase==="No — a new base is planned")delete nextFacts.siteEvidenceAvailability;else nextFacts.siteEvidenceAvailability=siteEvidenceAvailability;
-nextAssessments={...nextAssessments,specialistLowTemperatureFlag:temperatureCondition==="Other temperature requirement"&&Number(requiredTemperatureC)<2,baseSuitabilityStatus:intendsToReuseExistingBase==="No — a new base is planned"?"NOT_ASSESSED":"UNVERIFIED",anchoringSuitabilityStatus:"UNVERIFIED"}
+nextAssessments={...nextAssessments,specialistLowTemperatureFlag:PROJECT_TEMPERATURE_NEEDS_C.includes(temperatureCondition)&&requiredTemperatureC!==""&&Number(requiredTemperatureC)<2,baseSuitabilityStatus:intendsToReuseExistingBase==="No — a new base is planned"?"NOT_ASSESSED":"UNVERIFIED",anchoringSuitabilityStatus:"UNVERIFIED"}
 }
 const steelSiteChanged=steelFree&&(siteAddressChanged||length!==String(facts.length||'')||width!==String(facts.width||''));
 if((siteAddressChanged||steelSiteChanged)&&nextFacts.siteLayoutStatus){nextFacts.siteLayoutStatus="needs_reconfirmation";nextFacts.siteLayoutAddressChangedAt=now()}
@@ -1634,7 +1756,24 @@ const stage1DetailsKeys=new Set(["address","structure","use","heated","base"]);
 // steel (free-standing) flow, leaving it with no question pages. Doors are set in
 // Building Design; legacy p.facts.personnelDoors still loads.
 const steelRemovedStage1Keys=new Set(["personnelDoors"]);
-const steelStage1Questions=stage1Questions.filter(([key])=>!stage1DetailsKeys.has(key)&&!steelRemovedStage1Keys.has(key));
+// INITIAL QUESTIONS, "The building" group (5 Dec 2026, steel questions round 1 + round 2). Each answer is saved in project facts under the key shown
+// (local storage and Supabase project data, same path as every other answer), shown on the Project Summary and Stage 1 report, and read by the regs checker.
+// "Not sure" is need info, never a problem. Shown in this order. Mezzanine, crane and racking, and the busiest-headcount question, moved up from Stage 2.
+const INITIAL_PEOPLE_BANDS=['Up to 10','11 to 50','51 to 100','Over 100','Not sure'];
+const INITIAL_FINISH_OPTIONS=['Single skin steel','Insulated panel','PVC or fabric','Not sure'];
+const steelInitialQuestions=[
+['regsPeopleInside','Will people work inside the building for most of the day?','select',['Yes','No','Not sure']],
+['regsPeopleBusiest','Roughly how many people will be inside at the busiest time?','select',INITIAL_PEOPLE_BANDS],
+['regsSleeping','Will anyone sleep in the building?','select',['Yes','No']],
+['regsOfficesWelfare','Will there be offices, a canteen or welfare inside?','select',['Yes','No','Not sure']],
+['regsFireWall','Will the building be split inside for different businesses, or need a fire wall?','select',['Yes','No','Not sure']],
+['regsFlammable','Will anything flammable or hazardous be stored or used inside?','select',['Yes','No','Not sure']],
+['regsFinish','What will the walls and roof be finished with?','select',INITIAL_FINISH_OPTIONS],
+['regsMezzanine','Is a mezzanine or upper floor planned?','select',['Yes','No','Not sure']],
+['regsCrane','Is an overhead crane planned?','select',['Yes','No','Not sure']],
+['regsRacking','Will there be significant racking?','select',['Yes','No','Not sure']]
+];
+const steelStage1Questions=[...stage1Questions.filter(([key])=>!stage1DetailsKeys.has(key)&&!steelRemovedStage1Keys.has(key)),...steelInitialQuestions];
 function stage1QuestionsFor(p){
   // One route for every building type: the details are collected in Project Details, Site Layout and Building Design.
   return steelStage1Questions;
@@ -1691,7 +1830,6 @@ const present=value=>value!==undefined&&value!==null&&String(value).trim()!=="";
 const basisValues=[facts.role,facts.buildingUse,facts.buildingType,p.address,facts.length,facts.width,facts.height,facts.roofPitch,projectRidgeHeight(p)];
 if(projectIsSteelFreeStanding(facts)){
 basisValues.push(projectTemperatureCondition(facts),projectExistingBase(facts),projectReuseIntention(facts));
-if(projectTemperatureCondition(facts)==="Other temperature requirement")basisValues.push(facts.requiredTemperatureC);
 if(projectReuseNeedsEvidenceAnswer(facts))basisValues.push(projectSiteEvidenceAvailability(facts))
 }
 const basis=basisValues.filter(present).length;
@@ -1775,7 +1913,6 @@ requireValue(facts.height,"Building clear height");
 requireValue(facts.roofPitch,"Roof pitch");
 if(projectIsSteelFreeStanding(facts)){
 requireValue(projectTemperatureCondition(facts),"Temperature conditions");
-if(projectTemperatureCondition(facts)==="Other temperature requirement")requireValue(facts.requiredTemperatureC,"Required internal temperature");
 requireValue(projectExistingBase(facts),"Existing surface");
 requireValue(projectReuseIntention(facts),"Intention to reuse the existing surface");
 if(projectReuseNeedsEvidenceAnswer(facts))requireValue(projectSiteEvidenceAvailability(facts),"Drawings, surveys or other site information")
@@ -1854,6 +1991,8 @@ ${item("Clear height",stage1HasValue(facts.height)?esc(facts.height)+" m":'<span
 ${item("Roof pitch",stage1HasValue(facts.roofPitch)?esc(facts.roofPitch)+"°":'<span class="confirmation-missing">Still required</span>',stage1HasValue(facts.roofPitch)?"Customer selected":"Still required",stage1HasValue(facts.roofPitch)?"customer":"pending")}
 ${item("Calculated ridge height",ridge===null?'<span class="confirmation-missing">Waiting for dimensions</span>':esc(ridge.toFixed(2))+" m","Calculated from current dimensions and roof pitch","calculated")}
 </dl></section>
+
+${stage1AnswerGroups(p).map(group=>`<section class="stage1-tech-card confirmation-section stage1-answer-group" aria-label="${esc(group.title)}"><div class="stage1-section-heading"><span aria-hidden="true">•</span><div><h2>${esc(group.title)}</h2><p>${group.title==='Initial questions'?'Your answers to the Initial Questions.':group.title==='Site boundaries'?'From Site Layout and Building Design.':'From Project Details.'}</p></div></div><dl class="stage1-basis-grid">${group.rows.map(([label,value,required])=>item(label,valueOr(value)==='<span class="confirmation-missing">Still required</span>'&&!required?'<span class="meta">Not answered</span>':valueOr(value),value?"Customer entered":(required?"Still required":"Optional"),value?"customer":"pending")).join("")}</dl></section>`).join("")}
 
 <section class="stage1-tech-card confirmation-section"><div class="stage1-section-heading"><span>04</span><div><h2>Documents and evidence</h2><p>${docs.length} Stage 1 document${docs.length===1?"":"s"} currently attached. Document evidence remains separate from confirmed customer facts.</p></div></div>
 <div class="confirmation-document-list">${docs.length?docs.map(document=>`<article class="confirmation-document"><div><strong>${esc(document.name||"Project document")}</strong><p class="meta">${esc(document.documentType||document.discipline||"Project document")} · ${esc(document.documentStatus||document.extractionStatus||"Recorded")}</p>${tag("Drawing evidence","drawing")}</div><button class="btn secondary journey-edit" onclick="viewProjectDocument('${p.id}',${p.evidence.indexOf(document)})">${/\.dwg$/i.test(document.name||"")?"Download DWG":"View"}</button></article>`).join(""):'<p class="meta">No Stage 1 project documents are attached yet.</p>'}</div>
@@ -2332,6 +2471,8 @@ let missing=[...stage1MissingInfo(p),...stage1RegsMissingInfo(p)];
 let resolvedFacts={...p.facts,structure:stage1KnownValue(p,"structure"),use:stage1KnownValue(p,"use")};
 let reportProject={...p,facts:resolvedFacts};
 let drawing=buildingDrawingSVG(reportProject);
+// Every steel-question answer, so the report shows what was answered (and what was not).
+let answerRows=stage1AnswerGroups(p).map(group=>`<div class="stage1-answers-title"><b>${esc(group.title)}</b></div>${group.rows.map(([label,value])=>`<div><b>${esc(label)}:</b> ${esc(value||'Not answered')}</div>`).join('')}`).join('');
 let steelRequirementRows=projectIsSteelFreeStanding(p.facts)?`
 <div><b>Temperature conditions:</b> ${esc(projectTemperatureSummary(p.facts)||'—')}</div>
 <div><b>Existing surface:</b> ${esc(projectExistingBase(p.facts)||'—')}</div>
@@ -2359,6 +2500,7 @@ app.innerHTML=`<div class="container"><div class="pagehead"><div class="workspac
 <div><b>Dimensions:</b> ${esc(p.facts.width||'—')} m × ${esc(p.facts.length||'—')} m, clear height ${esc(p.facts.height||'—')} m</div>
 ${steelRequirementRows}
 <div><b>Personnel doors:</b> ${esc(stage1PersonnelDoorsText(p))}</div>
+${answerRows}
 </div><p class="meta" style="margin-top:8px">These are the customer's own answers, not independently verified by Project Check.</p></div>
 ${stage1RollerOpeningListMarkup(p)}
 
@@ -2403,10 +2545,8 @@ const stage2Questions=[
 ['buildingControl','What is the Building Regulations / Building Control position?','select',['Not started','Building Control route selected','Design information being prepared','Application / plans submitted','Approved / accepted stage reached','Not sure']],
 ['fireStrategy','Is a project fire strategy or fire-design review available?','select',['Yes','No','In progress','Not sure']],
 ['sprinklers','Are sprinklers required, proposed or expected?','select',['Yes','No','Not sure']],
-['occupancy','Approximate maximum number of people expected in the building?','number',''],
-['racking','Will the building contain significant racking?','select',['Yes','No','Not sure']],
-['mezzanine','Is a mezzanine or internal upper floor proposed?','select',['Yes','No','Not sure']],
-['crane','Is an overhead crane or other significant suspended load proposed?','select',['Yes','No','Not sure']],
+// MOVED UP 5 Dec 2026 to Initial Questions (Stage 1): people at the busiest time (occupancy), racking, mezzanine and crane. Answers saved there
+// (facts.regsPeopleBusiest / regsRacking / regsMezzanine / regsCrane) are read by runStage2Risks() below; old Stage 2 answers still load.
 ['hazardous','Will hazardous, flammable or unusual materials/processes be present?','select',['Yes','No','Not sure']],
 // 'wetProcess' ("Will there be washdown, valeting or another wet process?")
 // removed 2026-08-24 per governance decision (MASTER-SPEC.md / CHANGELOG.md) —
@@ -2475,9 +2615,9 @@ if(s.serviceInfo!=='Yes — survey / verified drawings')risks.push('Underground-
 if(['Not started','Not sure'].includes(s.planning))risks.push('Planning position is not yet sufficiently established for firm programme assumptions.');
 if(['Not started','Not sure'].includes(s.buildingControl))risks.push('Building Regulations / Building Control position is not yet sufficiently established.');
 if(s.fireStrategy!=='Yes')risks.push('Project-specific fire design information is not yet confirmed.');
-if(s.racking==='Yes')risks.push('Significant racking can affect slab flatness/loading, layout, fire strategy and building coordination.');
-if(s.mezzanine==='Yes')risks.push('A mezzanine/internal upper floor changes structural, fire, access and Building Regulations requirements.');
-if(s.crane==='Yes')risks.push('Crane/suspended loads require specific structural coordination and must not be treated as a standard building load case.');
+if((f.regsRacking||s.racking)==='Yes')risks.push('Significant racking can affect slab flatness/loading, layout, fire strategy and building coordination.');
+if((f.regsMezzanine||s.mezzanine)==='Yes')risks.push('A mezzanine/internal upper floor changes structural, fire, access and Building Regulations requirements.');
+if((f.regsCrane||s.crane)==='Yes')risks.push('Crane/suspended loads require specific structural coordination and must not be treated as a standard building load case.');
 if(s.hazardous!=='No')risks.push('Hazardous/unusual processes may materially affect fire, ventilation, separation and compliance requirements.');
 if(s.ev==='Yes')risks.push('EV charging should be coordinated with electrical capacity, layout and fire-risk considerations.');
 if(!risks.length)risks.push('No major Stage 2 issue was triggered by the answers supplied, but supplier quotations and final design information still require comparison and verification.');
@@ -2767,6 +2907,7 @@ heading('CUSTOMER ENTERED');
     'Personnel doors':stage1PersonnelDoorsText(p), 'Close boundaries or obstructions':facts.closeBoundary, 'Programme':facts.programme
   };
   Object.entries(customerFacts).forEach(([name,value])=>add(`${name}: ${value||'Not supplied'}`,9,false,5));
+  stage1AnswerGroups(p).forEach(group=>{subhead(group.title);group.rows.forEach(([label,value])=>add(`${label}: ${value||'Not answered'}`,9,false,5))});
   const openings=stage1RollerOpeningComparison(p);
   openings.requested.forEach((door,index)=>add(`Requested door ${index+1}: ${stage1RollerOpeningDetails(door)}`,9,false,5));
   subhead('Saved drawing roller doors');

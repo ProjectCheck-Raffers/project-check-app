@@ -1559,3 +1559,10 @@ body:is([data-page="signin"],[data-page="create"]) .home-footer{max-width:1040px
 .drawer-journey-item.next .drawer-journey-dot{border-color:#c27618;background:#fff}
 .drawer-journey-item.next .drawer-journey-status{color:#b66e13;font-weight:700}
 .site-drawer.has-guest-journey .drawer-nav{margin-top:10px;padding-top:12px;border-top:1px solid #d8dee3}
+/* Steel questions round 1 (5 Dec 2026): tick lists, flags, answer lists. Phone first; wider screens add columns. */
+fieldset.ps-checks{border:0;margin:0 0 14px;padding:0;min-width:0}
+fieldset.ps-checks legend{padding:0;font-weight:700;margin-bottom:4px}
+.ps-check{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 0}
+.ps-check input{width:22px;height:22px;flex:0 0 auto}
+.project-flag{margin:10px 0 0;padding:12px 14px;border:1px solid #e6b94d;border-radius:8px;background:#fff8ea;color:#6b4500}
+.small-list .stage1-answers-title{grid-column:1/-1;margin-top:8px;padding-top:8px;border-top:1px solid #d8dee3}
