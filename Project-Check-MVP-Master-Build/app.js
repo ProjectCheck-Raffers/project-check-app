@@ -185,7 +185,7 @@ PC_BUILDING_REPORT_DATA_URL=await new Promise((resolve,reject)=>{let reader=new 
 }catch(e){/* reference image optional at runtime; PDF simply omits it */}
 }
 loadBuildingReportDataUrl();
-const SITE_SHELL_ROUTES=new Set(["home","signin","create","createProject","dashboard","project","projectSettings","projectDocuments","stage1Workspace","stage1","stage1Summary","stage1Confirm","siteLayout","buildingLayout","stage2","stage2Summary","profile","profileEdit","terms","privacy"]);
+const SITE_SHELL_ROUTES=new Set(["home","signin","create","createProject","dashboard","project","projectSettings","projectDocuments","stage1Workspace","stage1","stage1Summary","stage1Confirm","siteLayout","buildingLayout","stage2","stage2Summary","profile","profileEdit","terms","privacy","contact"]);
 let drawerReturnFocus=null;
 function route(name,id){const next=id?`${name}/${id}`:name;if(location.hash.slice(1)===next)render();else location.hash=next}
 function closeSiteDrawer(restoreFocus=true){
@@ -326,17 +326,25 @@ const HOMEPAGE_JOURNEY=[
 {icon:'decide',label:'Stage 2 · Paid – shows the solutions',detail:'Bring planning, Building Regulations and drawing evidence together into clear solutions.'}
 ];
 function home(){
-const journeyStepsHtml=HOMEPAGE_JOURNEY.map(j=>`<article class="journey-step"><div class="journey-icon">${HOMEPAGE_JOURNEY_ICONS[j.icon]}</div><div class="journey-copy"><div class="eyebrow">${j.label}</div></div></article>`).join('');
-const journeyCardsHtml=HOMEPAGE_JOURNEY.map(j=>`<article class="stagecard"><div class="stagecard-id"><div class="journey-icon">${HOMEPAGE_JOURNEY_ICONS[j.icon]}</div><div><div class="eyebrow">${j.label}</div></div></div><div class="stagecard-body"><p>${j.detail}</p></div></article>`).join('');
+// Round 5 landing page (Figma "Landing page round 5"). Copy is word for word from Figma. Exactly one H1 (the hero headline).
 const startAction=state.user?"route('dashboard')":"authModal('create')";
-const heroButtons=`<div class="home-action-row"><button class="home-action home-action-primary" onclick="${startAction}"><img src="assets/home-start-project.svg" alt="" aria-hidden="true">Start a project</button></div>`;
-app.innerHTML=`<div class="figma-homepage">
-<section class="home-figma-hero" aria-label="Project Check introduction"><img class="home-hero-circle" src="assets/home-hero-circle.svg" alt="" aria-hidden="true"><div class="home-hero-dots" aria-hidden="true"></div><img class="home-hero-lines" src="assets/home-hero-building-lines.svg" alt="" aria-hidden="true"><img class="home-figma-hero-logo" src="assets/project-check-logo.png" alt="Project Check — Know before you build."><span class="home-divider" aria-hidden="true"></span><p class="home-hero-statement">Understand the risks, requirements and missing information before you commit to your industrial building project.</p>${heroButtons}</section>
-<div class="home-prefab-layout"><figure class="home-building-card"><img src="assets/project-check-building-homepage.png" alt="Modern prefabricated industrial building with loading doors and a glazed entrance"></figure><article class="home-info-card"><div class="home-info-heading"><h2>Need more space for your business?</h2></div><p>Prefabricated buildings can provide storage, workshop or production space sooner than traditional construction.</p><p>They are manufactured off site and assembled at your premises. Some systems need less foundation work, and an existing concrete slab may be suitable once checked by an engineer.</p><div class="home-info-callout">Installation can take weeks. Getting the site ready is often what takes longer.</div><p class="home-qualification">Planning permission, ground conditions, drainage and access can all affect the work needed before installation.</p><p class="home-final-statement">Project Check helps you understand what your project needs before you commit.</p></article></div>
-<section class="home-journey-overview"><h2><span>From idea to</span> informed decision.</h2><span class="home-divider" aria-hidden="true"></span><div class="home-journey-list">${journeyStepsHtml}</div></section>
-<section class="home-how"><h2>How Project Check works</h2><span class="home-divider" aria-hidden="true"></span><div class="home-stage-grid">${journeyCardsHtml}</div></section>
-<section class="home-closing"><h2>Know before you build.</h2><span class="home-divider" aria-hidden="true"></span>${heroButtons}</section>
-<footer class="home-footer"><img src="assets/project-check-banner-logo.png" alt="Project Check — Know before you build."><nav aria-label="Homepage footer"><button data-route="home">Home</button><button onclick="${state.user?"logout()":"authModal()"}">${state.user?'Sign out':'Sign in'}</button></nav><span></span><div class="home-footer-legal"><div></div><small>© 2026 Project Check</small></div></footer>
+const consult=(cls)=>`<button type="button" class="r5-btn ${cls}" data-route="contact">Get a free 10 minute consultation</button>`;
+const start=(cls)=>`<button type="button" class="r5-btn ${cls}" onclick="${startAction}">Start a project</button>`;
+const pitfalls=[["Your planning","planning"],["Your base","base"],["Your fire risks","fire-risks"],["Your services","services"],["Your design","design"],["Your safety duties","safety-duties"]];
+const steps=[["Check the quote","See what it covers, and what it leaves for you to arrange."],["Planning","Find out early if you'll probably need planning permission, and what it could add to your time and costs."],["The base","Check whether your existing yard, lorry park or loading bay could take the building, or if new groundworks are needed."],["Building regs and specification","Check your building meets building regulations before you order, not halfway through, so fire, spec and base changes don't add cost later."],["Safety duties","Most clients don't know they have legal safety duties. Project Check flags them early."]];
+const ticks=["Cheaper than a traditional build","Bolted to the surface","Often no new groundworks, if the base suits"];
+const stats=[["13 years","in industrial buildings"],["200+","projects overseen and managed"],["Independent","advice, not a supplier"]];
+const faqs=[["Do I need planning for a temporary building?","Usually, yes. Find out early if you'll probably need planning permission, and what it could add to your time and costs."],["Can it go on my existing yard?","Often, if the base suits the building. Project Check helps you check before you order."],["What are the hidden costs of a prefabricated building?","The usual ones are your planning, your base, your fire risks, your services, your design and your safety duties. Project Check shows which of these apply to your site."],["Do building regulations apply to an industrial building?","Most do. Check your building meets them before you order, not halfway through."]];
+app.innerHTML=`<div class="r5-home">
+<section class="r5-hero" aria-label="Project Check introduction"><div class="r5-wrap r5-hero-inner"><img class="r5-hero-logo" src="assets/project-check-banner-logo.png" alt="Project Check — Know before you build."><p class="r5-eyebrow">Independent advice for industrial and commercial buildings</p><h1>Know the risks before you buy your building</h1><p class="r5-lead">Step-by-step guidance from the quote through planning, the base, building regulations and safety duties. See the likely pitfalls and realistic costs up front, before you commit.</p><div class="r5-cta-row">${consult("r5-btn-primary")}${start("r5-btn-secondary")}</div><p class="r5-small">Free, no obligation. Talk to us before you log in.</p></div></section>
+<section class="r5-section" aria-labelledby="r5CostsH"><div class="r5-wrap"><h2 id="r5CostsH" class="r5-h2 r5-h2-wide">The hidden costs of a prefabricated building</h2><p class="r5-body">You get a supplier quote and you're told to buy. Months later, the extra work turns up.</p><div class="r6-cost-cards">${pitfalls.map(p=>`<article class="r6-cost-card"><img src="assets/r6-icon-${p[1]}.svg" alt="" aria-hidden="true" width="72" height="72"><h3>${p[0]}</h3></article>`).join("")}</div><p class="r6-cost-shows">Project Check shows which of these apply to your site.</p><p class="r5-outcome">In our experience, these can add up to 30% to the combined cost of the building and its base, and hold a project up for six months.</p></div></section>
+<section class="r5-section" aria-labelledby="r5StepsH"><div class="r5-wrap r5-steps-layout"><div class="r5-steps-intro"><h2 id="r5StepsH" class="r5-h2">How Project Check helps, step by step</h2><p class="r5-green-line">Realistic costs up front, before you commit.</p></div><ol class="r5-steps">${steps.map((s,i)=>`<li class="r5-step"><span class="r5-step-num" aria-hidden="true">${i+1}</span><div><h3>${s[0]}</h3><p>${s[1]}</p></div></li>`).join("")}</ol></div></section>
+<section class="r5-section r5-alt" aria-labelledby="r5YardH"><div class="r5-wrap r5-yard-layout"><div class="r5-yard-text"><h2 id="r5YardH" class="r5-h2">Can a steel building go on my existing yard?</h2><p class="r5-body">Prefabricated steel and aluminium buildings are a cheaper alternative to a traditional build. They bolt to the surface, so they can often sit on a suitable existing base, such as a yard, lorry park or loading bay, with no new groundworks. That only works if the base suits the building.</p><p class="r5-muted">Temporary and semi-permanent buildings still usually need planning permission and a yearly maintenance check.</p></div><ul class="r5-ticks">${ticks.map(t=>`<li><img src="assets/r5-icon-tick.svg" alt="" aria-hidden="true" width="22" height="22"><span>${t}</span></li>`).join("")}</ul></div></section>
+<section class="r5-section r5-center" aria-labelledby="r5RealH"><div class="r5-wrap r5-narrow"><h2 id="r5RealH" class="r5-h2">Built on real projects</h2><p class="r5-body">Built from more than 200 real industrial building projects. Project Check asks the questions an experienced project manager asks on every job.</p><div class="r5-stats">${stats.map(s=>`<div class="r5-stat"><strong>${s[0]}</strong><span>${s[1]}</span></div>`).join("")}</div></div></section>
+<section class="r5-band" aria-labelledby="r5TalkH"><div class="r5-wrap r5-narrow"><h2 id="r5TalkH">Talk it through before you commit</h2><p>A free 10 minute consultation. Tell us about your site and the building you have in mind, and we'll show you what to check first.</p><div class="r5-cta-row">${consult("r5-btn-white")}${start("r5-btn-link")}</div></div></section>
+<section class="r5-section r5-center" aria-labelledby="r5FaqH"><div class="r5-wrap r5-faq-wrap"><h2 id="r5FaqH" class="r5-h2">Questions people ask before choosing a supplier</h2><div class="r5-faq">${faqs.map(f=>`<div class="r5-faq-item"><h3>${f[0]}</h3><p>${f[1]}</p></div>`).join("")}</div></div></section>
+<footer class="home-footer r5-footer"><img src="assets/project-check-banner-logo.png" alt="Project Check — Know before you build."><nav aria-label="Homepage footer"><button data-route="home">Home</button><button onclick="${state.user?"logout()":"authModal()"}">${state.user?'Sign out':'Sign in'}</button></nav><span></span><div class="home-footer-legal"><div><button data-route="contact">Contact</button></div><small>© 2026 Project Check</small></div></footer>
+<p class="r5-guidance">Guidance only, not professional advice.</p>
 </div>`}
 // Two-stage journey shared by the homepage and the sign-in sidebar.
 // Green line-art shield/check icon for the new "confidence strip" (Rev 3)
@@ -2814,6 +2822,33 @@ function label(k){return ({name:'Your name',role:'Role',structure:'Structure typ
 // compared with `===`, and it is never used to look up or invoke anything
 // — unrecognised routes fall through to `default` exactly like the old
 // `||home` fallback did.
+function contactPage(){
+app.innerHTML=`<div class="container"><div class="pagehead"><div><div class="eyebrow">Contact</div><h1>Free 10 minute consultation</h1></div></div><div class="card"><p class="contact-notice" role="note">Enquiries are not switched on yet. Nothing has been sent.</p><form class="contact-form profile-form" id="contactForm" novalidate>
+<div class="field"><label for="contactName">Name</label><input id="contactName" name="name" autocomplete="name" required></div>
+<div class="field"><label for="contactEmail">Email</label><input id="contactEmail" name="email" type="email" autocomplete="email" required></div>
+<div class="field"><label for="contactPhone">Phone</label><input id="contactPhone" name="phone" type="tel" autocomplete="tel"></div>
+<div class="field"><label for="contactPostcode">Postcode</label><input id="contactPostcode" name="postcode" autocomplete="postal-code"></div>
+<div class="field"><label for="contactMessage">Message</label><textarea id="contactMessage" name="message" rows="5"></textarea></div>
+<button type="submit" class="btn green">Send</button>
+<p class="contact-status" id="contactStatus" role="status" aria-live="polite"></p>
+</form></div></div>`;
+document.querySelector('#contactForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ const status=document.querySelector('#contactStatus');
+ if(!contactName.value.trim()||!contactEmail.value.trim()){status.textContent='Enter your name and email.';return}
+ status.textContent='Enquiries are not switched on yet. Nothing has been sent.'
+})}
+// Unknown routes: plain Page not found view with a link home (and no index signal for search engines, see setRobotsMeta).
+function notFoundPage(){
+app.innerHTML=`<div class="container"><div class="card notfound-view"><h1>Page not found</h1><p>We could not find that page.</p><button type="button" class="btn green" data-route="home">Go to the home page</button></div></div>`}
+// Search engines: only the public pages may be indexed. Every other route (questions, reports, quotes, sign-in, drafts, unknown) gets noindex.
+// The app uses hash routes, so robots.txt cannot block them; this meta is set each time a route shows.
+const INDEXABLE_ROUTES=new Set(['home','contact']);
+function setRobotsMeta(route,known){
+let tag=document.querySelector('meta[name="robots"]');
+if(INDEXABLE_ROUTES.has(route)&&known){if(tag)tag.remove();return}
+if(!tag){tag=document.createElement('meta');tag.name='robots';document.head.appendChild(tag)}
+tag.content='noindex, nofollow'}
 function render(){syncAuth();let [r,id]=(location.hash.slice(1)||'home').split('/');if(id&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))id=undefined;
 // Pricing Back/Home Navigation Fix (2026-08-30) continued: exposes the
 // current route on <body> so the mobile Home-nav-button exemption below
@@ -2831,6 +2866,7 @@ if(['stage2','stage2Summary','quotes','doors'].includes(r)){
   const p=id&&getP(id);
   if(p)return route('stage1Workspace',id);
 }
+let notFound=false;
 switch(r){
 case 'signin':authModal('signin',true);break;
 case 'create':authModal('create',true);break;
@@ -2855,8 +2891,11 @@ case 'doors':doorReview(id);break;
 case 'evidenceLedger':evidenceLedgerPage(id);break;
 case 'terms':termsPage();break;
 case 'privacy':privacyPage();break;
-default:home(id)
+case 'contact':contactPage();break;
+case 'home':home(id);break;
+default:notFound=true;notFoundPage()
 }
+setRobotsMeta(r,!notFound);
 const sharedFooter=document.querySelector('.sitefooter');
 if(sharedFooter)sharedFooter.hidden=!!app.querySelector('.home-footer');
 document.querySelectorAll(':is(.home-footer nav,.sitefooter-primary) button:is([data-route="signin"],[data-route="dashboard"])').forEach(button=>{button.dataset.route=state.user?'dashboard':'signin';button.textContent=state.user?'My Projects':'Sign in'});

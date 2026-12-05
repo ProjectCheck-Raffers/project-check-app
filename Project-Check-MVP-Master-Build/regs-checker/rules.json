@@ -1,6 +1,6 @@
 {
   "version": "regs-checker-20261126",
-  "note": "Stage 1 text must show potential problems only - never solutions, methods, products or costs. Placeholders: {elevation} {distance} {travel}. Set approved to true only when Stuart has signed the rule off.",
+  "note": "Stage 1 text must show potential problems only - never solutions, methods, products or costs. Placeholders: {elevation} {distance} {travel}. Set approved to true only when the rule has been signed off.",
   "rules": [
     {
       "id": "B_BOUNDARY",
@@ -9,7 +9,7 @@
       "trigger": "Per elevation: distance to the drawn site boundary that wall faces (ADB 13.5 / Diagram 13.2: faces test plus the 80 degree rule, measured at right angles from the wall) under 25 m. Distances from background-checks.js pcBgFacingBoundaryDistances. The cladding fire rating is not asked; standard PIR is never treated as unprotected by default. No facing boundary marked = need info, never ok.",
       "stage1Problem": "A fire-rated wall may be needed on elevation {elevation} – the building supplier to confirm.",
       "stage1WhyItMatters": "Walls close to a boundary are limited in how much fire can spread to the neighbouring site.",
-      "stage2Solution": "Stuart to write",
+      "stage2Solution": "",
       "approved": true,
       "needInfo": "Boundary on elevation {elevation} not marked (mark every site boundary in Site Layout)"
     },
@@ -20,7 +20,7 @@
       "trigger": "Per elevation: distance to the boundary that wall faces (same facing distances as B_BOUNDARY) under 1 m. A line passing a corner is measured at right angles from the wall, not diagonally to the corner. No facing boundary marked = need info.",
       "stage1Problem": "Elevation {elevation} is under 1 m from the boundary – strict fire rules apply to this wall.",
       "stage1WhyItMatters": "Very close walls face the tightest fire limits, which can affect the wall and any openings in it.",
-      "stage2Solution": "Stuart to write",
+      "stage2Solution": "",
       "approved": true,
       "needInfo": "Boundary on elevation {elevation} not marked (mark every site boundary in Site Layout)"
     },
@@ -31,7 +31,7 @@
       "trigger": "Mean roof height ((eaves + ridge) / 2) over 10 m.",
       "stage1Problem": "Your building height may need a specialist fire assessment.",
       "stage1WhyItMatters": "Taller buildings are treated differently for fire spread and may need a specialist assessment.",
-      "stage2Solution": "Stuart to write",
+      "stage2Solution": "",
       "approved": false,
       "needInfo": "The building height"
     },
@@ -42,7 +42,7 @@
       "trigger": "Mean roof height ((eaves + ridge) / 2) over 18 m - same height definition as B_HEIGHT_10M, not ridge height.",
       "stage1Problem": "Your building height (measured to mid-roof) is over 18 m - stricter external wall rules may apply.",
       "stage1WhyItMatters": "Taller buildings face tighter fire safety requirements.",
-      "stage2Solution": "Stuart to write",
+      "stage2Solution": "",
       "approved": false,
       "needInfo": "The building height"
     },
@@ -53,7 +53,7 @@
       "trigger": "Always a customer-scope note: fire engine access is for the customer's professional team. No inputs needed.",
       "stage1Problem": "",
       "stage1WhyItMatters": "",
-      "stage2Solution": "Stuart to write",
+      "stage2Solution": "",
       "approved": false,
       "scope": "customer",
       "stage1Note": "Fire engine access – get professional support"
@@ -65,7 +65,7 @@
       "trigger": "B_BOUNDARY flagged AND eaves height over 7 m.",
       "stage1Problem": "The frame and foundations near the boundary may need extra design checks.",
       "stage1WhyItMatters": "A tall wall close to a boundary can affect how the frame and foundations are designed.",
-      "stage2Solution": "Stuart to write",
+      "stage2Solution": "",
       "approved": false,
       "needInfo": "Boundary distances and the building height"
     },
@@ -87,7 +87,7 @@
       "factor": 1.5,
       "stage1Problem": "The furthest point is about {travel} m from an exit – this may be over the limit.",
       "stage1WhyItMatters": "People inside need to reach an exit within a set distance if there is a fire.",
-      "stage2Solution": "Stuart to write",
+      "stage2Solution": "",
       "approved": false,
       "needInfo": "Personnel exits in Building Design, and what will be stored"
     },
@@ -103,7 +103,7 @@
       },
       "stage1Problem": "Your building may need more fire exits.",
       "stage1WhyItMatters": "A building this size can hold more people than a single exit is allowed to serve.",
-      "stage2Solution": "Stuart to write",
+      "stage2Solution": "",
       "approved": false,
       "needInfo": "The building use, width and length"
     },
@@ -114,7 +114,7 @@
       "trigger": "Test is fixed heating or cooling. Heated, other temperature requirement, or services answer Yes = note. Unheated (Stage 1 heated answer) AND services No AND use inside the exemption (industrial, workshop, agricultural) = ok. Unheated AND services No AND any other use (e.g. storage, distribution, sports or leisure) = check line (never ok). Heated answer, services answer or use unknown = need info (never ok).",
       "stage1Problem": "Unheated building used for {use} – a Part L (energy) statement for Building Control may be needed. Get professional support.",
       "stage1WhyItMatters": "The Part L exemption for unheated buildings only names industrial sites, workshops and non-residential agricultural buildings. Storage is not named.",
-      "stage2Solution": "Stuart to write",
+      "stage2Solution": "",
       "approved": true,
       "scope": "customer",
       "stage1Note": "With heating, cooling, toilets, offices or other services, an energy calculation for Building Control may be needed. Get professional support.",
@@ -140,7 +140,7 @@
       "scope": "customer",
       "stage1Problem": "Full planning permission is likely to be needed – get professional support.",
       "stage1WhyItMatters": "Permitted development limits on size, boundary distance and height look to be exceeded.",
-      "stage2Solution": "Stuart to write",
+      "stage2Solution": "",
       "approved": false
     },
     {
@@ -156,7 +156,7 @@
       "stage1Problem": "",
       "stage1WhyItMatters": "",
       "stage1Note": "This building may be exempt from building regs. Get professional support to confirm.",
-      "stage2Solution": "Stuart to write",
+      "stage2Solution": "",
       "approved": false,
       "needInfo": "Whether the building is detached, has sleeping accommodation, or is temporary"
     },
@@ -167,7 +167,7 @@
       "trigger": "Quote request carries postcode, altitude, site exposure and planned roof solar panels (added roof load). Any missing = need info.",
       "stage1Problem": "",
       "stage1WhyItMatters": "",
-      "stage2Solution": "Stuart to write",
+      "stage2Solution": "",
       "approved": false,
       "needInfo": "Site altitude, site exposure and whether roof solar is planned"
     },
@@ -181,7 +181,7 @@
       },
       "stage1Problem": "",
       "stage1WhyItMatters": "",
-      "stage2Solution": "Stuart to write",
+      "stage2Solution": "",
       "approved": false,
       "needInfo": "Boundary on elevation {elevation} not marked (mark every site boundary in Site Layout)"
     },
@@ -195,7 +195,7 @@
       },
       "stage1Problem": "",
       "stage1WhyItMatters": "",
-      "stage2Solution": "Stuart to write",
+      "stage2Solution": "",
       "approved": false,
       "needInfo": "The building width and length"
     },
@@ -209,7 +209,7 @@
       },
       "stage1Problem": "Rooflights near a boundary or fire wall are limited.",
       "stage1WhyItMatters": "Rooflights close to a boundary or fire wall face limits on size and position.",
-      "stage2Solution": "Stuart to write",
+      "stage2Solution": "",
       "approved": false,
       "needInfo": "Whether there are rooflights, and the boundary or fire wall details"
     },
@@ -220,7 +220,7 @@
       "trigger": "Heated building AND rooflights = Yes. Quote request only.",
       "stage1Problem": "",
       "stage1WhyItMatters": "",
-      "stage2Solution": "Stuart to write",
+      "stage2Solution": "",
       "approved": false,
       "needInfo": "Whether there are rooflights, and whether the building is heated"
     },
@@ -257,7 +257,7 @@
       "stage1WhyItMatters": "",
       "stage1Note": "Surface water drainage connection, and any services or drainage within the footprint (these may affect the building position, foundations or programme) – get professional support.",
       "stage1NoteInternal": "Any services or drainage within the footprint (these may affect the building position, foundations or programme) – get professional support.",
-      "stage2Solution": "Stuart to write",
+      "stage2Solution": "",
       "approved": true
     },
     {
@@ -298,7 +298,7 @@
       "stage1Problem": "The visible surface does not by itself confirm a suitable structural foundation or slab – get professional support.",
       "stage1ProblemNotSure": "Existing surface/base information is incomplete, so foundation and slab suitability cannot yet be relied upon – get professional support.",
       "stage1WhyItMatters": "",
-      "stage2Solution": "Stuart to write",
+      "stage2Solution": "",
       "approved": true
     },
     {
@@ -312,7 +312,7 @@
       "stage1Problem": "Levels may affect base design, drainage, thresholds and installation.",
       "needInfo": "Site level/gradient: recorded as \"No\" (not level) — treat as unconfirmed.",
       "stage1WhyItMatters": "",
-      "stage2Solution": "Stuart to write",
+      "stage2Solution": "",
       "approved": true
     },
     {
@@ -325,7 +325,7 @@
       "discipline": "general",
       "stage1Problem": "The requested programme is compressed relative to the approvals, design, civils, manufacture and installation stages that may still be required.",
       "stage1WhyItMatters": "",
-      "stage2Solution": "Stuart to write",
+      "stage2Solution": "",
       "approved": false
     },
     {
@@ -338,7 +338,7 @@
       "needInfoBoundary": "Site boundary not yet confirmed on a site map.",
       "stage1Problem": "",
       "stage1WhyItMatters": "",
-      "stage2Solution": "Stuart to write",
+      "stage2Solution": "",
       "approved": true
     }
   ]
