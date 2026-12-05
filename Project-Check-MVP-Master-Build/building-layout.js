@@ -1419,10 +1419,12 @@ function buildingDesignRenderControls(){
 // Its own container (#buildingDesignRegsCard), rendered once and never by
 // buildingDesignRenderInteractive, so typing here is not interrupted by the
 // panels that re-render on every change. Answers are saved to project facts
-// (regsStored, regsServices, regsExistingArea, regsExistingHeight) and re-run
+// (regsExistingArea, regsExistingHeight, regsBoundaryDist per wall) and re-run
 // the regs checker. They do not touch the design, its fingerprint or its lock.
-const BUILDING_DESIGN_REGS_STORED=[['general','General storage'],['flammable','Flammable liquids, gases or spirits']];
-const BUILDING_DESIGN_REGS_SERVICES=['Yes','No','Not sure'];
+// REMOVED 5 Dec 2026 (steel questions round 1): "What will be stored?" (now "Will anything flammable or hazardous be stored or used
+// inside?" in Initial Questions, fact regsFlammable) and "Will this building have heating, toilets, offices or any services?" (now the
+// temperature question in Project Details plus the offices/welfare question in Initial Questions). Old saved regsStored/regsServices values are kept, not asked.
+const BUILDING_DESIGN_WALLS=['A','B','C','D'];
 function buildingDesignLinksExisting(facts){
   const adjacent=typeof projectAdjacentExistingBuilding==='function'?projectAdjacentExistingBuilding(facts):'';
   const type=facts.buildingType||facts.structure||'';
@@ -1432,9 +1434,10 @@ function buildingDesignRegsCardMarkup(p){
   const facts=buildingDesignProjectFacts(p),links=buildingDesignLinksExisting(facts);
   const select=(id,label,key,options)=>'<div class="field"><label for="'+id+'">'+label+'</label><select id="'+id+'" onchange="buildingDesignSaveRegsAnswer(\''+key+'\',this.value)"><option value="">Choose\u2026</option>'+options.map(o=>{const value=Array.isArray(o)?o[0]:o,text=Array.isArray(o)?o[1]:o;return '<option value="'+esc(value)+'"'+(facts[key]===value?' selected':'')+'>'+esc(text)+'</option>'}).join('')+'</select></div>';
   const number=(id,label,key)=>'<div class="field"><label for="'+id+'">'+label+'</label><input id="'+id+'" type="number" min="0" step="0.1" inputmode="decimal" value="'+esc(facts[key]===undefined||facts[key]===null?'':String(facts[key]))+'" onchange="buildingDesignSaveRegsAnswer(\''+key+'\',this.value)"></div>';
+  const manual=facts.regsBoundaryDist&&typeof facts.regsBoundaryDist==='object'?facts.regsBoundaryDist:{};
+  const wallDist=w=>'<div class="field"><label for="buildingDesignRegsDist'+w+'">Wall '+w+' (m)</label><input id="buildingDesignRegsDist'+w+'" type="number" min="0" step="0.1" inputmode="decimal" value="'+esc(manual[w]===undefined||manual[w]===null?'':String(manual[w]))+'" onchange="buildingDesignSaveRegsAnswer(\'regsBoundaryDist'+w+'\',this.value)"></div>';
   return '<h2>Building Regulations and planning</h2><p class="bd-regs-note">These answers update the checks. They do not change your drawing.</p>'+
-    select('buildingDesignRegsStored','What will be stored?','regsStored',BUILDING_DESIGN_REGS_STORED)+
-    select('buildingDesignRegsServices','Will this building have heating, toilets, offices or any services?','regsServices',BUILDING_DESIGN_REGS_SERVICES)+
+    '<h3>Distance from each wall to the nearest boundary (m)</h3><p class="bd-regs-note">Optional. Your site map gives these where the boundaries are marked; enter a figure here only for a wall the map does not cover. Leave blank if you do not know.</p><div class="bd-regs-walls">'+BUILDING_DESIGN_WALLS.map(w=>wallDist(w)).join('')+'</div>'+
     (links?number('buildingDesignRegsExistingArea','Existing building floor area (m\u00b2)','regsExistingArea')+number('buildingDesignRegsExistingHeight','Existing building height (m)','regsExistingHeight'):'')+
     '<p id="buildingDesignRegsSaved" class="bd-regs-saved" role="status" aria-live="polite"></p>'
 }
@@ -1443,11 +1446,19 @@ function buildingDesignRenderRegsCard(){
   if(host&&current&&current.project)host.innerHTML=buildingDesignRegsCardMarkup(current.project)
 }
 function buildingDesignSaveRegsAnswer(key,value){
-  if(!['regsStored','regsServices','regsExistingArea','regsExistingHeight'].includes(key))return;
+  const wallMatch=/^regsBoundaryDist([A-D])$/.exec(String(key));
+  if(!wallMatch&&!['regsExistingArea','regsExistingHeight'].includes(key))return;
   const current=buildingDesignCurrent(),p=current&&current.project;
   if(!p)return;
   const facts=buildingDesignProjectFacts(p),clean=String(value==null?'':value).trim();
-  if(clean==='')delete facts[key];
+  if(wallMatch){
+    const n=Number(clean);
+    if(clean!==''&&(!Number.isFinite(n)||n<0))return;
+    const next={...(facts.regsBoundaryDist&&typeof facts.regsBoundaryDist==='object'?facts.regsBoundaryDist:{})};
+    if(clean==='')delete next[wallMatch[1]];else next[wallMatch[1]]=n;
+    if(Object.keys(next).length)facts.regsBoundaryDist=next;else delete facts.regsBoundaryDist;
+  }
+  else if(clean==='')delete facts[key];
   else if(key==='regsExistingArea'||key==='regsExistingHeight'){const n=Number(clean);if(!Number.isFinite(n)||n<0)return;facts[key]=n}
   else facts[key]=clean;
   if(typeof save==='function')save();

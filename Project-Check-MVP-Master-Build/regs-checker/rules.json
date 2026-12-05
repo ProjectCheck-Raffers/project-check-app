@@ -17,6 +17,8 @@
       "stage1Problem": "A fire-rated wall may be needed on elevation {elevation} – the building supplier to confirm.",
       "stage1WhyItMatters": "Walls close to a boundary are limited in how much fire can spread to the neighbouring site.",
       "stage2Solution": "",
+      "alsoWales": true,
+      "sources": { "England": "Approved Document B Vol 2, 13.5 and Table 13.1", "Wales": "Approved Document B Wales Vol 2, 14.5–14.6 and Table 15" },
       "approved": true,
       "needInfo": "Boundary on elevation {elevation} not marked (mark every site boundary in Site Layout)"
     },
@@ -28,6 +30,8 @@
       "stage1Problem": "Elevation {elevation} is under 1 m from the boundary – strict fire rules apply to this wall.",
       "stage1WhyItMatters": "Very close walls face the tightest fire limits, which can affect the wall and any openings in it.",
       "stage2Solution": "",
+      "alsoWales": true,
+      "sources": { "England": "Approved Document B Vol 2, 13.8", "Wales": "Approved Document B Wales Vol 2, 14.13" },
       "approved": true,
       "needInfo": "Boundary on elevation {elevation} not marked (mark every site boundary in Site Layout)"
     },
@@ -118,22 +122,24 @@
       "id": "L_ENERGY",
       "part": "L",
       "regsRef": "Approved Document L Vol 2 (2021: para 0.11, 2.27–2.29; 2026 edition: para 0.12, 2.26–2.28)",
-      "trigger": "Test is fixed heating or cooling. Heated, other temperature requirement, or services answer Yes = note. Unheated (Stage 1 heated answer) AND services No AND use inside the exemption (industrial, workshop, agricultural) = ok. Unheated AND services No AND any other use (e.g. storage, distribution, sports or leisure) = check line (never ok). Heated answer, services answer or use unknown = need info (never ok).",
+      "trigger": "Test is fixed heating or cooling, and whether people work inside. Heated throughout for people, cooled or chilled (or the old 'other temperature requirement'), or people work inside for most of the day = note. No heating or frost protection only AND nobody working inside AND use inside the exemption (industrial, workshop, agricultural) = ok. No heating or frost protection only AND nobody working inside AND any other use (e.g. storage, distribution, sports or leisure) = check line (never ok). Temperature answer, people-inside answer or use unknown, or 'Heaters at workstations only' (no rule behind it yet) = need info (never ok). England and Wales (Welsh references).",
+      "alsoWales": true,
+      "sources": { "England": "Approved Document L Vol 2, 0.11 and 2.27–2.29 (2026 edition 0.12, 2.26–2.28)", "Wales": "Approved Document L Wales Vol 2, 0.11(c) and 2.11" },
       "stage1Problem": "Unheated building used for {use} – a Part L (energy) statement for Building Control may be needed. Get professional support.",
       "stage1WhyItMatters": "The Part L exemption for unheated buildings only names industrial sites, workshops and non-residential agricultural buildings. Storage is not named.",
       "stage2Solution": "",
       "approved": true,
       "scope": "customer",
-      "stage1Note": "With heating, cooling, toilets, offices or other services, an energy calculation for Building Control may be needed. Get professional support.",
-      "needInfo": "Whether the building will have heating, toilets, offices or any services",
-      "needInfoHeating": "Whether the building will be heated or cooled",
+      "stage1Note": "Heating or cooling, and whether people work inside, need reviewing for the energy rules. Get professional support.",
+      "needInfo": "Whether people will work inside the building for most of the day",
+      "needInfoHeating": "The temperature conditions the building will need",
       "needInfoUse": "The building use"
     },
     {
       "id": "PLAN_PD",
       "part": "Planning",
       "regsRef": "GPDO 2015 Sch 2 Part 7 Class H (legislation.gov.uk/uksi/2015/596)",
-      "trigger": "England only. Reads Project details, Building Design and Site Layout data: footprint (width x length), ridge height, boundary distance on each elevation, free-standing or extension, existing building floor area and height, the height of the tallest building on the site now, what the site is used for now, and whether the building takes parking or turning space. New free-standing building over 200 m2 (100 m2 on protected land) = not PD. Extension over the lesser of 50% of the existing floor area or 1,000 m2 (10% or 500 m2 on protected land) = not PD. Any part within 5 m of the boundary = not PD. Within 10 m of the boundary: max height 5 m. Otherwise a new building is no taller than the tallest building on the site now and max 15 m; an extension is no higher than the building it extends. Site not an existing industrial or warehouse site, or building takes parking or turning space = not PD (planning probably needed). Protected land is not asked of the client: it is read from facts.protectedLand when a map lookup sets it, and is need info until then. Any missing answer, or an unmarked boundary side = need info. Scotland, Wales or Northern Ireland = need info (different rules). Building types other than free-standing or extension: planning probably needed, not checked.",
+      "trigger": "England only. Reads Project details, Building Design and Site Layout data: footprint (width x length), ridge height, boundary distance on each elevation, free-standing or extension, existing building floor area and height, the height of the tallest building on the site now, what the site is used for now, and whether the building takes parking or turning space. New free-standing building over 200 m2 (100 m2 on protected land) = not PD. Extension over the lesser of 50% of the existing floor area or 1,000 m2 (10% or 500 m2 on protected land) = not PD. Any part within 5 m of the boundary = not PD. Within 10 m of the boundary: max height 5 m. Otherwise a new building is no taller than the tallest building on the site now and max 15 m; an extension is no higher than the building it extends. Site not an existing industrial or warehouse site, or building takes parking or turning space = not PD (planning probably needed). Protected land is not asked of the client: it is read from facts.protectedLand when a map lookup sets it, and is need info until then. Any missing answer, or an unmarked boundary side = need info. Wales, Scotland and Northern Ireland (and an unknown nation) = 'Planning probably needed' only, with none of these England limits shown. Building types other than free-standing or extension: planning probably needed, not checked.",
       "limits": {
         "maxNewM2": 200,
         "maxNewProtectedM2": 100,
@@ -173,7 +179,7 @@
       "id": "BR_DURATION",
       "part": "Regs",
       "regsRef": "Building Regulations 2010 Sch 2 Class 4 (England and Wales); Building Regulations (Northern Ireland) 2012 Sch 2 Class 5; Building (Scotland) Regulations 2004 Sch 1 type 16",
-      "trigger": "Question: How long do you need the building? (28 days or less / Up to 1 year / 1 to 5 years / Permanent / Not sure). All nations. England, Wales and Northern Ireland: only 28 days or less may be exempt from building regs; anything longer needs building regs. Scotland: 28 days or less, then follow-up 'Will it be up for more than 60 days in total in any year?' (Yes / No / Not sure); exempt only if it is up for no more than 28 days in a row AND no more than 60 days in total in any 12 months; Yes or Not sure = not exempt, may need building regs. A PVC building is never treated as a tent or marquee. Not sure or blank = need info, never a problem. The nation comes from the site postcode, never asked.",
+      "trigger": "Question: How long do you need the building? (28 days or less / Up to 1 year / 1 to 5 years / Permanent / Not sure). All nations. England, Wales and Northern Ireland: only 28 days or less may be exempt from building regs; anything longer needs building regs. Scotland (Sch 1 type 16, OR not AND: in any 12 months, up for no more than 28 days in a row, OR no more than 60 days in total): '28 days or less' = may be exempt from a building warrant. 'Up to 1 year', '1 to 5 years' or 'Not sure' = follow-up 'Will it be up for more than 60 days in total in any year?' (Yes / No / Not sure): No = may be exempt; Yes = not exempt, a building warrant is needed; Not sure = need info. 'Permanent' = not exempt, no follow-up. A PVC building is never treated as a tent or marquee. Not sure or blank = need info, never a problem. The nation comes from the site postcode, never asked.",
       "anyNation": true,
       "scope": "customer",
       "stage1Problem": "",
@@ -193,8 +199,8 @@
             "why": "A building that stays longer than 28 days is not exempt as a temporary building. Source: Building Regulations (Northern Ireland) 2012 Sch 2 Class 5."
           },
           "scotland": {
-            "problem": "Building regs are needed: a temporary building is only exempt if it is up for no more than 28 days in a row and no more than 60 days in total in any 12 months.",
-            "why": "A building up for longer than 28 days in a row is not exempt as a temporary building. Source: Building (Scotland) Regulations 2004 Sch 1 type 16."
+            "problem": "A building warrant is needed: a permanent building is not exempt as a temporary building.",
+            "why": "In Scotland a temporary building is only exempt if, in any 12 months, it is up for no more than 28 days in a row, or no more than 60 days in total. Source: Building (Scotland) Regulations 2004 Sch 1 type 16."
           },
           "unknown": {
             "problem": "Building regs are needed: only a building up for 28 days or less may be exempt.",
@@ -208,11 +214,14 @@
           "note": "This building may be exempt from building regs because it is up for 28 days or less. Get professional support to confirm. Source: Building Regulations (Northern Ireland) 2012 Sch 2 Class 5."
         },
         "scotland": {
-          "note": "This building may be exempt from building regs: up for no more than 28 days in a row and no more than 60 days in total in any 12 months. Get professional support to confirm. Source: Building (Scotland) Regulations 2004 Sch 1 type 16."
+          "note": "This building may be exempt from a building warrant: it is up for 28 days or less. Get professional support to confirm. Source: Building (Scotland) Regulations 2004 Sch 1 type 16."
+        },
+        "scotlandUnder60": {
+          "note": "This building may be exempt from a building warrant: it is up for no more than 60 days in total in any year. Get professional support to confirm. Source: Building (Scotland) Regulations 2004 Sch 1 type 16."
         },
         "scotlandOver60": {
-          "problem": "This building may need building regs: it may be up for more than 60 days in total in any year.",
-          "why": "In Scotland a temporary building is only exempt if it is up for no more than 28 days in a row and no more than 60 days in total in any 12 months. Source: Building (Scotland) Regulations 2004 Sch 1 type 16."
+          "problem": "A building warrant is needed: the building will be up for more than 60 days in total in any year.",
+          "why": "In Scotland a temporary building is only exempt if, in any 12 months, it is up for no more than 28 days in a row, or no more than 60 days in total. Source: Building (Scotland) Regulations 2004 Sch 1 type 16."
         }
       }
     },
@@ -284,12 +293,12 @@
       "id": "M_ACCESS",
       "part": "M",
       "regsRef": "Approved Document M Vol 2",
-      "trigger": "Heating/toilets/offices/services = Yes (fact regsServices).",
+      "trigger": "Offices, canteen or welfare inside = Yes (fact regsOfficesWelfare; the old regsServices answer is still read if that is blank).",
       "stage1Problem": "Accessible access rules (Part M) apply to this building.",
       "stage1WhyItMatters": "Buildings with staff facilities must be reachable and usable by disabled people.",
       "stage2Solution": "A level threshold and an accessible door are needed.",
       "approved": false,
-      "needInfo": "Whether the building will have heating, toilets, offices or any services"
+      "needInfo": "Whether there will be offices, a canteen or welfare inside"
     },
     {
       "id": "F_CONDENSATION",

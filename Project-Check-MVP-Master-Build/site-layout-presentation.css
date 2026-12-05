@@ -2238,3 +2238,6 @@ body[data-review-shell].dc-page-report.dc-stage1-screen .topbar .brand-logo{widt
 @media(max-width:389px){
  body[data-review-shell].dc-page-report.dc-stage1-screen .topbar .brand-logo{width:clamp(135px,44vw,170px)}
 }
+/* What is each boundary: one per line, full width, large tap target. */
+.site-layout-boundary-types{display:grid;gap:10px;margin:10px 0}
+.site-layout-boundary-types select{width:100%;min-height:44px;box-sizing:border-box}

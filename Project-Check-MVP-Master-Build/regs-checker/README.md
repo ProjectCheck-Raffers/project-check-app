@@ -1,6 +1,6 @@
 # regs-checker – Stage 1 "Potential issues"
 
-England only, industrial/storage steel buildings. Stage 1 (free) shows **potential problems only**, using the client's own numbers – never solutions, methods, products or costs. Stage 2 solutions are not built yet.
+England and Wales (boundary and energy checks, Welsh references), industrial/storage steel buildings. Planning (Class H) is England only. Scotland and Northern Ireland: one "professional support" line each, plus the temporary-building duration rule (BR_DURATION, all nations). Stage 1 (free) shows **potential problems only**, using the client's own numbers – never solutions, methods, products or costs. Stage 2 solutions are not built yet.
 
 Files: `rules.json` (the rules – the only file the owner edits), `checker.js` (pure `runChecks(projectData)`; do not edit for wording or approvals).
 
@@ -16,7 +16,7 @@ Each rule has: `id`, `part` (A, B, L…), `regsRef`, `trigger` (plain-English de
 
 ## Results
 
-`runChecks` returns `[{ruleId, result, measured, stage1Problem, stage1WhyItMatters}]`. `result` is `ok`, `potential problem` or `need info`. A missing answer is always `need info` – never shown as a problem and never guessed. The nation is set automatically from the postcodes.io country of the site postcode (Site Layout); England only runs checks. Northern Ireland is not supported and is cleared.
+`runChecks` returns `[{ruleId, result, measured, stage1Problem, stage1WhyItMatters}]`. `result` is `ok`, `potential problem` or `need info`. A missing answer is always `need info` – never shown as a problem and never guessed. The nation is set automatically from the postcodes.io country of the site postcode (Site Layout); England runs every check; Wales runs the rules marked `alsoWales` (B_BOUNDARY, B_BOUNDARY_1M, L_ENERGY) with the Welsh reference in `sources`; other nations run only rules marked `anyNation`. Northern Ireland shows exactly one line in the report ("Northern Ireland has its own building regulations. Please seek professional advice."). Scottish temporary buildings: in any 12 months up for no more than 28 days in a row, OR no more than 60 days in total (a building warrant is needed otherwise). The Class H planning limits are never shown outside England.
 
 The results are saved to `project.backgroundChecks.regsChecker` when the user presses "Design confirmed", and shown in the Stage 1 report under "Potential issues to review".
 
