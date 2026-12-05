@@ -265,7 +265,7 @@
     {
       "id": "B_ROOFLIGHTS",
       "part": "B",
-      "regsRef": "ADB Vol 2 Section 14 rooflights (exact table UNKNOWN - to verify)",
+      "regsRef": "ADB Vol 2 (England) Section 14, Tables 14.2 and 14.3",
       "trigger": "Rooflights = Yes AND (an elevation under boundaryM from the boundary OR a fire wall present).",
       "limits": {
         "boundaryM": 6
