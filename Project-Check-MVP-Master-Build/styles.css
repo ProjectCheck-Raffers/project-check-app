@@ -659,6 +659,7 @@ th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#667085}
 .contact-form{max-width:560px}
 .contact-form input,.contact-form textarea{width:100%;box-sizing:border-box}
 .contact-status{margin-top:12px;font-weight:600}
+.contact-notice{margin:0 0 16px;padding:12px 16px;border-radius:12px;background:#fff7e0;border:1px solid #e0b84a;font-weight:600}
 .notfound-view{max-width:560px;text-align:left}
 .banner.warn{background:var(--warn)}
 .banner.green{background:var(--green2)}
@@ -1658,10 +1659,10 @@ body[data-page="home"] .menu-button span{width:25px;height:3px;border-radius:2px
   .r5-section>.r5-wrap{gap:28px}
   .r5-pitfalls{grid-template-columns:repeat(4,1fr);gap:20px;align-items:start}
   .r5-outcome{font-size:17px}
-  .r5-steps-layout{flex-direction:row;gap:60px;align-items:flex-start}
+  .r5-section>.r5-wrap.r5-steps-layout{flex-direction:row;gap:60px;align-items:flex-start}
   .r5-steps-intro{flex:0 0 400px}
   .r5-steps{flex:1 1 0;min-width:0}
-  .r5-yard-layout{flex-direction:row;gap:60px;align-items:center}
+  .r5-section>.r5-wrap.r5-yard-layout{flex-direction:row;gap:60px;align-items:center}
   .r5-yard-text{flex:1 1 0}
   .r5-ticks{flex:0 0 440px}
   .r5-band{padding:64px 24px}

@@ -3056,7 +3056,7 @@ app.innerHTML=`<div class="container"><div class="pagehead"><div><div class="eye
 // Contact / free 10 minute consultation. No enquiry mechanism exists yet (no enquiries table or api route), so nothing is sent or saved.
 // TODO: connect this form to the enquiry route once one exists (Supabase table or api/ route). Until then it only shows the message below.
 function contactPage(){
-app.innerHTML=`<div class="container"><div class="pagehead"><div><div class="eyebrow">Contact</div><h1>Free 10 minute consultation</h1></div></div><div class="card"><form class="contact-form profile-form" id="contactForm" novalidate>
+app.innerHTML=`<div class="container"><div class="pagehead"><div><div class="eyebrow">Contact</div><h1>Free 10 minute consultation</h1></div></div><div class="card"><p class="contact-notice" role="note">Enquiries are not switched on yet. Nothing has been sent.</p><form class="contact-form profile-form" id="contactForm" novalidate>
 <div class="field"><label for="contactName">Name</label><input id="contactName" name="name" autocomplete="name" required></div>
 <div class="field"><label for="contactEmail">Email</label><input id="contactEmail" name="email" type="email" autocomplete="email" required></div>
 <div class="field"><label for="contactPhone">Phone</label><input id="contactPhone" name="phone" type="tel" autocomplete="tel"></div>
