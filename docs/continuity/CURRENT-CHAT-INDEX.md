@@ -900,3 +900,72 @@ Carried forward unchanged from the previous nightly record and not re-checked by
 ### Note
 
 This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
+
+## Nightly continuity record – 2026-12-06
+
+### Date and stopping point
+
+6 December 2026, recorded by the GitHub Actions workflow `nightly-continuity.yml` (run 47621772292). The current stopping point visible in the repository is as follows.
+
+Live `approved` HEAD when this run read the branch is `d76569e3825920a0d33277520fc7b61374ca9f6c` ("Ship public landing round 6 and remove founder name from client copy (Claude Code)", 5 December 2026 21:03 Europe/London). The last non-continuity commit on `approved` within the fetched history is `d76569e3825920a0d33277520fc7b61374ca9f6c` ("Ship public landing round 6 and remove founder name from client copy (Claude Code)", 5 December 2026 21:03 Europe/London).
+
+Commits on `approved` in the 24 hours before this run:
+
+- `d76569e3825920a0d33277520fc7b61374ca9f6c` ("Ship public landing round 6 and remove founder name from client copy (Claude Code)", ProjectCheck-Raffers)
+- `8c85005cc34e93cd0a31c3bb688a86784943d155` ("docs(continuity): nightly continuity record – 2026-12-05 [skip ci]", github-actions[bot])
+
+Pull requests closed or merged in the same 24 hours:
+
+- None.
+
+This run has no access to private chats, so any Project Check work outside GitHub cannot be determined from the repository.
+
+### Live-verified approved HEAD
+
+`d76569e3825920a0d33277520fc7b61374ca9f6c` on `approved` ("Ship public landing round 6 and remove founder name from client copy (Claude Code)", 5 December 2026 21:03 Europe/London), read live from GitHub immediately before this entry was written.
+
+### Open PRs
+
+Read live: 1 open PR(s); none touched by this record. Check-run results were not read by this run.
+
+PR #14, "Free report: wind m/s and snow zone card (moved from PR 13)", head `wind-snow-free-report` (`c417a9c36fa65c7e440b9def5b16a2d61d54c752`), base `approved` (`a988ff61249933ff3cd08500b8602d4c89eebc3f`); created 3 December 2026 13:40 Europe/London, last updated 3 December 2026 13:40 Europe/London; draft and unmerged; not touched.
+
+### Unresolved blockers
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+- None recorded in the previous nightly record.
+
+### Note
+
+This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
