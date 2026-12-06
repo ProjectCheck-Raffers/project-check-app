@@ -179,7 +179,7 @@ test.describe('Consolidated Client Input Page', () => {
   }
 
   // Superseded 2026-09-04 (Direction C complete working model, ARCHITECT +
-  // SPA authorised, Stuart-approved correction): the pale-green shell
+  // SPA authorised, owner-approved correction): the pale-green shell
   // header this test originally guarded was the pre-Direction-C "locked
   // application shell" treatment. The locked Direction C S1-CLIENT frame
   // (Figma file BYsnm3HI7VBBZQyVnRbiTI, node 114:81) specifies the same

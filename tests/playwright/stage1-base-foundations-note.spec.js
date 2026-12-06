@@ -1,4 +1,4 @@
-// Stage 1 Free Report: "Base and foundations" advice (2026-11-18, Stuart).
+// Stage 1 Free Report: "Base and foundations" advice (2026-11-18, the owner).
 // The base is designed by a structural engineer or suitable specialist from the
 // building's reaction (support load) documents; Project Check advises only and
 // gives no costs. Groundworks should not start before the building is ordered.

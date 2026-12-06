@@ -24,7 +24,7 @@ test.describe('Content integrity — approved Figma DECIDE content', () => {
   });
 
   // Pricing DECIDE (£99) card test REMOVED 2026-09-10 (Guided Route
-  // Pricing Page rebuild, Stuart's explicit instruction): Pricing is no
+  // Pricing Page rebuild, the owner's explicit instruction): Pricing is no
   // longer a set of four price cards (.price-card/DECIDE/£99) — it is a
   // step-by-step guided journey (see app.js's pricing()). The governed
   // "Comparable options" wording this file guards was never part of the

@@ -31,7 +31,7 @@ const path = require('path');
 // committed copy of the approved source composite and compares every
 // pixel against the currently-stored asset.
 //
-// The approved source lives outside this repo (on Stuart's OneDrive, not
+// The approved source lives outside this repo (on the owner's OneDrive, not
 // under version control) — fixtures/approved-four-icon-reference.png is a
 // byte-identical copy of it (verified by SHA-256 at the time it was added
 // — see the governance report), committed here so this check is
@@ -140,7 +140,7 @@ async function checkHomepageIcons(page) {
 }
 
 // checkPricingIcons() REMOVED 2026-09-10 (Guided Route Pricing Page
-// rebuild, Stuart's explicit instruction): the CHECK/UNDERSTAND/DECIDE/
+// rebuild, the owner's explicit instruction): the CHECK/UNDERSTAND/DECIDE/
 // MOVE FORWARD four-icon journey strip and the four .price-card elements
 // it checked no longer exist on Pricing — the page is now a step-by-step
 // guided journey with no PNG icon set at all (see app.js's pricing()).

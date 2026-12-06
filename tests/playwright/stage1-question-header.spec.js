@@ -11,7 +11,7 @@
 // 70px logo box, on every one of those pages, not a pale-green banner
 // scoped to Stage 1 questions alone. This is a genuine, evidenced design
 // supersession, not a guess: this file's assertions are updated to match
-// the locked white header and 70px logo, per Stuart's explicit approval
+// the locked white header and 70px logo, per the owner's explicit approval
 // (2026-09-04) to correct these specific assertions. The regression guard
 // this file exists for is otherwise unchanged: still one consistent
 // header treatment, still verified not to leak an incorrect variant onto
@@ -94,7 +94,7 @@ test.describe('Stage 1 question-page header — locked Direction C white header'
   });
 
   // SUPERSEDED again 2026-09-10 (Guided Route Pricing Page rebuild,
-  // Stuart's explicit instruction): the 2026-09-04 Gateway/Workspace
+  // the owner's explicit instruction): the 2026-09-04 Gateway/Workspace
   // Design Correction below (Pricing sharing the Stage 1/Application
   // Shell white header, 250x70 inline logo) is replaced for Pricing only
   // — the new explicit instruction is that Pricing's header must match

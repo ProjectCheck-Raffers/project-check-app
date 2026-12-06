@@ -58,7 +58,7 @@ test('legacy assessment components retain responsive and business-rule coverage'
       // industrial-building illustration (.hero-illustration, the generic
       // wrapper) in place of the two-image "Your site"/"Your building" hero
       // that briefly replaced it — see CHANGELOG.md. Do not change this
-      // back to a two-image assertion without explicit Stuart approval.
+      // back to a two-image assertion without explicit owner approval.
       const heroImgs = page.locator('.home-building-card img');
       await expect(heroImgs).toHaveCount(1);
       await expect(heroImgs).toBeVisible();

@@ -294,7 +294,7 @@ const accountPanel=document.querySelector("#drawerAccount");accountPanel.hidden=
 async function restorePlatformSession(){if(stage1ReviewRequested||!window.ProjectCheckPlatform?.enabled)return;try{let remote=await ProjectCheckPlatform.hydrateState();if(!remote.user)return;state.user=remote.user;state.users=remote.users;state.projects=remote.projects;save();syncAuth();render()}catch(e){console.error('Project Check: session restore failed',e)}}
 setTimeout(restorePlatformSession,0);
 // Approved Four-Icon Set (2026-08-30): all four CHECK/UNDERSTAND/DECIDE/
-// MOVE FORWARD icons now use Stuart's approved reference image
+// MOVE FORWARD icons now use the owner's approved reference image
 // ("9. Images/Home page rev 2/Check-Understand-Decide-MoveForward/
 // Check-Understand-Decide_MoveForward.png"), cropped into four separate
 // asset files (assets/project-check-icon-*.png) — pixel-cropped only
@@ -379,7 +379,7 @@ const PRICING_SHIELD_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentC
 // lawful sharing scenarios (suppliers, payment providers, legal
 // authorities) — an unqualified "never shared" claim would be inaccurate.
 //
-// "Forgot your password?" (2026-09-10, Stuart's explicit instruction,
+// "Forgot your password?" (2026-09-10, the owner's explicit instruction,
 // account-panel review): inspected and confirmed dead — this is a static
 // prototype with no email/backend of any kind, so no real recovery flow
 // exists or could be "wired up" behind it. The earlier version kept it as
@@ -404,7 +404,7 @@ function closeAuthModal(d,previousBodyOverflow){document.body.style.overflow=pre
 // which this modal reuses unmodified via HOMEPAGE_JOURNEY_ICONS.
 const AUTH_LOCK_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>';
 const AUTH_BUILDING_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1"></rect><path d="M9 21v-3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"></path><line x1="8" y1="7" x2="8" y2="7.01"></line><line x1="12" y1="7" x2="12" y2="7.01"></line><line x1="16" y1="7" x2="16" y2="7.01"></line><line x1="8" y1="11" x2="8" y2="11.01"></line><line x1="12" y1="11" x2="12" y2="11.01"></line><line x1="16" y1="11" x2="16" y2="11.01"></line></svg>';
-// Accessible show/hide password icons (2026-09-10, Stuart's explicit
+// Accessible show/hide password icons (2026-09-10, the owner's explicit
 // instruction): replaces the earlier eye-emoji toggle. Same inline-SVG,
 // same-stroke-family technique as AUTH_LOCK_ICON/AUTH_BUILDING_ICON above
 // — no external icon asset/library added. AUTH_EYE_ICON is shown when the
@@ -540,7 +540,7 @@ if(!email||!d.querySelector('#caEmail').checkValidity())return alert('Enter a va
 if(pass.length<8)return alert('Use a password of at least 8 characters.');
 const reusableTestEmail=["newcustomer@test.co.uk","testcustomer@test.co.uk"].includes(email);
 if(!reusableTestEmail&&state.users.find(x=>x.email===email))return alert('An account already exists for that email. Use "Sign in" instead.');
-// Mobile number changed back to REQUIRED (2026-09-10, Stuart's explicit
+// Mobile number changed back to REQUIRED (2026-09-10, the owner's explicit
 // instruction) — supersedes the 2026-08-30 Account Gate Final Correction,
 // which had made it optional. The <input required> attribute above gives
 // native browser validation on submit-style interaction; this explicit
@@ -571,7 +571,7 @@ state.users.push(u);state.user={id:u.id,email:u.email};save();closeAuthModal(d,p
 // as supplied — do not fill them in or mark this final. STAGE 1 IS NOT
 // LOCKED — clause 10.2 deliberately does not treat any particular question,
 // question set or sequence as fixed; do not edit that clause to imply
-// otherwise while Stuart's question-by-question Stage 1 review remains open.
+// otherwise while the owner's question-by-question Stage 1 review remains open.
 const li=(items)=>`<ul>${items.map(x=>`<li>${x}</li>`).join('')}</ul>`;
 const ol=(items)=>`<ol>${items.map(x=>`<li>${x}</li>`).join('')}</ol>`;
 const TERMS_SECTIONS=[
@@ -910,7 +910,7 @@ const PROJECT_STEEL_EVIDENCE_OPTIONS=[
 'No',
 'Not sure'
 ];
-// Linked / adjacent existing building (2026-11-18, Stuart). Optional, asked once
+// Linked / adjacent existing building (2026-11-18, the owner). Optional, asked once
 // in project details; a "Yes" answer adds the junction water-ingress card to
 // the Stage 1 Free Report and PDF.
 const PROJECT_ADJACENT_BUILDING_OPTIONS=[
@@ -990,7 +990,7 @@ function stage1SteelSiteMarkup(p){
   if(!projectIsSteelFreeStanding(facts))return '';
   return `<section class="stage1-tech-card stage1-site-observations" aria-label="Site observations"><h2>Stage 1 site observations</h2><ul>${stage1SteelSiteObservations(facts).map(item=>`<li>${esc(item)}</li>`).join('')}</ul></section>`;
 }
-// Base and foundations advice (2026-11-18, Stuart). Advice only: Project
+// Base and foundations advice (2026-11-18, the owner). Advice only: Project
 // Check does not design the base and gives no costs. Shared by the on-screen
 // Stage 1 Free Report and the Stage 1 PDF so the wording stays identical.
 const STAGE1_BASE_FOUNDATIONS_HEADING='Base and foundations';
@@ -1002,7 +1002,7 @@ function stage1BaseFoundationsMarkup(p){
   if(!projectIsSteelFreeStanding(projectFacts(p)))return '';
   return `<section class="stage1-tech-card stage1-base-foundations" aria-label="Base and foundations"><h2>${esc(STAGE1_BASE_FOUNDATIONS_HEADING)}</h2><ul>${STAGE1_BASE_FOUNDATIONS_NOTES.map(item=>`<li>${esc(item)}</li>`).join('')}</ul></section>`;
 }
-// Junction with existing building (2026-11-18, Stuart). Shared by the on-screen
+// Junction with existing building (2026-11-18, the owner). Shared by the on-screen
 // Stage 1 Free Report and the Stage 1 PDF so the wording stays identical.
 const STAGE1_ADJACENT_JUNCTION_HEADING='Junction with existing building';
 const STAGE1_ADJACENT_JUNCTION_NOTES=[

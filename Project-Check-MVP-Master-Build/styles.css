@@ -58,7 +58,7 @@ button{cursor:pointer}
    extra override needed in app.js. Terms/Privacy/Stage 2/3/Doors/
    Quotations/Evidence Ledger remain untouched — not named in scope.
    SUPERSEDED for Pricing only 2026-09-10 (Guided Route Pricing Page
-   rebuild, Stuart's explicit instruction): Pricing's header must now
+   rebuild, the owner's explicit instruction): Pricing's header must now
    visually and structurally match the Homepage's own header exactly
    (white topbar, visible banner logo), not this Application Shell
    treatment — body[data-page="pricing"] removed from both selectors
@@ -247,7 +247,7 @@ body:is([data-page="home"],[data-page="signin"],[data-page="create"]) .brand-log
 .journey-icon{flex:0 0 auto;width:44px;height:44px;border-radius:50%;background:var(--green2);color:var(--green);display:grid;place-items:center;line-height:1}
 .journey-icon svg{width:22px;height:22px;display:block}
 /* Approved Handshake Icon (2026-08-30): the MOVE FORWARD slot now renders
-   Stuart's approved image asset instead of an inline SVG. The asset
+   the owner's approved image asset instead of an inline SVG. The asset
    already includes its own pale-green circular background, so — unlike
    the SVGs above, which are sized smaller than their container and rely
    on .journey-icon's own background showing through — the <img> is sized
@@ -435,7 +435,7 @@ body:is([data-page="home"],[data-page="signin"],[data-page="create"]) .brand-log
    that absolute positioning. Same logo asset, same 100px/72px size,
    same approximate vertical position, same spacing below — only the
    horizontal placement changes. */
-/* Sticky modal header (2026-09-10, Stuart's explicit instruction): the
+/* Sticky modal header (2026-09-10, the owner's explicit instruction): the
    logo + close button must stay visible while the modal's own content
    scrolls on phone/tablet, where the create-account panel is taller than
    the viewport. The scroll container is `.modal .card.auth-modal` itself
@@ -487,7 +487,7 @@ body:is([data-page="home"],[data-page="signin"],[data-page="create"]) .brand-log
    44px also happens to be exactly the .pw-toggle button's own width
    below, so the reserved gap and the touch target line up exactly. */
 .password-field input{padding-right:44px}
-/* Accessible show/hide password control (2026-09-10, Stuart's explicit
+/* Accessible show/hide password control (2026-09-10, the owner's explicit
    instruction): replaces the earlier emoji button. 44x44 is the minimum
    comfortable touch target (WCAG 2.5.5); the button itself is a real
    <button> so Enter/Space activation is native, no extra JS needed for
@@ -732,7 +732,7 @@ footer{max-width:1180px;margin:50px auto 0;padding:24px;border-top:1px solid var
      data-page="home" so Pricing/My Projects stay hidden everywhere else
      exactly as before (an unscoped version previously caused a proven
      dashboard overflow regression — see the comment above).
-     EXTENDED 2026-09-10 (Guided Route Pricing Page rebuild, Stuart's
+     EXTENDED 2026-09-10 (Guided Route Pricing Page rebuild, the owner's
      explicit instruction/matrix-review correction): body[data-page=
      "pricing"] added — the mobile matrix review found Pricing showing
      only Home/Sign in below 650px, while the homepage-matching
@@ -925,7 +925,7 @@ footer{max-width:1180px;margin:50px auto 0;padding:24px;border-top:1px solid var
 /* Figma homepage implementation — node 2:2. Everything in this block is
    deliberately scoped to the homepage so the application and stage pages
    retain their existing layouts and behaviour.
-   EXTENDED 2026-09-10 (Guided Route Pricing Page rebuild, Stuart's
+   EXTENDED 2026-09-10 (Guided Route Pricing Page rebuild, the owner's
    explicit instruction): body[data-page="pricing"] added to every
    selector below — "the Pricing page header and footer must visually and
    structurally match the homepage exactly, including the approved
@@ -1020,7 +1020,7 @@ body:is([data-page="home"],[data-page="signin"],[data-page="create"]) .sitefoote
 .home-footer-legal button,.home-footer-legal small{font-size:11px;font-weight:400}
 
 /* ============================================================
-   Pricing Page — Guided Route rebuild (2026-09-10, Stuart's explicit
+   Pricing Page — Guided Route rebuild (2026-09-10, the owner's explicit
    instruction: "a calmer, step-by-step pricing story... not conventional
    price cards"). pricing() in app.js reuses the homepage's own outer
    wrapper (.figma-homepage), the shared section width-cap and white-card

@@ -128,7 +128,7 @@ test.describe('Stage 1 Question Reduction — 17 -> 12', () => {
   });
 
   // Header colour updated 2026-09-04 (Direction C complete working model,
-  // ARCHITECT + SPA authorised, Stuart-approved correction): the locked
+  // ARCHITECT + SPA authorised, owner-approved correction): the locked
   // Direction C Figma frames specify a plain white header, superseding the
   // pale-green banner this assertion originally checked — see the same
   // correction and reasoning in stage1-question-header.spec.js. This

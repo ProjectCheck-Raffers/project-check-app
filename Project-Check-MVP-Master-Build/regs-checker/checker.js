@@ -11,7 +11,7 @@
   var OTHER_TEMP = 'Other temperature requirement';
   var NEED = 'need info', PROBLEM = 'potential problem', OK = 'ok', NOTE = 'note';
   // L_ENERGY: building uses inside the ADL low-energy-demand exemption when unheated (industrial sites, workshops,
-  // non-residential agricultural). Storage and distribution are not named in ADL, so they get the check line (Stuart, 26 Nov 2026). Options are BUILDING_USE_OPTIONS in app.js; free text (older projects) uses the word test.
+  // non-residential agricultural). Storage and distribution are not named in ADL, so they get the check line (the owner, 26 Nov 2026). Options are BUILDING_USE_OPTIONS in app.js; free text (older projects) uses the word test.
   var USE_OPTIONS = ['Warehousing and general storage', 'Distribution and logistics', 'Manufacturing or factory use', 'Workshop or vehicle repair', 'Vehicle or plant wash facility', 'Timber or materials storage', 'Food production or chilled storage', 'Spray room or process enclosure', 'Indoor sports or leisure use', 'Other industrial or commercial use'];
   var USE_EXEMPT = ['Manufacturing or factory use', 'Workshop or vehicle repair'];
   var USE_EXEMPT_TEXT = /industrial|manufactur|factory|workshop|agricultur|\bfarm|\bbarn\b/i;
@@ -284,7 +284,7 @@
     }
   };
 
-  // options.includeUnapproved is for Stuart's own testing only; never use it for client output.
+  // options.includeUnapproved is for the owner's own testing only; never use it for client output.
   function evaluate(projectData, rules, options) {
     var list = (rules && rules.rules) || (Array.isArray(rules) ? rules : null) || (root.PC_REGS_RULES && root.PC_REGS_RULES.rules) || [];
     var i = inputs(projectData);

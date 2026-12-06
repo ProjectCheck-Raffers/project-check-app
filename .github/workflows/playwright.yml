@@ -1,6 +1,6 @@
 name: Playwright (manual)
 
-# Never runs automatically. Stuart starts it from the Actions tab with "Run workflow".
+# Never runs automatically. The owner starts it from the Actions tab with "Run workflow".
 on:
   workflow_dispatch:
     inputs:

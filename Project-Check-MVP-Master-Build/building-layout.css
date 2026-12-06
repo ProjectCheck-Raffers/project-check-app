@@ -298,7 +298,7 @@ body[data-page="buildingLayout"] .sitefooter{display:none}
   .bd-persistent-actions{padding-inline:12px}
   .bd-persistent-actions .bd-action-buttons .btn{padding:6px 8px;font-size:12px}
 }
-/* Compact action bar on laptop/desktop (2026-11-19, Stuart): smaller padding,
+/* Compact action bar on laptop/desktop (2026-11-19, the owner): smaller padding,
    text and buttons so more of the drawing is in view. Phones unchanged. */
 @media(min-width:801px){
   .bd-persistent-actions{padding-top:8px;padding-bottom:8px;gap:16px}
@@ -315,7 +315,7 @@ body[data-page="buildingLayout"] .sitefooter{display:none}
   .bd-persistent-actions .bd-free-report{gap:3px}
   .bd-persistent-actions .bd-free-report p{font-size:11px;line-height:1.25}
 }
-/* Fire-exit toggle in the Add an opening panel (2026-11-19, Stuart): its own
+/* Fire-exit toggle in the Add an opening panel (2026-11-19, the owner): its own
    line under Double door / Casement window; the ⓘ text sits beside Delete opening. */
 .bd-add-buttons>.bd-fire-option{grid-column:1/-1;margin:2px 0 0;padding:0}
 .bd-add-buttons>.bd-fire-option label{font-size:13px}

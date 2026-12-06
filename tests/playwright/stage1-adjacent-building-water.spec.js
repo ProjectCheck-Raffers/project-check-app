@@ -1,5 +1,5 @@
 // Stage 1: linked / adjacent existing building and junction water ingress
-// (2026-11-18, Stuart). One optional question in project details; a "Yes"
+// (2026-11-18, the owner). One optional question in project details; a "Yes"
 // answer adds a "Junction with existing building" card to the Stage 1 Free
 // Report and the Stage 1 PDF. Browser-local data only (no live Supabase), same
 // seeding approach as stage1-base-foundations-note.spec.js.

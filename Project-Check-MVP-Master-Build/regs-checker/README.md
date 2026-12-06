@@ -2,16 +2,16 @@
 
 England only, industrial/storage steel buildings. Stage 1 (free) shows **potential problems only**, using the client's own numbers – never solutions, methods, products or costs. Stage 2 solutions are not built yet.
 
-Files: `rules.json` (the rules – the only file Stuart edits), `checker.js` (pure `runChecks(projectData)`; do not edit for wording or approvals).
+Files: `rules.json` (the rules – the only file the owner edits), `checker.js` (pure `runChecks(projectData)`; do not edit for wording or approvals).
 
 ## Add / change / approve a rule by editing `rules.json` only
 
-Each rule has: `id`, `part` (A, B, L…), `regsRef`, `trigger` (plain-English description), `stage1Problem`, `stage1WhyItMatters`, `stage2Solution` ("Stuart to write"), `approved`.
+Each rule has: `id`, `part` (A, B, L…), `regsRef`, `trigger` (plain-English description), `stage1Problem`, `stage1WhyItMatters`, `stage2Solution` ("owner to write"), `approved`.
 
 - **Approve a rule:** set `"approved": true`. Rules with `false` are never shown to clients.
 - **Change wording:** edit `stage1Problem` / `stage1WhyItMatters`. Placeholders `{elevation}`, `{distance}`, `{travel}` are filled with the client's numbers. Keep Stage 1 wording to the problem only.
 - **Change a number:** limits live in the rule: `limits` and `factor` (B_TRAVEL), `limits` (B_EXITS). Changing the numbers here changes the check.
-- **Write the Stage 2 answer:** replace `"Stuart to write"` in `stage2Solution`. It is not shown in Stage 1.
+- **Write the Stage 2 answer:** replace `"owner to write"` in `stage2Solution`. It is not shown in Stage 1.
 - **Add a brand-new rule:** the rule text goes in `rules.json`, but its maths needs a matching function in `checker.js` (keyed by `id`). A rule in `rules.json` with no function is ignored. Ask Claude to add the function.
 
 ## Results
@@ -40,7 +40,7 @@ New result value `note` = the rule applies but is not a problem (exemption flag,
 | `L_ENERGY` | Fixed heating or cooling test (ADL Vol 2). Heated, other temperature, or services Yes = customer-scope note. Unheated + services No + exempt use (industrial, workshop, agricultural) = ok. Unheated + services No + any other use (e.g. storage, distribution, sports, leisure) = `stage1Problem` ("Part L statement may be needed – get professional support"). Heated answer, services or use unknown = need info (`needInfoHeating`, `needInfo`, `needInfoUse`). |
 | `L_2027_HEATED` | Heated only; a customer-scope note (L_2027 was removed). Old detail: AD L 2026 edition from 24 Mar 2027: doors U 1.6; U-values unchanged (walls 0.26, roof 0.18, floor 0.18); energy calculation favours low-carbon heating. Old rules if BC application is before 24 Mar 2027 and work starts before `transitionEnd`. Quote: personnel doors U 1.6. |
 
-### Fact keys the rules read (questions NOT yet added to the form - app.js is outside regs-checker, needs Stuart's go)
+### Fact keys the rules read (questions NOT yet added to the form - app.js is outside regs-checker, needs the owner's go)
 
 `regsExistingArea` (m2) and `regsExistingHeight` (m) for `PLAN_PD`; `regsDetached`, `regsSleeping` (Yes/No), `regsTempDays`; `regsAltitude` (m), `regsExposure`, `regsSolar` (Yes/No), project `postcode`; `regsBoundaryDist` {A,B,C,D} (fallback when no boundaries are drawn); `regsRooflights`, `regsFireWall`, `regsServices` (Yes/No - the heating/toilets/offices/services question does NOT exist yet), `regsVehiclesWet` (Yes/No). Missing = `need info`. Use the existing `regsQuestionSelect` / field styles so the form works on phone and laptop.
 

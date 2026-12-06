@@ -1,5 +1,5 @@
 // Building Design: compact fire-exit toggle with corrected wording (2026-11-18,
-// Stuart). One line: checkbox + "Fire exits can also be used as personnel
+// the owner). One line: checkbox + "Fire exits can also be used as personnel
 // doors" + an ⓘ button that shows/hides the explanation. The stored value
 // (p.facts.personnelDoorsAsFireExits) and behaviour are unchanged.
 // Browser-local data only (no live Supabase).

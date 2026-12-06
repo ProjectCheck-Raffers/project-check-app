@@ -1532,7 +1532,7 @@ function buildingDesignFireExitOptionMarkup(state){
   const open=buildingDesignFireInfoOpen;
   return '<div class="bd-fire-option" id="buildingDesignFireExitOption"><div class="bd-fire-option-row"><label><input type="checkbox" id="buildingDesignPdFireExits" '+(on?'checked ':'')+(state.locked?'disabled ':'')+'onchange="buildingDesignSetPdFireExits(this.checked)"><span class="bd-fire-option-text">'+esc(BUILDING_DESIGN_FIRE_EXIT_LABEL)+'</span></label><button type="button" class="bd-fire-info" id="buildingDesignFireExitInfoButton" aria-expanded="'+open+'" aria-controls="buildingDesignFireExitInfo" aria-label="About fire exits and personnel doors" title="About fire exits and personnel doors" onclick="buildingDesignToggleFireInfo()">&#9432;</button></div></div>'
 }
-// 2026-11-19 (Stuart): the ⓘ explanation sits beside the Delete opening button.
+// 2026-11-19 (the owner): the ⓘ explanation sits beside the Delete opening button.
 function buildingDesignFireExitInfoMarkup(state){
   const p=state&&getP(state.projectId);
   if(!p||typeof pcFireExitIsIndustrial!=='function'||!pcFireExitIsIndustrial(p))return '';
@@ -1604,7 +1604,7 @@ function buildingDesignRenderActions(){
     :editingConfirmed
       ?'<button type="button" class="btn secondary bd-back" onclick="route(\'siteLayout\',\''+esc(state.projectId)+'\')">Back to Site Layout</button><button type="button" class="btn secondary" onclick="cancelConfirmedBuildingDesignEdit()">Cancel editing</button><button type="button" class="btn green" onclick="confirmBuildingDesign()">Confirm Updated Building Design</button>'
       :'<button type="button" class="btn secondary bd-back" onclick="route(\'siteLayout\',\''+esc(state.projectId)+'\')">Back to Site Layout</button><button type="button" class="btn secondary" '+(!state.dirty?'disabled':'')+' onclick="saveBuildingDesignDraft()">Save draft</button><button type="button" class="btn green" onclick="confirmBuildingDesign()">Confirm Building Design</button>';
-  // 2026-11-19 (Stuart): the fire-exit toggle now sits in the Add an opening
+  // 2026-11-19 (the owner): the fire-exit toggle now sits in the Add an opening
   // panel, so the bar holds only the current view and the action buttons.
   // Phones keep the slim one-row bar with the free report at the end of the page.
   const phone=buildingDesignIsPhone(),fireHost=document.querySelector('#buildingDesignPhoneFire'),reportHost=phone?document.querySelector('#buildingDesignPhoneReport'):null;

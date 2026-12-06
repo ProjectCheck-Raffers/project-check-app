@@ -42,7 +42,7 @@ test.describe('Homepage Figma structure, assets and responsive behaviour', () =>
     expect(topbarBox.y).toBe(0);
   });
 
-  // SUPERSEDED 2026-09-10 (Guided Route Pricing Page rebuild, Stuart's
+  // SUPERSEDED 2026-09-10 (Guided Route Pricing Page rebuild, the owner's
   // explicit instruction): Pricing no longer shares the Application
   // Shell/Direction C header — it now shares the Homepage's own header
   // exactly, per the same instruction implemented in app.js's pricing()
