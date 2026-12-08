@@ -1683,3 +1683,10 @@ body[data-page="home"] .menu-button span{width:25px;height:3px;border-radius:2px
   .r5-band p{font-size:19px;max-width:760px}
   .r5-band .r5-btn{width:auto}
 }
+
+.project-ref{margin:4px 0 0;font-size:13px;line-height:1.4;color:#667069;font-weight:400;font-family:inherit;text-transform:none;letter-spacing:0}
+.project-ref b{font-weight:700;color:#3d4640}
+.project-ref-help{display:inline-block;margin-left:8px}
+.project-ref-help a{color:inherit;text-decoration:underline;overflow-wrap:anywhere}
+.project-journey-name{display:flex;flex-direction:column;min-width:0}
+@media(max-width:600px){.project-journey-name{width:100%}.project-ref-help{display:block;margin:2px 0 0}}
