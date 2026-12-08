@@ -3,7 +3,8 @@ module.exports=function platformConfig(request,response){
   const config={
     supabaseUrl:process.env.SUPABASE_URL||'',
     supabaseAnonKey:process.env.SUPABASE_PUBLISHABLE_KEY||'',
-    environment:process.env.PROJECT_CHECK_ENVIRONMENT||'test'
+    environment:process.env.PROJECT_CHECK_ENVIRONMENT||'test',
+    supportEmail:process.env.PROJECT_CHECK_SUPPORT_EMAIL||''
   };
   response.setHeader('Content-Type','application/javascript; charset=utf-8');
   response.setHeader('Cache-Control','public, max-age=0, must-revalidate');

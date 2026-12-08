@@ -101,11 +101,11 @@ async function hydrateState(){
   if(repaired.full_name!==profile.full_name||repaired.company_name!==profile.company_name||repaired.company_address!==(profile.company_address||"")||repaired.business_email!==profile.business_email||repaired.mobile_number!==profile.mobile_number){repaired.updated_at=new Date().toISOString();const {error:ue}=await client.from("profiles").upsert(repaired);assert(ue);profile=repaired}
  }
  if(hasText(profile.full_name)&&hasText(profile.company_name)&&hasText(profile.business_email)&&hasText(profile.mobile_number))clearPendingProfile();
- const {data:rows,error:re}=await client.from("projects").select("project_data").eq("owner_id",user.id).order("created_at",{ascending:true});assert(re);
- const projects=(rows||[]).map(r=>({...r.project_data,owner:user.id}));
+ const {data:rows,error:re}=await client.from("projects").select("ref, project_data").eq("owner_id",user.id).order("created_at",{ascending:true});assert(re);
+ const projects=(rows||[]).map(r=>({...r.project_data,owner:user.id,ref:r.ref||undefined}));
  const localUser={id:user.id,email:profile.business_email||user.email,name:profile.full_name||"",company:profile.company_name||"",companyAddress:profile.company_address||"",mobile:profile.mobile_number||""};
  lastSnapshot=JSON.stringify({projects,users:[localUser]});
- return {enabled:true,user:{id:user.id,email:localUser.email,isCeo:isCeoUser(user)},users:[localUser],projects};
+ return {enabled:true,user:{id:user.id,email:localUser.email,isCeo:isCeoUser(user),isAdmin:profile.is_admin===true},users:[localUser],projects};
 }
 async function captureState(state){
  if(!enabled)return {enabled:false};
@@ -122,7 +122,10 @@ async function captureState(state){
  for(const p of (current.projects||[])){
   const old=previousProjects.get(p.id);
   if(old && JSON.stringify(old)===JSON.stringify(p)) continue; // unchanged
-  ({error}=await client.from("projects").upsert({id:p.id,owner_id:user.id,name:p.name,building_use:p.facts?.buildingUse||null,site_address:p.address||null,dimensions:{length:p.facts?.length||null,width:p.facts?.width||null,height:p.facts?.height||null,roofPitch:p.facts?.roofPitch||null},stage:p.stage,project_data:p,updated_at:new Date().toISOString()}));assert(error)
+  // ref is owned by the database: never sent as a column or stored in project_data.
+  const {ref:_ref,...projectData}=p;
+  const {data:saved,error:se}=await client.from("projects").upsert({id:p.id,owner_id:user.id,name:p.name,building_use:p.facts?.buildingUse||null,site_address:p.address||null,dimensions:{length:p.facts?.length||null,width:p.facts?.width||null,height:p.facts?.height||null,roofPitch:p.facts?.roofPitch||null},stage:p.stage,project_data:projectData,updated_at:new Date().toISOString()}).select("ref").maybeSingle();assert(se);
+  if(saved?.ref){p.ref=saved.ref;const live=(state.projects||[]).find(item=>item.id===p.id);if(live)live.ref=saved.ref}
  }
  const events=chronologicalChanges(previous,current);
  if(events.length){({error}=await client.from("project_events").insert(events.map(e=>({...e,actor_id:user.id}))));assert(error)}
