@@ -1392,7 +1392,7 @@ function buildingDesignRenderControls(){
   const gridSummary=buildingDesignIsSteelProject(project)
     ?(planView
       ?'Indicative steel grid · '+lengthGrid.count+' roof-frame bays at '+lengthGrid.spacing.toFixed(2)+' m · '+gableGrid.count+' gable bays at '+gableGrid.spacing.toFixed(2)+' m'
-      :'Indicative steel grid · '+wallGrid.count+' equal bays at '+wallGrid.spacing.toFixed(2)+' m')+(Number.isFinite(windLoad)?' · Wind '+windLoad.toFixed(2)+' kN/m²':' · Wind load not yet recorded')
+      :'Indicative steel grid · '+wallGrid.count+' equal bays at '+wallGrid.spacing.toFixed(2)+' m')
     :'Separate non-steel framing rules apply to this construction.';
   host.innerHTML='<div class="eyebrow">Building controls</div><div class="bd-controls-title"><div><h2>'+esc(view.label)+'</h2><p>'+esc(view.side)+(view.wall?' · '+buildingDesignBayInfo(state.geometry,view.wall).count+' bays':'')+'</p></div>'+(state.locked?'<span class="bd-locked-badge">Confirmed</span>':'')+'</div>'+
     '<p class="bd-grid-summary">'+esc(gridSummary)+'</p>'+
@@ -1430,6 +1430,30 @@ function buildingDesignLinksExisting(facts){
   const type=facts.buildingType||facts.structure||'';
   return adjacent.indexOf('Yes \u2014 links')===0||type==='Extension to an existing building'||type==='Building linked to existing premises'
 }
+// ---- Building Control "?" drop-down and referral text (shared by the Building Design regs card and Stage 2) ----
+const PC_BUILDING_CONTROL_HELP='Building Control must decide your application within 5 weeks, unless you agree a longer time in writing. Extensions are common, so agree one by email before the 5 weeks run out. Once you appoint your Building Control inspector, you also get their professional support for this stage.';
+const PC_BUILDING_CONTROL_LINKS=[['Building regulations approval (gov.uk)','https://www.gov.uk/building-regulations-approval'],['Approved Documents (gov.uk)','https://www.gov.uk/government/collections/approved-documents'],['Building regulations (gov.wales)','https://www.gov.wales/building-regulations'],['Building standards (gov.scot)','https://www.gov.scot/policies/building-standards/'],['Building regulations (finance-ni.gov.uk)','https://www.finance-ni.gov.uk/topics/building-regulations']];
+function pcBuildingControlHelpButton(key){
+  return '<button type="button" class="pc-help-button" id="pcBcHelpButton-'+key+'" aria-label="What does this mean? Building Control" aria-expanded="false" aria-controls="pcBcHelpPanel-'+key+'" onclick="pcToggleHelpPanel(this)">?</button>'
+}
+function pcBuildingControlHelpPanel(key){
+  return '<p class="pc-help-panel" id="pcBcHelpPanel-'+key+'" hidden>'+PC_BUILDING_CONTROL_HELP+'</p>'
+}
+function pcToggleHelpPanel(button){
+  const panel=document.getElementById(button.getAttribute('aria-controls')),open=button.getAttribute('aria-expanded')!=='true';
+  button.setAttribute('aria-expanded',String(open));
+  if(panel)panel.hidden=!open;
+}
+// Referral sentence by nation (none while the nation is not known yet), then the guide links.
+function buildingControlReferralMarkup(nation){
+  const sentence=nation==='England'||nation==='Wales'
+    ?'Project Check recommends you appoint an independent Building Control approver before work starts. Otherwise you will have to use your local authority Building Control.'
+    :nation==='Scotland'||nation==='Northern Ireland'?'Your local council handles Building Control for your building.':'';
+  return '<div class="pc-bc-referral">'+(sentence?'<p>'+sentence+'</p>':'')+'<ul class="pc-bc-links">'+PC_BUILDING_CONTROL_LINKS.map(l=>'<li><a href="'+l[1]+'" target="_blank" rel="noopener noreferrer">'+l[0]+'</a></li>').join('')+'</ul></div>'
+}
+function buildingControlBlockMarkup(nation,key){
+  return '<div class="pc-bc-block"><div class="pc-bc-label"><span>Building Control</span>'+pcBuildingControlHelpButton(key)+'</div>'+pcBuildingControlHelpPanel(key)+buildingControlReferralMarkup(nation)+'</div>'
+}
 function buildingDesignRegsCardMarkup(p){
   const facts=buildingDesignProjectFacts(p),links=buildingDesignLinksExisting(facts);
   const select=(id,label,key,options)=>'<div class="field"><label for="'+id+'">'+label+'</label><select id="'+id+'" onchange="buildingDesignSaveRegsAnswer(\''+key+'\',this.value)"><option value="">Choose\u2026</option>'+options.map(o=>{const value=Array.isArray(o)?o[0]:o,text=Array.isArray(o)?o[1]:o;return '<option value="'+esc(value)+'"'+(facts[key]===value?' selected':'')+'>'+esc(text)+'</option>'}).join('')+'</select></div>';
@@ -1439,6 +1463,7 @@ function buildingDesignRegsCardMarkup(p){
   return '<h2>Building Regulations and planning</h2><p class="bd-regs-note">These answers update the checks. They do not change your drawing.</p>'+
     '<h3>Distance from each wall to the nearest boundary (m)</h3><p class="bd-regs-note">Optional. Your site map gives these where the boundaries are marked; enter a figure here only for a wall the map does not cover. Leave blank if you do not know.</p><div class="bd-regs-walls">'+BUILDING_DESIGN_WALLS.map(w=>wallDist(w)).join('')+'</div>'+
     (links?number('buildingDesignRegsExistingArea','Existing building floor area (m\u00b2)','regsExistingArea')+number('buildingDesignRegsExistingHeight','Existing building height (m)','regsExistingHeight'):'')+
+    buildingControlBlockMarkup(facts.regsNation,'bd')+
     '<p id="buildingDesignRegsSaved" class="bd-regs-saved" role="status" aria-live="polite"></p>'
 }
 function buildingDesignRenderRegsCard(){

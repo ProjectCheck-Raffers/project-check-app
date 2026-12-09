@@ -1671,3 +1671,13 @@ body[data-page="home"] .menu-button span{width:25px;height:3px;border-radius:2px
   .r5-band p{font-size:17px}
   .r5-faq-wrap{gap:28px}
 }
+
+/* Building Control "?" help, referral links and the people-over-60 warning (9 Dec 2026) */
+.pc-bc-block{margin:14px 0 0}.pc-bc-label{display:flex;align-items:center;gap:8px;font-weight:700}
+.pc-help-button{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;min-width:28px;padding:0;border:1.5px solid #15803d;border-radius:50%;background:#fff;color:#15803d;font:700 .95rem/1 inherit;cursor:pointer;vertical-align:middle}
+.pc-help-button:hover,.pc-help-button[aria-expanded="true"]{background:#ecf7f0}.pc-help-button:focus-visible{outline:2px solid #15803d;outline-offset:2px}
+.pc-help-panel{margin:8px 0 0;padding:10px 12px;border-radius:8px;background:#ecf7f0;color:#0f172a;font-size:.9rem;line-height:1.45;overflow-wrap:anywhere}
+.pc-bc-referral{margin:8px 0 0;font-size:.9rem;line-height:1.45;overflow-wrap:anywhere}.pc-bc-referral p{margin:0 0 6px}
+.pc-bc-links{margin:0;padding-left:18px}.pc-bc-links li{margin:2px 0}.pc-bc-links a{color:#15803d;text-decoration:underline}
+.people-over60:empty{display:none}.people-over60{overflow-wrap:anywhere}
+.link-button{display:inline;padding:0;border:0;background:none;color:#15803d;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;text-align:left}.link-button:focus-visible{outline:2px solid #15803d;outline-offset:2px}
