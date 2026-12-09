@@ -83,7 +83,9 @@ let ev=Array.isArray(p.evidence)?p.evidence:[];
 let evKey=e=>{let t=e&&e.stage;return t==='Stage 1'?'s1':(typeof t==='string'&&/^Stage (1 complete|2)/.test(t))?'s2':null};
 let uploads={s1:Math.max(clampDl(u.s1),ev.filter(e=>evKey(e)==='s1').length),s2:Math.max(clampDl(u.s2),ev.filter(e=>evKey(e)==='s2').length)};
 let name=typeof p.name==='string'&&p.name?p.name:'Untitled project';
-return {...p,id,name,uploads};
+// 9 Dec 2026: the older base answer is rewritten once on load to "Existing building".
+let facts=p.facts&&typeof p.facts==='object'&&!Array.isArray(p.facts)&&p.facts.base==='Existing building on the site'?{...p.facts,base:'Existing building'}:p.facts;
+return {...p,...(facts!==p.facts?{facts}:{}),id,name,uploads};
 };
 let projects=Array.isArray(clean.projects)?cleanArr(clean.projects).map(cleanProject):defaultState.projects;
 // `typeof x==='object'` alone also admits arrays and objects missing the
@@ -938,7 +940,6 @@ const PROJECT_STEEL_BASE_OPTIONS=[
 'Hardcore or stone',
 'Soil or grass',
 'Mixed surfaces',
-'Existing building on the site',
 'Existing building',
 'Not sure'
 ];
@@ -973,7 +974,7 @@ return ({Yes:'Heated throughout for people',No:'No heating','Not sure':'Not sure
 }
 function projectExistingBase(facts){
 const value=facts?.base||'';
-return ({'Concrete slab':'Concrete slab or concrete hardstanding','Tarmac / asphalt':'Tarmac or asphalt','Hardcore / stone':'Hardcore or stone','Soil / grass':'Soil or grass','Mixed':'Mixed surfaces','Existing foundations':'Not sure'})[value]||value
+return ({'Concrete slab':'Concrete slab or concrete hardstanding','Tarmac / asphalt':'Tarmac or asphalt','Hardcore / stone':'Hardcore or stone','Soil / grass':'Soil or grass','Mixed':'Mixed surfaces','Existing foundations':'Not sure','Existing building on the site':'Existing building'})[value]||value
 }
 function projectReuseIntention(facts){
 return ({Yes:'Yes — assess it for reuse',No:'No — a new base is planned'})[facts?.intendsToReuseExistingBase]||facts?.intendsToReuseExistingBase||''
@@ -1348,7 +1349,7 @@ const PROJECT_OTHER_FIRMS_OPTIONS=['Groundworks','Electrician','Drainage','Fire 
 const PROJECT_OTHER_FIRMS_REAL=['Groundworks','Electrician','Drainage','Fire alarm','Racking'];
 const PROJECT_HS_MANAGER_OPTIONS=['Our own staff','A consultant','No','Not sure'];
 // Existing building on the area: the new Project Details answer, plus the older saved Stage 1 base answers.
-function projectBaseIsExistingBuilding(facts){return ['Existing building on the site','Existing building','Existing building / structure'].includes(facts?.base)}
+function projectBaseIsExistingBuilding(facts){return ['Existing building','Existing building / structure'].includes(projectExistingBase(facts))}
 const PROJECT_SSSI_FLAG='Size limit of 100 m\u00b2 for a new building may apply';
 const PROJECT_LISTED_FLAG='Permitted development may not apply';
 const PROJECT_ASBESTOS_FLAG='An existing building is on the area: asbestos and services information is needed before work starts.';
@@ -2755,10 +2756,17 @@ if((src.documents_ingested_evidence_names||[]).length)return'Planning applicatio
 return'Planning application reference identified — public documents require review.';
 }
 let planningSourceLine=planningSourceCustomerLine(p.planningPortalSource);
+// 9 Dec 2026: "Project status from your documents" (project-status.js). Background only, asks the client nothing.
+let projectStatusCard='';
+if(window.pcProjectStatus){
+const ps=window.pcProjectStatus.assess(p);
+projectStatusCard=`<div class="card ps-card" style="margin-top:18px"><h3>Project status from your documents</h3><p class="meta">Read from the PDF and Word files you have uploaded. Photos and DWG files are not read. This is a guide for your Stage 2 call and does not confirm anything.</p><div class="ps-rows">${ps.rows.map(r=>`<div class="ps-row"><div class="ps-head"><span class="ps-pill ps-${esc(r.tone)}">${esc(r.label)}</span><span class="ps-area">${esc(r.area)}</span></div><p class="ps-detail">${esc(r.detail)}</p>${r.files.length?`<p class="ps-from">From: ${r.files.map(f=>esc(f)).join(', ')}</p>`:''}</div>`).join('')}</div>${ps.callList.length?`<div class="ps-call"><h4>To go through on your Stage 2 call</h4><ul>${ps.callList.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}</div>`;
+}
 let planningCard=planningSummary?`<div class="card" style="margin-top:18px"><h3>Planning</h3><p><span class="pill">${esc(PLANNING_LIFECYCLE_CUSTOMER_LABEL[planningSummary.status]||'Planning under review')}</span></p><p>${esc(planningSummary.position_text)}</p>${planningSourceLine?`<p class="meta">${esc(planningSourceLine)}</p>`:''}${planningSummary.observations.length?`<div class="meta" style="margin-top:8px"><b>What Project Check found:</b></div><div class="risk-list">${planningSummary.observations.map(x=>`<div class="risk">${esc(x)}</div>`).join('')}</div>`:''}${planningSummary.attention.length?`<div class="meta" style="margin-top:8px"><b>What needs attention:</b></div><div class="action-list">${planningSummary.attention.map(x=>`<div class="action-item">${esc(x)}</div>`).join('')}</div>`:''}${planningProgressionSectionHtml(planningSummary.progression)}</div>`:'';
 app.innerHTML=`<div class="container"><img class="report-logo" src="assets/project-check-logo.png" alt="Project Check — Know before you build."><div class="pagehead"><div><div class="eyebrow">Stage 2 complete</div><h1>Deeper Project Check</h1><p class="meta">${esc(p.name)} · ${esc(p.address)}</p></div><button class="btn secondary" onclick="route('project','${esc(id)}')">Project workspace</button></div>
 <div class="card"><h3>Industrial building reference visual</h3><p class="meta">Illustrative reference image of a modern industrial/warehouse-style building, shown for general context only — this is not a depiction of your specific proposed building. Your project-specific preliminary plan and elevations are reviewed in the doors &amp; drawing step below.</p><img class="report-building" src="assets/project-check-building-reports.png" alt="Illustrative modern industrial building, shown for general reference only"></div>
 <div class="grid2"><div class="card"><h3>Deeper risks</h3><div class="risk-list">${p.risks2.map(x=>`<div class="risk">${esc(x)}</div>`).join('')}</div></div><div class="card"><h3>Recommended actions</h3><div class="action-list">${p.actions2.map(x=>`<div class="action-item">${esc(x)}</div>`).join('')}</div></div></div>
+${projectStatusCard}
 ${evidenceObservationsCard}
 ${backgroundChecksCard}
 ${planningCard}
