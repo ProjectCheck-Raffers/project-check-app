@@ -64,7 +64,7 @@
       // Fire boundary rules (ADB 13.5): each wall measured to the boundary it faces only. Never falls back to the
       // nearest-line-anywhere distances above (they give false flags on side walls and a false ok on unmarked sides).
       facing: mergeWalls(regs && regs.facingBoundaryDistances ? regs.facingBoundaryDistances : null, f.regsBoundaryDist),
-      base: f.base === 'Existing building' ? 'Existing building / structure' : String(f.base || ''),
+      base: (f.base === 'Existing building' || f.base === 'Existing building on the site') ?'Existing building / structure' : String(f.base || ''),
       postcode: String(p.postcode || f.postcode || ''), altitude: num(f.regsAltitude), exposure: String(f.regsExposure || ''), solar: f.regsSolar || '',
       buildingType: String(f.buildingType || f.structure || ''), adjacent: String(f.adjacentExistingBuilding || ''),
       detached: f.regsDetached || '', sleeping: f.regsSleeping || '',
@@ -394,7 +394,7 @@
   // they have no CHECKS function. Wording lives in rules.json. Only approved rules are returned.
   var ANSWER_CHECKS = {
     FOUNDATION_BASE: function (r, f) {
-      var base = f.base === 'Existing building' ? 'Existing building / structure' : f.base;
+      var base = (f.base === 'Existing building' || f.base === 'Existing building on the site') ?'Existing building / structure' : f.base;
       if (base === 'Not sure') return { risks: [r.stage1ProblemNotSure] };
       if ((r.triggerValues || []).indexOf(base) !== -1) return { risks: [r.stage1Problem] };
       return {};

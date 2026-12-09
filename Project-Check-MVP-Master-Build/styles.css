@@ -1700,3 +1700,22 @@ fieldset.ps-checks legend{padding:0;font-weight:700;margin-bottom:4px}
 .pc-bc-links{margin:0;padding-left:18px}.pc-bc-links li{margin:2px 0}.pc-bc-links a{color:#15803d;text-decoration:underline}
 .people-over60:empty{display:none}.people-over60{overflow-wrap:anywhere}
 .link-button{display:inline;padding:0;border:0;background:none;color:#15803d;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;text-align:left}.link-button:focus-visible{outline:2px solid #15803d;outline-offset:2px}
+
+/* 9 Dec 2026: Project status from your documents (Stage 2). Stacks on phone, wraps long file names, no sideways scroll. */
+.ps-card{overflow-wrap:anywhere;min-width:0}
+.ps-rows{display:grid;gap:10px;grid-template-columns:minmax(0,1fr);margin-top:10px}
+.ps-row{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;min-width:0}
+.ps-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ps-pill{display:inline-block;max-width:100%;padding:3px 10px;border-radius:999px;font-size:.85rem;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+.ps-ok{background:var(--green2);color:#14532d}
+.ps-info{background:var(--blue);color:#1e3a8a}
+.ps-flag{background:var(--warn);color:#92400e}
+.ps-need{background:var(--soft);color:#475467;border:1px solid var(--line)}
+.ps-area{font-size:.85rem;color:var(--muted)}
+.ps-detail{margin:6px 0 0;line-height:1.45;overflow-wrap:anywhere}
+.ps-from{margin:4px 0 0;font-size:.85rem;color:var(--muted);overflow-wrap:anywhere}
+.ps-call{margin-top:14px}
+.ps-call h4{margin:0 0 6px}
+.ps-call ul{margin:0;padding-left:20px}
+.ps-call li{margin:4px 0;overflow-wrap:anywhere}
+@media (min-width:900px){.ps-rows{grid-template-columns:repeat(2,minmax(0,1fr))}}
