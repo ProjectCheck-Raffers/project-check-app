@@ -1709,3 +1709,6 @@ body[data-page="home"] .menu-button span{width:25px;height:3px;border-radius:2px
 .psec-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 .ps-card .psec-actions{margin-top:12px}
 @media (max-width:600px){.psec-actions .btn{width:100%}}
+/* 9 Dec 2026: section pages use the full card width on laptop (one column of questions). */
+.project-section-page .project-specification-form{display:block}
+.project-section-page .project-specification-form>.project-requirement-card+.project-requirement-card{margin-top:14px}
