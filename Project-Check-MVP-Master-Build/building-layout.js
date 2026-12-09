@@ -1463,7 +1463,7 @@ function buildingDesignRegsCardMarkup(p){
   return '<h2>Building Regulations and planning</h2><p class="bd-regs-note">These answers update the checks. They do not change your drawing.</p>'+
     '<h3>Distance from each wall to the nearest boundary (m)</h3><p class="bd-regs-note">Optional. Your site map gives these where the boundaries are marked; enter a figure here only for a wall the map does not cover. Leave blank if you do not know.</p><div class="bd-regs-walls">'+BUILDING_DESIGN_WALLS.map(w=>wallDist(w)).join('')+'</div>'+
     (links?number('buildingDesignRegsExistingArea','Existing building floor area (m\u00b2)','regsExistingArea')+number('buildingDesignRegsExistingHeight','Existing building height (m)','regsExistingHeight'):'')+
-    buildingControlBlockMarkup(facts.regsNation,'bd')+
+    // 9 Dec 2026: the Building Control "?" drop-down and referral wording now sit once, on the Building Regulations screen (project-sections.js).
     '<p id="buildingDesignRegsSaved" class="bd-regs-saved" role="status" aria-live="polite"></p>'
 }
 function buildingDesignRenderRegsCard(){

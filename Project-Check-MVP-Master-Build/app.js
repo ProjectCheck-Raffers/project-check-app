@@ -187,7 +187,7 @@ PC_BUILDING_REPORT_DATA_URL=await new Promise((resolve,reject)=>{let reader=new 
 }catch(e){/* reference image optional at runtime; PDF simply omits it */}
 }
 loadBuildingReportDataUrl();
-const SITE_SHELL_ROUTES=new Set(["home","signin","create","createProject","dashboard","project","projectSettings","projectDocuments","stage1Workspace","stage1","stage1Summary","stage1Confirm","siteLayout","buildingLayout","stage2","stage2Summary","profile","profileEdit","terms","privacy","disclaimer","contact"]);
+const SITE_SHELL_ROUTES=new Set(["home","signin","create","createProject","dashboard","project","projectSettings","projectDocuments","stage1Workspace","stage1","stage1Summary","stage1Confirm","sectionPlanning","sectionRegs","sectionCdm","siteLayout","buildingLayout","stage2","stage2Summary","profile","profileEdit","terms","privacy","disclaimer","contact"]);
 let drawerReturnFocus=null;
 function route(name,id){const next=id?`${name}/${id}`:name;if(location.hash.slice(1)===next)render();else location.hash=next}
 function closeSiteDrawer(restoreFocus=true){
@@ -216,7 +216,7 @@ function drawerJourneyItem(label,status,tone,routeName,projectId,current=false,d
 const routeAttributes=guest?' data-guest-step="1"':routeName&&!disabled?` data-route="${routeName}" data-id="${esc(projectId)}"`:"";
 return `<button type="button" class="drawer-journey-item ${tone}${current?" current":""}${next&&!current?" next":""}"${routeAttributes}${current?' aria-current="page"':""}${disabled?" disabled":""}><span class="drawer-journey-dot" aria-hidden="true"></span><span class="drawer-journey-name">${esc(label)}</span><span class="drawer-journey-status">${esc(current?"Current":next?`Next · ${status}`:status)}</span></button>`
 }
-const DRAWER_STAGE1_STEPS=["Project Overview","Project Details","Initial Questions","Project Documents","Project Summary","Site Layout","Building Design","Stage 1 Free Report"];
+const DRAWER_STAGE1_STEPS=["Project Overview","Project Details","Initial Questions","Planning","Building Regulations","Health and safety on site","Project Documents","Project Summary","Site Layout","Building Design","Stage 1 Free Report"];
 function drawerGuestStart(){closeSiteDrawer(false);if(state.user)newProject();else authModal("create")}
 function drawerGuestStep(){closeSiteDrawer(false);if(state.user)newProject();else authModal("signin")}
 function renderDrawerProjectJourney(p,currentRoute){
@@ -252,6 +252,7 @@ const reportComplete=Boolean(p.stage1Complete);
 const steps=[
   {key:"projectSettings",label:"Project Details",done:detailsComplete,hint:"Details to add"},
   {key:"stage1",label:"Initial Questions",done:questionsComplete,status:questionsStatus,hint:questionsStatus},
+  ...sectionDrawerSteps(facts),
   {key:"projectDocuments",label:"Project Documents",done:documents>0,status:`${documents} file${documents===1?"":"s"}`,tone:"evidence",hint:"No documents yet"},
   {key:"stage1Confirm",label:"Project Summary",done:summaryComplete,hint:"Not confirmed yet"},
   {key:"siteLayout",label:"Site Layout",done:siteLayoutComplete,hint:"Site not laid out yet"},
@@ -273,12 +274,12 @@ journey.innerHTML=`
 }
 
 function syncAuth(){
-const on=!!state.user,parts=(location.hash.slice(1)||"home").split("/"),r=parts[0],id=parts[1],authenticatedPage=["createProject","dashboard","project","projectSettings","projectDocuments","stage1Workspace","stage1Confirm","siteLayout","buildingLayout","profile","profileEdit"].includes(r);
+const on=!!state.user,parts=(location.hash.slice(1)||"home").split("/"),r=parts[0],id=parts[1],authenticatedPage=["createProject","dashboard","project","projectSettings","projectDocuments","stage1Workspace","stage1Confirm","sectionPlanning","sectionRegs","sectionCdm","siteLayout","buildingLayout","profile","profileEdit"].includes(r);
 const included=SITE_SHELL_ROUTES.has(r),quick=document.querySelector("#quickActionBtn"),projectsButton=document.querySelector("#projectsBtn"),profileButton=document.querySelector("#profileBtn");
 document.querySelector("#siteNavActions").hidden=!included;
 if(!included)closeSiteDrawer(false);
 projectsButton.hidden=!on;profileButton.hidden=!on;document.querySelector("#drawerSignIn").hidden=on;document.querySelector("#drawerCreateAccount").hidden=on;document.querySelector("#drawerSignoutSeparator").hidden=!on;document.querySelector("#authBtn").hidden=!on;
-const activeProjectId=id&&["project","projectSettings","projectDocuments","stage1Workspace","stage1","stage1Summary","stage1Confirm","siteLayout","buildingLayout","stage2","stage2Summary","profile","profileEdit"].includes(r)?id:(firstProject()?.id||"");
+const activeProjectId=id&&["project","projectSettings","projectDocuments","stage1Workspace","stage1","stage1Summary","stage1Confirm","sectionPlanning","sectionRegs","sectionCdm","siteLayout","buildingLayout","stage2","stage2Summary","profile","profileEdit"].includes(r)?id:(firstProject()?.id||"");
 const activeProject=activeProjectId?getP(activeProjectId):firstProject();
 renderDrawerProjectJourney(activeProject,r);
 if(activeProjectId)profileButton.dataset.id=activeProjectId;else delete profileButton.dataset.id;
@@ -288,9 +289,9 @@ else if(!on){quickLabel="Start";quickAction=()=>authModal("create")}
 else if(r==="dashboard"){quickLabel="Profile & Settings";quickAction=()=>route("profile",activeProjectId||undefined)}
 else if(r==="profileEdit"){quickLabel="Profile Overview";quickAction=()=>route("profile",activeProjectId||undefined)}
 else if(r==="profile"){quickLabel="My Projects";quickAction=()=>route("dashboard")}
-else if(["project","stage1Workspace","stage1Confirm","siteLayout","buildingLayout","projectSettings","projectDocuments"].includes(r)){quickLabel="My Projects";quickAction=()=>route("dashboard")}
+else if(["project","stage1Workspace","stage1Confirm","sectionPlanning","sectionRegs","sectionCdm","siteLayout","buildingLayout","projectSettings","projectDocuments"].includes(r)){quickLabel="My Projects";quickAction=()=>route("dashboard")}
 quick.textContent=quickLabel;quick.onclick=quickAction;
-document.querySelectorAll("[data-drawer-route]").forEach(button=>{const activeRoute=r==="profileEdit"?"profile":["project","projectSettings","projectDocuments","stage1Workspace","stage1Confirm","siteLayout","buildingLayout"].includes(r)?"dashboard":r;const active=button.dataset.drawerRoute===activeRoute;button.classList.toggle("active",active);if(active)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current")});
+document.querySelectorAll("[data-drawer-route]").forEach(button=>{const activeRoute=r==="profileEdit"?"profile":["project","projectSettings","projectDocuments","stage1Workspace","stage1Confirm","sectionPlanning","sectionRegs","sectionCdm","siteLayout","buildingLayout"].includes(r)?"dashboard":r;const active=button.dataset.drawerRoute===activeRoute;button.classList.toggle("active",active);if(active)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current")});
 const accountPanel=document.querySelector("#drawerAccount");accountPanel.hidden=true;document.querySelector("#drawerAccountName").textContent="";
 }
 async function restorePlatformSession(){if(stage1ReviewRequested||!window.ProjectCheckPlatform?.enabled)return;try{let remote=await ProjectCheckPlatform.hydrateState();if(!remote.user)return;state.user=remote.user;state.users=remote.users;state.projects=remote.projects;save();syncAuth();render()}catch(e){console.error('Project Check: session restore failed',e)}}
@@ -889,23 +890,46 @@ app.innerHTML=`<div class="container project-page"><div class="pagehead"><div cl
 }
 
 function projectJourneyNav(p,current,returnRoute="stage1Workspace"){
-const labels={overview:"Project overview",details:"Edit project details",documents:"Your documents",confirmation:"Project Summary",siteLayout:"Site Layout",buildingLayout:"Building Design"};
+const labels={overview:"Project overview",details:"Edit project details",documents:"Your documents",confirmation:"Project Summary",siteLayout:"Site Layout",buildingLayout:"Building Design",sectionPlanning:"Planning",sectionRegs:"Building Regulations",sectionCdm:"Health and safety on site"};
 const label=labels[current]||"Project overview";
-const backLabel=returnRoute==="stage1Confirm"?"Back to Project Summary":returnRoute==="siteLayout"?"Back to Site Layout":"Back to project overview";
+const stageName=p.stage1Complete&&current.startsWith("section")?"Stage 2":"Stage 1";
+const backLabel=returnRoute==="stage1Confirm"?"Back to Project Summary":returnRoute==="siteLayout"?"Back to Site Layout":returnRoute==="stage2Summary"?"Back to Stage 2 summary":"Back to project overview";
 let backControl;
 if(current==="overview")backControl='<span aria-current="page">Project overview</span>';
 else if(current==="documents")backControl=`<button class="btn secondary" onclick="returnFromProjectDocuments('${p.id}')">${backLabel}</button>`;
 else backControl=`<button class="btn secondary" onclick="route('${returnRoute}','${p.id}')">${backLabel}</button>`;
-return `<nav class="project-journey-nav" aria-label="Project navigation"><strong>${esc(p.name)}</strong><span>Stage 1 · ${label}</span><div>${backControl}</div></nav>`
+return `<nav class="project-journey-nav" aria-label="Project navigation"><strong>${esc(p.name)}</strong><span>${stageName} · ${label}</span><div>${backControl}</div></nav>`
 }
 const DOCUMENT_DISCIPLINES=["Architectural","Civils","Structural","Fire","Other"];
 let projectDocumentFilter='All disciplines';
 let projectEditFocus=null,projectEditReturnRoute="stage1Workspace",projectDocumentsReturnRoute="stage1Workspace";
 function editProjectField(id,field,returnRoute="stage1Workspace"){
 if(!getP(id))return;
+// 9 Dec 2026: duration, base, other firms and in-use now live on the section screens.
+const moved=window.pcProjectSections&&window.pcProjectSections.OLD_FIELD_TARGETS[field];
+if(moved){projectEditFocus={id,field:moved.field};route(window.pcProjectSections.SECTIONS[moved.section].route,id);return}
 projectEditFocus={id,field};
 projectEditReturnRoute=returnRoute;
 route('projectSettings',id);
+}
+// Section screens (project-sections.js): the deps it needs, plus the drawer steps and the focus hand-over.
+function takeProjectEditFocus(id){if(projectEditFocus?.id!==id)return null;const field=projectEditFocus.field;projectEditFocus=null;return field}
+function sectionDrawerSteps(facts){
+const S=window.pcProjectSections;if(!S)return [];
+const opts={steelFree:projectIsSteelFreeStanding(facts),needsOver60:projectNeedsOver60Question,baseValue:projectExistingBase(facts)};
+return S.ORDER.map(key=>({key:S.SECTIONS[key].route,label:S.SECTIONS[key].name,done:S.sectionDone(key,facts,opts),hint:"Not answered yet"}))
+}
+function sectionScreen(section,id){
+window.pcProjectSections.render(section,id,{
+app,esc,requireUser,getP,route,save,now,projectFacts,projectJourneyNav,projectIsSteelFreeStanding,projectExistingBase,
+needsOver60:projectNeedsOver60Question,peopleBusiestCount,peopleOver60Markup,
+buildingControlBlockMarkup:typeof buildingControlBlockMarkup==="function"?buildingControlBlockMarkup:null,
+options:{duration:PROJECT_DURATION_OPTIONS,base:PROJECT_STEEL_BASE_OPTIONS,otherFirms:PROJECT_OTHER_FIRMS_OPTIONS,yesNoNotSure:PROJECT_YES_NO_NOT_SURE},
+questions:Object.fromEntries(SECTION_QUESTIONS.map(question=>[question[0],question])),
+evidenceHint:(p,pid,key,backRoute)=>stage1EvidenceHintMarkup(p,pid,key,key,backRoute),
+setPage:name=>{document.body.dataset.page=name},alert:message=>alert(message),takeEditFocus:takeProjectEditFocus,
+afterFactsChanged:(p,steelFree)=>{if(typeof pcBuildingRegsRun==="function")pcBuildingRegsRun(p);if(steelFree&&p.backgroundChecks&&p.backgroundChecks.regsChecker&&typeof runRegsChecker==="function")runRegsChecker(p)}
+})
 }
 function openProjectDocuments(id,returnRoute="stage1Workspace"){
 if(!getP(id))return;
@@ -1194,15 +1218,15 @@ function stage1RegsMissingInfo(p){
   if(!facts.regsNation)missing.push('Building Regulations and planning: the site country (set from the postcode in Site Layout)');
   if(facts.siteBoundaryStatus!=='confirmed'||!(Array.isArray(facts.relevantBoundaries)&&facts.relevantBoundaries.length))missing.push('Building Regulations and planning: every site boundary marked in Site Layout');
   const unsure=value=>!stage1HasValue(value)||value==='Not sure';
+  if(unsure(facts.regsFlammable))missing.push('Building Regulations and planning: whether anything flammable or hazardous will be stored or used inside (Planning)');
   const regsRows=[
-    ['regsFlammable','whether anything flammable or hazardous will be stored or used inside'],
     ['regsPeopleInside','whether people will work inside the building for most of the day'],
     ['regsOfficesWelfare','whether there will be offices, a canteen or welfare inside'],
     ['regsFireWall','whether the building will be split inside for different businesses, or need a fire wall']
   ];
   regsRows.forEach(([key,text])=>{if(unsure(facts[key]))missing.push(`Building Regulations and planning: ${text} (Initial Questions)`)});
   if(!stage1HasValue(facts.regsSleeping))missing.push('Building Regulations and planning: whether anyone will sleep in the building (Initial Questions)');
-  if(unsure(facts.regsPeopleBusiest))missing.push('Building Regulations and planning: how many people will be inside at the busiest time (Initial Questions)');
+  if(unsure(facts.regsPeopleBusiest))missing.push('Building Regulations and planning: how many people will be inside at the busiest time (Building Regulations)');
   if(unsure(facts.regsFinish))missing.push('Building Regulations and planning: what the walls and roof will be finished with (Initial Questions)');
   if(facts.regsNation==='England'){
     if(unsure(facts.protectedLand))missing.push('Building Regulations and planning: whether the site is in a conservation area, National Park, National Landscape, the Broads or a World Heritage Site (Project Details)');
@@ -1210,8 +1234,8 @@ function stage1RegsMissingInfo(p){
     if(unsure(facts.listedBuilding))missing.push('Building Regulations and planning: whether there is a listed building on the site (Project Details)')
   }
   if(!facts.temperatureCondition&&!facts.heated)missing.push('Building Regulations and planning: the temperature conditions the building will need (Project Details)');
-  if(!stage1HasValue(facts.buildingDuration)||facts.buildingDuration==='Not sure')missing.push('Building Regulations and planning: how long the building is needed (Project Details)');
-  else if(projectNeedsOver60Question(facts.regsNation,facts.buildingDuration)&&unsure(facts.tempOver60Days))missing.push('Building Regulations and planning: whether the building will be up for more than 60 days in total in any year (Project Details)');
+  if(!stage1HasValue(facts.buildingDuration)||facts.buildingDuration==='Not sure')missing.push('Building Regulations and planning: how long the building is needed (Planning)');
+  else if(projectNeedsOver60Question(facts.regsNation,facts.buildingDuration)&&unsure(facts.tempOver60Days))missing.push('Building Regulations and planning: whether the building will be up for more than 60 days in total in any year (Planning)');
   if(typeof buildingDesignLinksExisting==='function'&&buildingDesignLinksExisting(facts)){
     if(!stage1HasValue(facts.regsExistingArea))missing.push('Building Regulations and planning: existing building floor area (Building Design)');
     if(!stage1HasValue(facts.regsExistingHeight))missing.push('Building Regulations and planning: existing building height (Building Design)')
@@ -1220,11 +1244,11 @@ function stage1RegsMissingInfo(p){
   if(facts.regsNation==='Northern Ireland')missing.length=0;
   // Health and safety on site (CDM) questions apply in every nation.
   const cdmRows=[
-    [Array.isArray(facts.otherFirms)&&facts.otherFirms.length&&!facts.otherFirms.includes('Not sure')?'ok':'','who else will work on site'],
-    [facts.hsManager,'who will manage health and safety on site'],
-    [facts.siteInUseDuringBuild,'whether your business keeps working on site during the build']
+    [Array.isArray(facts.otherFirms)&&facts.otherFirms.length&&!facts.otherFirms.includes('Not sure')?'ok':'','who else will work on site','Health and safety on site'],
+    [facts.hsManager,'who will manage health and safety on site','Project Details'],
+    [facts.siteInUseDuringBuild,'whether your business keeps working on site during the build','Health and safety on site']
   ];
-  cdmRows.forEach(([value,text])=>{if(unsure(value))missing.push(`Health and safety on site: ${text} (Project Details)`)});
+  cdmRows.forEach(([value,text,where])=>{if(unsure(value))missing.push(`Health and safety on site: ${text} (${where})`)});
   return missing
 }
 // Personnel doors come from Building Design (the saved drawing), not the retired Stage 1 question.
@@ -1355,11 +1379,9 @@ function projectNeedsOver60Question(nation,duration){return nation==='Scotland'&
 // part 'site' = the Site and use card (shown before the steel cards); part 'safety' = the Safety duties card (shown after them), as in the Figma page "Steel questions round 1".
 function projectSiteUseCardMarkup(facts,part){
 const sel=(id,label,options,current,note)=>`<div class="field"><label for="${id}">${label}</label><select id="${id}"><option value="">Choose… (optional)</option>${options.map(value=>`<option value="${esc(value)}" ${current===value?'selected':''}>${esc(value)}</option>`).join('')}</select>${note?`<p class="field-note">${note}</p>`:''}</div>`;
-const firms=Array.isArray(facts.otherFirms)?facts.otherFirms:[];
+// Other firms and "business keeps working on site" moved to the Health and safety on site screen (project-sections.js).
 const safety=`<div class="project-requirement-card"><h3>Safety duties</h3>
-<fieldset class="field ps-checks" id="psOtherFirms"><legend>Apart from the building supplier, who else will work on site?</legend><p class="field-note">Tick all that apply.</p>${PROJECT_OTHER_FIRMS_OPTIONS.map(value=>`<label class="ps-check"><input type="checkbox" name="psOtherFirms" value="${esc(value)}" ${firms.includes(value)?'checked':''}> ${esc(value)}</label>`).join('')}</fieldset>
 ${sel('psHsManager','Have you got someone to manage health and safety on site?',PROJECT_HS_MANAGER_OPTIONS,facts.hsManager||'')}
-${sel('psSiteInUse','Will your business keep working on site during the build?',PROJECT_YES_NO_NOT_SURE,facts.siteInUseDuringBuild||'')}
 ${projectBaseIsExistingBuilding(facts)?`<p class="project-flag" role="note"><strong>${esc(PROJECT_ASBESTOS_FLAG)}</strong></p>`:''}
 </div>`;
 if(part==='safety')return `<section id="psSafety" class="project-requirements-group">${safety}</section>`;
@@ -1370,15 +1392,13 @@ ${sel('psParking','Will the building sit on parking, loading or vehicle turning 
 ${sel('psSssi','Is the site within, or next to, a Site of Special Scientific Interest (SSSI)?',PROJECT_YES_NO_NOT_SURE,facts.sssi||'')}
 ${sel('psListedBuilding','Is there a listed building on the site?',PROJECT_YES_NO_NOT_SURE,facts.listedBuilding||'')}</div>
 <div class="field"><label for="psTallest">How tall is the tallest building on the site now? (m)</label><input id="psTallest" type="number" min="0" step="0.1" inputmode="decimal" value="${esc(facts.tallestBuildingHeight??'')}"><p class="field-note">Leave blank if you are not sure.</p></div>
-${sel('psDuration','How long do you need the building?',PROJECT_DURATION_OPTIONS,facts.buildingDuration||'')}
-<div id="psOver60Wrap" ${projectNeedsOver60Question(facts.regsNation,facts.buildingDuration)?'':'hidden'}>${sel('psOver60','Will it be up for more than 60 days in total in any year?',PROJECT_YES_NO_NOT_SURE,facts.tempOver60Days||'')}</div>
 ${sel('psNeededBy','When do you need the building up?',PROJECT_NEEDED_BY_OPTIONS,facts.buildingNeededBy||'')}
 ${sel('psServicesDistance','How far are the nearest drains and mains services?',PROJECT_SERVICES_DISTANCE_OPTIONS,facts.servicesDistance||'')}
 </div></section>`
 }
 function projectSettings(id){
 if(!requireUser())return;const p=getP(id);if(!p)return route("dashboard");const facts=projectFacts(p),pitch=projectRoofPitch(p),ridge=projectRidgeHeight(p),returnRoute=projectEditReturnRoute||"stage1Workspace";projectEditReturnRoute="stage1Workspace";
-const temperatureCondition=projectTemperatureCondition(facts),existingBase=projectExistingBase(facts),steelFree=projectIsSteelFreeStanding(facts);
+const temperatureCondition=projectTemperatureCondition(facts),steelFree=projectIsSteelFreeStanding(facts);
 app.innerHTML=`<div class="container customer-area project-management-page ceo-project-settings">${projectJourneyNav(p,"details",returnRoute)}<div class="customer-heading"><div><div class="eyebrow">Project Settings</div><h1>Edit project details</h1><p class="meta">Change your building details below. Save to return to the project journey.</p></div></div>
 <section class="card management-card"><div class="project-settings-section-head"><div><h2>Edit project details</h2><p class="meta">These are the details you entered when creating this project.</p></div><button class="btn secondary" id="cancelProjectSettingsTop">${returnRoute==="stage1Confirm"?"Back to Project Summary":"Back to project overview"}</button></div><div class="profile-form project-specification-form"><div class="field"><label for="psName">Project name</label><input id="psName" value="${esc(p.name||"")}"></div><div class="field"><label for="psRole">Your role in this project</label><input id="psRole" value="${esc(facts.role||"")}" placeholder="e.g. Managing Director, Facilities Manager or Project Manager"><p class="field-note">This belongs to this project, not your account profile.</p></div><div class="field"><label for="psStatus">Project status</label><select id="psStatus"><option ${p.status==="Active"||!p.status?"selected":""}>Active</option><option ${p.status==="On hold"?"selected":""}>On hold</option><option ${p.status==="Completed"?"selected":""}>Completed</option><option ${p.status==="Archived"?"selected":""}>Archived</option></select><p class="field-note">Put the project on hold, mark it completed or archive it here.</p></div><div class="field"><label for="psUse">Building use</label><select id="psUse">${projectOptionMarkup(BUILDING_USE_OPTIONS,facts.buildingUse||facts.use||"")}</select></div><div class="field"><label for="psType">Building type</label><select id="psType">${projectOptionMarkup(BUILDING_TYPE_OPTIONS,facts.buildingType||(projectIsSteelFreeStanding(facts)?"Free-standing building":""))}</select></div>
 ${projectSiteUseCardMarkup(facts,'site')}
@@ -1390,7 +1410,6 @@ ${projectSiteUseCardMarkup(facts,'site')}
 </div>
 <div class="project-requirement-card">
 <h3>Existing surface and supporting evidence</h3>
-<div class="field"><label for="psExistingBase">What is currently on the proposed building area?</label><select id="psExistingBase"><option value="">Choose…</option>${PROJECT_STEEL_BASE_OPTIONS.map(value=>`<option value="${esc(value)}" ${existingBase===value?'selected':''}>${esc(value)}</option>`).join('')}</select></div>
 <div class="field"><label for="psBaseReuse">Would you like to use the existing surface if it proves suitable?</label><select id="psBaseReuse"><option value="">Choose…</option>${PROJECT_STEEL_REUSE_OPTIONS.map(value=>`<option value="${esc(value)}" ${projectReuseIntention(facts)===value?'selected':''}>${esc(value)}</option>`).join('')}</select><p class="field-note">This records your intention. Project Check will not assume the existing surface is suitable without supporting evidence and competent assessment.</p></div>
 <div class="field" id="psSiteEvidenceWrap" ${projectReuseIntention(facts)&&projectReuseNeedsEvidenceAnswer(facts)?'':'hidden'}><label for="psSiteEvidence">Do you have any drawings, surveys or other information for the proposed building area?</label><select id="psSiteEvidence"><option value="">Choose…</option>${PROJECT_STEEL_EVIDENCE_OPTIONS.map(value=>`<option value="${esc(value)}" ${projectSiteEvidenceAvailability(facts)===value?'selected':''}>${esc(value)}</option>`).join('')}</select><p class="field-note">Upload anything you have. This may include a topographical or level survey, utility survey, drainage or CCTV information, slab or foundation drawings, ground investigation, or an existing site/building survey. You do not need to classify or interpret it.</p></div>
 </div>
@@ -1420,15 +1439,7 @@ const reuse=document.querySelector("#psBaseReuse").value;
 document.querySelector("#psSiteEvidenceWrap").hidden=!reuse||reuse==="No — a new base is planned";
 document.querySelector("#saveProjectSettings").textContent=reuse&&reuse!=="No — a new base is planned"&&document.querySelector("#psSiteEvidence").value==="Yes — upload them now"?"Save and upload documents":`${returnRoute==="stage1Confirm"?"Save and return to Project Summary":"Save and return to overview"}`
 };
-// Scottish postcodes only: after "28 days or less", ask the 60 days in total follow-up (nation comes from the Site Layout postcode lookup).
-const updateOver60Visibility=()=>{document.querySelector("#psOver60Wrap").hidden=!projectNeedsOver60Question(facts.regsNation,document.querySelector("#psDuration").value)};
-document.querySelector("#psDuration").addEventListener("change",updateOver60Visibility);
-// "None yet" and "Not sure" stand alone; ticking a trade clears them, and ticking either clears the trades.
-document.querySelectorAll('input[name="psOtherFirms"]').forEach(box=>box.addEventListener("change",()=>{
-if(!box.checked)return;
-const alone=["None yet","Not sure"];
-document.querySelectorAll('input[name="psOtherFirms"]').forEach(other=>{if(other!==box&&(alone.includes(box.value)||alone.includes(other.value)))other.checked=false})
-}));
+// Duration and its Scottish 60 days follow-up, and the other-firms ticks, moved to the section screens (project-sections.js).
 document.querySelector("#psType").addEventListener("change",updateSteelRequirementVisibility);
 document.querySelector("#psTemperatureCondition").addEventListener("change",updateTemperatureRequirementVisibility);
 document.querySelector("#psBaseReuse").addEventListener("change",updateSiteEvidenceVisibility);
@@ -1439,14 +1450,12 @@ const name=psName.value.trim(),role=psRole.value.trim(),use=psUse.value,type=psT
 const steelFree=type==="Free-standing building";
 const temperatureCondition=document.querySelector("#psTemperatureCondition").value;
 const requiredTemperatureC=document.querySelector("#psRequiredTemperature").value.trim();
-const existingBase=document.querySelector("#psExistingBase").value;
 const intendsToReuseExistingBase=document.querySelector("#psBaseReuse").value;
 const siteEvidenceAvailability=document.querySelector("#psSiteEvidence").value;
 const adjacentExistingBuilding=document.querySelector("#psAdjacentBuilding").value;
 if(!name||!role||!use||!type||!address)return alert("Enter the project name, your role in this project, building use, building type and proposed building site address.");
 if(steelFree&&!temperatureCondition)return alert("Select the temperature conditions the building will need.");
 if(steelFree&&PROJECT_TEMPERATURE_NEEDS_C.includes(temperatureCondition)&&requiredTemperatureC!==""&&!Number.isFinite(Number(requiredTemperatureC)))return alert("Enter the required internal temperature in °C, or leave it blank.");
-if(steelFree&&!existingBase)return alert("Select what is currently on the proposed building area.");
 if(steelFree&&!intendsToReuseExistingBase)return alert("Answer whether you would like to use the existing surface if it proves suitable.");
 if(steelFree&&intendsToReuseExistingBase!=="No — a new base is planned"&&!siteEvidenceAvailability)return alert("Answer whether you have drawings, surveys or other information for the proposed building area.");
 if([length,width,height].some(value=>value!==""&&(!Number.isFinite(Number(value))||Number(value)<=0)))return alert("Enter positive building dimensions, or leave an unknown dimension blank.");
@@ -1464,18 +1473,13 @@ setOrClear("protectedLand",document.querySelector("#psProtectedLand").value);
 setOrClear("sssi",document.querySelector("#psSssi").value);
 setOrClear("listedBuilding",document.querySelector("#psListedBuilding").value);
 setOrClear("tallestBuildingHeight",tallest===""?"":Number(tallest));
-const duration=document.querySelector("#psDuration").value;
-setOrClear("buildingDuration",duration);
-setOrClear("tempOver60Days",projectNeedsOver60Question(facts.regsNation,duration)?document.querySelector("#psOver60").value:"");
 setOrClear("servicesDistance",document.querySelector("#psServicesDistance").value);
 setOrClear("buildingNeededBy",document.querySelector("#psNeededBy").value);
 setOrClear("hsManager",document.querySelector("#psHsManager").value);
-setOrClear("siteInUseDuringBuild",document.querySelector("#psSiteInUse").value);
-const firmsTicked=[...document.querySelectorAll('input[name="psOtherFirms"]:checked')].map(box=>box.value);
-if(firmsTicked.length)nextFacts.otherFirms=firmsTicked;else delete nextFacts.otherFirms}
+}
 let nextAssessments={...(p.stage1Assessments&&typeof p.stage1Assessments==="object"?p.stage1Assessments:{})};
 if(steelFree){
-Object.assign(nextFacts,{temperatureCondition,base:existingBase,intendsToReuseExistingBase});
+Object.assign(nextFacts,{temperatureCondition,intendsToReuseExistingBase});
 nextFacts.heated=({"Heated throughout for people":"Yes","No heating":"No","Frost protection only":"No","Heaters at workstations only":"Not sure","Cooled or chilled":"Not sure","Not sure":"Not sure"})[temperatureCondition];
 if(PROJECT_TEMPERATURE_NEEDS_C.includes(temperatureCondition)&&requiredTemperatureC!=="")nextFacts.requiredTemperatureC=requiredTemperatureC;else delete nextFacts.requiredTemperatureC;
 delete nextFacts.ambientProtectionNeeded;
@@ -1834,7 +1838,14 @@ const steelInitialQuestions=[
 ['regsRacking','Will there be significant racking?','select',['Yes','No','Not sure']],
 ['undergroundServices','Are there any underground services or overhead power lines near where the building will go?','select',['Yes','No','Not sure']]
 ];
-const steelStage1Questions=[...stage1Questions.filter(([key])=>!stage1DetailsKeys.has(key)&&!steelRemovedStage1Keys.has(key)),...steelInitialQuestions];
+// 9 Dec 2026: these questions now live on the Planning, Building Regulations and Health and safety on site screens (project-sections.js).
+// Their definitions stay here because other code reads them by key (evidence help, summary, regs checker, missing-information list).
+const sectionOwnsKey=key=>!!(window.pcProjectSections&&window.pcProjectSections.ownsKey(key));
+const SECTION_QUESTIONS=steelInitialQuestions.filter(([key])=>sectionOwnsKey(key));
+const steelStage1Questions=[...stage1Questions.filter(([key])=>!stage1DetailsKeys.has(key)&&!steelRemovedStage1Keys.has(key)),...steelInitialQuestions.filter(([key])=>!sectionOwnsKey(key))];
+// Every question definition, including the ones that moved to the section screens (looked up by key).
+function stage1AllQuestions(p){return [...stage1QuestionsFor(p),...SECTION_QUESTIONS]}
+function stage1QuestionByRef(p,ref){return typeof ref==="number"?stage1QuestionsFor(p)[ref]:stage1AllQuestions(p).find(question=>question[0]===ref)}
 function stage1QuestionsFor(p){
   // One route for every building type: the details are collected in Project Details, Site Layout and Building Design.
   const mezzanine=projectFacts(p).regsMezzanine==='Yes';
@@ -1850,8 +1861,8 @@ for(let idx=Math.max(0,startIdx);idx<questions.length;idx++){
 const question=questions[idx];
 if(!stage1QuestionAnswered(p,question))return moveStage1(id,idx);
 }
-// One route for every building type: Project Summary, then Site Layout, then Building Design.
-return route("stage1Confirm",id)
+// Then the three section screens (Planning, Building Regulations, Health and safety on site), then Project Summary, Site Layout and Building Design.
+return route(window.pcProjectSections?"sectionPlanning":"stage1Confirm",id)
 }
 function continueStage1(id){
 const p=getP(id);if(!p)return;
@@ -1997,7 +2008,7 @@ function confirmSteelStage1Summary(id,next){
 function stage1ConfirmationEvidenceNotices(p){
 if(typeof assessStage1QuestionEvidence!=="function")return [];
 const notices=[];
-stage1QuestionsFor(p).forEach(question=>{
+stage1AllQuestions(p).forEach(question=>{
 try{
 const assist=assessStage1QuestionEvidence(p,question[0]);
 if(!assist)return;
@@ -2073,6 +2084,27 @@ ${outstanding.length?`<ul>${outstanding.map(text=>`<li>${esc(text)}</li>`).join(
 }
 }
 
+// Evidence-help banner for one question (moved out of stage1() 9 Dec 2026 so the section screens show the same banner).
+// ref = question index on the Stage 1 question page, or the fact key on a section screen; backRoute = the section screen to redraw after Confirm / Correct.
+function stage1EvidenceHintMarkup(p,id,key,ref,backRoute){
+if(typeof assessStage1QuestionEvidence!=='function')return '';
+const refArg=typeof ref==='number'?String(ref):`'${esc(ref)}'`,tail=backRoute?`,'${esc(backRoute)}'`:'';
+let hint='';
+let assist=assessStage1QuestionEvidence(p,key);
+let dismissed=stage1EvidenceDismissed.has(id+':'+key);
+if(assist.status==='NEEDS_CUSTOMER_CONFIRMATION'&&!dismissed){
+hint=`<div class="banner green evidence-assist"><b>We found this in your uploaded documents</b><div class="meta" style="margin-top:6px">Proposed answer: <b>${esc(assist.proposedValue)}</b></div><div class="meta">Source: ${esc(assist.proposedRecord.source_file)} — ${esc(assist.proposedRecord.source_page_or_section)}</div><div class="actions" style="margin-top:10px"><button type="button" class="btn green" onclick="confirmStage1Evidence('${esc(id)}',${refArg}${tail})">Confirm</button><button type="button" class="btn secondary" onclick="correctStage1Evidence('${esc(id)}',${refArg}${tail})">Correct</button></div></div>`
+}else if(assist.status==='CONFLICTING_EVIDENCE'&&assist.existingAnswer){
+hint=`<div class="banner warn evidence-assist"><b>New document evidence differs from your existing answer.</b><div class="meta" style="margin-top:6px">Your answer: <b>${esc(assist.existingAnswer)}</b></div><div class="meta">Found in ${esc(assist.conflictingRecord.source_file)} — ${esc(assist.conflictingRecord.source_page_or_section)}: <b>${esc(assist.conflictProposedValue)}</b></div><div class="meta">Please check and update your answer below if needed.</div></div>`
+}else if(assist.status==='CONFLICTING_EVIDENCE'&&assist.conflictRecords){
+hint=`<div class="banner warn evidence-assist"><b>Different information has been found in your uploaded documents.</b><div class="meta" style="margin-top:6px">Please confirm the correct information below.</div><div class="meta">${assist.conflictRecords.map(r=>`${esc(r.source_file)} (${esc(r.source_page_or_section)}): <b>${esc(r.extracted_value)}</b>`).join('<br>')}</div></div>`
+}
+if(!assist.existingAnswer&&assist.contextRecords&&assist.contextRecords.length){
+const statusLabel={ASSUMED_IN_DOCUMENT:'stated as an assumption in a document',PROVISIONAL:'a provisional figure in a document',DOCUMENT_INTERNAL_INCONSISTENCY:'inconsistently stated within a document'};
+hint+=`<div class="banner evidence-assist"><b>Context from your uploaded documents</b>${assist.contextRecords.map(r=>`<div class="meta" style="margin-top:6px">"${esc(r.extracted_value)}" — ${esc(statusLabel[r.evidence_status]||r.evidence_status)}. Source: ${esc(r.source_file)} — ${esc(r.source_page_or_section)}.</div>`).join('')}<div class="meta" style="margin-top:6px">This is not a confirmed answer — please answer based on what you actually know.</div></div>`
+}
+return hint
+}
 function stage1(id){
 if(!requireUser())return;
 const p=getP(id);if(!p)return route("dashboard");
@@ -2100,21 +2132,8 @@ let hint='';
 // and any conflict is shown, never auto-resolved. This question (`q[1]`)
 // itself, its order, its wording and its technical reasoning are unchanged —
 // this only adds an optional banner above the same existing input.
-if(typeof assessStage1QuestionEvidence==='function'){
-let assist=assessStage1QuestionEvidence(p,q[0]);
-let dismissed=stage1EvidenceDismissed.has(id+':'+q[0]);
-if(assist.status==='NEEDS_CUSTOMER_CONFIRMATION'&&!dismissed){
-hint=`<div class="banner green evidence-assist"><b>We found this in your uploaded documents</b><div class="meta" style="margin-top:6px">Proposed answer: <b>${esc(assist.proposedValue)}</b></div><div class="meta">Source: ${esc(assist.proposedRecord.source_file)} — ${esc(assist.proposedRecord.source_page_or_section)}</div><div class="actions" style="margin-top:10px"><button type="button" class="btn green" onclick="confirmStage1Evidence('${esc(id)}',${idx})">Confirm</button><button type="button" class="btn secondary" onclick="correctStage1Evidence('${esc(id)}',${idx})">Correct</button></div></div>`
-}else if(assist.status==='CONFLICTING_EVIDENCE'&&assist.existingAnswer){
-hint=`<div class="banner warn evidence-assist"><b>New document evidence differs from your existing answer.</b><div class="meta" style="margin-top:6px">Your answer: <b>${esc(assist.existingAnswer)}</b></div><div class="meta">Found in ${esc(assist.conflictingRecord.source_file)} — ${esc(assist.conflictingRecord.source_page_or_section)}: <b>${esc(assist.conflictProposedValue)}</b></div><div class="meta">Please check and update your answer below if needed.</div></div>`
-}else if(assist.status==='CONFLICTING_EVIDENCE'&&assist.conflictRecords){
-hint=`<div class="banner warn evidence-assist"><b>Different information has been found in your uploaded documents.</b><div class="meta" style="margin-top:6px">Please confirm the correct information below.</div><div class="meta">${assist.conflictRecords.map(r=>`${esc(r.source_file)} (${esc(r.source_page_or_section)}): <b>${esc(r.extracted_value)}</b>`).join('<br>')}</div></div>`
-}
-if(!assist.existingAnswer&&assist.contextRecords&&assist.contextRecords.length){
-const statusLabel={ASSUMED_IN_DOCUMENT:'stated as an assumption in a document',PROVISIONAL:'a provisional figure in a document',DOCUMENT_INTERNAL_INCONSISTENCY:'inconsistently stated within a document'};
-hint+=`<div class="banner evidence-assist"><b>Context from your uploaded documents</b>${assist.contextRecords.map(r=>`<div class="meta" style="margin-top:6px">"${esc(r.extracted_value)}" — ${esc(statusLabel[r.evidence_status]||r.evidence_status)}. Source: ${esc(r.source_file)} — ${esc(r.source_page_or_section)}.</div>`).join('')}<div class="meta" style="margin-top:6px">This is not a confirmed answer — please answer based on what you actually know.</div></div>`
-}
-}
+// (9 Dec 2026: the banner code now lives in stage1EvidenceHintMarkup() above, shared with the section screens.)
+hint=stage1EvidenceHintMarkup(p,id,q[0],idx);
 // REMOVED 2026-08-26 (Job B fire-strategy evidence — see EVIDENCE-INTELLIGENCE-SPEC.md
 // § "Recorded project evidence" and MASTER-SPEC.md § "Personnel doors / means-of-escape
 // responsibility split"): this question no longer shows a "preliminary personnel/fire
@@ -2165,9 +2184,10 @@ if(question){sessionStorage.setItem('s1q_'+id,question[0]);stage1(id)}
 // records the divergence for provenance — it never blocks or alters the
 // save.
 let stage1EvidenceDismissed=new Set();
-function correctStage1Evidence(id,idx){
-const p=getP(id),question=p&&stage1QuestionsFor(p)[idx];
-if(question){stage1EvidenceDismissed.add(id+':'+question[0]);stage1(id)}
+// ref = question index (Stage 1 question page) or fact key (section screen, with backRoute = that screen).
+function correctStage1Evidence(id,ref,backRoute){
+const p=getP(id),question=p&&stage1QuestionByRef(p,ref);
+if(question){stage1EvidenceDismissed.add(id+':'+question[0]);if(backRoute)route(backRoute,id);else stage1(id)}
 }
 // Confirm applies the SAME facts/history/navigation path as saveStage1()
 // below (including the rollerCount/last-question special cases), so an
@@ -2176,8 +2196,8 @@ if(question){stage1EvidenceDismissed.add(id+':'+question[0]);stage1(id)}
 // applyStage1EvidenceConfirm() (evidence.js) rather than the answer being
 // bare. Re-derives the proposal itself rather than trusting stale UI state,
 // so a stray/duplicate click can never confirm something no longer valid.
-function confirmStage1Evidence(id,idx){
-let p=getP(id),q=p&&stage1QuestionsFor(p)[idx];
+function confirmStage1Evidence(id,idx,backRoute){
+let p=getP(id),q=p&&stage1QuestionByRef(p,idx);
 if(!q)return;
 if(typeof assessStage1QuestionEvidence!=='function')return;
 let assist=assessStage1QuestionEvidence(p,q[0]);
@@ -2186,6 +2206,7 @@ applyStage1EvidenceConfirm(p,q[0],assist.proposedRecord,assist.proposedValue);
 if(q[0]==='address')p.address=assist.proposedValue;if(q[0]==='name')p.customerName=assist.proposedValue;
 p.history.push({at:now(),text:`Stage 1 answer confirmed from uploaded evidence: ${q[1]}`});
 save();
+if(backRoute)return route(backRoute,id);
 advanceStage1(id,idx,p)
 }
 // Shared block-transition logic for both saveStage1() and confirmStage1Evidence()
@@ -2755,9 +2776,10 @@ return'Planning application reference identified — public documents require re
 let planningSourceLine=planningSourceCustomerLine(p.planningPortalSource);
 // 9 Dec 2026: "Project status from your documents" (project-status.js). Background only, asks the client nothing.
 let projectStatusCard='';
-if(window.pcProjectStatus){
+// Round 2 (9 Dec 2026): the per-document status rows now sit on the three section screens; this card keeps only the call list and the buttons that open them.
+if(window.pcProjectStatus&&window.pcProjectSections){
 const ps=window.pcProjectStatus.assess(p);
-projectStatusCard=`<div class="card ps-card" style="margin-top:18px"><h3>Project status from your documents</h3><p class="meta">Read from the PDF and Word files you have uploaded. Photos and DWG files are not read. This is a guide for your Stage 2 call and does not confirm anything.</p><div class="ps-rows">${ps.rows.map(r=>`<div class="ps-row"><div class="ps-head"><span class="ps-pill ps-${esc(r.tone)}">${esc(r.label)}</span><span class="ps-area">${esc(r.area)}</span></div><p class="ps-detail">${esc(r.detail)}</p>${r.files.length?`<p class="ps-from">From: ${r.files.map(f=>esc(f)).join(', ')}</p>`:''}</div>`).join('')}</div>${ps.callList.length?`<div class="ps-call"><h4>To go through on your Stage 2 call</h4><ul>${ps.callList.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}</div>`;
+projectStatusCard=`<div class="card ps-card" style="margin-top:18px">${window.pcProjectStatus.callListMarkup(ps.callList)}<div class="actions psec-actions">${window.pcProjectSections.ORDER.map(key=>`<button type="button" class="btn secondary" onclick="route('${window.pcProjectSections.SECTIONS[key].route}','${esc(id)}')">${esc(window.pcProjectSections.SECTIONS[key].name)}</button>`).join('')}</div></div>`;
 }
 let planningCard=planningSummary?`<div class="card" style="margin-top:18px"><h3>Planning</h3><p><span class="pill">${esc(PLANNING_LIFECYCLE_CUSTOMER_LABEL[planningSummary.status]||'Planning under review')}</span></p><p>${esc(planningSummary.position_text)}</p>${planningSourceLine?`<p class="meta">${esc(planningSourceLine)}</p>`:''}${planningSummary.observations.length?`<div class="meta" style="margin-top:8px"><b>What Project Check found:</b></div><div class="risk-list">${planningSummary.observations.map(x=>`<div class="risk">${esc(x)}</div>`).join('')}</div>`:''}${planningSummary.attention.length?`<div class="meta" style="margin-top:8px"><b>What needs attention:</b></div><div class="action-list">${planningSummary.attention.map(x=>`<div class="action-item">${esc(x)}</div>`).join('')}</div>`:''}${planningProgressionSectionHtml(planningSummary.progression)}</div>`:'';
 app.innerHTML=`<div class="container"><img class="report-logo" src="assets/project-check-logo.png" alt="Project Check — Know before you build."><div class="pagehead"><div><div class="eyebrow">Stage 2 complete</div><h1>Deeper Project Check</h1><p class="meta">${esc(p.name)} · ${esc(p.address)}</p></div><button class="btn secondary" onclick="route('project','${esc(id)}')">Project workspace</button></div>
@@ -3177,6 +3199,9 @@ case 'projectSettings':projectSettings(id);break;
 case 'projectDocuments':projectDocuments(id);break;
 case 'stage1Workspace':stage1Workspace(id);break;
 case 'stage1Confirm':stage1Confirm(id);break;
+case 'sectionPlanning':sectionScreen('planning',id);break;
+case 'sectionRegs':sectionScreen('regs',id);break;
+case 'sectionCdm':sectionScreen('cdm',id);break;
 case 'siteLayout':siteLayout(id);break;
 case 'buildingLayout':buildingLayout(id);break;
 case 'stage1':stage1(id);break;

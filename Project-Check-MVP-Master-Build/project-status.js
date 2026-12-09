@@ -130,6 +130,34 @@
     return out;
   }
 
+  // ---------- sections (9 Dec 2026): each row is drawn on one of three section screens ----------
+  var SECTIONS = ['planning', 'regs', 'cdm'];
+  var SECTION_OF_LABEL = {
+    'Planning applied for, no decision yet': 'planning', 'Planning granted': 'planning', 'Planning refused': 'planning', 'Clear before work starts': 'planning',
+    'Condition cleared': 'planning', 'Temporary permission': 'planning', 'Permission may have lapsed': 'planning', 'Not matching, check on call': 'planning',
+    'Building Control in place': 'regs', 'Start notified': 'regs', 'Work started': 'regs',
+    'Start planned': 'cdm', 'Civils planned': 'cdm', 'Building ordered': 'cdm', 'Photos to check on call': 'cdm'
+  };
+  function rowsFor(result, section) {
+    return (result && Array.isArray(result.rows) ? result.rows : []).filter(function (r) { return r.section === section; });
+  }
+  var HTML_ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  function escHtml(v) { return String(v === undefined || v === null ? '' : v).replace(/[&<>"']/g, function (c) { return HTML_ESC[c]; }); }
+  // Shared markup: the status rows of one section (same ps-card markup as before). Empty string when the section has no rows.
+  function cardMarkup(rows) {
+    if (!rows || !rows.length) return '';
+    return '<div class="card ps-card" style="margin-top:18px"><h3>Project status from your documents</h3><p class="meta">Read from the PDF and Word files you have uploaded. Photos and DWG files are not read. This is a guide for your Stage 2 call and does not confirm anything.</p><div class="ps-rows">' +
+      rows.map(function (r) {
+        return '<div class="ps-row"><div class="ps-head"><span class="ps-pill ps-' + escHtml(r.tone) + '">' + escHtml(r.label) + '</span><span class="ps-area">' + escHtml(r.area) + '</span></div><p class="ps-detail">' + escHtml(r.detail) + '</p>' +
+          (r.files && r.files.length ? '<p class="ps-from">From: ' + r.files.map(escHtml).join(', ') + '</p>' : '') + '</div>';
+      }).join('') + '</div></div>';
+  }
+  // Shared markup: the "to go through on your Stage 2 call" list. Empty string when there are no lines.
+  function callListMarkup(callList) {
+    if (!callList || !callList.length) return '';
+    return '<div class="ps-call"><h4>To go through on your Stage 2 call</h4><ul>' + callList.map(function (x) { return '<li>' + escHtml(x) + '</li>'; }).join('') + '</ul></div>';
+  }
+
   // ---------- main ----------
   function assess(project, today) {
     var t0 = today instanceof Date ? today : new Date();
@@ -140,9 +168,10 @@
 
     var rows = [], callList = [];
     var photos = [], docs = [];
-    var has = { planning: false, bc: false, start: false, ordered: false, civils: false };
+    var has = { planning: false, bc: false, startNotice: false, plannedStart: false, ordered: false, civils: false };
     var anyFound = false;
-    function row(area, label, tone, detail, files) { rows.push({ area: area, label: label, tone: tone, detail: detail, files: uniq(files || []) }); }
+    // Every row belongs to one of the three section screens (SECTION_OF_LABEL); the Need info rows pass their section explicitly.
+    function row(area, label, tone, detail, files, section) { rows.push({ area: area, label: label, tone: tone, detail: detail, files: uniq(files || []), section: section || SECTION_OF_LABEL[label] || 'none' }); }
 
     evidence.forEach(function (e) {
       if (!e) return;
@@ -209,20 +238,20 @@
         var sd = dateAfter(low, '\\b(?:planned start|proposed start|expected start|start|commencement)(?: date)?(?: of (?:construction )?works?)?\\s*[:\\-]?\\s*(?:on |is |date )?');
         if (sd !== null) { starts.push({ name: name, t: sd }); row('Start', 'Start planned', 'info', 'Read from ' + name + '. Planned start ' + fmt(sd) + '. This does not mean work has started.', [name]); }
         else { row('Start', 'Start planned', 'info', 'Read from ' + name + '. The planned start date could not be found next to its label. This does not mean work has started.', [name]); callList.push('Planned start date not found in ' + name + ': bring it to the call'); }
-        has.start = true; anyFound = true;
+        has.plannedStart = true; anyFound = true;
       }
       if (COMMENCE_RE.test(low)) {
         var cd = dateAfter(low, '\\b(?:date of commencement|commencing|commence on|start date|date of initiation)\\s*[:\\-]?\\s*(?:on |is )?');
         if (cd === null) cd = dateAfter(low, '\\b(?:date of notice|date of issue|date issued|dated)\\s*[:\\-]?\\s*');
         if (cd !== null) { starts.push({ name: name, t: cd, notified: true }); row('Start', 'Start notified', 'ok', 'Read from ' + name + '. Start date ' + fmt(cd) + '. A start notice is not proof that work has happened.', [name]); }
         else { starts.push({ name: name, t: null, notified: true }); row('Start', 'Start notified', 'ok', 'Read from ' + name + '. The start date could not be found next to its label. A start notice is not proof that work has happened.', [name]); callList.push('Start date not found in ' + name + ': bring it to the call'); }
-        has.start = true; anyFound = true;
+        has.startNotice = true; anyFound = true;
       }
       if (bcCtx && INSPECT_RE.test(low)) {
         var id = dateAfter(low, '\\b(?:inspected on|date of inspection|date of visit|site visit|inspection|visit)(?: report)?(?: date)?\\s*[:\\-]?\\s*(?:on )?');
         starts.push({ name: name, t: id, inspected: true });
         row('Start', 'Work started', 'ok', 'Read from ' + name + '. A Building Control inspection or site visit was recorded' + (id !== null ? ' on ' + fmt(id) : '; the date was not found') + '.', [name]);
-        has.start = true; has.bc = true; anyFound = true;
+        has.startNotice = true; has.bc = true; anyFound = true;
       }
       if (CIVILS_RE.test(low)) {
         row('Civils', 'Civils planned', 'info', 'Read from ' + name + '. This is a quote or drawing for the groundworks and does not show that any work has begun.', [name]);
@@ -355,20 +384,20 @@
       callList.push('Site photos are not read: bring them to the call (' + photos.join(', ') + ')');
     }
 
-    // need info
-    [['planning', 'Planning'], ['bc', 'Building Control'], ['start', 'Start'], ['ordered', 'Building ordered'], ['civils', 'Civils']].forEach(function (a) {
+    // need info: one row per area, each on the section screen where that document belongs
+    [['planning', 'Planning', 'planning'], ['bc', 'Building Control', 'regs'], ['startNotice', 'Start notice', 'regs'], ['plannedStart', 'Planned start', 'cdm'], ['ordered', 'Building ordered', 'cdm'], ['civils', 'Civils', 'cdm']].forEach(function (a) {
       if (!has[a[0]]) {
-        row(a[1], 'Need info', 'need', 'No ' + a[1].toLowerCase() + ' document was found in your uploads.', []);
+        row(a[1], 'Need info', 'need', 'No ' + a[1].toLowerCase() + ' document was found in your uploads.', [], a[2]);
         callList.push('Need info: ' + a[1] + '. Upload it or bring it to your Stage 2 call.');
       }
     });
     var needInfo = !anyFound;
-    if (needInfo) rows.unshift({ area: 'Overall', label: 'Need info', tone: 'need', detail: 'Nothing relevant was found in your uploads yet.', files: [] });
+    if (needInfo) rows.unshift({ area: 'Overall', label: 'Need info', tone: 'need', detail: 'Nothing relevant was found in your uploads yet.', files: [], section: 'none' }); // stays in the data, never drawn
 
     return { rows: rows, callList: uniq(callList), needInfo: needInfo };
   }
 
-  var api = { assess: assess, formatDate: fmt };
+  var api = { assess: assess, formatDate: fmt, rowsFor: rowsFor, cardMarkup: cardMarkup, callListMarkup: callListMarkup, SECTIONS: SECTIONS };
   if (typeof window !== 'undefined') root.pcProjectStatus = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : this);
