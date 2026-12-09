@@ -220,11 +220,14 @@ test('14 start after grant is fine', () => {
 test('15 nothing uploaded: Need info per area, never "not started"', () => {
   const r = run([], 'England');
   assert.strictEqual(r.needInfo, true);
-  ['Planning', 'Building Control', 'Start', 'Building ordered', 'Civils'].forEach(a => {
-    assert(r.rows.some(x => x.area === a && x.label === 'Need info' && x.tone === 'need'), a);
+  ['Planning', 'Building Control', 'Start notice', 'Planned start', 'Building ordered', 'Civils'].forEach(a => {
+    const n = r.rows.filter(x => x.area === a && x.label === 'Need info' && x.tone === 'need');
+    assert.strictEqual(n.length, 1, a);
+    assert.strictEqual(n[0].detail, 'No ' + a.toLowerCase() + ' document was found in your uploads.', a);
     assert(r.callList.includes('Need info: ' + a + '. Upload it or bring it to your Stage 2 call.'), a);
   });
-  assert(r.rows.some(x => x.area === 'Overall' && x.label === 'Need info'));
+  assert(!r.rows.some(x => x.area === 'Start' && x.label === 'Need info'));
+  assert(r.rows.some(x => x.area === 'Overall' && x.label === 'Need info' && x.section === 'none'));
   assert(!/not started|no planning needed|no planning required/i.test(text(r)));
 });
 test('15 only missing areas show Need info when something is found', () => {
@@ -241,6 +244,74 @@ test('no output wording breaks the copy rules', () => {
 test('every row from a file carries its file name', () => {
   const r = run([doc('grant.pdf', GRANT), doc('o.pdf', 'Order confirmation. Example project.')], 'England');
   r.rows.filter(x => x.label !== 'Need info').forEach(x => assert(x.files.length >= 1, x.label));
+});
+
+// ---- sections (9 Dec 2026): three section screens ----
+const { rowsFor } = require('../Project-Check-MVP-Master-Build/project-status.js');
+const ALL = [
+  doc('grant.pdf', GRANT), doc('ref.pdf', 'Planning permission is refused. Reasons for refusal: 1. Example reason.'),
+  doc('ack.pdf', 'Example Council. We acknowledge receipt of your planning application. Application reference EX/0001. The application is valid.'),
+  doc('temp.pdf', 'Temporary planning permission for Example project. Expires on 1 June 2027.'),
+  doc('dis.pdf', 'Approval of details reserved by condition. Conditions 3 has been discharged. Planning, Example Council.'),
+  doc('bc.pdf', 'Building Control initial notice for Example project.'), doc('cn.pdf', 'Notice of commencement. Date of commencement: 1 January 2024.'),
+  doc('insp.pdf', 'Building Control inspection report. Inspected on: 2 February 2025.'),
+  doc('f10.pdf', 'F10 notification. Start date: 1 June 2025.'), doc('civ.pdf', 'Groundworks quote for Example project.'),
+  doc('ord.pdf', 'Order confirmation for Example project.'),
+  { name: 'site.jpg', type: 'image/jpeg', extractedText: 'x' }
+];
+const SECTION_OF = {
+  'Planning applied for, no decision yet': 'planning', 'Planning granted': 'planning', 'Planning refused': 'planning', 'Clear before work starts': 'planning',
+  'Condition cleared': 'planning', 'Temporary permission': 'planning', 'Permission may have lapsed': 'planning', 'Not matching, check on call': 'planning',
+  'Building Control in place': 'regs', 'Start notified': 'regs', 'Work started': 'regs',
+  'Start planned': 'cdm', 'Civils planned': 'cdm', 'Building ordered': 'cdm', 'Photos to check on call': 'cdm'
+};
+test('sections: every row has a section and each rule lands on its section', () => {
+  [run(ALL, 'England'), run([], 'England'), run([doc('o.pdf', 'Order confirmation for Example project.')], 'England'),
+   run([doc('g.pdf', 'Planning permission is granted. Date of decision: 12 March 2020.')], 'England')].forEach(r => {
+    r.rows.forEach(x => {
+      assert(['planning', 'regs', 'cdm', 'none'].includes(x.section), x.label);
+      if (x.label === 'Need info') return;
+      assert.strictEqual(x.section, SECTION_OF[x.label], x.label);
+    });
+  });
+  const labels = run(ALL, 'England').rows.map(x => x.label);
+  Object.keys(SECTION_OF).filter(l => !['Permission may have lapsed'].includes(l)).forEach(l => assert(labels.includes(l) || l === 'Planning applied for, no decision yet', 'covered: ' + l));
+  const lapsed = run([doc('g.pdf', 'Planning permission is granted. Date of decision: 12 March 2020.')], 'England');
+  assert.strictEqual(byLabel(lapsed, 'Permission may have lapsed')[0].section, 'planning');
+});
+test('sections: Need info rows sit on their own section', () => {
+  const r = run([], 'England');
+  const sec = a => r.rows.find(x => x.area === a && x.label === 'Need info').section;
+  assert.strictEqual(sec('Planning'), 'planning');
+  assert.strictEqual(sec('Building Control'), 'regs');
+  assert.strictEqual(sec('Start notice'), 'regs');
+  assert.strictEqual(sec('Planned start'), 'cdm');
+  assert.strictEqual(sec('Civils'), 'cdm');
+  assert.strictEqual(sec('Building ordered'), 'cdm');
+});
+test('sections: rowsFor never returns the old combined row', () => {
+  const r = run([], 'England');
+  ['planning', 'regs', 'cdm'].forEach(s => { assert(rowsFor(r, s).length >= 1, s); assert(!rowsFor(r, s).some(x => x.area === 'Overall'), s); });
+  assert.strictEqual(rowsFor(r, 'planning').length + rowsFor(r, 'regs').length + rowsFor(r, 'cdm').length, r.rows.length - 1);
+});
+test('sections: something relevant never gives Need info on all three sections', () => {
+  [[doc('g.pdf', 'Planning permission is granted. Date of decision: 12 March 2024.')], [doc('bc.pdf', 'Building Control initial notice.')], [doc('o.pdf', 'Order confirmation for Example project.')],
+   [doc('f10.pdf', 'F10 notification. Start date: 1 June 2025.')], [doc('c.pdf', 'Groundworks quote for Example project.')]].forEach(ev => {
+    const r = run(ev, 'England');
+    const needs = ['planning', 'regs', 'cdm'].filter(s => rowsFor(r, s).every(x => x.label === 'Need info'));
+    assert(needs.length < 3, JSON.stringify(ev[0].name) + ' ' + needs);
+  });
+});
+test('sections: card markup is only the section rows, no call list, no old combined row', () => {
+  const { cardMarkup, callListMarkup } = require('../Project-Check-MVP-Master-Build/project-status.js');
+  const r = run([], 'England');
+  const html = cardMarkup(rowsFor(r, 'regs'));
+  assert(html.includes('Project status from your documents') && html.includes('ps-row') && !html.includes('To go through'));
+  assert(!html.includes('Nothing relevant was found'));
+  assert.strictEqual(cardMarkup([]), '');
+  assert(callListMarkup(r.callList).includes('To go through on your Stage 2 call'));
+  assert.strictEqual(callListMarkup([]), '');
+  assert(!/not started|no planning needed/i.test(html));
 });
 
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''));
