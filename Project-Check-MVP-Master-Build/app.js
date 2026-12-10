@@ -951,7 +951,7 @@ const PROJECT_STEEL_TEMPERATURE_OPTIONS=[
 'Cooled or chilled',
 'Not sure'
 ];
-// The °C field is shown for these two answers only (round 1 open point: "Heaters at workstations only" is not given a °C until Stuart confirms).
+// The °C field is shown for these two answers only (round 1 open point: "Heaters at workstations only" is not given a °C until the owner confirms).
 const PROJECT_TEMPERATURE_NEEDS_C=['Heated throughout for people','Cooled or chilled'];
 const PROJECT_OLD_TEMPERATURE_ANSWERS={'Ambient working temperature — heated':'Heated throughout for people','Ambient storage — unheated':'No heating','Not sure yet':'Not sure'};
 const PROJECT_STEEL_BASE_OPTIONS=[
@@ -1168,7 +1168,7 @@ function stage1PermittedDevelopment(p){
 // What the regs checker found, for the Stage 1 report and PDF. Returns null when nothing has been run.
 // Only approved rules are ever in the saved results. Customer-scope items read "get professional support",
 // missing data is listed as need info, and "no potential issues" is only said when nothing is need info.
-// By nation (Stuart, 4 and 5 Dec 2026):
+// By nation (the owner, 4 and 5 Dec 2026):
 // - England: all checks. Wales: the same boundary and energy checks with Welsh references (checker.js, rules.json "alsoWales").
 // - Scotland: "Scottish rules differ, get professional support." plus the Scottish temporary-building result (building warrant). No England figures.
 // - Northern Ireland: exactly ONE line, nothing else.
