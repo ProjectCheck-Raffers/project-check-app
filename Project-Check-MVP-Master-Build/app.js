@@ -187,7 +187,7 @@ PC_BUILDING_REPORT_DATA_URL=await new Promise((resolve,reject)=>{let reader=new 
 }catch(e){/* reference image optional at runtime; PDF simply omits it */}
 }
 loadBuildingReportDataUrl();
-const SITE_SHELL_ROUTES=new Set(["home","signin","create","createProject","dashboard","project","projectSettings","projectDocuments","stage1Workspace","stage1","stage1Summary","stage1Confirm","sectionPlanning","sectionRegs","sectionCdm","siteLayout","buildingLayout","stage2","stage2Summary","profile","profileEdit","terms","privacy","disclaimer","contact"]);
+const SITE_SHELL_ROUTES=new Set(["home","signin","create","createProject","dashboard","project","projectSettings","projectDocuments","stage1Workspace","stage1","stage1Summary","stage1Confirm","sectionPlanning","sectionRegs","sectionCdm","stage2Planning","stage2Regs","stage2Cdm","siteLayout","buildingLayout","stage2","stage2Summary","profile","profileEdit","terms","privacy","disclaimer","contact"]);
 let drawerReturnFocus=null;
 function route(name,id){const next=id?`${name}/${id}`:name;if(location.hash.slice(1)===next)render();else location.hash=next}
 function closeSiteDrawer(restoreFocus=true){
@@ -251,7 +251,8 @@ const summaryComplete=Boolean(p.stage1SummaryConfirmed);
 const reportComplete=Boolean(p.stage1Complete);
 const steps=[
   {key:"projectSettings",label:"Project Details",done:detailsComplete,hint:"Details to add"},
-  {key:"stage1",label:"Initial Questions",done:questionsComplete,status:questionsStatus,hint:questionsStatus},
+  // 10 Dec 2026: every Initial Question now sits on a section page, so this step only shows if a question page is left.
+  ...(total>0?[{key:"stage1",label:"Initial Questions",done:questionsComplete,status:questionsStatus,hint:questionsStatus}]:[]),
   ...sectionDrawerSteps(facts),
   {key:"projectDocuments",label:"Project Documents",done:documents>0,status:`${documents} file${documents===1?"":"s"}`,tone:"evidence",hint:"No documents yet"},
   {key:"stage1Confirm",label:"Project Summary",done:summaryComplete,hint:"Not confirmed yet"},
@@ -274,12 +275,12 @@ journey.innerHTML=`
 }
 
 function syncAuth(){
-const on=!!state.user,parts=(location.hash.slice(1)||"home").split("/"),r=parts[0],id=parts[1],authenticatedPage=["createProject","dashboard","project","projectSettings","projectDocuments","stage1Workspace","stage1Confirm","sectionPlanning","sectionRegs","sectionCdm","siteLayout","buildingLayout","profile","profileEdit"].includes(r);
+const on=!!state.user,parts=(location.hash.slice(1)||"home").split("/"),r=parts[0],id=parts[1],authenticatedPage=["createProject","dashboard","project","projectSettings","projectDocuments","stage1Workspace","stage1Confirm","sectionPlanning","sectionRegs","sectionCdm","stage2Planning","stage2Regs","stage2Cdm","siteLayout","buildingLayout","profile","profileEdit"].includes(r);
 const included=SITE_SHELL_ROUTES.has(r),quick=document.querySelector("#quickActionBtn"),projectsButton=document.querySelector("#projectsBtn"),profileButton=document.querySelector("#profileBtn");
 document.querySelector("#siteNavActions").hidden=!included;
 if(!included)closeSiteDrawer(false);
 projectsButton.hidden=!on;profileButton.hidden=!on;document.querySelector("#drawerSignIn").hidden=on;document.querySelector("#drawerCreateAccount").hidden=on;document.querySelector("#drawerSignoutSeparator").hidden=!on;document.querySelector("#authBtn").hidden=!on;
-const activeProjectId=id&&["project","projectSettings","projectDocuments","stage1Workspace","stage1","stage1Summary","stage1Confirm","sectionPlanning","sectionRegs","sectionCdm","siteLayout","buildingLayout","stage2","stage2Summary","profile","profileEdit"].includes(r)?id:(firstProject()?.id||"");
+const activeProjectId=id&&["project","projectSettings","projectDocuments","stage1Workspace","stage1","stage1Summary","stage1Confirm","sectionPlanning","sectionRegs","sectionCdm","stage2Planning","stage2Regs","stage2Cdm","siteLayout","buildingLayout","stage2","stage2Summary","profile","profileEdit"].includes(r)?id:(firstProject()?.id||"");
 const activeProject=activeProjectId?getP(activeProjectId):firstProject();
 renderDrawerProjectJourney(activeProject,r);
 if(activeProjectId)profileButton.dataset.id=activeProjectId;else delete profileButton.dataset.id;
@@ -289,9 +290,9 @@ else if(!on){quickLabel="Start";quickAction=()=>authModal("create")}
 else if(r==="dashboard"){quickLabel="Profile & Settings";quickAction=()=>route("profile",activeProjectId||undefined)}
 else if(r==="profileEdit"){quickLabel="Profile Overview";quickAction=()=>route("profile",activeProjectId||undefined)}
 else if(r==="profile"){quickLabel="My Projects";quickAction=()=>route("dashboard")}
-else if(["project","stage1Workspace","stage1Confirm","sectionPlanning","sectionRegs","sectionCdm","siteLayout","buildingLayout","projectSettings","projectDocuments"].includes(r)){quickLabel="My Projects";quickAction=()=>route("dashboard")}
+else if(["project","stage1Workspace","stage1Confirm","sectionPlanning","sectionRegs","sectionCdm","stage2Planning","stage2Regs","stage2Cdm","siteLayout","buildingLayout","projectSettings","projectDocuments"].includes(r)){quickLabel="My Projects";quickAction=()=>route("dashboard")}
 quick.textContent=quickLabel;quick.onclick=quickAction;
-document.querySelectorAll("[data-drawer-route]").forEach(button=>{const activeRoute=r==="profileEdit"?"profile":["project","projectSettings","projectDocuments","stage1Workspace","stage1Confirm","sectionPlanning","sectionRegs","sectionCdm","siteLayout","buildingLayout"].includes(r)?"dashboard":r;const active=button.dataset.drawerRoute===activeRoute;button.classList.toggle("active",active);if(active)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current")});
+document.querySelectorAll("[data-drawer-route]").forEach(button=>{const activeRoute=r==="profileEdit"?"profile":["project","projectSettings","projectDocuments","stage1Workspace","stage1Confirm","sectionPlanning","sectionRegs","sectionCdm","stage2Planning","stage2Regs","stage2Cdm","siteLayout","buildingLayout"].includes(r)?"dashboard":r;const active=button.dataset.drawerRoute===activeRoute;button.classList.toggle("active",active);if(active)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current")});
 const accountPanel=document.querySelector("#drawerAccount");accountPanel.hidden=true;document.querySelector("#drawerAccountName").textContent="";
 }
 async function restorePlatformSession(){if(stage1ReviewRequested||!window.ProjectCheckPlatform?.enabled)return;try{let remote=await ProjectCheckPlatform.hydrateState();if(!remote.user)return;state.user=remote.user;state.users=remote.users;state.projects=remote.projects;save();syncAuth();render()}catch(e){console.error('Project Check: session restore failed',e)}}
@@ -890,9 +891,10 @@ app.innerHTML=`<div class="container project-page"><div class="pagehead"><div cl
 }
 
 function projectJourneyNav(p,current,returnRoute="stage1Workspace"){
-const labels={overview:"Project overview",details:"Edit project details",documents:"Your documents",confirmation:"Project Summary",siteLayout:"Site Layout",buildingLayout:"Building Design",sectionPlanning:"Planning",sectionRegs:"Building Regulations",sectionCdm:"Health and safety on site"};
+const labels={overview:"Project overview",details:"Edit project details",documents:"Your documents",confirmation:"Project Summary",siteLayout:"Site Layout",buildingLayout:"Building Design",sectionPlanning:"Planning",sectionRegs:"Building Regulations",sectionCdm:"Health and safety on site",stage2Planning:"Planning",stage2Regs:"Building Regulations",stage2Cdm:"Health and safety on site"};
 const label=labels[current]||"Project overview";
-const stageName=p.stage1Complete&&current.startsWith("section")?"Stage 2":"Stage 1";
+// 10 Dec 2026: the stage follows the page (Stage 2 section routes only), never stage1Complete.
+const stageName=current.startsWith("stage2")?"Stage 2":"Stage 1";
 const backLabel=returnRoute==="stage1Confirm"?"Back to Project Summary":returnRoute==="siteLayout"?"Back to Site Layout":returnRoute==="stage2Summary"?"Back to Stage 2 summary":"Back to project overview";
 let backControl;
 if(current==="overview")backControl='<span aria-current="page">Project overview</span>';
@@ -919,17 +921,17 @@ const S=window.pcProjectSections;if(!S)return [];
 const opts={steelFree:projectIsSteelFreeStanding(facts),needsOver60:projectNeedsOver60Question,baseValue:projectExistingBase(facts)};
 return S.ORDER.map(key=>({key:S.SECTIONS[key].route,label:S.SECTIONS[key].name,done:S.sectionDone(key,facts,opts),hint:"Not answered yet"}))
 }
-function sectionScreen(section,id){
+function sectionScreen(section,id,mode="stage1"){
 window.pcProjectSections.render(section,id,{
 app,esc,requireUser,getP,route,save,now,projectFacts,projectJourneyNav,projectIsSteelFreeStanding,projectExistingBase,
-needsOver60:projectNeedsOver60Question,peopleBusiestCount,peopleOver60Markup,
+needsOver60:projectNeedsOver60Question,peopleBusiestCount,projectStatus:window.pcProjectStatus||null,
 buildingControlBlockMarkup:typeof buildingControlBlockMarkup==="function"?buildingControlBlockMarkup:null,
 options:{duration:PROJECT_DURATION_OPTIONS,base:PROJECT_STEEL_BASE_OPTIONS,otherFirms:PROJECT_OTHER_FIRMS_OPTIONS,yesNoNotSure:PROJECT_YES_NO_NOT_SURE},
 questions:Object.fromEntries(SECTION_QUESTIONS.map(question=>[question[0],question])),
 evidenceHint:(p,pid,key,backRoute)=>stage1EvidenceHintMarkup(p,pid,key,key,backRoute),
 setPage:name=>{document.body.dataset.page=name},alert:message=>alert(message),takeEditFocus:takeProjectEditFocus,
 afterFactsChanged:(p,steelFree)=>{if(typeof pcBuildingRegsRun==="function")pcBuildingRegsRun(p);if(steelFree&&p.backgroundChecks&&p.backgroundChecks.regsChecker&&typeof runRegsChecker==="function")runRegsChecker(p)}
-})
+},mode)
 }
 function openProjectDocuments(id,returnRoute="stage1Workspace"){
 if(!getP(id))return;
@@ -1818,10 +1820,11 @@ const steelRemovedStage1Keys=new Set(["personnelDoors"]);
 // (local storage and Supabase project data, same path as every other answer), shown on the Project Summary and Stage 1 report, and read by the regs checker.
 // "Not sure" is need info, never a problem. Shown in this order. Mezzanine, crane and racking, and the busiest-headcount question, moved up from Stage 2.
 // Busiest headcount is a plain whole number. Older saved answers may hold text (e.g. 'Not sure'); only a real whole number counts as a headcount.
-const PEOPLE_OVER_60_TEXT='Buildings for more than 60 people need extra fire exits and design checks. Book a free 10-minute consultation with our team.';
+// 10 Dec 2026: Stage 1 names the risk only; the fire exits detail is Stage 2 only (project-sections.js holds both texts).
+const PEOPLE_OVER_60_TEXT='More than 60 people inside is a fire safety risk for this building. Book a free 10-minute consultation with our team.';
 function peopleBusiestCount(v){const s=String(v===undefined||v===null?'':v).trim();return /^\d+$/.test(s)?Number(s):null}
-function peopleOver60Markup(v){const n=peopleBusiestCount(v);return n!==null&&n>60?'Buildings for more than 60 people need extra fire exits and design checks. <button type="button" class="link-button" data-route="contact">Book a free 10-minute consultation with our team</button>.':''}
-function updatePeopleBusiestWarning(input){const box=document.querySelector('#peopleBusiestWarning');if(box)box.innerHTML=peopleOver60Markup(input.value)}
+function peopleOver60Markup(v,mode="stage1"){const n=peopleBusiestCount(v);return window.pcProjectSections?window.pcProjectSections.peopleOver60Markup(n,mode):''}
+function updatePeopleBusiestWarning(input){const box=document.querySelector('#peopleBusiestWarning');if(box)box.innerHTML=peopleOver60Markup(input.value,input.dataset&&input.dataset.mode==='stage2'?'stage2':'stage1')}
 const INITIAL_FINISH_OPTIONS=['Single skin steel','Insulated panel','PVC or fabric','Not sure'];
 const steelInitialQuestions=[
 ['regsPeopleInside','Will people work inside the building for most of the day?','select',['Yes','No','Not sure']],
@@ -2174,6 +2177,7 @@ window.scrollTo(0,0);
 function moveStage1(id,idx){
 const p=getP(id),question=p&&stage1QuestionsFor(p)[idx];
 if(question){sessionStorage.setItem('s1q_'+id,question[0]);stage1(id)}
+else if(p)route(window.pcProjectSections?"sectionPlanning":"stage1Confirm",id)
 }
 // Batch 2: "Correct" on an evidence-assist banner never has its own save
 // path — it only hides the banner (session-local, not persisted; a reload
@@ -2726,7 +2730,12 @@ p.risks2=risks;p.actions2=actions
 const PLANNING_LIFECYCLE_CUSTOMER_LABEL={PREPARATION:'Planning preparation',SUBMITTED:'Planning application submitted',VALIDATED:'Planning application validated',CONSULTATION_IN_PROGRESS:'Planning consultation underway',CONSULTATION_REVIEW:'Planning consultation being assessed',FAVOURABLE_FORMAL_DECISION_PENDING:'Planning progressing positively — formal decision pending',UNCERTAIN_MATERIAL_ISSUE_OUTSTANDING:'Planning issue requires attention',APPROVED_WITH_CONDITIONS:'Planning approved with conditions',APPROVED_PRE_START_ACTIONS_OUTSTANDING:'Planning approved — actions required before work starts',APPROVED_BASELINE_VARIED_OR_AMENDED:'Planning approval updated'};
 
 function stage2Summary(id){
+if(!requireUser())return;
 let p=getP(id);
+if(!p)return route('dashboard');
+// 10 Dec 2026: Stage 2 summary per the Figma frames: open once Stage 1 is complete, otherwise back to Stage 1.
+if(!p.stage1Complete)return route('stage1Workspace',id);
+document.body.dataset.page='stage2Summary';
 if(typeof buildStage2Findings==='function')buildStage2Findings(p);
 // Evidence Intelligence Batch 3 — deliberately restrained, additive-only:
 // this card shows ONLY each finding's customer_facing_summary (never
@@ -2776,21 +2785,23 @@ return'Planning application reference identified — public documents require re
 let planningSourceLine=planningSourceCustomerLine(p.planningPortalSource);
 // 9 Dec 2026: "Project status from your documents" (project-status.js). Background only, asks the client nothing.
 let projectStatusCard='';
-// Round 2 (9 Dec 2026): the per-document status rows now sit on the three section screens; this card keeps only the call list and the buttons that open them.
-if(window.pcProjectStatus&&window.pcProjectSections){
-const ps=window.pcProjectStatus.assess(p);
-projectStatusCard=`<div class="card ps-card" style="margin-top:18px">${window.pcProjectStatus.callListMarkup(ps.callList)}<div class="actions psec-actions">${window.pcProjectSections.ORDER.map(key=>`<button type="button" class="btn secondary" onclick="route('${window.pcProjectSections.SECTIONS[key].route}','${esc(id)}')">${esc(window.pcProjectSections.SECTIONS[key].name)}</button>`).join('')}</div></div>`;
-}
+// 10 Dec 2026: one card with every status row (or the Need info rows when nothing is uploaded) and the call list, then plain links to the three section pages in Stage 2 mode.
+if(window.pcProjectStatus)projectStatusCard=window.pcProjectStatus.summaryMarkup(window.pcProjectStatus.assess(p));
+const sectionLinks=window.pcProjectSections?`<nav class="ps-section-links" aria-label="Section pages"><ul>${window.pcProjectSections.ORDER.map(key=>`<li><a href="#${window.pcProjectSections.SECTIONS[key].stage2Route}/${esc(id)}">${esc(window.pcProjectSections.SECTIONS[key].name)}</a></li>`).join('')}</ul></nav>`:'';
 let planningCard=planningSummary?`<div class="card" style="margin-top:18px"><h3>Planning</h3><p><span class="pill">${esc(PLANNING_LIFECYCLE_CUSTOMER_LABEL[planningSummary.status]||'Planning under review')}</span></p><p>${esc(planningSummary.position_text)}</p>${planningSourceLine?`<p class="meta">${esc(planningSourceLine)}</p>`:''}${planningSummary.observations.length?`<div class="meta" style="margin-top:8px"><b>What Project Check found:</b></div><div class="risk-list">${planningSummary.observations.map(x=>`<div class="risk">${esc(x)}</div>`).join('')}</div>`:''}${planningSummary.attention.length?`<div class="meta" style="margin-top:8px"><b>What needs attention:</b></div><div class="action-list">${planningSummary.attention.map(x=>`<div class="action-item">${esc(x)}</div>`).join('')}</div>`:''}${planningProgressionSectionHtml(planningSummary.progression)}</div>`:'';
-app.innerHTML=`<div class="container"><img class="report-logo" src="assets/project-check-logo.png" alt="Project Check — Know before you build."><div class="pagehead"><div><div class="eyebrow">Stage 2 complete</div><h1>Deeper Project Check</h1><p class="meta">${esc(p.name)} · ${esc(p.address)}</p></div><button class="btn secondary" onclick="route('project','${esc(id)}')">Project workspace</button></div>
-<div class="card"><h3>Industrial building reference visual</h3><p class="meta">Illustrative reference image of a modern industrial/warehouse-style building, shown for general context only — this is not a depiction of your specific proposed building. Your project-specific preliminary plan and elevations are reviewed in the doors &amp; drawing step below.</p><img class="report-building" src="assets/project-check-building-reports.png" alt="Illustrative modern industrial building, shown for general reference only"></div>
-<div class="grid2"><div class="card"><h3>Deeper risks</h3><div class="risk-list">${p.risks2.map(x=>`<div class="risk">${esc(x)}</div>`).join('')}</div></div><div class="card"><h3>Recommended actions</h3><div class="action-list">${p.actions2.map(x=>`<div class="action-item">${esc(x)}</div>`).join('')}</div></div></div>
-${projectStatusCard}
+// The deeper risks, drawing review and quotation cards belong to a completed Stage 2 and stay below the status card.
+const completedStage2Cards=p.stage2Complete?`<div class="card" style="margin-top:18px"><h3>Industrial building reference visual</h3><p class="meta">Illustrative reference image of a modern industrial/warehouse-style building, shown for general context only — this is not a depiction of your specific proposed building. Your project-specific preliminary plan and elevations are reviewed in the doors &amp; drawing step below.</p><img class="report-building" src="assets/project-check-building-reports.png" alt="Illustrative modern industrial building, shown for general reference only"></div>
+<div class="grid2"><div class="card"><h3>Deeper risks</h3><div class="risk-list">${(p.risks2||[]).map(x=>`<div class="risk">${esc(x)}</div>`).join('')}</div></div><div class="card"><h3>Recommended actions</h3><div class="action-list">${(p.actions2||[]).map(x=>`<div class="action-item">${esc(x)}</div>`).join('')}</div></div></div>
 ${evidenceObservationsCard}
 ${backgroundChecksCard}
 ${planningCard}
 <div class="card" style="margin-top:18px"><span class="pill blue">Drawing review</span><h2>Review & position doors</h2><p>Check the preliminary plan and elevations, then reposition, add or remove roller and personnel doors before finalising this stage.</p><div class="actions"><button class="btn green" onclick="route('doors','${esc(id)}')">Review doors & drawing</button></div></div>
-<div class="card" style="margin-top:18px"><span class="pill warn">Next step</span><h2>Compare suppliers before you commit</h2><p>If you already have quotations, add them to this project and compare inclusions, exclusions, lead time and price. If you do not, Project Check can record a request for <b>three quotations from three suitable suppliers</b>.</p><div class="actions"><button class="btn" onclick="downloadReport('${esc(id)}','s2')">Download Stage 2 PDF</button><button class="btn green" onclick="route('quotes','${esc(id)}')">Supplier quotations</button></div></div></div>`
+<div class="card" style="margin-top:18px"><span class="pill warn">Next step</span><h2>Compare suppliers before you commit</h2><p>If you already have quotations, add them to this project and compare inclusions, exclusions, lead time and price. If you do not, Project Check can record a request for <b>three quotations from three suitable suppliers</b>.</p><div class="actions"><button class="btn" onclick="downloadReport('${esc(id)}','s2')">Download Stage 2 PDF</button><button class="btn green" onclick="route('quotes','${esc(id)}')">Supplier quotations</button></div></div>`:'';
+app.innerHTML=`<div class="container customer-area stage2-summary-page"><div class="customer-heading"><div><div class="eyebrow">${p.stage2Complete?'Stage 2 complete':'Stage 2'}</div><h1>Deeper Project Check</h1><p class="meta">${esc(p.name)}${p.address?` · ${esc(p.address)}`:''}</p></div></div>
+${projectStatusCard}
+${sectionLinks}
+${completedStage2Cards}
+<div class="actions"><button class="btn secondary" onclick="route('project','${esc(id)}')">Project workspace</button></div></div>`
 }
 
 function quotes(id){
@@ -3184,7 +3195,8 @@ document.body.dataset.page=r;
 if(SITE_SHELL_ROUTES.has(r))document.body.dataset.reviewShell='true';else delete document.body.dataset.reviewShell;
 if(['stage2','stage2Summary','quotes','doors'].includes(r)){
   const p=id&&getP(id);
-  if(p)return route('stage1Workspace',id);
+  // 10 Dec 2026: the Stage 2 summary renders once Stage 1 is complete; the other Stage 2 pages stay closed as before.
+  if(p&&!(r==='stage2Summary'&&p.stage1Complete))return route('stage1Workspace',id);
 }
 let notFound=false;
 switch(r){
@@ -3202,6 +3214,9 @@ case 'stage1Confirm':stage1Confirm(id);break;
 case 'sectionPlanning':sectionScreen('planning',id);break;
 case 'sectionRegs':sectionScreen('regs',id);break;
 case 'sectionCdm':sectionScreen('cdm',id);break;
+case 'stage2Planning':sectionScreen('planning',id,'stage2');break;
+case 'stage2Regs':sectionScreen('regs',id,'stage2');break;
+case 'stage2Cdm':sectionScreen('cdm',id,'stage2');break;
 case 'siteLayout':siteLayout(id);break;
 case 'buildingLayout':buildingLayout(id);break;
 case 'stage1':stage1(id);break;

@@ -144,13 +144,19 @@
   var HTML_ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   function escHtml(v) { return String(v === undefined || v === null ? '' : v).replace(/[&<>"']/g, function (c) { return HTML_ESC[c]; }); }
   // Shared markup: the status rows of one section (same ps-card markup as before). Empty string when the section has no rows.
-  function cardMarkup(rows) {
+  // callList (optional) adds the "To go through on your Stage 2 call" list inside the same card (Stage 2 summary).
+  function cardMarkup(rows, callList) {
     if (!rows || !rows.length) return '';
-    return '<div class="card ps-card" style="margin-top:18px"><h3>Project status from your documents</h3><p class="meta">Read from the PDF and Word files you have uploaded. Photos and DWG files are not read. This is a guide for your Stage 2 call and does not confirm anything.</p><div class="ps-rows">' +
+    return '<div class="card ps-card"><h3>Project status from your documents</h3><p class="meta">Read from the PDF and Word files you have uploaded. Photos and DWG files are not read. This is a guide for your Stage 2 call and does not confirm anything.</p><div class="ps-rows">' +
       rows.map(function (r) {
         return '<div class="ps-row"><div class="ps-head"><span class="ps-pill ps-' + escHtml(r.tone) + '">' + escHtml(r.label) + '</span><span class="ps-area">' + escHtml(r.area) + '</span></div><p class="ps-detail">' + escHtml(r.detail) + '</p>' +
           (r.files && r.files.length ? '<p class="ps-from">From: ' + r.files.map(escHtml).join(', ') + '</p>' : '') + '</div>';
-      }).join('') + '</div></div>';
+      }).join('') + '</div>' + callListMarkup(callList) + '</div>';
+  }
+  // Stage 2 summary: every drawn row from all three sections (the stored "Overall" row is never drawn), then the call list, in one card.
+  function summaryMarkup(result) {
+    var rows = (result && Array.isArray(result.rows) ? result.rows : []).filter(function (r) { return SECTIONS.indexOf(r.section) >= 0; });
+    return cardMarkup(rows, result && result.callList);
   }
   // Shared markup: the "to go through on your Stage 2 call" list. Empty string when there are no lines.
   function callListMarkup(callList) {
@@ -397,7 +403,7 @@
     return { rows: rows, callList: uniq(callList), needInfo: needInfo };
   }
 
-  var api = { assess: assess, formatDate: fmt, rowsFor: rowsFor, cardMarkup: cardMarkup, callListMarkup: callListMarkup, SECTIONS: SECTIONS };
+  var api = { assess: assess, formatDate: fmt, rowsFor: rowsFor, cardMarkup: cardMarkup, callListMarkup: callListMarkup, summaryMarkup: summaryMarkup, SECTIONS: SECTIONS };
   if (typeof window !== 'undefined') root.pcProjectStatus = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : this);
