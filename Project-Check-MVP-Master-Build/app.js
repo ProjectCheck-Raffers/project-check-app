@@ -1105,16 +1105,11 @@ function stage1CdmMarkup(p){
   return `<section class="stage1-tech-card stage1-cdm" aria-label="${esc(STAGE1_CDM_HEADING)}"><h2>${esc(STAGE1_CDM_HEADING)}</h2><ul>${stage1CdmLines(p).map(item=>`<li>${esc(item)}</li>`).join('')}</ul><p>${esc(STAGE1_CDM_SITE_INFO_INTRO)}</p><ul>${STAGE1_CDM_SITE_INFO.map(item=>`<li>${esc(item)}</li>`).join('')}</ul><p>${esc(STAGE1_CDM_FILE_NOTE)}</p><p class="meta">${esc(stage1CdmSource(p))}</p></section>`
 }
 // Every steel-question answer for the Project Summary (review page) and the Stage 1 report. Rows are [label, value, required]; an empty value reads "Not answered".
+// 10 Dec 2026 (the owner): site boundaries are Stage 2 only. The "Site boundaries" group is built by stage2BoundaryGroup() and shown on the Stage 2 summary;
+// Stage 1 shows only STAGE1_BOUNDARY_FAULT_LINE when the boundary fire rules trigger. The boundary data and calculations are unchanged.
 function stage1AnswerGroups(p){
   const f=projectFacts(p),has=stage1HasValue;
   const text=value=>has(value)?String(value):'';
-  const bounds=Array.isArray(f.relevantBoundaries)?f.relevantBoundaries:[],types=Array.isArray(f.relevantBoundaryTypes)?f.relevantBoundaryTypes:[];
-  const mapped=(p.backgroundChecks&&p.backgroundChecks.buildingRegs&&p.backgroundChecks.buildingRegs.boundaryDistances)||{};
-  const manual=f.regsBoundaryDist&&typeof f.regsBoundaryDist==='object'?f.regsBoundaryDist:{};
-  const wall=w=>{const m=Number(mapped[w]),h=manual[w];
-    if(mapped[w]!==null&&mapped[w]!==undefined&&Number.isFinite(m))return `${m.toFixed(1)} m (from your site map)`;
-    if(has(h)&&Number.isFinite(Number(h)))return `${Number(h)} m (entered)`;
-    return ''};
   const duration=f.buildingDuration?(projectNeedsOver60Question(f.regsNation,f.buildingDuration)&&f.tempOver60Days?`${f.buildingDuration} (more than 60 days in total in any year: ${f.tempOver60Days})`:f.buildingDuration):'';
   return [
     {title:'Site and use',rows:[
@@ -1147,11 +1142,32 @@ function stage1AnswerGroups(p){
       ['Other firms working on site',Array.isArray(f.otherFirms)?f.otherFirms.join(', '):''],
       ['Someone managing health and safety on site',text(f.hsManager)],
       ['Your business keeps working on site during the build',text(f.siteInUseDuringBuild)],
-      ...(projectBaseIsExistingBuilding(f)?[['Existing building on the area',PROJECT_ASBESTOS_FLAG]]:[])]},
-    {title:'Site boundaries',rows:[
-      ...bounds.map((line,index)=>[`Boundary ${index+1}`,text(types[index])]),
-      ...['A','B','C','D'].map(w=>[`Distance from wall ${w} to the nearest boundary`,wall(w)])]}
+      ...(projectBaseIsExistingBuilding(f)?[['Existing building on the area',PROJECT_ASBESTOS_FLAG]]:[])]}
   ]
+}
+// The "Site boundaries" group (same rows and wording as before), Stage 2 summary only.
+function stage2BoundaryGroup(p){
+  const f=projectFacts(p),has=stage1HasValue;
+  const text=value=>has(value)?String(value):'';
+  const bounds=Array.isArray(f.relevantBoundaries)?f.relevantBoundaries:[],types=Array.isArray(f.relevantBoundaryTypes)?f.relevantBoundaryTypes:[];
+  const mapped=(p.backgroundChecks&&p.backgroundChecks.buildingRegs&&p.backgroundChecks.buildingRegs.boundaryDistances)||{};
+  const manual=f.regsBoundaryDist&&typeof f.regsBoundaryDist==='object'?f.regsBoundaryDist:{};
+  const wall=w=>{const m=Number(mapped[w]),h=manual[w];
+    if(mapped[w]!==null&&mapped[w]!==undefined&&Number.isFinite(m))return `${m.toFixed(1)} m (from your site map)`;
+    if(has(h)&&Number.isFinite(Number(h)))return `${Number(h)} m (entered)`;
+    return ''};
+  return {title:'Site boundaries',rows:[
+    ...bounds.map((line,index)=>[`Boundary ${index+1}`,text(types[index])]),
+    ...['A','B','C','D'].map(w=>[`Distance from wall ${w} to the nearest boundary`,wall(w)])]}
+}
+// Stage 1 boundary line. Triggered only by the existing regs checker boundary fire rules (saved results, approved rules only):
+// any of these with result "potential problem". No figures, distances, elevations or explanation in Stage 1.
+const STAGE1_BOUNDARY_FAULT_LINE='Potential design fault: fire regulations';
+const STAGE1_BOUNDARY_FIRE_RULES=['B_BOUNDARY','B_BOUNDARY_1M','A_FRAME_BOUNDARY','B_BOUNDARY_FIRERATED_QUOTE','B_ROOFLIGHTS'];
+function stage1IsBoundaryFireItem(item){return !!item&&STAGE1_BOUNDARY_FIRE_RULES.includes(item.ruleId)}
+function stage1BoundaryFireFault(p){
+  const saved=p&&p.backgroundChecks&&p.backgroundChecks.regsChecker;
+  return !!saved&&(saved.results||[]).some(item=>stage1IsBoundaryFireItem(item)&&item.result==='potential problem')
 }
 function stage1AdjacentJunctionApplies(p){const facts=projectFacts(p);return projectIsSteelFreeStanding(facts)&&projectAdjacentBuildingNeedsJunction(facts)}
 // Permitted development (England, Class H) wording, from the saved regs checker record. Never says "no planning needed".
@@ -1164,7 +1180,16 @@ function stage1PermittedDevelopment(p){
   {const facts=projectFacts(p),type=facts.buildingType||facts.structure||'';
    if(type&&!['Free-standing building','Extension to an existing building','Building linked to existing premises','Extension','Link / tunnel'].includes(type))
     return {status:'not-pd',text:'Planning probably needed. Permitted development (Class H) is only checked for free-standing buildings and extensions. Get professional support.'}}
-  if(typeof describePermittedDevelopment==='function')return describePermittedDevelopment(saved);
+  if(typeof describePermittedDevelopment==='function'){
+    // Site boundaries are Stage 2 only: boundary distance reasons are left out of the Stage 1 wording (the saved check is unchanged).
+    const pd=saved&&(saved.results||[]).find(item=>item.ruleId==='PLAN_PD'),m=pd&&pd.measured;
+    if(m&&m.status==='not-pd'&&Array.isArray(m.reasons)&&m.reasons.some(r=>/boundary/i.test(r))){
+      const reasons=m.reasons.filter(r=>!/boundary/i.test(r));
+      if(!reasons.length)return {status:'not-pd',text:'Planning probably needed. Get professional support.'};
+      return describePermittedDevelopment({...saved,results:saved.results.map(item=>item===pd?{...pd,measured:{...m,reasons}}:item)})
+    }
+    return describePermittedDevelopment(saved)
+  }
   return {status:'unknown',text:"Planning probably needed. It will be needed if this is not permitted development, and we can't yet say whether it is. Missing: the permitted development check. Get professional support."}
 }
 // What the regs checker found, for the Stage 1 report and PDF. Returns null when nothing has been run.
@@ -1191,7 +1216,12 @@ function stage1RegsFindings(p){
   if(!results.length&&!nationLine)return null;
   const withSource=(text,item)=>item.source&&!/source:/i.test(text)?text.replace(/\s*$/,'')+' Source: '+item.source+'.':text;
   const withSupport=text=>/professional support/i.test(text)?text:text.replace(/[.\s]*$/,'')+' \u2013 get professional support.';
-  const problems=results.filter(item=>item.result==='potential problem'&&item.scope!=='customer').map(item=>({text:item.stage1Problem,why:withSource(item.stage1WhyItMatters||'',item)}));
+  // Boundary fire problems read as the one Stage 1 line (once), with no figures, elevations or explanation.
+  const problems=[];
+  results.filter(item=>item.result==='potential problem'&&item.scope!=='customer').forEach(item=>{
+    if(!stage1IsBoundaryFireItem(item))problems.push({text:item.stage1Problem,why:withSource(item.stage1WhyItMatters||'',item)});
+    else if(!problems.some(x=>x.text===STAGE1_BOUNDARY_FAULT_LINE))problems.push({text:STAGE1_BOUNDARY_FAULT_LINE,why:''})
+  });
   const support=[...new Set(results.filter(item=>item.scope==='customer'&&(item.result==='note'||item.result==='potential problem')).map(item=>withSource(withSupport(item.stage1Note||item.stage1Problem||''),item)).filter(Boolean))];
   if(nationLine)support.unshift(nationLine);
   const needInfo=[...new Set(results.filter(item=>item.result==='need info'&&item.needInfo).map(item=>item.needInfo))];
@@ -1208,7 +1238,7 @@ function stage1RegsCheckerMarkup(p){
   const head='<h2>Potential issues to review</h2>';
   const foot='<p class="meta">Guide only \u2013 confirm with Building Control.</p>';
   const parts=[];
-  if(found.problems.length)parts.push(`<ul class="stage1-regs-list">${found.problems.map(item=>`<li><strong>${esc(item.text)}</strong><br>${esc(item.why)}</li>`).join('')}</ul>`);
+  if(found.problems.length)parts.push(`<ul class="stage1-regs-list">${found.problems.map(item=>`<li><strong>${esc(item.text)}</strong>${item.why?`<br>${esc(item.why)}`:''}</li>`).join('')}</ul>`);
   if(found.support.length)parts.push(`<h3>Get professional support</h3><ul class="stage1-regs-list stage1-regs-support">${found.support.map(text=>`<li>${esc(text)}</li>`).join('')}</ul>`);
   if(found.needInfo.length)parts.push(`<h3>Need info</h3><p>We can't check these yet. Missing:</p><ul class="stage1-regs-list stage1-regs-need">${found.needInfo.map(text=>`<li>${esc(text)}</li>`).join('')}</ul>`);
   if(found.empty)parts.push(`<p>${esc(STAGE1_NOT_A_CLEARANCE)}</p>`);
@@ -2029,7 +2059,7 @@ function stage1Confirm(id){
 if(!requireUser())return;const p=getP(id);if(!p)return route("dashboard");
 document.body.dataset.page="stage1Confirm";
 const facts=projectFacts(p),account=accountRecord()||state.user||{},ridge=projectRidgeHeight(p);
-const docs=(p.evidence||[]).filter(item=>item.stage==="Stage 1"),outstanding=[...stage1SteelReportGaps(p),...stage1RegsMissingInfo(p)],evidenceNotices=stage1ConfirmationEvidenceNotices(p);
+const outstanding=[...stage1SteelReportGaps(p),...stage1RegsMissingInfo(p)];
 const tag=(label,type="customer")=>`<span class="stage1-source stage1-source--${type}"><span aria-hidden="true"></span>${esc(label)}</span>`;
 const valueOr=value=>stage1HasValue(value)?esc(value):'<span class="confirmation-missing">Still required</span>';
 const item=(label,value,sourceLabel="Customer entered",type="customer")=>`<div class="stage1-basis-item"><dt>${esc(label)}</dt><dd>${value}</dd>${tag(sourceLabel,type)}</div>`;
@@ -2068,12 +2098,7 @@ ${item("Roof pitch",stage1HasValue(facts.roofPitch)?esc(facts.roofPitch)+"°":'<
 ${item("Calculated ridge height",ridge===null?'<span class="confirmation-missing">Waiting for dimensions</span>':esc(ridge.toFixed(2))+" m","Calculated from current dimensions and roof pitch","calculated")}
 </dl></section>
 
-${stage1AnswerGroups(p).map(group=>`<section class="stage1-tech-card confirmation-section stage1-answer-group" aria-label="${esc(group.title)}"><div class="stage1-section-heading"><span aria-hidden="true">•</span><div><h2>${esc(group.title)}</h2><p>${group.title==='Initial questions'?'Your answers to the Initial Questions.':group.title==='Site boundaries'?'From Site Layout and Building Design.':'From Project Details.'}</p></div></div><dl class="stage1-basis-grid">${group.rows.map(([label,value,required])=>item(label,valueOr(value)==='<span class="confirmation-missing">Still required</span>'&&!required?'<span class="meta">Not answered</span>':valueOr(value),value?"Customer entered":(required?"Still required":"Optional"),value?"customer":"pending")).join("")}</dl></section>`).join("")}
-
-<section class="stage1-tech-card confirmation-section"><div class="stage1-section-heading"><span>04</span><div><h2>Documents and evidence</h2><p>${docs.length} Stage 1 document${docs.length===1?"":"s"} currently attached. Document evidence remains separate from confirmed customer facts.</p></div></div>
-<div class="confirmation-document-list">${docs.length?docs.map(document=>`<article class="confirmation-document"><div><strong>${esc(document.name||"Project document")}</strong><p class="meta">${esc(document.documentType||document.discipline||"Project document")} · ${esc(document.documentStatus||document.extractionStatus||"Recorded")}</p>${tag("Drawing evidence","drawing")}</div><button class="btn secondary journey-edit" onclick="viewProjectDocument('${p.id}',${p.evidence.indexOf(document)})">${/\.dwg$/i.test(document.name||"")?"Download DWG":"View"}</button></article>`).join(""):'<p class="meta">No Stage 1 project documents are attached yet.</p>'}</div>
-${evidenceNotices.length?`<div class="confirmation-evidence-notices"><h3>Evidence needing confirmation</h3>${evidenceNotices.map(notice=>`<article class="confirmation-evidence-notice"><strong>${esc(notice.label)}</strong><p>${notice.type==="conflict"?"Document evidence conflicts with information already held.":"Document evidence suggests"}${notice.value?`: <b>${esc(notice.value)}</b>`:""}</p><p class="meta">Source: ${esc(notice.source)}${notice.where?` · ${esc(notice.where)}`:""}</p>${tag(notice.type==="conflict"?"Conflict — confirmation required":"Unconfirmed document proposal","pending")}</article>`).join("")}</div>`:""}
-</section>
+${stage1AnswerGroups(p).map(group=>`<section class="stage1-tech-card confirmation-section stage1-answer-group" aria-label="${esc(group.title)}"><div class="stage1-section-heading"><span aria-hidden="true">•</span><div><h2>${esc(group.title)}</h2><p>${group.title==='Initial questions'?'Your answers to the Initial Questions.':'From Project Details.'}</p></div></div><dl class="stage1-basis-grid">${group.rows.map(([label,value,required])=>item(label,valueOr(value)==='<span class="confirmation-missing">Still required</span>'&&!required?'<span class="meta">Not answered</span>':valueOr(value),value?"Customer entered":(required?"Still required":"Optional"),value?"customer":"pending")).join("")}</dl></section>`).join("")}
 
 <section class="stage1-tech-card confirmation-section confirmation-outstanding"><div class="stage1-section-heading"><span>05</span><div><h2>Information still required</h2><p>Only information missing from the sections above is listed here.</p></div></div>
 ${outstanding.length?`<ul>${outstanding.map(text=>`<li>${esc(text)}</li>`).join("")}</ul>`:'<p class="confirmation-ready">No information is missing from the sections above.</p>'}</section>
@@ -2561,6 +2586,8 @@ let reportProject={...p,facts:resolvedFacts};
 let drawing=buildingDrawingSVG(reportProject);
 // Every steel-question answer, so the report shows what was answered (and what was not).
 let answerRows=stage1AnswerGroups(p).map(group=>`<div class="stage1-answers-title"><b>${esc(group.title)}</b></div>${group.rows.map(([label,value])=>`<div><b>${esc(label)}:</b> ${esc(value||'Not answered')}</div>`).join('')}`).join('');
+// Site boundaries are Stage 2 only: one line when the boundary fire rules trigger, nothing otherwise.
+if(stage1BoundaryFireFault(p))answerRows+=`<div class="stage1-boundary-fault"><b>${esc(STAGE1_BOUNDARY_FAULT_LINE)}</b></div>`;
 let steelRequirementRows=projectIsSteelFreeStanding(p.facts)?`
 <div><b>Temperature conditions:</b> ${esc(projectTemperatureSummary(p.facts)||'—')}</div>
 <div><b>Existing surface:</b> ${esc(projectExistingBase(p.facts)||'—')}</div>
@@ -2729,6 +2756,20 @@ p.risks2=risks;p.actions2=actions
 // raw enum string is shown to the customer.
 const PLANNING_LIFECYCLE_CUSTOMER_LABEL={PREPARATION:'Planning preparation',SUBMITTED:'Planning application submitted',VALIDATED:'Planning application validated',CONSULTATION_IN_PROGRESS:'Planning consultation underway',CONSULTATION_REVIEW:'Planning consultation being assessed',FAVOURABLE_FORMAL_DECISION_PENDING:'Planning progressing positively — formal decision pending',UNCERTAIN_MATERIAL_ISSUE_OUTSTANDING:'Planning issue requires attention',APPROVED_WITH_CONDITIONS:'Planning approved with conditions',APPROVED_PRE_START_ACTIONS_OUTSTANDING:'Planning approved — actions required before work starts',APPROVED_BASELINE_VARIED_OR_AMENDED:'Planning approval updated'};
 
+// 10 Dec 2026: the "Site boundaries" rows and the uploaded documents list with the evidence notices moved here from the
+// Stage 1 Project Summary (Stage 2 only). Same rows and wording; the stage1-confirmation wrapper reuses the existing styles.
+function stage2BoundariesAndDocumentsMarkup(p){
+const tag=(label,type="customer")=>`<span class="stage1-source stage1-source--${type}"><span aria-hidden="true"></span>${esc(label)}</span>`;
+const valueOr=value=>stage1HasValue(value)?esc(value):'<span class="confirmation-missing">Still required</span>';
+const item=(label,value,sourceLabel="Customer entered",type="customer")=>`<div class="stage1-basis-item"><dt>${esc(label)}</dt><dd>${value}</dd>${tag(sourceLabel,type)}</div>`;
+const group=stage2BoundaryGroup(p),docs=(p.evidence||[]).filter(entry=>entry.stage==="Stage 1"),evidenceNotices=stage1ConfirmationEvidenceNotices(p);
+return `<div class="stage1-confirmation stage2-summary-extra" style="display:grid;gap:16px;margin-top:16px">
+<section class="stage1-tech-card confirmation-section stage1-answer-group" aria-label="${esc(group.title)}"><div class="stage1-section-heading"><span aria-hidden="true">•</span><div><h2>${esc(group.title)}</h2><p>From Site Layout and Building Design.</p></div></div><dl class="stage1-basis-grid">${group.rows.map(([label,value,required])=>item(label,valueOr(value)==='<span class="confirmation-missing">Still required</span>'&&!required?'<span class="meta">Not answered</span>':valueOr(value),value?"Customer entered":(required?"Still required":"Optional"),value?"customer":"pending")).join("")}</dl></section>
+<section class="stage1-tech-card confirmation-section" aria-label="Documents and evidence"><div class="stage1-section-heading"><span aria-hidden="true">•</span><div><h2>Documents and evidence</h2><p>${docs.length} Stage 1 document${docs.length===1?"":"s"} currently attached. Document evidence remains separate from confirmed customer facts.</p></div></div>
+<div class="confirmation-document-list">${docs.length?docs.map(document=>`<article class="confirmation-document"><div><strong>${esc(document.name||"Project document")}</strong><p class="meta">${esc(document.documentType||document.discipline||"Project document")} · ${esc(document.documentStatus||document.extractionStatus||"Recorded")}</p>${tag("Drawing evidence","drawing")}</div><button class="btn secondary journey-edit" onclick="viewProjectDocument('${p.id}',${p.evidence.indexOf(document)})">${/\.dwg$/i.test(document.name||"")?"Download DWG":"View"}</button></article>`).join(""):'<p class="meta">No Stage 1 project documents are attached yet.</p>'}</div>
+${evidenceNotices.length?`<div class="confirmation-evidence-notices"><h3>Evidence needing confirmation</h3>${evidenceNotices.map(notice=>`<article class="confirmation-evidence-notice"><strong>${esc(notice.label)}</strong><p>${notice.type==="conflict"?"Document evidence conflicts with information already held.":"Document evidence suggests"}${notice.value?`: <b>${esc(notice.value)}</b>`:""}</p><p class="meta">Source: ${esc(notice.source)}${notice.where?` · ${esc(notice.where)}`:""}</p>${tag(notice.type==="conflict"?"Conflict — confirmation required":"Unconfirmed document proposal","pending")}</article>`).join("")}</div>`:""}
+</section></div>`
+}
 function stage2Summary(id){
 if(!requireUser())return;
 let p=getP(id);
@@ -2799,6 +2840,7 @@ ${planningCard}
 <div class="card" style="margin-top:18px"><span class="pill warn">Next step</span><h2>Compare suppliers before you commit</h2><p>If you already have quotations, add them to this project and compare inclusions, exclusions, lead time and price. If you do not, Project Check can record a request for <b>three quotations from three suitable suppliers</b>.</p><div class="actions"><button class="btn" onclick="downloadReport('${esc(id)}','s2')">Download Stage 2 PDF</button><button class="btn green" onclick="route('quotes','${esc(id)}')">Supplier quotations</button></div></div>`:'';
 app.innerHTML=`<div class="container customer-area stage2-summary-page"><div class="customer-heading"><div><div class="eyebrow">${p.stage2Complete?'Stage 2 complete':'Stage 2'}</div><h1>Deeper Project Check</h1><p class="meta">${esc(p.name)}${p.address?` · ${esc(p.address)}`:''}</p></div></div>
 ${projectStatusCard}
+${stage2BoundariesAndDocumentsMarkup(p)}
 ${sectionLinks}
 ${completedStage2Cards}
 <div class="actions"><button class="btn secondary" onclick="route('project','${esc(id)}')">Project workspace</button></div></div>`
@@ -3014,6 +3056,8 @@ heading('CUSTOMER ENTERED');
   };
   Object.entries(customerFacts).forEach(([name,value])=>add(`${name}: ${value||'Not supplied'}`,9,false,5));
   stage1AnswerGroups(p).forEach(group=>{subhead(group.title);group.rows.forEach(([label,value])=>add(`${label}: ${value||'Not answered'}`,9,false,5))});
+  // Site boundaries are Stage 2 only: one line when the boundary fire rules trigger, nothing otherwise.
+  if(stage1BoundaryFireFault(p))add(STAGE1_BOUNDARY_FAULT_LINE,9,true,5);
   const openings=stage1RollerOpeningComparison(p);
   openings.requested.forEach((door,index)=>add(`Requested door ${index+1}: ${stage1RollerOpeningDetails(door)}`,9,false,5));
   subhead('Saved drawing roller doors');
