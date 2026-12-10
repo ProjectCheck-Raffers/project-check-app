@@ -314,4 +314,18 @@ test('sections: card markup is only the section rows, no call list, no old combi
   assert(!/not started|no planning needed/i.test(html));
 });
 
+test('Stage 2 summary card: every section row, the call list inside the card, Need info rows when nothing is uploaded', () => {
+  const { summaryMarkup } = require('../Project-Check-MVP-Master-Build/project-status.js');
+  const r = run(ALL, 'England');
+  const html = summaryMarkup(r);
+  assert.strictEqual((html.match(/class="ps-row"/g) || []).length, r.rows.filter(x => x.section !== 'none').length);
+  ['Planning granted', 'Building Control in place', 'Start planned', 'Building ordered', 'Photos to check on call'].forEach(l => assert(html.includes(l), l));
+  assert(html.includes('Project status from your documents') && html.includes('Photos and DWG files are not read. This is a guide for your Stage 2 call and does not confirm anything.'));
+  assert(html.includes('To go through on your Stage 2 call') && html.indexOf('To go through') > html.lastIndexOf('ps-row'));
+  assert(/From: grant\.pdf/.test(html));
+  const none = summaryMarkup(run([], 'England'));
+  assert.strictEqual((none.match(/class="ps-row"/g) || []).length, 6);
+  assert(none.includes('Need info') && !none.includes('Nothing relevant was found'));
+});
+
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''));
