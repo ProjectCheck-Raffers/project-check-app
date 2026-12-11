@@ -1265,3 +1265,85 @@ Carried forward unchanged from the previous nightly record and not re-checked by
 ### Note
 
 This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
+
+## Nightly continuity record – 2026-12-11
+
+### Date and stopping point
+
+11 December 2026, recorded by the GitHub Actions workflow `nightly-continuity.yml` (run 48807042613). The current stopping point visible in the repository is as follows.
+
+Live `approved` HEAD when this run read the branch is `14f771630bf36ea53299a96eb487d1a1f045cbf7` ("docs(continuity): nightly continuity record – 2026-12-10 [skip ci]", 10 December 2026 14:15 Europe/London). The last non-continuity commit on `approved` within the fetched history is `99c7fff8832ab2a15ea1dd966f44beb70df41efc` ("Home page: match Figma round 6 visual details (stacked logo, padding, circular step icons, band sizing)", 6 December 2026 11:51 Europe/London).
+
+Commits on `approved` in the 24 hours before this run:
+
+- None.
+
+Pull requests closed or merged in the same 24 hours:
+
+- None.
+
+This run has no access to private chats, so any Project Check work outside GitHub cannot be determined from the repository.
+
+### Live-verified approved HEAD
+
+`14f771630bf36ea53299a96eb487d1a1f045cbf7` on `approved` ("docs(continuity): nightly continuity record – 2026-12-10 [skip ci]", 10 December 2026 14:15 Europe/London), read live from GitHub immediately before this entry was written.
+
+### Open PRs
+
+Read live: 3 open PR(s); none touched by this record. Check-run results were not read by this run.
+
+PR #16, "Question changes 9 Dec rebuilt on live, Stage 1/2 split (not for merge until Stuart says)", head `question-changes-2026-12-10` (`76c12f01f19c5fd109122beef341b566acd5bc86`), base `review` (`dfadae3306d572134d9bd8ab0ffb57d87371b426`); created 10 December 2026 15:38 Europe/London, last updated 10 December 2026 15:59 Europe/London; open, not draft, unmerged; not touched.
+
+PR #15, "Question changes agreed 9 Dec 2026", head `question-changes-2026-12-09` (`f7978151c6ca3d81dd276bd0161d6e988bb1a49f`), base `gap-fixes-5dec` (`98ad55813b1da8ed48a14b9c9d5b8b53a78a4e07`); created 9 December 2026 16:44 Europe/London, last updated 9 December 2026 19:03 Europe/London; open, not draft, unmerged; not touched.
+
+PR #14, "Free report: wind m/s and snow zone card (moved from PR 13)", head `wind-snow-free-report` (`c417a9c36fa65c7e440b9def5b16a2d61d54c752`), base `approved` (`a988ff61249933ff3cd08500b8602d4c89eebc3f`); created 3 December 2026 13:40 Europe/London, last updated 3 December 2026 13:40 Europe/London; draft and unmerged; not touched.
+
+### Unresolved blockers
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+- None recorded in the previous nightly record.
+
+### Note
+
+This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
