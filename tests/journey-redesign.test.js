@@ -222,7 +222,7 @@ test('Stage 1 report page: risk names grouped, no figures, sources or explanatio
   const html = stripSvg(ctx.app.innerHTML);
   GROUPS.forEach(title => assert(html.includes(`<h3>${title}</h3>`), title));
   assert.strictEqual((html.match(/Fire spread to the boundary/g) || []).length, 1);
-  assert(html.includes('Planning probably needed'));
+  assert(html.includes('Planning permission – probably needed'));
   assert(html.includes('Energy rules – Get professional support'));
   assert(html.includes('Flammable or hazardous materials inside'));
   assert(html.includes('Your duties as the client') && !html.includes('CDM 2015'));
@@ -244,7 +244,7 @@ test('Stage 1 PDF: same names and group headings, no figures, sources or explana
   assert(body.length > 0, 'PDF body printed');
   GROUPS.forEach(title => assert(body.includes(title.toUpperCase()), title));
   assert.strictEqual((body.match(/Fire spread to the boundary/g) || []).length, 1);
-  assert(body.includes('Planning probably needed'));
+  assert(body.includes('Planning permission – probably needed'));
   assert(body.includes('Stage 2 shows what each risk means for your project, what to do about it and who can help.'));
   FORBIDDEN_STAGE1().forEach(re => assert(!re.test(body), String(re)));
   [/£/, /BASE AND FOUNDATIONS/, /NEEDS CHECKING/, /ASSUMPTIONS/, /Requested door/].forEach(re => assert(!re.test(body), String(re)));
@@ -314,7 +314,7 @@ test('Stage 1 screens name risks only: envelope and site observations moved to S
 
 // ---- Fix pass 2 (12 Dec 2026) -------------------------------------------------------------------------------------------
 const STAGE1_BANNED = [/60 people/, /within about 1 m/, /indicative ridge height of/, /CDM 2015/, /\(Part L\)/, /2027 energy/, /Potential design fault/, /Building regulations exemption/,
-  /Wind load not yet recorded/, /Indicative steel grid/, /Clear height/, /Your services/, /Your safety duties/, /Page 14/, /permitted development/i, /\bFE[1-4]\b/, /Roof frames/, /first-time buyer/i, /\bStuart\b/];
+  /Wind load not yet recorded/, /Indicative steel grid/, /Clear height/, /Your services/, /Your safety duties/, /Page 14/, /permitted development/i, /\bFE[1-4]\b/, /Roof frames/, /first-time buyer/i, /\bStuart\b/, /kWp/, /7\.0 m/, /\(Part [A-Z]\)/, /Building Regulations/, /\bCDM\b/, /Wind /, /kN\/m/, /Permitted development possible/];
 
 test('Stage 1 screens and report carry none of the removed wording; fire exits only if the client added them', () => {
   const ctx = loadApp();
@@ -343,7 +343,32 @@ test('Stage 1 screens and report carry none of the removed wording; fire exits o
   assert.strictEqual(ctx.buildingDesignStage1Only({ stage1Complete: true }), false);
   assert.strictEqual(ctx.buildingDesignRollerBoxMarkup({ stage1Complete: false, facts: {} }, {}, 'Drawing', false, 0), '');
   const bd = read('building-layout.js');
-  assert(!/Wind load not yet recorded/.test(bd) && /Design wind pressure \(estimate\)/.test(bd) && !/Page 14/.test(bd));
+  assert(!/Wind load not yet recorded/.test(bd) && !/Design wind pressure/.test(bd) && !/Page 14/.test(bd));
+});
+
+// ---- Fix pass 3, group A (12 Dec 2026): Stage 1 rule breaks ----------------------------------------------------------
+test('Group A: Stage 1 steel grid works from size only; the 0.85 wind rule is Stage 2 only', () => {
+  const ctx = loadApp();
+  const project = { facts: { windLoad: 1.2, constructionMaterial: 'steel' } };
+  const stage1 = ctx.buildingDesignGridForLength(40, project);
+  assert.strictEqual(stage1.highWind, false);
+  assert.strictEqual(stage1.count, Math.max(Math.ceil(40 / 6), Math.round(40 / 5.2)));
+  const stage2 = ctx.buildingDesignGridForLength(40, project, { stage2: true });
+  assert.strictEqual(stage2.highWind, true);
+  assert.strictEqual(stage2.count, Math.floor(40 / 5) + 1);
+  // The saved Building Design fingerprint and grid do not depend on the wind value.
+  const a = ctx.buildingDesignFingerprint({ facts: { windLoad: 1.2 } }, { width: 20, length: 40, eaveHeight: 6, ridgeHeight: 7 });
+  const b = ctx.buildingDesignFingerprint({ facts: {} }, { width: 20, length: 40, eaveHeight: 6, ridgeHeight: 7 });
+  assert.strictEqual(a, b);
+});
+
+test('Group A: Building Design source carries no Stage 1 wind, 7.0 m, kWp or regulation wording', () => {
+  const bd = read('building-layout.js');
+  [/may be up to 7\.0 m wide/, /cannot exceed 7\.0 m/, /up to 7\.0 metres/, /kWp\)?['"]\)/, /Assumes panels of/, /per kWp\.<\/p>/, /Indicative steel grid/, /Wind '\+/, /Building Regulations or surveyed/]
+    .forEach(re => assert(!re.test(bd), String(re)));
+  assert(/too wide for a gable wall/.test(bd));
+  const app = read('app.js');
+  [/Part L\)/, /Part M\)/, /\(CDM 2015\)'\);/].forEach(re => assert(!re.test(app.slice(app.indexOf('const STAGE1_REPORT_GROUPS'), app.indexOf('// Stage 1 report as lines')))));
 });
 
 test('Report status: "STAGE 1 COMPLETE" only when nothing is still needed', () => {

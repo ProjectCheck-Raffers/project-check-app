@@ -214,7 +214,7 @@ function pcBayInfo(p, geom, wall) {
     try { if (buildingDesignFingerprint(p, geom) === p.buildingDesign.sourceFingerprint) return { count: savedCount, spacing: len / savedCount }; } catch (e) { /* fall through */ }
   }
   if (typeof buildingDesignGridForLength === 'function') {
-    try { const g = buildingDesignGridForLength(len, p); if (g && g.count >= 1) return { count: g.count, spacing: len / g.count }; } catch (e) { /* fall through */ }
+    try { const g = buildingDesignGridForLength(len, p, { stage2: true }); if (g && g.count >= 1) return { count: g.count, spacing: len / g.count }; } catch (e) { /* fall through */ }
   }
   const count = Math.max(1, Math.round(len / 5.2));
   return { count, spacing: len / count };

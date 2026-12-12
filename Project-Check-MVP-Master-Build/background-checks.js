@@ -196,7 +196,7 @@ function pcBgColumns(p) {
   try {
     if (typeof activeBuildingDesign !== 'undefined' && (!activeBuildingDesign || activeBuildingDesign.projectId !== p.id)) { previous = activeBuildingDesign; activeBuildingDesign = { projectId: p.id }; swapped = true; }
     ['front', 'right', 'back', 'left'].forEach(wall => {
-      const len = pcFireExitWallLength(wall, W, L), bay = buildingDesignGridForLength(len, p);
+      const len = pcFireExitWallLength(wall, W, L), bay = buildingDesignGridForLength(len, p, { stage2: true });
       const gable = wall === 'front' || wall === 'back';
       const positions = gable && typeof buildingDesignGableColumnPositions === 'function'
         ? buildingDesignGableColumnPositions({ ...g, doors: Array.isArray(g.doors) ? g.doors : [] }, wall, bay).map(c => Number(c.metres))

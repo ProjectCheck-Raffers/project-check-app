@@ -856,7 +856,7 @@ app.innerHTML=`<div class="container project-page"><div class="pagehead"><div cl
 <section class="project-position card"><div><div class="eyebrow">You are here</div><h2>${esc(stage1Status(p))}</h2><p>${p.stage1Complete?"Your first assessment is complete. Continue from the available project stages below.":"Your project has been created. Begin Stage 1 when you are ready."}</p></div><span class="pill">${esc(p.status||"Active")}</span></section>
 <div class="grid4">
 <div class="card stage1-entry-card" data-stage1-entry><span class="pill">Stage 1 ${p.stage1Complete?"complete":"ready"}</span><h3>Initial Project Check</h3><p>Building, site, use, access and early risk assessment.</p><button class="btn green" onclick="route('stage1Workspace','${p.id}')">${p.stage1Complete?"Review Stage 1":"Open Stage 1 workspace"}</button><p class="field-note">This control opens the Stage 1 workspace.</p></div>
-<div class="card"><span class="pill blue">Stage 2 ${p.stage2Complete?"complete":p.stage1Complete?"available":"locked"}</span><h3>Deeper assessment</h3><p>Substrate, slab, surveys, planning, Building Regulations, fire and operational evidence.</p><button class="btn ${p.stage1Complete?"green":"secondary"}" ${p.stage1Complete?"":"disabled"} onclick="startStage2('${p.id}')">${p.stage2Complete?"Review Stage 2":"Open Stage 2"}</button></div>
+<div class="card"><span class="pill blue">Stage 2 ${p.stage2Complete?"complete":p.stage1Complete?"available":"locked"}</span><h3>Deeper assessment</h3><p>Ground, slab, surveys, planning, building control, fire and operational evidence.</p><button class="btn ${p.stage1Complete?"green":"secondary"}" ${p.stage1Complete?"":"disabled"} onclick="startStage2('${p.id}')">${p.stage2Complete?"Review Stage 2":"Open Stage 2"}</button></div>
 <div class="card"><span class="pill">Stage 2</span><h3>Doors & drawing</h3><p>Review the preliminary drawing and reposition, add or remove doors.</p><button class="btn ${p.stage1Complete?"green":"secondary"}" ${p.stage1Complete?"":"disabled"} onclick="route('doors','${p.id}')">Review doors & drawing</button></div>
 <div class="card"><span class="pill warn">Suppliers</span><h3>Quotations</h3><p>${p.quotes.length} quotation(s) recorded. ${p.supplierRequest?"Three-supplier request recorded.":"Request three suitable quotations after Stage 2."}</p><button class="btn" ${p.stage2Complete?"":"disabled"} onclick="route('quotes','${p.id}')">Supplier quotations</button></div>
 </div>
@@ -1067,8 +1067,8 @@ function stage1RegsCheckerMarkup(p){
 // Regs and planning answers still missing, for the Project Summary. Read from the project facts only.
 function stage1RegsMissingInfo(p){
   const facts=projectFacts(p),missing=[];
-  if(!facts.regsNation)missing.push('Building Regulations and planning: the site country (set from the postcode in Site Layout)');
-  if(!stage1SiteBoundaryDrawn(p))missing.push('Building Regulations and planning: your site boundary drawn in Site Layout');
+  if(!facts.regsNation)missing.push('The site country (set from the postcode in Site Layout)');
+  if(!stage1SiteBoundaryDrawn(p))missing.push('Your site boundary drawn in Site Layout');
   // 12 Dec 2026: what will be stored, services and the existing building area/height are Stage 2 questions now.
   return missing
 }
@@ -1339,7 +1339,7 @@ const STAGE1_NOT_RISKS=['BR_SCHED2_EXEMPT'];
 const STAGE1_DECIDE_TEXT='Stage 2 shows what each risk means for your project, what to do about it and who can help.';
 // ruleId -> [group, short name]. Customer-scope items add "Get professional support".
 const STAGE1_RISK_NAMES={
-  B_HEIGHT_10M:['fire','Building height: fire regulations'],B_RIDGE_18M:['fire','Building height: external wall fire rules'],
+  B_HEIGHT_10M:['fire','Building height and fire'],B_RIDGE_18M:['fire','Building height and external walls'],
   B_FIRE_ACCESS_11M:['fire','Fire engine access'],B_TRAVEL:['fire','Distance to fire exits'],B_EXITS:['fire','Number of fire exits'],
   B_ROOFLIGHTS:['fire','Rooflights near a boundary or fire wall'],A_FRAME_BOUNDARY:['regs','Frame and foundations near the boundary'],
   L_ENERGY:['regs','Energy rules'],L_2027_HEATED:['regs','Energy rules'],
@@ -1357,7 +1357,7 @@ function stage1RiskGroups(p){
   const f=projectFacts(p),answer=key=>yourProjectValue(p,key);
   // Planning: permitted development status only, never the reasons.
   const pd=stage1PermittedDevelopment(p).status;
-  add('planning',pd==='not-pd'?'Planning probably needed':pd==='likely-pd'?`Planning may not be needed – ${STAGE1_GET_SUPPORT}`:'Planning – Need info');
+  add('planning',pd==='not-pd'||pd==='likely-pd'?'Planning permission – probably needed':'Planning – Need info');
   if(answer('buildingDuration')==='Not sure')add('needInfo','How long you need the building');
   // Answer checks and legacy Stage 1 risks (p.risks1).
   (p.risks1||[]).forEach(risk=>{if(!risk.ruleId||risk.ruleId==='NONE'||STAGE1_NOT_RISKS.includes(risk.ruleId))return;const n=named(risk.ruleId,stage1RuleScope(risk.ruleId)==='customer'||risk.ruleId==='LOW_TEMPERATURE');if(n)add(n[0],n[1])});
@@ -1367,10 +1367,10 @@ function stage1RiskGroups(p){
     found.problems.forEach(item=>{
       if(STAGE1_NOT_RISKS.includes(item.ruleId))return;
       if(STAGE1_BOUNDARY_FIRE_RULES.includes(item.ruleId))return add('fire',STAGE1_BOUNDARY_FAULT_LINE);
-      const n=named(item.ruleId,false);if(n)add(n[0]==='needInfo'?'fire':n[0],n[1]);else add('regs','Potential issue: building regulations');
+      const n=named(item.ruleId,false);if(n)add(n[0]==='needInfo'?'fire':n[0],n[1]);else add('regs','Potential building issue');
     });
     (found.supportIds||[]).filter(ruleId=>!STAGE1_NOT_RISKS.includes(ruleId)).forEach(ruleId=>{const n=named(ruleId,true);if(n)add(n[0],n[1])});
-    (found.needInfoIds||[]).filter(ruleId=>!STAGE1_NOT_RISKS.includes(ruleId)).forEach(ruleId=>{const n=STAGE1_RISK_NAMES[ruleId];add('needInfo',n?n[1]:'Building regulations check')});
+    (found.needInfoIds||[]).filter(ruleId=>!STAGE1_NOT_RISKS.includes(ruleId)).forEach(ruleId=>{const n=STAGE1_RISK_NAMES[ruleId];add('needInfo',n?n[1]:'Building checks')});
   }
   // Your project answers.
   const yes=key=>answer(key)==='Yes',unsure=key=>answer(key)==='Not sure';
