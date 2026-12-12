@@ -1184,12 +1184,12 @@ const YOUR_PROJECT_BASE_OPTIONS=[['Concrete slab','Concrete slab'],['Tarmac / as
 // Surface answers saved by the old Project Details question load onto the same choices (nothing is lost).
 const YOUR_PROJECT_BASE_LEGACY={'Concrete slab or concrete hardstanding':'Concrete slab','Tarmac or asphalt':'Tarmac / asphalt','Hardcore or stone':'Hardcore / stone','Soil or grass':'Soil / grass','Mixed surfaces':'Mixed','Existing building':'Existing building / structure'};
 const YOUR_PROJECT_ITEMS=[
-  {key:'buildingDuration',label:'How long do you need the building?',options:[['28 days or less','28 days or less'],['Up to 1 year','Up to 1 year'],['Longer than 1 year','Longer than 1 year'],['Permanent','Permanent'],['Not sure','Not sure']],note:'The 28-day limit is the same across the UK.'},
+  {key:'buildingDuration',label:'How long do you need the building?',options:[['28 days or less','28 days or less'],['Up to 1 year','Up to 1 year'],['Longer than 1 year','Longer than 1 year'],['Permanent','Permanent'],['Not sure','Not sure']]},
   {key:'hazardous',label:'Will anything flammable or hazardous be stored or used inside?'},
   {key:'peopleOver60',label:'Will more than 60 people be inside at the busiest time?'},
   {key:'heated',label:'Will the building be heated?'},
   {key:'mezzanine',label:'Is a mezzanine or upper floor planned?',followUp:{key:'mezzanineUse',label:'What will it be used for?',type:'text'}},
-  {key:'adjacentExisting',label:'Will it link to, or sit close to, an existing building?',note:'If yes, we ask about the existing building in Stage 2.',followUp:{key:'adjacentKind',label:'Does it link to it, or sit close to it?',options:[[YOUR_PROJECT_LINKS,'It links or joins to it'],[YOUR_PROJECT_CLOSE,'It sits close to it (within about 1 m)']]}},
+  {key:'adjacentExisting',label:'Will it link to, or sit close to, an existing building?',followUp:{key:'adjacentKind',label:'Does it link to it, or sit close to it?',options:[[YOUR_PROJECT_LINKS,'It links or joins to it'],[YOUR_PROJECT_CLOSE,'It sits close to it (within about 1 m)']]}},
   {key:'base',label:'What is on the area now?',options:YOUR_PROJECT_BASE_OPTIONS},
   {key:'services',label:'Are there any underground services or overhead power lines near where the building will go?'},
   {key:'siteInUseDuringBuild',label:'Will your business keep working on site during the build?'}
@@ -1422,7 +1422,7 @@ ${notes.length?`<h4>${STAGE1_GET_SUPPORT}</h4><ul class="stage1-regs-list">${not
 ${needInfo.length?`<h4>Need info</h4><p>We can't check these yet. Missing:</p><ul class="stage1-regs-list">${needInfo.map(text=>`<li>${esc(text)}</li>`).join('')}</ul>`:''}
 ${!results.length?'<p class="meta">The building regulations checks run when your Building Design is confirmed.</p>':''}
 <p class="meta">Guide only – confirm with Building Control.</p></div>
-<div class="stage1-confirmation stage2-guidance-notes" style="display:grid;gap:16px;margin-top:16px">${stage1BaseFoundationsMarkup(p)}${stage1AdjacentJunctionMarkup(p)}${stage1SteelSiteMarkup(p)}</div>`
+<div class="stage1-confirmation stage2-guidance-notes" style="display:grid;gap:16px;margin-top:16px">${stage1SteelEnvelopeMarkup(p)}${stage1BaseFoundationsMarkup(p)}${stage1AdjacentJunctionMarkup(p)}${stage1SteelSiteMarkup(p)}</div>`
 }
 // Site boundaries: the boundary lines drawn in Site Layout and the per-wall distances saved from the map.
 function stage2BoundaryRows(p){

@@ -438,7 +438,6 @@ ${projectJourneyNav(p,"siteLayout","yourProject")}
  <div><div class="eyebrow">Stage 1 · Site Layout</div><h1 id="siteLayoutTitle">Position your building</h1><p>Place the footprint, then mark every site boundary.</p></div>
  <dl class="site-layout-project-summary"><div><dt>Site</dt><dd>${esc(addressText||'No address')}</dd></div><div><dt>Building</dt><dd class="site-layout-dimensions"><strong>${esc(String(dims.length))} m × ${esc(String(dims.width))} m</strong></dd></div></dl>
 </section>
-${stage1SteelSiteMarkup(p)}
 <section class="stage1-tech-card site-layout-map-card">
  ${gateMessage?'<div class="site-layout-warning" role="alert">'+esc(gateMessage)+'</div>':''}
  ${changedDimensions?'<div class="site-layout-warning">Dimensions changed. Confirm the position again.</div>':''}

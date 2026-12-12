@@ -289,3 +289,22 @@ test('Drawer journey: Your project after Project Details and before Site Layout'
   assert(order.every((i, n) => i >= 0 && (n === 0 || i > order[n - 1])), JSON.stringify(order));
   assert(!/first-time buyer|Who is the building for/i.test(src));
 });
+
+test('Stage 1 screens name risks only: envelope and site observations moved to Stage 2 guidance', () => {
+  const ctx = loadApp();
+  const p = reportProject(ctx); p.stage1Complete = false; p.stage1SummaryConfirmed = false;
+  p.facts.buildingFootprint = { center: { lat: 51.15, lng: -1.15 }, width: 20, length: 30, angle: 0 };
+  const detail = [/Building envelope context/, /site observations/i, /stage1-envelope-context/, /stage1-site-observations/];
+  for (const r of ['yourProject', 'siteLayout', 'buildingLayout', 'stage1Confirm']) {
+    ctx.location.hash = `#${r}/${ID}`;
+    ctx.render();
+    const html = stripSvg(ctx.app.innerHTML);
+    assert(html.length > 0, r);
+    [...detail, /28-day limit/, /in Stage 2/].forEach(re => assert(!re.test(html), `${r}: ${re}`));
+  }
+  const src = read('site-layout.js') + read('building-layout.js');
+  assert(!/stage1SteelEnvelopeMarkup|stage1SteelSiteMarkup/.test(src), 'not on Site Layout or Building Design');
+  const guidance = ctx.stage2GuidanceMarkup(p);
+  assert(guidance.includes('Building envelope context') && guidance.includes('Stage 1 site observations'), 'shown in Stage 2 guidance');
+  assert(guidance.indexOf('Building envelope context') > guidance.indexOf('What your risks mean'));
+});
