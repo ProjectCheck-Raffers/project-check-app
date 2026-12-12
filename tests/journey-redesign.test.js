@@ -760,3 +760,58 @@ test('Group D: Stage 2 prefill from Stage 1 answers', () => {
   // Stage 2 upload prompt per question.
   assert(ctx.run('S2C_UPLOAD_PROMPTS').topo.startsWith('Upload a topographical'));
 });
+
+// ---- Fix pass 3b, group E (12 Dec 2026): Stage 2 report page and PDF ---------------------------------------------------------
+function stage2ReportProject(ctx) {
+  const p = reportProject(ctx);
+  p.stage2 = { planning: 'Approved', planningPermissionType: 'Temporary', slabThickness: 'No', siteTrades: ['Groundworks/civils'], occupancy: '12' };
+  p.stage2Complete = true; p.risks2 = ['Example answer-based risk.']; p.actions2 = [];
+  p.evidence.push({ name: 'decision-notice.pdf', stage: 'Stage 2', uploadFor: 'planningDecisionNotice' }, { name: 'supplier-calcs.pdf', stage: 'Stage 2', uploadFor: 'windSnowFigures' }, { name: 'misc-photo.jpg', stage: 'Stage 2' });
+  return p;
+}
+test('Group E: Stage 2 report page lists each risk with solution text, answers and uploaded document names', () => {
+  const ctx = loadApp();
+  stage2ReportProject(ctx);
+  ctx.location.hash = `#stage2Report/${ID}`; ctx.render();
+  const html = ctx.app.innerHTML;
+  ['Project Check — Stage 2 Report', 'Fire spread to the boundary', 'Walls close to the site boundary can let fire spread', 'Your Stage 2 answers', 'Your decision notice',
+    'decision-notice.pdf', 'supplier-calcs.pdf', 'misc-photo.jpg', 'Other documents you uploaded', 'Wind and snow loads', 'Your health and safety duties (CDM 2015)', 'Guidance only, not professional advice.',
+    'Download Stage 2 PDF'].forEach(text => assert(html.includes(text), text));
+  assert(/What is the planning position\? Approved/.test(html), 'client answer shown');
+  const team = html.indexOf('Your project team, in order');
+  const order = ['Planning consultant:', 'Structural engineer', 'Building inspector (Building Control):', 'Civils contractor:', 'Building supplier:'].map(t => html.indexOf(t, team));
+  assert(order.every(i => i > 0) && order.every((i, n) => n === 0 || i > order[n - 1]), 'team order');
+  assert(html.indexOf('Alongside') > team, 'CDM alongside the team');
+  [/£/, /\bfees?\b/i, /Stuart/, /first-time/i, /permitted development/i, /RAMS/, /Customer:/].forEach(re => assert(!re.test(html), String(re)));
+});
+test('Group E: Stage 2 report route is gated by Stage 1, linked from the end of Stage 2, and not indexed', () => {
+  const ctx = loadApp();
+  const p = stage2ReportProject(ctx);
+  ctx.location.hash = `#stage2Summary/${ID}`; ctx.render();
+  const html = ctx.app.innerHTML;
+  assert(html.includes(`route('stage2Report','${ID}')`) && html.includes('Open your Stage 2 report'));
+  p.stage1Complete = false;
+  ctx.location.hash = `#stage2Report/${ID}`; ctx.render();
+  assert(!ctx.app.innerHTML.includes('Project Check — Stage 2 Report'), 'blocked until Stage 1 is complete');
+  assert(/stage2Report/.test(read('vercel.json')));
+  p.stage1Complete = true;
+  ctx.location.hash = `#stage2Report/${ID}`; ctx.render();
+  assert(ctx.app.innerHTML.includes('Stage 2 Report'));
+});
+test('Group E: Stage 2 PDF prints the same lines as the report page', async () => {
+  const ctx = loadApp();
+  stage2ReportProject(ctx);
+  const lines = [];
+  ctx.jspdf = { jsPDF: function () { return { setDrawColor() {}, setLineWidth() {}, rect() {}, addImage() {}, setFont() {}, setFontSize() {}, splitTextToSize: t => [t], text: l => lines.push(...l), line() {}, addPage() {}, save(name) { lines.push('FILE ' + name); } }; } };
+  ctx.run('PC_LOGO_DATA_URL=null;PC_BUILDING_REPORT_DATA_URL=null;');
+  await ctx.downloadReport(ID, 's2');
+  const body = lines.join('\n');
+  ['Stage 2 Deeper Project Check', 'FIRE SPREAD TO THE BOUNDARY', 'YOUR DECISION NOTICE', '• decision-notice.pdf', '• supplier-calcs.pdf', '• misc-photo.jpg', 'WIND AND SNOW LOADS',
+    'YOUR PROJECT TEAM, IN ORDER', 'Guidance only, not professional advice.', 'FILE Project-Check-Example-project-Stage-2.pdf'].forEach(text => assert(body.includes(text), text));
+  [/£/, /\bfees?\b/i, /Stuart/, /Customer:/, /Example User/].forEach(re => assert(!re.test(body), String(re)));
+  // Not allowed before Stage 1 is complete.
+  ctx.run('getP("' + ID + '")').stage1Complete = false;
+  const before = lines.length;
+  await ctx.downloadReport(ID, 's2');
+  assert.strictEqual(lines.length, before);
+});

@@ -185,7 +185,7 @@ PC_BUILDING_REPORT_DATA_URL=await new Promise((resolve,reject)=>{let reader=new 
 }catch(e){/* reference image optional at runtime; PDF simply omits it */}
 }
 loadBuildingReportDataUrl();
-const SITE_SHELL_ROUTES=new Set(["home","signin","create","createProject","dashboard","project","projectSettings","projectDocuments","stage1Workspace","stage1","yourProject","stage1Summary","stage1Confirm","siteLayout","buildingLayout","stage2","stage2Summary","quotes","quotationSummary","pricing","profile","profileEdit","terms","privacy","contact"]);
+const SITE_SHELL_ROUTES=new Set(["home","signin","create","createProject","dashboard","project","projectSettings","projectDocuments","stage1Workspace","stage1","yourProject","stage1Summary","stage1Confirm","siteLayout","buildingLayout","stage2","stage2Summary","stage2Report","quotes","quotationSummary","pricing","profile","profileEdit","terms","privacy","contact"]);
 let drawerReturnFocus=null;
 // Stage 1 (12 Dec 2026): drawing the site boundary on the Site Layout map is mandatory. The Stage 1 pages after Site Layout
 // cannot be reached (direct URL, menu or buttons) until one is drawn; render() sends the client back to Site Layout.
@@ -284,7 +284,7 @@ document.querySelector("#siteNavActions").hidden=!included;
 const drawerContact=document.querySelector("#drawerContact");if(drawerContact)drawerContact.hidden=!CONTACT_ENQUIRIES_ON;
 if(!included)closeSiteDrawer(false);
 projectsButton.hidden=!on;profileButton.hidden=!on;document.querySelector("#drawerSignIn").hidden=on;document.querySelector("#drawerCreateAccount").hidden=on;document.querySelector("#drawerSignoutSeparator").hidden=!on;document.querySelector("#authBtn").hidden=!on;
-const activeProjectId=id&&["project","projectSettings","projectDocuments","stage1Workspace","stage1","yourProject","stage1Summary","stage1Confirm","siteLayout","buildingLayout","stage2","stage2Summary","profile","profileEdit"].includes(r)?id:(firstProject()?.id||"");
+const activeProjectId=id&&["project","projectSettings","projectDocuments","stage1Workspace","stage1","yourProject","stage1Summary","stage1Confirm","siteLayout","buildingLayout","stage2","stage2Summary","stage2Report","profile","profileEdit"].includes(r)?id:(firstProject()?.id||"");
 const activeProject=activeProjectId?getP(activeProjectId):firstProject();
 renderDrawerProjectJourney(activeProject,r);
 if(activeProjectId)profileButton.dataset.id=activeProjectId;else delete profileButton.dataset.id;
@@ -2879,7 +2879,7 @@ let planningSourceLine=planningSourceCustomerLine(p.planningPortalSource);
 let planningCard=planningSummary?`<div class="card" style="margin-top:18px"><h3>Planning</h3><p><span class="pill">${esc(PLANNING_LIFECYCLE_CUSTOMER_LABEL[planningSummary.status]||'Planning under review')}</span></p><p>${esc(planningSummary.position_text)}</p>${planningSourceLine?`<p class="meta">${esc(planningSourceLine)}</p>`:''}${planningSummary.observations.length?`<div class="meta" style="margin-top:8px"><b>What Project Check found:</b></div><div class="risk-list">${planningSummary.observations.map(x=>`<div class="risk">${esc(x)}</div>`).join('')}</div>`:''}${planningSummary.attention.length?`<div class="meta" style="margin-top:8px"><b>What needs attention:</b></div><div class="action-list">${planningSummary.attention.map(x=>`<div class="action-item">${esc(x)}</div>`).join('')}</div>`:''}${planningProgressionSectionHtml(planningSummary.progression)}</div>`:'';
 // 12 Dec 2026: guidance per risk, site boundaries, documents and evidence and the project team (Stage 2 only).
 const questionsCard=p.stage2Complete
-  ?`<div class="grid2"><div class="card"><h3>Deeper risks</h3><div class="risk-list">${p.risks2.map(x=>`<div class="risk">${esc(x)}</div>`).join('')}</div></div><div class="card"><h3>Recommended actions</h3><div class="action-list">${p.actions2.map(x=>`<div class="action-item">${esc(x)}</div>`).join('')}</div></div></div><div class="actions"><button class="btn secondary" onclick="moveStage2('${esc(id)}',0)">Review your Stage 2 answers</button></div>`
+  ?`<div class="grid2"><div class="card"><h3>Deeper risks</h3><div class="risk-list">${p.risks2.map(x=>`<div class="risk">${esc(x)}</div>`).join('')}</div></div><div class="card"><h3>Recommended actions</h3><div class="action-list">${p.actions2.map(x=>`<div class="action-item">${esc(x)}</div>`).join('')}</div></div></div><div class="actions"><button class="btn green" onclick="route('stage2Report','${esc(id)}')">Open your Stage 2 report</button><button class="btn secondary" onclick="downloadReport('${esc(id)}','s2')">Download Stage 2 PDF</button><button class="btn secondary" onclick="moveStage2('${esc(id)}',0)">Review your Stage 2 answers</button></div>`
   :`<div class="card"><h3>Your Stage 2 questions</h3><p>A few deeper questions about the ground, surveys, planning, Building Control, fire and the existing building. Your answers add to the guidance below.</p><div class="actions"><button class="btn green" onclick="route('stage2','${esc(id)}')">Answer the Stage 2 questions</button></div></div>`;
 app.innerHTML=`<div class="container"><img class="report-logo" src="assets/project-check-logo.png" alt="Project Check — Know before you build."><div class="pagehead"><div><div class="eyebrow">${p.stage2Complete?'Stage 2 complete':'Stage 2 · Move forward'}</div><h1>Deeper Project Check</h1><p class="meta">${esc(p.name)} · ${esc(p.address)}</p></div><button class="btn secondary" onclick="route('project','${esc(id)}')">Project workspace</button></div>
 <div class="card"><h3>Example image – not your building</h3><p class="meta">An example of a modern industrial building, shown for general context only. It is not a picture of your building. Your own preliminary plan and elevations are in the doors &amp; drawing step below.</p><img class="report-building" src="assets/project-check-building-reports.png" alt="Illustrative modern industrial building, shown for general reference only"></div>
@@ -2892,8 +2892,73 @@ ${backgroundChecksCard}
 ${planningCard}
 <div class="card" style="margin-top:18px"><span class="pill blue">Drawing review</span><h2>Review & position doors</h2><p>Check the preliminary plan and elevations, then reposition, add or remove roller and personnel doors before finalising this stage.</p><div class="actions"><button class="btn green" onclick="route('buildingLayout','${esc(id)}')">Review doors & drawing</button></div></div>
 ${stage2ProjectTeamMarkup(p)}
-<div class="card" style="margin-top:18px"><span class="pill warn">Next step</span><h2>Compare suppliers before you commit</h2><p>If you already have quotations, add them to this project and compare inclusions, exclusions, lead time and price. If you do not, Project Check can record a request for <b>three quotations from three suitable suppliers</b>.</p><div class="actions"><button class="btn" onclick="downloadReport('${esc(id)}','s2')">Download Stage 2 PDF</button><button class="btn green" onclick="route('quotes','${esc(id)}')">Supplier quotations</button></div></div></div>`;
+<div class="card" style="margin-top:18px"><span class="pill warn">Next step</span><h2>Compare suppliers before you commit</h2><p>If you already have quotations, add them to this project and compare inclusions, exclusions, lead time and price. If you do not, Project Check can record a request for <b>three quotations from three suitable suppliers</b>.</p><div class="actions"><button class="btn" onclick="route('stage2Report','${esc(id)}')">Stage 2 report</button><button class="btn" onclick="downloadReport('${esc(id)}','s2')">Download Stage 2 PDF</button><button class="btn green" onclick="route('quotes','${esc(id)}')">Supplier quotations</button></div></div></div>`;
 wireStage2WindSnow(p);wireStage2Trades(p)
+}
+
+// ---- Stage 2 report (12 Dec 2026): screen route stage2Report and the Stage 2 PDF share these lines -----------------------------
+// For each risk: its name, the Stage 2 solution text, the client's Stage 2 answers and the documents uploaded by name; then the
+// project team in order with the CDM duties alongside. No fees, prices or names.
+const STAGE2_REPORT_ANSWERS={
+  planningNeedInfo:['planning','planningPermissionType','planningConstraints','planningDetail'],decisionNotice:['planning','planningPermissionType','planningConstraints','planningDetail'],temporaryOrFull:['planning','planningPermissionType'],
+  fireBoundary:['fireStrategy','sprinklers','regsExistingArea','regsExistingHeight'],fireExits:['occupancy','racking','mezzanine','regsServices','hazardous','regsStored'],energy:[],
+  buildingControlRoute:['buildingControl','supplierQuotes'],slabBase:['beneathSurface','slabThickness','slabThicknessDetail','reinforcement','groundTesting','surfaceCondition','topo'],drainage:['drainInfo','serviceInfo']
+};
+const STAGE2_REPORT_DOCS={
+  planningNeedInfo:['planningDecisionNotice','planningDecision','planningDrawings'],decisionNotice:['planningDecisionNotice','planningDecision','planningDrawings'],temporaryOrFull:['planningDecisionNotice','planningDecision'],
+  fireBoundary:['buildingQuote','sitePhotos'],fireExits:['buildingQuote'],energy:['buildingQuote'],buildingControlRoute:['buildingControl'],slabBase:['civils','sitePhotos'],drainage:['serviceDrawings'],windSnow:['windSnowFigures'],cdm:['serviceDrawings']
+};
+function stage2ReportAnswerLines(p,keys){
+  const asked=stage2QuestionsFor(p),out=[];
+  keys.forEach(key=>{
+    const q=asked.find(item=>item[0]===key);if(!q)return;
+    const value=String(stage2Value(p,key)||'').trim();
+    out.push({kind:'bullet',text:`${q[1]} ${value||'Not answered yet'}`})
+  });
+  return out
+}
+function stage2ReportDocLines(p,tags){
+  const names=(p.evidence||[]).filter(entry=>entry&&entry.stage!=='Quotation'&&tags.includes(entry.uploadFor)).map(entry=>entry.name||'Project document');
+  return names.length?[{kind:'label',text:'Documents you uploaded'},...names.map(name=>({kind:'bullet',text:name}))]:[{kind:'text',label:'Documents you uploaded',text:'None added yet.'}]
+}
+function stage2ReportLines(p){
+  const lines=[],tagged=new Set();
+  const section=(title,body)=>{lines.push({kind:'heading',text:title});body.forEach(line=>lines.push(line))};
+  const save=tags=>tags.forEach(tag=>tagged.add(tag));
+  stage2SolutionSections(p).forEach(sec=>{
+    const key=Object.keys(S2C_SOLUTIONS).find(k=>S2C_SOLUTIONS[k].title===sec.title),answers=stage2ReportAnswerLines(p,STAGE2_REPORT_ANSWERS[key]||[]),tags=STAGE2_REPORT_DOCS[key]||[];
+    save(tags);
+    section(sec.title,[...sec.lines,...(answers.length?[{kind:'label',text:'Your Stage 2 answers'},...answers]:[]),...stage2ReportDocLines(p,tags)])
+  });
+  save(STAGE2_REPORT_DOCS.windSnow);
+  section(S2C_WIND_SNOW.heading,[...stage2WindSnowLines(p),...stage2ReportDocLines(p,STAGE2_REPORT_DOCS.windSnow)]);
+  const {team}=stage2ProjectTeam(p),cdm=projectIsNorthernIreland(p)?S2C_CDM_NI:S2C_CDM_GB,trades=Array.isArray(p.stage2&&p.stage2.siteTrades)?p.stage2.siteTrades:[];
+  save(STAGE2_REPORT_DOCS.cdm);
+  section(cdm.heading,[...stage2CdmLines(p),{kind:'text',label:'Who else will work on site',text:trades.length?trades.join(', '):'Not answered yet.'},...stage2ReportDocLines(p,STAGE2_REPORT_DOCS.cdm)]);
+  const others=(p.evidence||[]).filter(entry=>entry&&entry.stage!=='Quotation'&&!tagged.has(entry.uploadFor)).map(entry=>entry.name||'Project document');
+  section('Other documents you uploaded',others.length?others.map(name=>({kind:'bullet',text:name})):[{kind:'text',label:'',text:'None.'}]);
+  if(p.stage2Complete&&Array.isArray(p.risks2)&&p.risks2.length)section('What your answers show',p.risks2.map(text=>({kind:'bullet',text})));
+  section('Your project team, in order',[...team.map(([who,what])=>({kind:'bullet',text:`${who}: ${what}`})),{kind:'text',label:'Alongside',text:`${cdm.heading}, shown above, applies throughout.`}]);
+  lines.push({kind:'note',text:'Guidance only, not professional advice.'});
+  return lines
+}
+function stage2ReportMarkup(p){
+  let html='',body=[];
+  const flush=()=>{if(body.length){html+=s2cLinesHtml(body,esc);body=[]}};
+  stage2ReportLines(p).forEach(line=>{
+    if(line.kind==='heading'){flush();html+=`${html?'</section>':''}<section class="card stage2-report-group" style="margin-top:18px"><h3>${esc(line.text)}</h3>`}
+    else if(line.kind==='note'){flush();html+=`</section><p class="meta stage2-guidance-only">${esc(line.text)}</p>`}
+    else body.push(line)
+  });
+  return html
+}
+function stage2Report(id){
+if(!requireUser())return;let p=getP(id);if(!p)return route('dashboard');
+document.body.dataset.page='stage2Report';
+app.innerHTML=`<div class="container stage2-report"><div class="pagehead"><div class="workspace-identity"><img class="workspace-logo" src="assets/project-check-logo.png" alt="Project Check — Know before you build."><div><div class="eyebrow">${p.stage2Complete?'Stage 2 complete':'Stage 2 · so far'}</div><h1>Project Check — Stage 2 Report</h1><p class="meta">${esc(p.name)} · ${esc(p.address||'')}</p></div></div><button class="btn secondary" onclick="route('stage2Summary','${esc(id)}')">Back to Stage 2</button></div>
+<p class="meta stage2-guidance-only">Guidance only, not professional advice.</p>
+${stage2ReportMarkup(p)}
+<div class="actions" style="margin-top:18px"><button class="btn green" onclick="downloadReport('${esc(id)}','s2')">Download Stage 2 PDF</button><button class="btn secondary" onclick="route('stage2Summary','${esc(id)}')">Back to Stage 2</button></div></div>`
 }
 
 function quotes(id){
@@ -3056,8 +3121,8 @@ async function downloadReport(id,stage){
 let p=getP(id),k=stage==='s1'?'s1':'s2';
 if(!p)return;
 {
-  if(stage!=='s1'||!p.stage1Complete||!p.stage1SummaryConfirmed||stage1SteelReportGaps(p).length)return;
-  runStage1Risks(p);
+  if(stage==='s1'){if(!p.stage1Complete||!p.stage1SummaryConfirmed||stage1SteelReportGaps(p).length)return;runStage1Risks(p)}
+  else if(!p.stage1Complete)return;
 }
 
 if(!window.jspdf||!window.jspdf.jsPDF)return alert('PDF generator did not load. Check the internet connection and try again.');
@@ -3073,10 +3138,11 @@ if(PC_LOGO_DATA_URL){doc.addImage(PC_LOGO_DATA_URL,'PNG',left,y,22,22);y+=26}
 else{add('PROJECT CHECK',20,true,8);add('Know before you build',11,true,7)}
 doc.setDrawColor(210);doc.line(left,y,192,y);y+=8;
 add(`Project: ${p.name}`,12,true,7);
-add(`Customer: ${p.facts.name||p.customerName||(accountRecord()||state.user||{}).name||'Not supplied'}${p.facts.role?(' — '+p.facts.role):''}`,10,false,6);
+if(stage==='s1')add(`Customer: ${p.facts.name||p.customerName||(accountRecord()||state.user||{}).name||'Not supplied'}${p.facts.role?(' — '+p.facts.role):''}`,10,false,6);
 add(`Site: ${p.address||'Not confirmed'}`,10,false,6);
 add(`Report: ${stage==='s1'?'Stage 1 Free Report':'Stage 2 Deeper Project Check'}`,10,false,6);
-if(stage==='s1'){add(`Status: ${stage1ReportStatus(p).replace(' · Free report','')}`,10,false,6);add('Guidance only, not professional advice.',9,false,6)}
+if(stage==='s1')add(`Status: ${stage1ReportStatus(p).replace(' · Free report','')}`,10,false,6);
+add('Guidance only, not professional advice.',9,false,6);
 add(`Generated: ${new Date().toLocaleString()}`,9,false,8);
 // Illustrative industrial-building reference image — general context only, never a
 // depiction of the customer's actual proposed building. Omitted (never substituted)
@@ -3110,14 +3176,14 @@ doc.addImage(img,'PNG',left,y,imgW,imgH);y+=imgH+6
 }
 reportLines.slice(decideAt).forEach(printLine);
 }else{
-heading('PROJECT FACTS');
-Object.entries(p.facts).forEach(([key,val])=>{if(excludeKeys.includes(key)||val===''||val==null||(key==='heated'&&p.facts.temperatureCondition))return;let shown=Array.isArray(val)?val.join(', '):val;add(`${label(key)}: ${shown}`,9,false,5)});
-if(p.facts.rollerDoors?.length){subhead('Roller doors:');p.facts.rollerDoors.forEach((d,i)=>add(`Door ${i+1}: ${d.width} m wide × ${d.height} m high — ${d.access}`,9,false,5))}
-if(p.facts.buildingFootprint)add(`Building footprint: ${p.facts.buildingFootprint.width} m × ${p.facts.buildingFootprint.length} m, rotation ${p.facts.buildingFootprint.angle}°`,9,false,6);
-heading('STAGE 2 EVIDENCE / STATUS');Object.entries(p.stage2).filter(([key])=>!RETIRED_ANSWER_KEYS.includes(key)).forEach(([key,val])=>add(`${label(key)}: ${val}`,9,false,5));
-heading('DEEPER RISKS');p.risks2.forEach(r=>add(`• ${r}`,9,false,6));
-heading('RECOMMENDED ACTIONS');p.actions2.forEach(a=>add(`• ${a}`,9,false,6));
-heading('SUPPLIER POSITION');add(`${p.quotes.length} supplier quotation(s) currently recorded.`,9,false,5);add(p.supplierRequest?'A request for three suitable supplier quotations has been recorded.':'No three-supplier quotation request is currently recorded.',9,false,6)
+// 12 Dec 2026: the same lines as the Stage 2 report page (stage2ReportLines).
+stage2ReportLines(p).forEach(line=>{
+  if(line.kind==='heading')heading(line.text.toUpperCase());
+  else if(line.kind==='label')subhead(line.text);
+  else if(line.kind==='bullet')add(`• ${line.text}`,9,false,5);
+  else if(line.kind==='note')add(line.text,9,true,6);
+  else add(line.label?`${line.label}: ${line.text}`:line.text,9,false,5)
+})
 }
 heading('IMPORTANT');add('This is a preliminary Project Check assessment based on the information supplied. It is not structural design, statutory approval, a survey or a substitute for project-specific professional design. Figures and illustrations are indicative and subject to verification.',8,false,5);
 p.history.push({at:now(),text:`${stage==='s1'?'Stage 1':'Stage 2'} PDF report downloaded`});save();
@@ -3217,6 +3283,7 @@ stage1:['Stage 1 questions','Stage 1 of your Project Check: answer questions abo
 stage1Summary:['Stage 1 Free Report','Your free Stage 1 Project Check report, naming the risks, missing information and items that need professional support for your building project.'],
 stage2:['Stage 2 guidance','Stage 2 of your Project Check: guidance on your building project, available once Stage 1 is complete.'],
 stage2Summary:['Stage 2 summary','Your Stage 2 Project Check summary, bringing your project guidance together once Stage 1 is complete.'],
+stage2Report:['Stage 2 report','Your Stage 2 Project Check report: each risk with what to do about it, your answers, your documents and your project team.'],
 quotationSummary:['Stage 2 design summary','Your Stage 2 design summary for your Project Check project, used when comparing quotations.'],
 doors:['Doors and drawing review','Review the preliminary drawing for your Project Check project and reposition, add or remove doors.'],
 quotes:['Quotations','Add supplier quotations to your Project Check project and compare price, lead time and what is included.'],
@@ -3270,7 +3337,7 @@ syncAuth();let [r,id]=(location.hash.slice(1)||'home').split('/');if(id&&!/^[0-9
 // visible only where it was actually requested.
 document.body.dataset.page=r;
 if(SITE_SHELL_ROUTES.has(r))document.body.dataset.reviewShell='true';else delete document.body.dataset.reviewShell;
-if(['stage2','stage2Summary','quotes','doors'].includes(r)){
+if(['stage2','stage2Summary','stage2Report','quotes','doors'].includes(r)){
   const p=id&&getP(id);
   // 12 Dec 2026: the Stage 2 summary, questions and quotations open once Stage 1 is complete. Doors stay in Building Design.
   if(p&&!(p.stage1Complete&&r!=='doors'))return route('stage1Workspace',id);
@@ -3299,6 +3366,7 @@ case 'yourProject':yourProject(id);break;
 case 'stage1Summary':stage1Summary(id);break;
 case 'stage2':stage2(id);break;
 case 'stage2Summary':stage2Summary(id);break;
+case 'stage2Report':stage2Report(id);break;
 case 'quotes':quotes(id);break;
 case 'quotationSummary':quotationSummary(id);break;
 case 'doors':doorReview(id);break;
