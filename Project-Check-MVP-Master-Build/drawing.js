@@ -404,7 +404,7 @@ function renderStandardDrawingSVG(p, geom) {
   const tbX = g.cols[2], tbY = g.row2Y, tbW = 300, tbH = g.maxH;
   const titleBlock = pcTitleBlock(p, tbX, tbY, tbW, tbH) + pcDesignLegend(geom, tbX + 106, tbY + 108);
 
-  const notes = `<text x="44" y="460" font-size="7" fill="${PC_DIM}">FACT: clear height (${h} m) and openings are from your confirmed Building Design. INFERENCE: roof form and ridge height are a Project Check</text>
+  const notes = `<text x="44" y="460" font-size="7" fill="${PC_DIM}">FACT: eaves height (${h} m) and openings are from your confirmed Building Design. INFERENCE: roof form and ridge height are a Project Check</text>
     <text x="44" y="471" font-size="7" fill="${PC_DIM}">indicative preliminary assumption only, not a surveyed or engineered eaves/roof design — final roof geometry requires professional design.</text>`;
 
   return `<svg viewBox="0 0 900 480" xmlns="http://www.w3.org/2000/svg" data-report-source="building-design" style="width:100%;height:auto;background:#fff">${defs}${pcBanner('For early project assessment only — not for construction.')}${plan}${elevations}${titleBlock}${notes}</svg>`;
@@ -470,7 +470,7 @@ function renderCanopyDrawingSVG(p, geom) {
 
   const titleBlock = pcTitleBlock(p, g.cols[2], g.row2Y, 300, g.maxH);
 
-  const notes = `<text x="44" y="452" font-size="7.5" fill="${PC_DIM}">FACT: clear height (${h} m) is the figure you supplied. INFERENCE: saddle-roof pitch (indicative 10°) and ridge height are a Project</text>
+  const notes = `<text x="44" y="452" font-size="7.5" fill="${PC_DIM}">FACT: eaves height (${h} m) is the figure you supplied. INFERENCE: saddle-roof pitch (indicative 10°) and ridge height are a Project</text>
     <text x="44" y="464" font-size="7.5" fill="${PC_DIM}">Check indicative preliminary assumption only — canopy roof material/pitch has not yet been confirmed by the customer.</text>`;
 
   return `<svg viewBox="0 0 900 480" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;background:#fff">${defs}${pcBanner('CANOPY (SADDLE ROOF) — for early project assessment only, not for construction.')}${planSvg}${sideL.svg}${sideR.svg}${frontPanel.svg}${rearPanel.svg}${titleBlock}${notes}</svg>`;

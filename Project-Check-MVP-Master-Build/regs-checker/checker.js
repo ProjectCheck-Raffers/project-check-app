@@ -27,6 +27,15 @@
     return ({ Yes: 'Ambient working temperature \u2014 heated', No: 'Ambient storage \u2014 unheated', 'Not sure': 'Not sure yet' })[f.heated] || '';
   }
 
+  // "How long do you need the building?" (Your project, 12 Dec 2026). Only "28 days or less" is a known short period;
+  // the longer answers are simply over 28 days, so no figure is invented for them.
+  function tempDays(f) {
+    var n = num(f.regsTempDays);
+    if (n !== null) return n;
+    if (f.buildingDuration === '28 days or less') return 28;
+    return ['Up to 1 year', 'Longer than 1 year', 'Permanent'].indexOf(f.buildingDuration) !== -1 ? Infinity : null;
+  }
+
   function inputs(p) {
     p = p || {};
     var f = p.facts || {}, g = p.geometry || {};
@@ -39,17 +48,19 @@
     var doors = Array.isArray(g.doors) ? g.doors.filter(Boolean) : [];
     return {
       nation: (f.regsNation === 'England' || f.regsNation === 'Scotland' || f.regsNation === 'Wales') ? f.regsNation : '',
-      stored: f.regsStored || '', heating: temperatureCondition(f),
+      // 12 Dec 2026: the Stage 1 "Your project" hazardous answer stands in until the Stage 2 "What will be stored?" answer is given.
+      stored: f.regsStored || ({ Yes: 'flammable', No: 'general' })[f.hazardous] || '', heating: temperatureCondition(f),
       existingArea: num(f.regsExistingArea), existingHeight: num(f.regsExistingHeight),
       use: String(f.buildingUse || f.use || ''), W: W, L: L, eaves: eaves, ridge: ridge, doors: doors,
-      distances: regs && regs.boundaryDistances ? regs.boundaryDistances : (f.regsBoundaryDist && typeof f.regsBoundaryDist === 'object' ? f.regsBoundaryDist : null),
+      // Boundary distances come only from the site boundary drawn in Site Layout (12 Dec 2026). Old manual per-wall figures are ignored.
+      distances: regs && regs.boundaryDistances ? regs.boundaryDistances : null,
       // Fire boundary rules (ADB 13.5): each wall measured to the boundary it faces only. Never falls back to the
       // nearest-line-anywhere distances above (they give false flags on side walls and a false ok on unmarked sides).
-      facing: regs && regs.facingBoundaryDistances ? regs.facingBoundaryDistances : (f.regsBoundaryDist && typeof f.regsBoundaryDist === 'object' ? f.regsBoundaryDist : null),
+      facing: regs && regs.facingBoundaryDistances ? regs.facingBoundaryDistances : null,
       base: f.base === 'Existing building' ? 'Existing building / structure' : String(f.base || ''),
       postcode: String(p.postcode || f.postcode || ''), altitude: num(f.regsAltitude), exposure: String(f.regsExposure || ''), solar: f.regsSolar || '',
       buildingType: String(f.buildingType || f.structure || ''), adjacent: String(f.adjacentExistingBuilding || ''),
-      detached: f.regsDetached || '', sleeping: f.regsSleeping || '', tempDays: num(f.regsTempDays),
+      detached: f.regsDetached || '', sleeping: f.regsSleeping || '', tempDays: tempDays(f),
       rooflights: f.regsRooflights || '', fireWall: f.regsFireWall || '', services: f.regsServices || '', vehiclesWet: f.regsVehiclesWet || ''
     };
   }
