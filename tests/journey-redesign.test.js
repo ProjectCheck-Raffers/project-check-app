@@ -36,7 +36,7 @@ function loadApp() {
   ctx.alert = m => ctx.alerts.push(m);
   ctx.window = ctx; ctx.globalThis = ctx; ctx.self = ctx;
   vm.createContext(ctx);
-  for (const f of ['geometry.js', 'drawing.js', 'background-checks.js', 'evidence.js', 'site-layout.js', 'building-layout.js', 'regs-checker/checker.js', 'app.js']) {
+  for (const f of ['geometry.js', 'drawing.js', 'background-checks.js', 'evidence.js', 'site-layout.js', 'building-layout.js', 'regs-checker/checker.js', 'stage2-content.js', 'app.js']) {
     vm.runInContext(read(f), ctx, { filename: f });
   }
   ctx.PC_REGS_RULES = RULES;
@@ -260,7 +260,8 @@ test('Stage 2 summary: guidance, Site boundaries, Documents and evidence, Your p
   assert(html.includes('3.7 m (from your site map)') && html.includes('Boundary 1') && html.includes('Road'));
   assert(html.includes('example-plan.pdf') && html.includes('EXTRACTED') && html.includes('22 x 31'));
   assert(html.includes("within the 5 m limit"), "PD: " + (html.match(/stage1-pd-[^<]*/) || [""])[0]);
-  const team = ['Planning consultant', 'Structural engineer', 'Building inspector (Building Control)', 'Civils contractor', 'Building supplier'].map(t => html.indexOf(t));
+  const teamHtml = html.slice(html.indexOf('stage2-team-list'));
+  const team = ['Planning consultant', 'Structural engineer', 'Building inspector (Building Control)', 'Civils contractor', 'Building supplier'].map(t => teamHtml.indexOf(t));
   assert(team.every(i => i > 0) && team.every((i, n) => n === 0 || i > team[n - 1]), 'team in order');
   assert(html.includes('Get Building Control approval before you order the building.'));
   assert(html.includes('Project Check can introduce you to'));
@@ -273,14 +274,18 @@ test('Stage 2 questions: moved Building Design inputs, existing building only af
   const ctx = loadApp();
   const p = reportProject(ctx);
   let keys = Array.from(ctx.stage2QuestionsFor(p)).map(q => q[0]);
-  assert(keys.includes('regsStored') && keys.includes('regsServices') && keys.includes('beneathSurface'));
+  assert(!keys.includes('regsStored') && keys.includes('regsServices') && keys.includes('beneathSurface'), 'regsStored prefilled from the Stage 1 hazardous answer');
+  p.facts.hazardous = 'Not sure';
+  assert(Array.from(ctx.stage2QuestionsFor(p)).map(q => q[0]).includes('regsStored'), 'asked only when Not sure');
+  p.facts.hazardous = 'Yes';
   assert(!keys.includes('regsExistingArea') && !keys.includes('regsExistingHeight'));
   p.facts.adjacentExistingBuilding = 'Yes — sits close to an existing building (within about 1 m)';
   keys = Array.from(ctx.stage2QuestionsFor(p)).map(q => q[0]);
   assert(keys.includes('regsExistingArea') && keys.includes('regsExistingHeight'));
   assert.strictEqual(ctx.stage2Value(p, 'hazardous'), 'Yes', 'Stage 1 answer pre-fills Stage 2');
-  p.facts.regsStored = 'flammable';
   assert.strictEqual(ctx.stage2Value(p, 'regsStored'), 'Flammable liquids, gases or spirits');
+  p.facts.regsStored = 'general';
+  assert.strictEqual(ctx.stage2Value(p, 'regsStored'), 'General storage');
 });
 
 test('Drawer journey: Your project after Project Details and before Site Layout', () => {
@@ -554,7 +559,8 @@ test('Stage 2: planning notice upload and permission type, I do not know, prefil
   assert(ctx.stage2ExtraPanel(p, ['topo']) === '');
   // Every select has a way to say it is not known; the "If known" and number questions have the tick and can be left blank.
   qs.filter(q => q[2] === 'select').forEach(q => assert(Array.from(q[3]).some(o => /not sure|unknown|not assessed|not yet|i don't know|not applicable/i.test(o)), q[0]));
-  assert(!qs.find(q => q[0] === 'regsStored')[3].every(o => !/Not sure/.test(o)) && qs.find(q => q[0] === 'regsStored')[3].length === 3, 'Q23 full options');
+  const stored = Array.from(ctx.run('stage2Questions')).find(q => q[0] === 'regsStored');
+  assert(stored[3].some(o => /Not sure/.test(o)) && stored[3].length === 3, 'Q23 full options');
   assert(ctx.stage2Control(['slabThicknessDetail', 'If known…', 'text', ''], '').includes("I don't know"));
   ['slabThicknessDetail', 'planningDetail', 'occupancy'].forEach(key => assert(ctx.run('STAGE2_OPTIONAL_KEYS').includes(key), key));
   assert(!qs.some(q => /heating/i.test(q[1])), 'heating is not asked again');
@@ -575,13 +581,13 @@ test('Stage 2: planning notice upload and permission type, I do not know, prefil
   let html = ctx.app.innerHTML;
   ['Wind and snow loads', 'Example image – not your building', 'Apart from the building supplier, who else will work on site?',
     'Groundworks/civils', 'Electrician', 'Plumber/drainage', 'Mezzanine installer', 'Racking installer', 'Fire protection', 'Other', 'Not sure yet',
-    'Approved Document B (fire safety) Volume 2, Section 13 – the government guidance on fire spread to the boundary (England)', 'Construction (Design and Management) Regulations 2015',
+    'Fire spread to neighbouring buildings (Approved Document B)', 'Construction (Design and Management) Regulations 2015',
     'Health and Safety Executive (HSE)'].forEach(text => assert(html.includes(text), text));
   assert(/supplier(&#039;|')s wind and snow figures/.test(html));
   assert(!/Industrial building reference visual|Source: ADB/.test(html));
   assert(!/permitted development/i.test(html), 'banned phrase');
   assert(!/\d\s?(m\/s|kN)/.test(html.split('Wind and snow loads')[1].split('</div>')[0]), 'no invented wind or snow values');
-  assert.strictEqual(ctx.stage2SourceText('Approved Document H'), 'Approved Document H – the government guidance on drainage (England)');
+  assert.strictEqual(ctx.stage2SourceText(RULES.rules.find(r => r.id === 'H_DRAINAGE_QUOTE')), 'Drainage and rainwater (Approved Document H)');
   p.backgroundChecks.regsChecker = { nation: 'England', pdApproved: false, results: [] };
   assert(ctx.stage2GuidanceMarkup(p).includes('Planning – Need info'));
   p.postcode = 'BT1 1AA';
@@ -675,4 +681,82 @@ test('Group C: FAQPage JSON-LD on home only, six questions, 30% answer word for 
   const staticLd = JSON.parse(index.match(/id="faqJsonLd">(.*?)<\/script>/)[1]);
   assert.deepStrictEqual(staticLd, ld);
   assert(index.includes('<meta property="og:title" content="Prefabricated and industrial building risks | Project Check">'));
+});
+
+// ---- Fix pass 3b, group D (12 Dec 2026): Stage 2 content, plain-word sources, prefill ---------------------------------------
+test('Group D: stage2-content.js is linked before app.js; the text carries no fee, price or name', () => {
+  const html = read('index.html');
+  assert(html.indexOf('stage2-content.js?v=') > 0 && html.indexOf('stage2-content.js?v=') < html.indexOf('app.js?v='));
+  const ctx = loadApp();
+  const everything = JSON.stringify(ctx.run('[S2C_SOLUTIONS,S2C_CDM_GB,S2C_CDM_NI,S2C_CDM_TODO,S2C_CDM_NOTIFY,S2C_WIND_SNOW,S2C_UPLOAD_PROMPTS,S2C_UPLOAD_NOTE]'));
+  [/£/, /\bfees?\b/i, /Stuart/, /first-time/i, /permitted development/i, /RAMS/].forEach(re => assert(!re.test(everything), String(re)));
+  assert(!/\d\s?(m\/s)/.test(everything));
+  assert(!/Clear height/i.test(read('app.js') + read('stage2-content.js')), 'Eaves height everywhere');
+});
+
+test('Group D: every client-visible ADB / ADH reference has a plain-word label, shown in Stage 2 only', () => {
+  RULES.rules.filter(r => /^(ADB|Approved Document H)/.test(r.regsRef || '')).forEach(r => assert(r.clientSourceLabel && /Approved Document [BH]\)$/.test(r.clientSourceLabel), r.id));
+  const ctx = loadApp();
+  const p = reportProject(ctx);
+  const labels = RULES.rules.map(r => r.clientSourceLabel).filter(Boolean);
+  ctx.location.hash = `#stage1Summary/${ID}`; ctx.render();
+  labels.forEach(l => assert(!ctx.app.innerHTML.includes(l), 'Stage 1 report: ' + l));
+  ctx.location.hash = `#stage2Summary/${ID}`; ctx.render();
+  assert(ctx.app.innerHTML.includes('Source: Fire spread to neighbouring buildings (Approved Document B) (England)'));
+  assert(!/ADB Vol|Section 13\b(?!\))/.test(ctx.app.innerHTML.replace('Section 13 (Table 13.1', '')), 'no raw ADB reference');
+  ctx.run(`getP('${ID}')`).backgroundChecks = { buildingRegs: {}, regsChecker: { nation: 'Wales', pdApproved: true, results: [{ ruleId: 'B_BOUNDARY', result: 'potential problem', stage1Problem: 'A fire-rated wall may be needed on elevation A', stage1WhyItMatters: 'x' }] } };
+  ctx.location.hash = `#stage2Summary/${ID}`; ctx.render();
+  assert(!ctx.app.innerHTML.includes('Source: Fire spread to neighbouring buildings'), 'no source invented for Wales');
+  assert(ctx.app.innerHTML.includes('We have not yet confirmed this for Wales.'));
+});
+
+test('Group D: solution text per risk on the Stage 2 summary; Planning - Need info; nations not invented', () => {
+  const ctx = loadApp();
+  const p = reportProject(ctx);
+  p.stage2 = { planning: 'Approved', planningPermissionType: 'Temporary', siteTrades: ['Groundworks/civils', 'Electrician'] };
+  ctx.location.hash = `#stage2Summary/${ID}`; ctx.render();
+  const html = ctx.app.innerHTML;
+  ['What to do about each risk', 'Fire spread to the boundary', 'get the distance from each wall to the boundary'.replace('get', 'Get'),
+    'Energy rules (Part L)', 'Building Control route', 'Your decision notice', 'Temporary or full permission',
+    'Time to start, unless your notice says otherwise (the notice wins)', '3 years from the decision.',
+    'More than one contractor means you need a principal designer', 'Share the services drawings.', 'Does this job need to be notified?', 'HSE (form F10 on hse.gov.uk).',
+    'Waiting for supplier calculations', 'Upload supplier calculations', 'Calculated to BS EN 1991-1-3 and 1991-1-4 with UK National Annexes. Final design loads confirmed by the building supplier.'
+  ].forEach(text => assert(html.includes(text.replace(/'/g, '&#039;')) || html.includes(text), text));
+  assert(html.includes('PDFs with selectable text can be read.'));
+  const sol = ctx.run('S2C_SOLUTIONS');
+  const lines = Array.from(ctx.s2cSolutionLines(sol.fireBoundary, 'Scotland'));
+  assert(lines.some(l => l.text === 'We have not yet confirmed this for Scotland.'), 'unknown nation stays unknown');
+  assert(Array.from(ctx.s2cSolutionLines(sol.decisionNotice, '')).some(l => /^Scotland: 3 years, and you must tell the council/.test(l.text)), 'no nation: every confirmed nation listed');
+  assert(!/permitted development/i.test(html));
+  // Northern Ireland: CDM (NI) 2016 and HSENI only.
+  p.postcode = 'BT1 1AA';
+  ctx.location.hash = `#stage2Summary/${ID}`; ctx.render();
+  assert(ctx.app.innerHTML.includes('Your health and safety duties (CDM (NI) 2016)') && ctx.app.innerHTML.includes('HSENI in Northern Ireland.') && !ctx.app.innerHTML.includes('form F10'));
+});
+
+test('Group D: Stage 2 prefill from Stage 1 answers', () => {
+  const ctx = loadApp();
+  const p = reportProject(ctx);
+  p.facts.alreadyHave = ['buildingControl', 'buildingQuote'];
+  p.facts.base = 'Soil / grass'; p.facts.services = 'No'; p.facts.peopleOver60 = 'Yes'; p.stage2 = {};
+  assert.strictEqual(ctx.stage2Value(p, 'buildingControl'), 'Approved / accepted stage reached');
+  assert.strictEqual(ctx.stage2Value(p, 'supplierQuotes'), 'Yes — one');
+  assert.strictEqual(ctx.stage2Value(p, 'slabThickness'), 'Not applicable');
+  assert.strictEqual(ctx.stage2Value(p, 'reinforcement'), 'Not applicable');
+  assert.strictEqual(ctx.stage2Value(p, 'regsStored'), 'Flammable liquids, gases or spirits');
+  const keys = Array.from(ctx.stage2QuestionsFor(p)).map(q => q[0]);
+  assert(!keys.includes('serviceInfo') && !keys.includes('regsStored'));
+  assert(Array.from(ctx.run('stage2Questions')).find(q => q[0] === 'regsServices')[1] === 'Will there be offices, toilets or a canteen inside?');
+  p.facts.services = 'Not sure';
+  assert(Array.from(ctx.stage2QuestionsFor(p)).map(q => q[0]).includes('serviceInfo'));
+  assert(ctx.stage2FromStage1Note(p, ['buildingControl']).includes('From Stage 1'));
+  // Occupancy: asked, with the Stage 1 answer beside it; "Not matching" when they disagree.
+  assert(ctx.stage2FromStage1Note(p, ['occupancy']).includes('In Stage 1 you said:') && !ctx.stage2FromStage1Note(p, ['occupancy']).includes('Not matching'));
+  p.stage2.occupancy = '20';
+  assert(ctx.stage2FromStage1Note(p, ['occupancy']).includes('Not matching'));
+  // A different base is not defaulted.
+  p.facts.base = 'Concrete slab'; p.stage2 = {};
+  assert.strictEqual(ctx.stage2Value(p, 'slabThickness'), '');
+  // Stage 2 upload prompt per question.
+  assert(ctx.run('S2C_UPLOAD_PROMPTS').topo.startsWith('Upload a topographical'));
 });

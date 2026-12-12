@@ -128,10 +128,9 @@ function deriveGeometryFromFacts(p) {
   // buildingDrawingSVG() can correctly decline to draw rather than fabricate a building.
   const width = Number(f.width) || 0;
   const length = Number(f.length) || 0;
-  // FACT: eaveHeight is exactly the customer-supplied "clear height" (f.height) — a
-  // preliminary drawing reference line, NOT a distinct surveyed/engineered eaves
-  // dimension. Always label it "clear height" wherever it is shown, never "eaves"
-  // as if it were separately measured.
+  // FACT: eaveHeight is exactly the customer-supplied "eaves height" (f.height) — a
+  // preliminary drawing reference line, NOT a distinct surveyed/engineered
+  // dimension. Label it "Eaves height" wherever it is shown (never "clear height").
   const eaveHeight = Number(f.height) || 0;
   // INFERENCE: ridgeHeight is derived from an indicative roof-pitch assumption, not
   // customer-supplied or engineered data. Always label it "indicative" wherever shown.

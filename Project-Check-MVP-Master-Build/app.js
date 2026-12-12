@@ -1411,20 +1411,42 @@ function stage1ReportMarkup(p){
 
 // ---- Stage 2 summary sections (12 Dec 2026) -------------------------------------------------------------------------
 // Plain-words names for the sources (England only: the code holds no source names for the other nations).
-function stage2SourceText(ref){
-  const text=String(ref||'');
-  if(text==='ADB Vol 2 Section 13')return 'Approved Document B (fire safety) Volume 2, Section 13 – the government guidance on fire spread to the boundary (England)';
-  if(text==='Approved Document H')return 'Approved Document H – the government guidance on drainage (England)';
-  let m=text.match(/^ADB Vol 2 (.+)$/);if(m)return `Approved Document B (fire safety) Volume 2, ${m[1]} – the government guidance on fire safety (England)`;
-  m=text.match(/^ADB (.+)$/);if(m)return `Approved Document B (fire safety), ${m[1]} – the government guidance on fire safety (England)`;
-  return text
+function stage2SourceText(rule){
+  // The plain-word label from rules.json (clientSourceLabel). England only: no source is shown for the other nations.
+  const info=rule&&typeof rule==='object'?rule:{};
+  return info.clientSourceLabel||''
 }
 function stage2RuleInfo(ruleId){const rules=(typeof window!=='undefined'&&window.PC_REGS_RULES&&window.PC_REGS_RULES.rules)||[];return rules.find(r=>r.id===ruleId)||{}}
+// Stage 2 solution text per risk (stage2-content.js). Which sections apply comes from the saved regs results, the Stage 1 risks and the Stage 2 answers.
+const STAGE2_SOLUTION_RULES={fireBoundary:['B_BOUNDARY','B_BOUNDARY_1M','B_HEIGHT_10M','A_FRAME_BOUNDARY','B_BOUNDARY_FIRERATED_QUOTE','B_ROOFLIGHTS'],fireExits:['B_EXITS','B_TRAVEL','B_DOORS_QUOTE'],energy:['L_ENERGY','L_2027_HEATED','L_ROOFLIGHT_U_QUOTE'],slabBase:['FOUNDATION_BASE'],drainage:['H_DRAINAGE_QUOTE']};
+function stage2SolutionSections(p){
+  if(typeof S2C_SOLUTIONS==='undefined')return [];
+  const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker,results=(saved&&saved.results)||[],nation=(saved&&saved.nation)||'';
+  const ids=new Set([...results.filter(item=>item.result!=='ok').map(item=>item.ruleId),...(p.risks1||[]).map(item=>item&&item.ruleId)]);
+  const hit=key=>STAGE2_SOLUTION_RULES[key].some(id=>ids.has(id));
+  const s2=p.stage2||{},planned=!!(p.evidence||[]).find(entry=>entry.uploadFor==='planningDecisionNotice'),duration=yourProjectValue(p,'buildingDuration');
+  const pick=[];
+  if(stage1PermittedDevelopment(p).status==='unknown')pick.push('planningNeedInfo');
+  if(['Approved','Submitted'].includes(s2.planning)||planned)pick.push('decisionNotice');
+  if(['Temporary','Not sure'].includes(s2.planningPermissionType)||['28 days or less','Up to 1 year'].includes(duration))pick.push('temporaryOrFull');
+  if(hit('fireBoundary'))pick.push('fireBoundary');
+  if(hit('fireExits'))pick.push('fireExits');
+  if(hit('energy'))pick.push('energy');
+  pick.push('buildingControlRoute');
+  if(hit('slabBase'))pick.push('slabBase');
+  if(hit('drainage')||(s2.drainInfo&&s2.drainInfo!=='Yes — drawings / survey'))pick.push('drainage');
+  return pick.map(key=>({title:S2C_SOLUTIONS[key].title,lines:s2cSolutionLines(S2C_SOLUTIONS[key],nation)}))
+}
+function stage2SolutionsMarkup(p){
+  const sections=stage2SolutionSections(p);
+  return sections.length?`<h4>What to do about each risk</h4>${sections.map(sec=>`<section class="stage2-solution"><h5>${esc(sec.title)}</h5>${s2cLinesHtml(sec.lines,esc)}</section>`).join('')}`:''
+}
 // Guidance per risk: the full regs findings with why it matters, the source and what to do, and the permitted development detail.
 function stage2GuidanceMarkup(p){
   const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker,results=(saved&&saved.results)||[];
-  const detail=item=>{const rule=stage2RuleInfo(item.ruleId),todo=rule.stage2Solution&&!/to write$/i.test(rule.stage2Solution)?rule.stage2Solution:'';
-    return `${item.stage1WhyItMatters?`<br>${esc(item.stage1WhyItMatters)}`:''}${todo?`<br><b>What to do:</b> ${esc(todo)}`:''}${rule.regsRef?`<br><span class="meta">Source: ${esc(stage2SourceText(rule.regsRef))}</span>`:''}`};
+  const england=(saved&&saved.nation)==='England';
+  const detail=item=>{const rule=stage2RuleInfo(item.ruleId),todo=rule.stage2Solution&&!/to write$/i.test(rule.stage2Solution)?rule.stage2Solution:'',source=england?stage2SourceText(rule):'';
+    return `${item.stage1WhyItMatters?`<br>${esc(item.stage1WhyItMatters)}`:''}${todo?`<br><b>What to do:</b> ${esc(todo)}`:''}${source?`<br><span class="meta">Source: ${esc(source)} (England)</span>`:''}`};
   const problems=results.filter(item=>item.result==='potential problem').map(item=>`<li><strong>${esc(item.stage1Problem||item.stage1Note||'')}</strong>${detail(item)}</li>`);
   const notes=results.filter(item=>item.result==='note').map(item=>`<li><strong>${esc(item.stage1Note||'')}</strong>${detail(item)}</li>`);
   const needInfo=[...new Set(results.filter(item=>item.result==='need info'&&item.needInfo).map(item=>item.needInfo))];
@@ -1435,17 +1457,37 @@ ${problems.length?`<h4>Potential issues</h4><ul class="stage1-regs-list">${probl
 ${notes.length?`<h4>${STAGE1_GET_SUPPORT}</h4><ul class="stage1-regs-list">${notes.join('')}</ul>`:''}
 ${needInfo.length?`<h4>Need info</h4><p>We can't check these yet. Missing:</p><ul class="stage1-regs-list">${needInfo.map(text=>`<li>${esc(text)}</li>`).join('')}</ul>`:''}
 ${!results.length?'<p class="meta">The building regulations checks run when your Building Design is confirmed.</p>':''}
+${stage2SolutionsMarkup(p)}
 <p class="meta">Guide only – confirm with Building Control.</p></div>
 <div class="stage1-confirmation stage2-guidance-notes" style="display:grid;gap:16px;margin-top:16px">${stage1SteelEnvelopeMarkup(p)}${stage1BaseFoundationsMarkup(p)}${stage1AdjacentJunctionMarkup(p)}${stage1SteelSiteMarkup(p)}</div>
 ${stage2WindSnowMarkup(p)}`
 }
-// Wind and snow loads: named only. No values are shown or invented; the supplier's figures are uploaded here.
+// Wind and snow loads (Stage 2 only): the text from stage2-content.js, then one card per uploaded supplier document.
+// No value is invented or filled in: until the supplier's figures are read, every field says so.
+const STAGE2_WIND_SNOW_UNITS={0:' (kN/m²)',2:' (kN/m²)'};
+function stage2WindSnowDocs(p){return (p.evidence||[]).filter(entry=>entry&&entry.uploadFor==='windSnowFigures')}
+function stage2WindSnowLines(p){
+  const c=S2C_WIND_SNOW,lines=[],docs=stage2WindSnowDocs(p);
+  lines.push({kind:'text',label:'',text:c.intro});
+  lines.push({kind:'label',text:c.meaningHeading});c.meaning.forEach(text=>lines.push({kind:'bullet',text}));
+  lines.push({kind:'label',text:c.askHeading});c.ask.forEach(text=>lines.push({kind:'bullet',text}));
+  lines.push({kind:'label',text:c.uploadHeading});c.upload.forEach(text=>lines.push({kind:'bullet',text}));
+  if(!docs.length){lines.push({kind:'text',label:'Status',text:c.emptyStatus});lines.push({kind:'text',label:'',text:c.emptyLine})}
+  docs.forEach((d,i)=>{
+    lines.push({kind:'label',text:`Supplier calculations – ${d.name||'document '+(i+1)}`});
+    c.cardLabels.forEach((name,n)=>lines.push({kind:'bullet',text:`${name}${STAGE2_WIND_SNOW_UNITS[n]||''}: ${c.notRead}`}))
+  });
+  if(docs.length>1)lines.push({kind:'text',label:'',text:`Compare the loads in ${docs.map((d,i)=>'Quote '+(i+1)).join(', ')}: ask each supplier to confirm the design wind load and design snow load are the same.`});
+  lines.push({kind:'text',label:'',text:c.footer});
+  return lines
+}
 function stage2WindSnowMarkup(p){
-  return `<div class="card stage2-wind-snow" style="margin-top:18px"><h3>Wind and snow loads</h3><p>Two loads are used to design your building: <strong>wind</strong> and <strong>snow</strong>. Your building supplier's engineer calculates both for your site. Add the supplier's wind and snow figures here when you have them.</p><div id="s2WindSnowSlot">${stage2UploadSlot(p,'windSnowFigures',"Your supplier's wind and snow figures",'PDF, DOCX, DWG, PNG or JPG')}</div><p id="s2WindSnowStatus" role="status" aria-live="polite" class="meta"></p></div>`
+  const c=S2C_WIND_SNOW,wind=typeof buildingDesignWindLoad==='function'?buildingDesignWindLoad(p):null;
+  return `<div class="card stage2-wind-snow" style="margin-top:18px"><h3>${esc(c.heading)}</h3>${!stage2WindSnowDocs(p).length?`<p><span class="pill">${esc(c.emptyStatus)}</span></p>`:''}${s2cLinesHtml(stage2WindSnowLines(p),esc)}<div id="s2WindSnowSlot">${stage2UploadSlot(p,'windSnowFigures',"Your supplier's wind and snow figures",'PDF, DOCX, DWG, PNG or JPG',c.emptyButton)}</div><p id="s2WindSnowStatus" role="status" aria-live="polite" class="meta"></p>${Number.isFinite(wind)&&wind>=.85?`<p class="meta">Steel grid spacing in the fire-exit check: ${esc(c.gridRuleLabel)}.</p>`:''}</div>`
 }
 function wireStage2WindSnow(p){
   const host=document.querySelector('#s2WindSnowSlot');if(!host)return;
-  const draw=()=>{host.innerHTML=stage2UploadSlot(p,'windSnowFigures',"Your supplier's wind and snow figures",'PDF, DOCX, DWG, PNG or JPG');wireStage2UploadSlots(p,host,draw)};
+  const draw=()=>{host.innerHTML=stage2UploadSlot(p,'windSnowFigures',"Your supplier's wind and snow figures",'PDF, DOCX, DWG, PNG or JPG',S2C_WIND_SNOW.emptyButton);wireStage2UploadSlots(p,host,draw)};
   wireStage2UploadSlots(p,host,draw)
 }
 // Site boundaries: the boundary lines drawn in Site Layout and the per-wall distances saved from the map.
@@ -1477,7 +1519,8 @@ ${notices.length?`<div class="confirmation-evidence-notices"><h4>Evidence needin
 // Your project team, in the order the work usually needs them, with the client's CDM duties alongside. Advice only.
 // Northern Ireland: BT postcodes (the project's postcode, or the one in the site address).
 function projectIsNorthernIreland(p){return /^BT\d/i.test(String(p.postcode||extractProjectPostcode(p.address)||'').trim())}
-const STAGE2_SITE_TRADES=['Groundworks/civils','Electrician','Plumber/drainage','Mezzanine installer','Racking installer','Fire protection','Other','Not sure yet'];
+const STAGE2_SITE_TRADES=typeof S2C_SITE_TRADES!=='undefined'?S2C_SITE_TRADES:[];
+const STAGE2_TRADE_EXCLUSIVE=['None yet','Not sure yet'];
 function stage2ProjectTeam(p){
   const answer=key=>yourProjectValue(p,key),engineerLikely=answer('mezzanine')==='Yes'||answer('adjacentExisting')==='Yes'||(p.risks1||[]).some(r=>r.ruleId==='FOUNDATION_BASE');
   return {
@@ -1504,19 +1547,28 @@ function stage2TradesMarkup(p){
   const chosen=Array.isArray(p.stage2&&p.stage2.siteTrades)?p.stage2.siteTrades:[];
   return `<fieldset class="stage2-trades"><legend>Apart from the building supplier, who else will work on site?</legend>${STAGE2_SITE_TRADES.map(name=>`<label style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" name="s2trade" value="${esc(name)}"${chosen.includes(name)?' checked':''} style="width:20px;height:20px;flex:none"> ${esc(name)}</label>`).join('')}</fieldset>`
 }
+// The CDM block: the client's duties (stage2-content.js), then the text for each firm ticked, then the project's own extras.
+function stage2CdmLines(p){
+  const trades=Array.isArray(p.stage2&&p.stage2.siteTrades)?p.stage2.siteTrades:[],{cdm}=stage2ProjectTeam(p);
+  const lines=s2cCdmLines(projectIsNorthernIreland(p),trades);
+  const extras=cdm.filter(text=>/keeps working during the build|Underground services or power lines/.test(text));
+  if(extras.length){lines.push({kind:'label',text:'From your answers'});extras.forEach(text=>lines.push({kind:'bullet',text}))}
+  return lines
+}
 function wireStage2Trades(p){
   const boxes=[...document.querySelectorAll('input[name="s2trade"]')];
   boxes.forEach(box=>box.addEventListener('change',()=>{
-    if(box.checked&&box.value==='Not sure yet')boxes.forEach(other=>{if(other!==box)other.checked=false});
-    else if(box.checked)boxes.forEach(other=>{if(other.value==='Not sure yet')other.checked=false});
-    p.stage2=p.stage2||{};p.stage2.siteTrades=boxes.filter(item=>item.checked).map(item=>item.value);save()
+    if(box.checked&&STAGE2_TRADE_EXCLUSIVE.includes(box.value))boxes.forEach(other=>{if(other!==box)other.checked=false});
+    else if(box.checked)boxes.forEach(other=>{if(STAGE2_TRADE_EXCLUSIVE.includes(other.value))other.checked=false});
+    p.stage2=p.stage2||{};p.stage2.siteTrades=boxes.filter(item=>item.checked).map(item=>item.value);save();
+    const host=document.querySelector('#s2CdmLines');if(host)host.innerHTML=s2cLinesHtml(stage2CdmLines(p),esc)
   }))
 }
 function stage2ProjectTeamMarkup(p){
-  const {team,cdm,cdmName,cdmBody}=stage2ProjectTeam(p);
+  const {team,cdmName,cdmBody}=stage2ProjectTeam(p),cdm=projectIsNorthernIreland(p)?S2C_CDM_NI:S2C_CDM_GB;
   return `<div class="card stage2-project-team" style="margin-top:18px"><h3>Your project team</h3><p class="meta">The people who usually help, in the order you are likely to need them.</p>
 <div class="grid2"><ol class="stage2-team-list">${team.map(([who,what])=>`<li><strong>${esc(who)}</strong><br>${esc(what)}</li>`).join('')}</ol>
-<div><h4>Your health and safety duties</h4><p class="meta">${esc(cdmName)}</p><ul>${cdm.map(text=>`<li>${esc(text)}</li>`).join('')}</ul><p class="meta">More on these duties from ${esc(cdmBody)}.</p>${stage2TradesMarkup(p)}</div></div></div>`
+<div><h4>${esc(cdm.heading)}</h4><p class="meta">${esc(cdmName)}</p>${stage2TradesMarkup(p)}<div id="s2CdmLines">${s2cLinesHtml(stage2CdmLines(p),esc)}</div><p class="meta">More on these duties from ${esc(cdmBody)}.</p></div></div></div>`
 }
 // ==== End journey redesign block ====================================================================================
 function projectSettings(id){
@@ -2594,7 +2646,7 @@ const stage2Questions=[
 // 12 Dec 2026: moved from the Stage 1 Building Design "Building Regulations and planning" block. Saved to the project facts
 // (the regs checker reads them there). The existing building questions only show when the Stage 1 link/close answer is Yes.
 ['regsStored','What will be stored?','select',['General storage','Flammable liquids, gases or spirits','Not sure']],
-['regsServices','Will the building have toilets, offices or any other services?','select',['Yes','No','Not sure']],
+['regsServices','Will there be offices, toilets or a canteen inside?','select',['Yes','No','Not sure']],
 ['regsExistingArea','What is the floor area of the existing building (m²)? Leave blank if you do not know.','number',''],
 ['regsExistingHeight','How tall is the existing building (m)? Leave blank if you do not know.','number','']
 ];
@@ -2603,15 +2655,31 @@ const STAGE2_FACT_KEYS={regsStored:{'General storage':'general','Flammable liqui
 const STAGE2_OPTIONAL_KEYS=['regsExistingArea','regsExistingHeight','slabThicknessDetail','planningDetail','occupancy'];
 const STAGE2_UNKNOWN="I don't know";
 // Answered in Stage 1 (Your project): shown pre-filled in Stage 2.
-const STAGE2_FROM_STAGE1_KEYS=['mezzanine','hazardous'];
+const STAGE2_FROM_STAGE1_KEYS=['mezzanine','hazardous','buildingControl','supplierQuotes','slabThickness','reinforcement'];
+// What Stage 1 already told us, in the words of the Stage 2 answer ('' = nothing to fill in).
+function stage2PrefillValue(p,key){
+  const have=yourProjectHave(p),base=yourProjectValue(p,'base');
+  if(key==='mezzanine'||key==='hazardous')return yourProjectValue(p,key);
+  if(key==='buildingControl')return have.includes('buildingControl')?'Approved / accepted stage reached':'';
+  if(key==='supplierQuotes')return have.includes('buildingQuote')?'Yes — one':'';
+  if(key==='slabThickness'||key==='reinforcement')return base==='Soil / grass'?'Not applicable':'';
+  return ''
+}
 function stage2QuestionsFor(p){
-  const nearExisting=projectAdjacentBuildingNeedsJunction(projectFacts(p));
-  return stage2Questions.filter(q=>nearExisting||!['regsExistingArea','regsExistingHeight'].includes(q[0]))
+  const f=projectFacts(p),nearExisting=projectAdjacentBuildingNeedsJunction(f),services=yourProjectValue(p,'services'),hazardous=yourProjectValue(p,'hazardous');
+  return stage2Questions.filter(q=>{
+    if(['regsExistingArea','regsExistingHeight'].includes(q[0]))return nearExisting;
+    // Services information is asked only when Stage 1 said there are services near (Yes) or was not sure.
+    if(q[0]==='serviceInfo')return services==='Yes'||services==='Not sure'||!services;
+    // What will be stored comes from the Stage 1 flammable / hazardous answer; asked only when that was Not sure (or unanswered).
+    if(q[0]==='regsStored')return !(hazardous==='Yes'||hazardous==='No');
+    return true
+  })
 }
 function stage2Value(p,key){
   const f=projectFacts(p);
-  if(key in STAGE2_FACT_KEYS){const map=STAGE2_FACT_KEYS[key],v=f[key];if(v===undefined||v===null)return (p.stage2&&p.stage2[key]===STAGE2_UNKNOWN)?STAGE2_UNKNOWN:'';return map?(Object.keys(map).find(k=>map[k]===v)||String(v)):String(v)}
-  return (p.stage2&&p.stage2[key])||(STAGE2_FROM_STAGE1_KEYS.includes(key)?f[key]||'':'')
+  if(key in STAGE2_FACT_KEYS){const map=STAGE2_FACT_KEYS[key],v=f[key];if(v===undefined||v===null){if(key==='regsStored'){const h=yourProjectValue(p,'hazardous');if(h==='Yes')return 'Flammable liquids, gases or spirits';if(h==='No')return 'General storage'}return (p.stage2&&p.stage2[key]===STAGE2_UNKNOWN)?STAGE2_UNKNOWN:''};return map?(Object.keys(map).find(k=>map[k]===v)||String(v)):String(v)}
+  return (p.stage2&&p.stage2[key])||(STAGE2_FROM_STAGE1_KEYS.includes(key)?stage2PrefillValue(p,key):'')
 }
 // Shared "evidence can be added at any time" panel rendered on every Stage 2
 // question — this is the one place that panel is templated, so adding the
@@ -2633,7 +2701,7 @@ function stage2Value(p,key){
 // 12 Dec 2026: Stage 2 opens once Stage 1 is complete.
 function startStage2(id){const p=getP(id);route(p&&p.stage1Complete?'stage2Summary':'stage1Workspace',id)}
 function stage2EvidencePanelHTML(p){
-return `<div class="actions"><label class="btn secondary" for="s2files" style="display:inline-block">Upload files</label></div><input type="file" id="s2files" multiple style="display:none"><p class="meta">${uploadsLabel(p,p.stage)}</p><p class="meta">${p.evidence.length?`${p.evidence.length} file(s) recorded for this project: ${p.evidence.map(e=>esc(e.name)).join(', ')}`:'No files uploaded yet for this project.'}</p>`
+return `<div class="actions"><label class="btn secondary" for="s2files" style="display:inline-block">Upload files</label></div><input type="file" id="s2files" multiple style="display:none"><p class="meta">${uploadsLabel(p,p.stage)}</p><p class="meta stage2-upload-note">${esc(S2C_UPLOAD_NOTE)}</p><p class="meta">${p.evidence.length?`${p.evidence.length} file(s) recorded for this project: ${p.evidence.map(e=>esc(e.name)).join(', ')}`:'No files uploaded yet for this project.'}</p>`
 }
 function wireStage2EvidenceUpload(p){
 let inp=document.querySelector('#s2files');if(!inp)return;
@@ -2643,9 +2711,17 @@ let st=document.querySelector('#s2evidenceStatus');if(st)st.innerHTML=stage2Evid
 wireStage2EvidenceUpload(p)
 }
 }
+// Occupancy is still asked; the Stage 1 answer is shown beside it, and "Not matching" when the two disagree.
+function stage2OccupancyNote(p){
+  const stage1=yourProjectValue(p,'peopleOver60');if(!stage1)return '';
+  const typed=Number(p.stage2&&p.stage2.occupancy),many=Number.isFinite(typed)&&String(p.stage2.occupancy).trim()!==''?typed>60:null;
+  const clash=many!==null&&((stage1==='Yes'&&!many)||(stage1==='No'&&many));
+  return `<p class="banner stage2-from-stage1"><b>In Stage 1 you said:</b> ${esc(stage1)} – a lot of people inside at the busiest time.${clash?' <b>Not matching</b> – we will go through this with you.':''}</p>`
+}
 // Questions the client already answered in Stage 1 are filled in here: confirm or change.
 function stage2FromStage1Note(p,q){
-  if(!STAGE2_FROM_STAGE1_KEYS.includes(q[0])||(p.stage2&&p.stage2[q[0]])||!stage1HasValue(projectFacts(p)[q[0]]))return '';
+  if(q[0]==='occupancy')return stage2OccupancyNote(p);
+  if(!STAGE2_FROM_STAGE1_KEYS.includes(q[0])||(p.stage2&&p.stage2[q[0]])||!stage2PrefillValue(p,q[0]))return '';
   return `<p class="banner green stage2-from-stage1"><b>From Stage 1 – confirm or change</b></p>`
 }
 // Text and number questions: an "I don't know" tick, so the client can carry on.
@@ -2662,9 +2738,9 @@ function wireStage2Unknown(){
 }
 // Extra upload slots on the planning questions and the wind and snow section.
 const STAGE2_PLANNING_KEYS=['planning','planningPermissionType'];
-function stage2UploadSlot(p,tag,title,note){
+function stage2UploadSlot(p,tag,title,note,buttonText){
   const files=(p.evidence||[]).filter(entry=>entry.uploadFor===tag);
-  return `<div class="stage1-evidence-row your-project-upload-row stage2-upload-slot" data-s2-slot="${tag}"><div><strong>${esc(title)}</strong>${note?`<p class="meta">${esc(note)}</p>`:''}<p class="meta">${files.length?`${files.length} file${files.length===1?'':'s'} added`:'Nothing added yet'}. ${uploadsLabel(p,p.stage)}</p></div><button type="button" class="btn secondary" data-s2-upload="${tag}">Upload</button></div><input type="file" accept=".pdf,.docx,.dwg,.png,.jpg,.jpeg" hidden data-s2-input="${tag}">`
+  return `<div class="stage1-evidence-row your-project-upload-row stage2-upload-slot" data-s2-slot="${tag}"><div><strong>${esc(title)}</strong>${note?`<p class="meta">${esc(note)}</p>`:''}<p class="meta">${files.length?`${files.length} file${files.length===1?'':'s'} added`:'Nothing added yet'}. ${uploadsLabel(p,p.stage)}</p><p class="meta stage2-upload-note">${esc(S2C_UPLOAD_NOTE)}</p></div><button type="button" class="btn secondary" data-s2-upload="${tag}">${esc(buttonText||'Upload')}</button></div><input type="file" accept=".pdf,.docx,.dwg,.png,.jpg,.jpeg" hidden data-s2-input="${tag}">`
 }
 function stage2ExtraPanel(p,q){
   if(!STAGE2_PLANNING_KEYS.includes(q[0]))return '';
@@ -2688,7 +2764,7 @@ function stage2(id){
 if(!requireUser())return;let p=getP(id);if(!p)return;
 const stage2Questions=stage2QuestionsFor(p);
 let idx=Number(sessionStorage.getItem('s2q_'+id)||0);idx=Math.max(0,Math.min(stage2Questions.length-1,idx));let q=stage2Questions[idx],val=stage2Value(p,q[0]);
-app.innerHTML=`<div class="container"><div class="pagehead"><div><div class="eyebrow">Stage 2 · Question ${idx+1} of ${stage2Questions.length}</div><h1>${esc(p.name)}</h1><p class="meta">Deeper evidence and risk assessment</p></div><button class="btn secondary" onclick="route('stage2Summary','${esc(id)}')">Save & exit</button></div>${progressBar(idx,stage2Questions.length)}<div class="stage-layout"><div class="steps" tabindex="0" role="list" aria-label="Stage 2 questions">${stage2Questions.map((x,i)=>`<div class="step ${i===idx?'active':i<idx?'done':''}" role="listitem">${i+1}. ${esc(x[1].replace(/\?.*/,''))}</div>`).join('')}</div><div class="card"><h2>${esc(q[1])}</h2>${stage2FromStage1Note(p,q)}<div class="field">${stage2Control(q,val)}</div>${stage2ExtraPanel(p,q)}<div class="banner"><b>Evidence can be added at any time.</b><div class="meta">Upload quotations, drawings, planning information, surveys, specifications and photographs in the project workspace.</div><div id="s2evidenceStatus" style="margin-top:10px">${stage2EvidencePanelHTML(p)}</div></div><div class="actions"><button class="btn secondary" ${idx===0?'disabled':''} onclick="moveStage2('${esc(id)}',${idx-1})">Back</button><button class="btn green" onclick="saveStage2('${esc(id)}',${idx})">${idx===stage2Questions.length-1?'Complete Stage 2':'Save & continue'}</button></div></div></div></div>`;
+app.innerHTML=`<div class="container"><div class="pagehead"><div><div class="eyebrow">Stage 2 · Question ${idx+1} of ${stage2Questions.length}</div><h1>${esc(p.name)}</h1><p class="meta">Deeper evidence and risk assessment</p></div><button class="btn secondary" onclick="route('stage2Summary','${esc(id)}')">Save & exit</button></div>${progressBar(idx,stage2Questions.length)}<div class="stage-layout"><div class="steps" tabindex="0" role="list" aria-label="Stage 2 questions">${stage2Questions.map((x,i)=>`<div class="step ${i===idx?'active':i<idx?'done':''}" role="listitem">${i+1}. ${esc(x[1].replace(/\?.*/,''))}</div>`).join('')}</div><div class="card"><h2>${esc(q[1])}</h2>${stage2FromStage1Note(p,q)}<div class="field">${stage2Control(q,val)}</div>${stage2ExtraPanel(p,q)}<div class="banner"><b>Evidence can be added at any time.</b><div class="meta">${esc(S2C_UPLOAD_PROMPTS[q[0]]||'Upload quotations, drawings, planning information, surveys, specifications and photographs in the project workspace.')}</div><div id="s2evidenceStatus" style="margin-top:10px">${stage2EvidencePanelHTML(p)}</div></div><div class="actions"><button class="btn secondary" ${idx===0?'disabled':''} onclick="moveStage2('${esc(id)}',${idx-1})">Back</button><button class="btn green" onclick="saveStage2('${esc(id)}',${idx})">${idx===stage2Questions.length-1?'Complete Stage 2':'Save & continue'}</button></div></div></div></div>`;
 wireStage2EvidenceUpload(p);wireStage2ExtraPanel(p,id);wireStage2Unknown()
 // Same scroll-reset as stage1() (see the comment there) — question/evidence
 // content height varies here too (uploaded-file list length), and this is a
@@ -2715,7 +2791,7 @@ if(idx===stage2Questions.length-1){sessionStorage.removeItem('s2q_'+id);p.stage2
 }
 function runStage2Risks(p){
 let s={...p.stage2},f=p.facts,risks=[],actions=[];
-STAGE2_FROM_STAGE1_KEYS.forEach(key=>{if(!s[key]&&f[key])s[key]=f[key]});
+STAGE2_FROM_STAGE1_KEYS.forEach(key=>{const v=stage2PrefillValue(p,key);if(!s[key]&&v)s[key]=v});
 if(['Unknown','Mixed / uncertain'].includes(s.beneathSurface)||s.groundTesting==='No'||s.groundTesting==='Not sure')risks.push('Ground/slab evidence is insufficient to confirm the correct foundation or base solution.');
 if(['No','Not sure'].includes(s.slabThickness)&&f.base==='Concrete')risks.push('An existing concrete surface is present but its structural build-up/thickness is not confirmed.');
 if(['No','Not sure'].includes(s.reinforcement)&&f.base==='Concrete')risks.push('Existing slab reinforcement is not confirmed, so load/foundation assumptions remain uncertain.');
