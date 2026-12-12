@@ -3109,16 +3109,70 @@ if(contactForm)contactForm.addEventListener('submit',e=>{
 // Pricing (12 Dec 2026): two items only. The monthly price is not decided, so no figure is shown. Prices exclude VAT.
 function pricingPage(){
 const startAction=state.user?"route('dashboard')":"authModal('create')";
-app.innerHTML=`<div class="container pricing-page"><div class="pagehead"><div><div class="eyebrow">Pricing</div><h1>Pricing</h1><p class="meta">All prices exclude VAT.</p></div></div>
-<div class="pricing-grid"><section class="card pricing-card" aria-labelledby="priceFreeH"><span class="pill">Stage 1</span><h2 id="priceFreeH">Free check – £0</h2><p>See the likely risks with your building project.</p><div class="actions"><button type="button" class="btn green" onclick="${startAction}">Start your free check</button></div></section>
-<section class="card pricing-card" aria-labelledby="pricePlanH"><span class="pill blue">Stage 2</span><h2 id="pricePlanH">Project plan – monthly</h2><p>From Stage 2, for the life of your project.</p><p class="pricing-amount">Price to be confirmed</p></section></div>
-<div class="pricing-notes"><p class="meta">All prices exclude VAT.</p><p class="meta">Professionals and councils charge their own fees.</p></div></div>`}
+app.innerHTML=`<div class="container pricing-page"><div class="pagehead"><div><div class="eyebrow">Pricing</div><h1>Pricing: free check and monthly plan</h1><p class="meta">All prices exclude VAT.</p></div></div>
+<div class="pricing-grid"><section class="card pricing-card" aria-labelledby="priceFreeH"><span class="pill">Stage 1</span><h2 id="priceFreeH">Free check – £0</h2><p>See the likely risks with your prefabricated building project before you buy.</p><div class="actions"><button type="button" class="btn green" onclick="${startAction}">Start your free check</button></div></section>
+<section class="card pricing-card" aria-labelledby="pricePlanH"><span class="pill blue">Stage 2</span><h2 id="pricePlanH">Monthly plan</h2><p>Starts at Stage 2 and runs for the life of your project. Includes the document checks.</p><p class="pricing-amount">Price to be confirmed</p></section></div>
+<div class="pricing-notes"><p class="meta">All prices exclude VAT.</p><p class="meta">Councils, and any professionals you appoint, charge their own fees.</p></div></div>`}
 // Unknown routes: plain Page not found view with a link home (and no index signal for search engines, see setRobotsMeta).
 function notFoundPage(){
 app.innerHTML=`<div class="container"><div class="card notfound-view"><h1>Page not found</h1><p>We could not find that page.</p><button type="button" class="btn green" data-route="home">Go to the home page</button></div></div>`}
 // Search engines: only the public pages may be indexed. Every other route (questions, reports, quotes, sign-in, drafts, unknown) gets noindex.
 // The app uses hash routes, so robots.txt cannot block them; this meta is set each time a route shows.
-const INDEXABLE_ROUTES=new Set(['home','contact','pricing']);
+const INDEXABLE_ROUTES=new Set(['home','pricing']);
+// Per-route title and meta description (SEO file, 12 Dec 2026). Set each time a route shows; only home and pricing are indexed.
+const SITE_TITLE_SUFFIX=' | Project Check';
+const ROUTE_META={
+home:['Prefabricated and industrial building risks','Independent advice on the risks of your prefabricated or industrial building. Spot planning, hidden costs and site problems before you pick a quote.'],
+pricing:['Pricing: free check and monthly plan','Project Check pricing: start with a free check of your prefabricated or industrial building project, or choose a monthly plan. Prices exclude VAT.'],
+contact:['Contact','Contact Project Check about your prefabricated or industrial building project and the risks to check first.'],
+signin:['Sign in','Sign in to Project Check to open your projects and carry on your prefabricated or industrial building risk check.'],
+create:['Create account','Create a Project Check account to start your free Stage 1 check of your prefabricated or industrial building project.'],
+dashboard:['My Projects','Your Project Check projects: open a saved project, check its progress and carry on your building risk check.'],
+createProject:['Create project','Start a new Project Check project by adding your building use, building type and proposed site address.'],
+stage1Workspace:['Project overview','Your Project Check project overview: review your saved building details, add drawings and carry on your Stage 1 check.'],
+project:['Project workspace','Your Project Check project workspace: saved project details, documents and progress through your building risk check.'],
+projectSettings:['Edit project details','Edit the saved details of your Project Check project, including building use, type, size and site address.'],
+projectDocuments:['Project documents','Upload drawings and supporting documents for your Project Check project and keep them together in one place.'],
+yourProject:['Your project','Answer a few plain questions about your building and site for your free Stage 1 Project Check. Choose Not sure if you do not know.'],
+siteLayout:['Site Layout','Position your building on your site and draw your site boundary for your Stage 1 Project Check.'],
+buildingLayout:['Building Design','Building Design for your Project Check project: check the building layout and doors for your site.'],
+stage1Confirm:['Project Summary','Check your answers and building sizes before your free Stage 1 Project Check report is prepared.'],
+stage1:['Stage 1 questions','Stage 1 of your Project Check: answer questions about your building and site so the risks can be named.'],
+stage1Summary:['Stage 1 Free Report','Your free Stage 1 Project Check report, naming the risks, missing information and items that need professional support for your building project.'],
+stage2:['Stage 2 guidance','Stage 2 of your Project Check: guidance on your building project, available once Stage 1 is complete.'],
+stage2Summary:['Stage 2 summary','Your Stage 2 Project Check summary, bringing your project guidance together once Stage 1 is complete.'],
+quotationSummary:['Stage 2 design summary','Your Stage 2 design summary for your Project Check project, used when comparing quotations.'],
+doors:['Doors and drawing review','Review the preliminary drawing for your Project Check project and reposition, add or remove doors.'],
+quotes:['Quotations','Add supplier quotations to your Project Check project and compare price, lead time and what is included.'],
+profile:['Profile overview','Your Project Check profile: view your registration and company details.'],
+profileEdit:['Edit profile','Update your Project Check profile and company details.'],
+terms:['Business Terms & Conditions (draft)','The draft business terms and conditions for using Project Check.'],
+privacy:['Privacy Policy','How Project Check handles your personal information.']
+};
+const NOT_FOUND_META=['Page not found','Page not found.'];
+const SITE_ORIGIN='https://project-check-app.vercel.app';
+const HOME_FAQ=[
+["Can a prefabricated building go on my existing yard?","Prefabricated steel and aluminium buildings, extensions and canopies bolt to the surface, so they can often sit on a suitable existing base, such as a yard, lorry park or loading bay. That only works if the base suits the building."],
+["What are the hidden costs of a prefabricated building?","You get a supplier quote and you're told to buy. Months later, the extra work turns up. Hidden costs can include your planning, your base, your fire risks, power, water and drains, your design and your duties as the client. Project Check shows which of these apply to your site."],
+["How much can hidden costs add to a prefabricated building project?","In our experience, these can add up to 30% to the combined cost of the building and its base, and hold a project up for six months."],
+["How quickly can a prefabricated building go up?","Prefabricated buildings can often go up in weeks rather than months. Getting the site ready is often what takes longer."],
+["Do temporary or prefabricated buildings need planning permission?","Temporary and semi-permanent buildings still usually need planning permission and a yearly maintenance check."],
+["What does the free Stage 1 check show?","Describe your project and site. Project Check shows the problems, the missing information and the items that need professional support."]
+];
+function faqJsonLd(){return JSON.stringify({"@context":"https://schema.org","@type":"FAQPage",mainEntity:HOME_FAQ.map(([q,a])=>({"@type":"Question",name:q,acceptedAnswer:{"@type":"Answer",text:a}}))})}
+function setRouteMeta(route,known){
+const m=known?(ROUTE_META[route]||NOT_FOUND_META):NOT_FOUND_META;
+const title=m[0]+SITE_TITLE_SUFFIX;
+document.title=title;
+const put=(selector,make,value)=>{let tag=document.querySelector(selector);if(!tag){tag=document.createElement('meta');make(tag);document.head.appendChild(tag)}tag.content=value};
+put('meta[name="description"]',t=>{t.name='description'},m[1]);
+put('meta[property="og:title"]',t=>{t.setAttribute('property','og:title')},title);
+put('meta[property="og:description"]',t=>{t.setAttribute('property','og:description')},m[1]);
+const canonical=document.querySelector('link[rel="canonical"]');
+if(canonical&&known&&INDEXABLE_ROUTES.has(route))canonical.href=SITE_ORIGIN+(route==='pricing'?'/pricing':'/');
+let faq=document.querySelector('#faqJsonLd');
+if(route==='home'&&known){if(!faq){faq=document.createElement('script');faq.type='application/ld+json';faq.id='faqJsonLd';document.head.appendChild(faq)}faq.textContent=faqJsonLd()}
+else if(faq)faq.remove()}
 function setRobotsMeta(route,known){
 let tag=document.querySelector('meta[name="robots"]');
 if(INDEXABLE_ROUTES.has(route)&&known){if(tag)tag.remove();return}
@@ -3180,7 +3234,7 @@ case 'pricing':pricingPage();break;
 case 'home':home(id);break;
 default:notFound=true;notFoundPage()
 }
-setRobotsMeta(r,!notFound);
+setRobotsMeta(r,!notFound);setRouteMeta(r,!notFound);
 const sharedFooter=document.querySelector('.sitefooter');
 if(sharedFooter)sharedFooter.hidden=!!app.querySelector('.home-footer');
 document.querySelectorAll(':is(.home-footer nav,.sitefooter-primary) button:is([data-route="signin"],[data-route="dashboard"])').forEach(button=>{button.dataset.route=state.user?'dashboard':'signin';button.textContent=state.user?'My Projects':'Sign in'});

@@ -481,11 +481,11 @@ test('Pricing page: two items, no monthly figure, no fee text, VAT note; linked 
   const ctx = loadApp();
   ctx.location.hash = '#pricing'; ctx.render();
   const html = ctx.app.innerHTML;
-  ['Free check – £0', 'See the likely risks with your building project.', 'Project plan – monthly', 'From Stage 2, for the life of your project.', 'Price to be confirmed',
-    'All prices exclude VAT.', 'Professionals and councils charge their own fees.'].forEach(text => assert(html.includes(text), text));
+  ['Pricing: free check and monthly plan', 'Free check – £0', 'See the likely risks with your prefabricated building project before you buy.', 'Monthly plan', 'Starts at Stage 2 and runs for the life of your project.', 'Price to be confirmed',
+    'All prices exclude VAT.', 'Councils, and any professionals you appoint, charge their own fees.'].forEach(text => assert(html.includes(text), text));
   assert.deepStrictEqual(html.match(/£\s?[\d,.]+/g), ['£0'], 'only £0 appears');
-  assert(!/per month|a month|referral|introduction|supplier fee|commission/i.test(html));
-  assert.strictEqual((html.replace('Professionals and councils charge their own fees.', '').match(/\bfees?\b/gi) || []).length, 0, 'no other fee text');
+  assert(!/per month|a month|referral|introduction|supplier fee|commission|consultation|no fees/i.test(html));
+  assert.strictEqual((html.replace('Councils, and any professionals you appoint, charge their own fees.', '').match(/\bfees?\b/gi) || []).length, 0, 'no other fee text');
   const index = read('index.html');
   assert(/data-route="pricing"/.test(index) && (index.match(/data-route="pricing"/g) || []).length >= 2, 'menu and footer');
   assert(read('sitemap.xml').includes('/pricing'));
@@ -626,4 +626,53 @@ test('Group B: evidence ledger is for admin accounts only; contact shows no "not
   assert(!/evidenceLedger/.test(read('vercel.json')));
   const src = read('app.js');
   assert(!/Enquiries are not switched on yet/.test(src) && !/test platform/i.test(src.replace(/\/\/.*$/gm, '')));
+});
+
+// ---- Fix pass 3, group C (12 Dec 2026): home, SEO and pricing ----------------------------------------------------------
+function seoContext() {
+  const ctx = loadApp(), tags = {};
+  const keyOf = t => t.id ? '#' + t.id : t.name ? `meta[name="${t.name}"]` : `meta[property="${t.property}"]`;
+  const plain = ctx.document.querySelector;
+  ctx.document.querySelector = s => (s === '#app' ? ctx.app : /^meta\[|^#faqJsonLd|^link\[rel/.test(s) ? (tags[s] || null) : plain(s));
+  const plainCreate = ctx.document.createElement;
+  ctx.document.createElement = tagName => Object.assign(plainCreate(tagName), { tagName, setAttribute(k, v) { this[k] = v; }, remove() { delete tags[keyOf(this)]; } });
+  ctx.document.head.appendChild = t => { tags[keyOf(t)] = t; };
+  ctx.tags = tags;
+  return ctx;
+}
+test('Group C: per-route title and description; only home and pricing indexed; contact noindex', () => {
+  const ctx = seoContext();
+  const src = read('app.js');
+  const routes = [...src.slice(src.indexOf('const ROUTE_META={'), src.indexOf('const NOT_FOUND_META')).matchAll(/^(\w+):\['/gm)].map(m => m[1]);
+  assert(routes.length >= 25, 'one entry per client route: ' + routes.length);
+  const seen = new Set();
+  for (const r of routes) {
+    ctx.location.hash = '#' + r; ctx.render();
+    const title = ctx.document.title, desc = ctx.tags['meta[name="description"]'].content;
+    assert(/ \| Project Check$/.test(title) && desc.length > 40, r);
+    assert.strictEqual(ctx.tags['meta[property="og:title"]'].content, title, 'og:title matches ' + r);
+    assert(!seen.has(desc), 'distinct description ' + r); seen.add(desc);
+    const robots = ctx.tags['meta[name="robots"]'];
+    if (['home', 'pricing'].includes(r)) assert(!robots, r + ' is indexed'); else assert(robots && /noindex/.test(robots.content), r + ' is noindex');
+  }
+  ctx.location.hash = '#pricing'; ctx.render();
+  assert.strictEqual(ctx.document.title, 'Pricing: free check and monthly plan | Project Check');
+  assert(!/no fees/i.test(ctx.tags['meta[name="description"]'].content));
+  ctx.location.hash = '#nowhere'; ctx.render();
+  assert(/^Page not found/.test(ctx.document.title) && /noindex/.test(ctx.tags['meta[name="robots"]'].content));
+});
+
+test('Group C: FAQPage JSON-LD on home only, six questions, 30% answer word for word', () => {
+  const ctx = seoContext();
+  ctx.location.hash = '#home'; ctx.render();
+  const ld = JSON.parse(ctx.tags['#faqJsonLd'].textContent);
+  assert.strictEqual(ld['@type'], 'FAQPage'); assert.strictEqual(ld.mainEntity.length, 6);
+  assert.strictEqual(ld.mainEntity[2].acceptedAnswer.text, 'In our experience, these can add up to 30% to the combined cost of the building and its base, and hold a project up for six months.');
+  assert(!/consultation|no fees/i.test(JSON.stringify(ld)));
+  ctx.location.hash = '#pricing'; ctx.render();
+  assert(!ctx.tags['#faqJsonLd'], 'removed off the home page');
+  const index = read('index.html');
+  const staticLd = JSON.parse(index.match(/id="faqJsonLd">(.*?)<\/script>/)[1]);
+  assert.deepStrictEqual(staticLd, ld);
+  assert(index.includes('<meta property="og:title" content="Prefabricated and industrial building risks | Project Check">'));
 });
