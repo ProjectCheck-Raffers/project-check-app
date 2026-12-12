@@ -589,3 +589,41 @@ test('Stage 2: planning notice upload and permission type, I do not know, prefil
   html = ctx.app.innerHTML;
   assert(html.includes('Construction (Design and Management) Regulations (Northern Ireland) 2016') && html.includes('HSENI') && !html.includes('(HSE)'));
 });
+
+// ---- Fix pass 3, group B (12 Dec 2026): Terms, Privacy and internal screens -------------------------------------------
+test('Group B: Terms and Privacy carry no fee, protected-payment, prototype or internal wording; DRAFT and placeholders stay', () => {
+  const ctx = loadApp();
+  ctx.termsPage();
+  const terms = ctx.app.innerHTML.replace(/<[^>]+>/g, ' ');
+  [/Protected Payment/i, /protected supplier/i, /Supplier Confirmation Period/i, /transaction-administration/i, /payment-provider charge/i,
+    /Required work before production launch/, /must be completed before production launch/, /supplier introduction/i, /non-circumvention/i, /Supplier Agreement/i]
+    .forEach(re => assert(!re.test(terms), String(re)));
+  assert(terms.includes('The Stage 2 fee is for Project Check’s report, assessment and associated service only.'));
+  assert(terms.includes('Project Check works with independent industrial building suppliers.'));
+  assert(terms.includes('Project Check’s project findings are not affected by which supplier you choose'));
+  assert(terms.includes('Subsequent supplier payments are made as set out in the selected supplier’s contract.'));
+  assert(/DRAFT/.test(terms) && terms.includes('END OF DRAFT') && terms.includes('[TO BE CONFIRMED]'));
+  // Numbering stays in order with no gaps, and clause references still point at a clause that exists.
+  const numbers = [...ctx.app.innerHTML.matchAll(/<h2>(\d+)\. /g)].map(m => Number(m[1]));
+  assert.deepStrictEqual(numbers, numbers.map((_, i) => i + 1));
+  const sources = [...ctx.app.innerHTML.matchAll(/<p>(\d+)\.\d+ /g)].map(m => Number(m[1]));
+  assert(sources.every(n => n >= 1 && n <= numbers.length));
+  ctx.privacyPage();
+  const privacy = ctx.app.innerHTML.replace(/<[^>]+>/g, ' ');
+  [/prototype/i, /review build/i, /pre-launch compliance programme/i, /final legal approval/i, /Cyber Essentials/i, /recorded internally/i, /supplier introduction/i, /Pre-launch compliance status/i]
+    .forEach(re => assert(!re.test(privacy), String(re)));
+  assert(/DRAFT/.test(privacy) && privacy.includes('[PROJECT CHECK LEGAL ENTITY / TRADING NAME]') && privacy.includes('supplier quotation'));
+});
+
+test('Group B: evidence ledger is for admin accounts only; contact shows no "not switched on" text', () => {
+  const ctx = loadApp();
+  const p = reportProject(ctx);
+  ctx.run("state.user.isCeo=false");
+  ctx.location.hash = `#evidenceLedger/${ID}`; ctx.render();
+  assert(ctx.app.innerHTML.includes('Page not found') && !/Evidence ledger|Stage 3 Impact Register/.test(ctx.app.innerHTML));
+  ctx.checkPlanningPortalSource(ID);
+  assert(!/Evidence ledger/.test(ctx.app.innerHTML));
+  assert(!/evidenceLedger/.test(read('vercel.json')));
+  const src = read('app.js');
+  assert(!/Enquiries are not switched on yet/.test(src) && !/test platform/i.test(src.replace(/\/\/.*$/gm, '')));
+});
