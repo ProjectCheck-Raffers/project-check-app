@@ -32,7 +32,7 @@
     if (f.temperatureCondition) return TEMP_MAP[f.temperatureCondition] || f.temperatureCondition;
     return ({ Yes: HEATED, No: UNHEATED, 'Not sure': 'Not sure yet' })[f.heated] || '';
   }
-  // Manual per-wall distances (Building Design) fill any wall the map did not measure. The map figure always wins.
+  // Normalises the per-wall map distances. The manual argument is no longer passed (manual Building Design inputs removed 12 Dec 2026).
   function mergeWalls(mapped, manual) {
     var out = {}, any = false;
     WALLS.forEach(function (w) {
@@ -60,10 +60,11 @@
       peopleInside: String(f.regsPeopleInside || ''), peopleBusiest: String(f.regsPeopleBusiest || ''), officesWelfare: String(f.regsOfficesWelfare || ''), finish: String(f.regsFinish || ''),
       existingArea: num(f.regsExistingArea), existingHeight: num(f.regsExistingHeight),
       use: String(f.buildingUse || f.use || ''), W: W, L: L, eaves: eaves, ridge: ridge, doors: doors,
-      distances: mergeWalls(regs && regs.boundaryDistances ? regs.boundaryDistances : null, f.regsBoundaryDist),
+      // Boundary distances come only from the drawn site boundary (Site Layout map). Old manual facts.regsBoundaryDist values are ignored (12 Dec 2026).
+      distances: mergeWalls(regs && regs.boundaryDistances ? regs.boundaryDistances : null, null),
       // Fire boundary rules (ADB 13.5): each wall measured to the boundary it faces only. Never falls back to the
       // nearest-line-anywhere distances above (they give false flags on side walls and a false ok on unmarked sides).
-      facing: mergeWalls(regs && regs.facingBoundaryDistances ? regs.facingBoundaryDistances : null, f.regsBoundaryDist),
+      facing: mergeWalls(regs && regs.facingBoundaryDistances ? regs.facingBoundaryDistances : null, null),
       base: (f.base === 'Existing building' || f.base === 'Existing building on the site') ?'Existing building / structure' : String(f.base || ''),
       postcode: String(p.postcode || f.postcode || ''), altitude: num(f.regsAltitude), exposure: String(f.regsExposure || ''), solar: f.regsSolar || '',
       buildingType: String(f.buildingType || f.structure || ''), adjacent: String(f.adjacentExistingBuilding || ''),

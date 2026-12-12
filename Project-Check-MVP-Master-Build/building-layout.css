@@ -331,6 +331,3 @@ body[data-page="buildingLayout"] .sitefooter{display:none}
 .bd-regs-card .field select,.bd-regs-card .field input{width:100%;min-height:44px;box-sizing:border-box}
 .bd-regs-saved{margin:6px 0 0;color:var(--bd-green);font-size:12px;min-height:1em}
 @media(max-width:720px){.bd-regs-card{padding:13px;border-radius:12px}}
-/* Distance from each wall to the nearest boundary: two across on a phone, four across on a laptop. */
-.bd-regs-walls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
-@media(min-width:721px){.bd-regs-walls{grid-template-columns:repeat(4,minmax(0,1fr))}}

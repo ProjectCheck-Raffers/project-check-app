@@ -92,7 +92,8 @@ refreshSiteLayoutBoundaryUI()
 }
 function siteLayoutStep(){
 const project=getP(activeSiteLayoutProjectId);
-if(project?.facts?.siteLayoutStatus==='confirmed')return 'done';
+// A confirmed layout without a drawn boundary (older "skipped" projects) goes back to the boundary step, unless Stage 1 is already complete.
+if(project?.facts?.siteLayoutStatus==='confirmed'&&!(typeof stage1BoundaryGateBlocks==='function'&&stage1BoundaryGateBlocks(project)))return 'done';
 return activeSiteLayoutBuildingConfirmed?'boundaries':'building'
 }
 // What each boundary line is (asked after each line is drawn). Saved with the project at facts.relevantBoundaryTypes, same order as relevantBoundaries. Optional; blank = not answered.
@@ -389,28 +390,29 @@ redrawSiteLayoutBoundaries();
 siteLayoutBoundaryStatus('Boundary added. Draw another, or confirm.');
 refreshSiteLayoutBoundaryUI()
 }
+// Drawing the site boundary is mandatory (12 Dec 2026): Skip no longer saves a layout without boundaries.
 function skipSiteLayoutBoundaries(id){
-activeSiteLayoutBoundaryDraft=[];redrawSiteLayoutBoundaries();
-confirmSiteLayout(id,true)
+confirmSiteLayout(id)
 }
-function confirmSiteLayout(id,skip){
+const SITE_LAYOUT_BOUNDARY_REQUIRED='Draw your site boundary on the map to continue.';
+function confirmSiteLayout(id){
 const p=getP(id),dims=siteLayoutDims(p);
 if(!p||!dims.ready)return alert('Building length and width are required.');
 if(!activeSiteLayoutBuildingConfirmed||!p.facts.buildingFootprint?.center)return alert('Confirm the building position first.');
 // A finished-enough draft is kept, a stray single point is dropped. Unmarked sides stay need info.
 if(activeSiteLayoutBoundaryDraft.length>=2)finishSiteLayoutBoundary();
 else if(activeSiteLayoutBoundaryDraft.length){activeSiteLayoutBoundaryDraft=[];redrawSiteLayoutBoundaries()}
-if(skip){activeSiteLayoutBoundaries=[];activeSiteLayoutBoundaryTypes=[]}
 const count=activeSiteLayoutBoundaries.length;
+if(!count){siteLayoutBoundaryStatus(SITE_LAYOUT_BOUNDARY_REQUIRED);refreshSiteLayoutBoundaryUI();return}
 p.facts.relevantBoundaries=activeSiteLayoutBoundaries.map(line=>line.map(point=>({lat:point.lat,lng:point.lng})));
 p.facts.relevantBoundaryTypes=activeSiteLayoutBoundaries.map((line,index)=>SITE_LAYOUT_BOUNDARY_TYPES.includes(activeSiteLayoutBoundaryTypes[index])?activeSiteLayoutBoundaryTypes[index]:'');
-p.facts.siteBoundaryStatus=count?'confirmed':'skipped';
+p.facts.siteBoundaryStatus='confirmed';
 p.facts.siteLayoutStatus='confirmed';
 p.facts.siteLayoutSiteAddress=String(p.address||'').trim();
 p.facts.siteLayoutMapView=siteLayoutMapViewSnapshot();
 p.facts.siteLayoutUiVersion='figma-site-layout-redesign-2026-11-02';
 p.facts.siteLayoutConfirmedAt=now();
-p.history.push({at:now(),text:'Site Layout confirmed '+(count?'with '+count+' boundar'+(count===1?'y':'ies'):'without boundaries')});
+p.history.push({at:now(),text:'Site Layout confirmed with '+count+' boundar'+(count===1?'y':'ies')});
 if(typeof pcBuildingRegsRun==='function')pcBuildingRegsRun(p);
 // Re-run any saved regs-checker results so boundary findings follow the new layout.
 if(p.backgroundChecks&&p.backgroundChecks.regsChecker&&typeof runRegsChecker==='function')runRegsChecker(p);
@@ -447,6 +449,9 @@ if(!dims.ready){
  return
 }
 const addressText=String(p.address||'').trim();
+// Set by render() when a forward Stage 1 route was blocked because no site boundary is drawn.
+const gateMessage=typeof siteLayoutGateMessage==='string'?siteLayoutGateMessage:'';
+if(gateMessage)siteLayoutGateMessage='';
 const changedDimensions=restoreSavedBuilding&&!savedMatches;
 app.innerHTML=`<main class="container stage1-workspace site-layout-page site-layout-workspace site-layout-redesign">
 ${projectJourneyNav(p,"siteLayout","stage1Confirm")}
@@ -456,6 +461,7 @@ ${projectJourneyNav(p,"siteLayout","stage1Confirm")}
 </section>
 ${stage1SteelSiteMarkup(p)}
 <section class="stage1-tech-card site-layout-map-card">
+ ${gateMessage?'<div class="site-layout-warning" role="alert">'+esc(gateMessage)+'</div>':''}
  ${changedDimensions?'<div class="site-layout-warning">Dimensions changed. Confirm the position again.</div>':''}
  <p id="siteLayoutAddressStatus" class="site-layout-note" role="status" aria-live="polite">Locating site…</p>
  <details class="site-layout-map-config">

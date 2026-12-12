@@ -189,6 +189,16 @@ PC_BUILDING_REPORT_DATA_URL=await new Promise((resolve,reject)=>{let reader=new 
 loadBuildingReportDataUrl();
 const SITE_SHELL_ROUTES=new Set(["home","signin","create","createProject","dashboard","project","projectSettings","projectDocuments","stage1Workspace","stage1","stage1Summary","stage1Confirm","sectionPlanning","sectionRegs","sectionCdm","stage2Planning","stage2Regs","stage2Cdm","siteLayout","buildingLayout","stage2","stage2Summary","profile","profileEdit","terms","privacy","disclaimer","contact"]);
 let drawerReturnFocus=null;
+// Stage 1: drawing the site boundary on the Site Layout map is mandatory (12 Dec 2026). Routes after Site Layout in Stage 1.
+// Projects that already completed Stage 1 are never locked.
+const STAGE1_BOUNDARY_GATED_ROUTES=['buildingLayout','stage1Summary'];
+const STAGE1_BOUNDARY_REQUIRED_MESSAGE='Draw your site boundary on the map to continue.';
+let siteLayoutGateMessage='';
+function stage1SiteBoundaryDrawn(p){
+  const f=(p&&p.facts)||{};
+  return f.siteBoundaryStatus==='confirmed'&&Array.isArray(f.relevantBoundaries)&&f.relevantBoundaries.some(line=>Array.isArray(line)&&line.length>=2)
+}
+function stage1BoundaryGateBlocks(p){return !!p&&!p.stage1Complete&&!stage1SiteBoundaryDrawn(p)}
 function route(name,id){const next=id?`${name}/${id}`:name;if(location.hash.slice(1)===next)render();else location.hash=next}
 function closeSiteDrawer(restoreFocus=true){
 const drawer=document.querySelector("#siteDrawer"),backdrop=document.querySelector("#drawerBackdrop"),toggle=document.querySelector("#menuBtn");
@@ -244,7 +254,7 @@ const documents=stage1EvidenceCount(p);
 const detailsComplete=[facts.role,facts.buildingUse,facts.buildingType,p.address,facts.length,facts.width,facts.height].every(stage1HasValue)&&projectSteelRequirementsComplete(facts);
 const questionsComplete=total>0?answered===total:detailsComplete;
 const questionsStatus=total>0?(questionsComplete?"Complete":`${answered} of ${total} answered`):(questionsComplete?"Complete":"Questions to answer");
-const siteLayoutComplete=facts.siteLayoutStatus==="confirmed";
+const siteLayoutComplete=facts.siteLayoutStatus==="confirmed"&&!stage1BoundaryGateBlocks(p);
 const buildingDesignComplete=siteLayoutComplete&&facts.buildingDesignStatus==="confirmed";
 const currentKey=currentRoute==="project"?"stage1Workspace":currentRoute;
 const summaryComplete=Boolean(p.stage1SummaryConfirmed);
@@ -1150,11 +1160,12 @@ function stage2BoundaryGroup(p){
   const f=projectFacts(p),has=stage1HasValue;
   const text=value=>has(value)?String(value):'';
   const bounds=Array.isArray(f.relevantBoundaries)?f.relevantBoundaries:[],types=Array.isArray(f.relevantBoundaryTypes)?f.relevantBoundaryTypes:[];
-  const mapped=(p.backgroundChecks&&p.backgroundChecks.buildingRegs&&p.backgroundChecks.buildingRegs.boundaryDistances)||{};
-  const manual=f.regsBoundaryDist&&typeof f.regsBoundaryDist==='object'?f.regsBoundaryDist:{};
-  const wall=w=>{const m=Number(mapped[w]),h=manual[w];
+  // Map-derived only (12 Dec 2026): saved at backgroundChecks.buildingRegs.boundaryDistances when Site Layout is confirmed.
+  // Old manual figures (facts.regsBoundaryDist) are ignored. Worked out from the saved boundary if no saved figures yet.
+  const saved=p.backgroundChecks&&p.backgroundChecks.buildingRegs;
+  const mapped=(saved&&saved.boundaryDistances)||(!saved&&bounds.length&&typeof pcBuildingRegsCompute==='function'?(pcBuildingRegsCompute(p,null).boundaryDistances||{}):{});
+  const wall=w=>{const m=Number(mapped[w]);
     if(mapped[w]!==null&&mapped[w]!==undefined&&Number.isFinite(m))return `${m.toFixed(1)} m (from your site map)`;
-    if(has(h)&&Number.isFinite(Number(h)))return `${Number(h)} m (entered)`;
     return ''};
   return {title:'Site boundaries',rows:[
     ...bounds.map((line,index)=>[`Boundary ${index+1}`,text(types[index])]),
@@ -3241,6 +3252,10 @@ if(['stage2','stage2Summary','quotes','doors'].includes(r)){
   const p=id&&getP(id);
   // 10 Dec 2026: the Stage 2 summary renders once Stage 1 is complete; the other Stage 2 pages stay closed as before.
   if(p&&!(r==='stage2Summary'&&p.stage1Complete))return route('stage1Workspace',id);
+}
+if(STAGE1_BOUNDARY_GATED_ROUTES.includes(r)&&id&&state.user){
+  const p=getP(id);
+  if(stage1BoundaryGateBlocks(p)){siteLayoutGateMessage=STAGE1_BOUNDARY_REQUIRED_MESSAGE;return route('siteLayout',id)}
 }
 let notFound=false;
 switch(r){
