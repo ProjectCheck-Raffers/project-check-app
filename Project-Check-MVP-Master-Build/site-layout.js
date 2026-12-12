@@ -1,6 +1,10 @@
 let activeSiteLayoutMap=null,activeSiteLayoutMarker=null,activeSiteLayoutAngle=0,activeSiteLayoutOrigin=null;
 let activeSiteLayoutBoundaries=[],activeSiteLayoutBoundaryDraft=[],activeSiteLayoutBuildingConfirmed=false,activeSiteLayoutRotateHandle=null;
 let activeSiteLayoutBaseLayer='satellite',activeSiteLayoutProjectId=null;
+// A new building is placed with its length running east-west (wider than tall), as in the plan drawing. Width is the span.
+const SITE_LAYOUT_DEFAULT_ANGLE=90;
+const SITE_LAYOUT_BOUNDARY_HELP='Draw one line around your whole site boundary. Click each corner, then click the first point to close it.';
+const SITE_LAYOUT_CLOSE_PIXELS=16;
 
 function siteLayoutDims(p){
 const width=Number(projectFacts(p).width),length=Number(projectFacts(p).length);
@@ -107,7 +111,7 @@ if(main){
  main.textContent=step==='building'?'Confirm building position':step==='boundaries'?'Confirm site layout':'Continue to Building Design'
 }
 const count=document.querySelector('#siteLayoutBoundaryCount');
-if(count)count.textContent=activeSiteLayoutBoundaries.length?activeSiteLayoutBoundaries.length+' boundar'+(activeSiteLayoutBoundaries.length===1?'y':'ies')+' marked.':'No boundaries marked yet. A side left unmarked shows as need info.';
+if(count)count.textContent=activeSiteLayoutBoundaries.length?activeSiteLayoutBoundaries.length+' boundar'+(activeSiteLayoutBoundaries.length===1?'y':'ies')+' marked.':'No boundary drawn yet.';
 const finish=document.querySelector('#finishSiteLayoutBoundaryBtn');
 if(finish)finish.disabled=activeSiteLayoutBoundaryDraft.length<2;
 const undo=document.querySelector('#undoSiteLayoutBoundaryBtn');
@@ -154,7 +158,7 @@ function updateSiteLayoutBuildingGeometry(){
 }
 function siteLayoutStepHint(){
  const step=siteLayoutStep();
- return step==='building'?'Drag the green handle to move. Drag ↻ to rotate.':step==='boundaries'?'Mark every site boundary.':'Saved.'
+ return step==='building'?'Drag the green handle to move. Drag ↻ to rotate.':step==='boundaries'?'Draw your site boundary.':'Saved.'
 }
 function updateSiteLayoutReadouts(){
  const building=normaliseSiteLayoutAngle(activeSiteLayoutAngle);
@@ -173,8 +177,7 @@ function configureSiteLayoutMapInteractions(){
  if(activeSiteLayoutMap.dragPan)activeSiteLayoutMap.dragPan.enable();
  if(activeSiteLayoutMap.dragRotate)activeSiteLayoutMap.dragRotate.enable();
  if(activeSiteLayoutMap.boxZoom)activeSiteLayoutMap.boxZoom.disable();
- if(activeSiteLayoutMap.scrollZoom)activeSiteLayoutMap.scrollZoom.enable();
- if(activeSiteLayoutMap.doubleClickZoom)activeSiteLayoutMap.doubleClickZoom.enable();
+  if(activeSiteLayoutMap.doubleClickZoom)activeSiteLayoutMap.doubleClickZoom.enable();
  if(activeSiteLayoutMap.keyboard)activeSiteLayoutMap.keyboard.enable();
  if(activeSiteLayoutMap.touchZoomRotate){
   activeSiteLayoutMap.touchZoomRotate.enable();
@@ -338,7 +341,7 @@ save();
 activeSiteLayoutBuildingConfirmed=true;
 configureSiteLayoutMapInteractions();
 siteLayoutStatus('Building confirmed.');
-siteLayoutBoundaryStatus('Tap the map to mark every site boundary, then Done.');
+siteLayoutBoundaryStatus(SITE_LAYOUT_BOUNDARY_HELP);
 refreshSiteLayoutBoundaryUI();
 document.querySelector('#siteLayoutBoundaryStep')?.scrollIntoView({behavior:'smooth',block:'nearest'})
 }
@@ -365,11 +368,15 @@ refreshSiteLayoutBoundaryUI()
 }
 function finishSiteLayoutBoundary(){
 if(activeSiteLayoutBoundaryDraft.length<2)return;
+// Keep the page where it is: disabling the focused Done button and changing the status text must not scroll the page.
+const keepX=window.scrollX,keepY=window.scrollY;
+setTimeout(()=>window.scrollTo(keepX,keepY),0);
 activeSiteLayoutBoundaries.push(activeSiteLayoutBoundaryDraft.map(point=>({lat:point.lat,lng:point.lng})));
 activeSiteLayoutBoundaryDraft=[];
 redrawSiteLayoutBoundaries();
-siteLayoutBoundaryStatus('Boundary added. Draw another, or confirm.');
-refreshSiteLayoutBoundaryUI()
+siteLayoutBoundaryStatus('Boundary drawn. Confirm site layout when you are happy with it.');
+refreshSiteLayoutBoundaryUI();
+window.scrollTo(keepX,keepY)
 }
 // 12 Dec 2026: drawing the site boundary is mandatory. The Skip button is removed; confirming with no boundary is blocked.
 const SITE_LAYOUT_BOUNDARY_REQUIRED='Draw your site boundary on the map to continue.';
@@ -418,7 +425,7 @@ measureMode=null;measurePoints=[];
 const currentSiteAddress=normaliseSiteAddress(p.address),savedSiteAddress=normaliseSiteAddress(facts.siteLayoutSiteAddress);
 const restoreSavedBuilding=['in_progress','confirmed'].includes(facts.siteLayoutStatus)&&facts.buildingPositionStatus==='confirmed'&&Boolean(saved?.center)&&Boolean(savedSiteAddress)&&savedSiteAddress===currentSiteAddress;
 const restoreConfirmedLayout=facts.siteLayoutStatus==='confirmed'&&restoreSavedBuilding;
-activeSiteLayoutAngle=restoreSavedBuilding?(Number(saved?.angle)||0):0;
+activeSiteLayoutAngle=restoreSavedBuilding?(Number(saved?.angle)||0):SITE_LAYOUT_DEFAULT_ANGLE;
 activeSiteLayoutBaseLayer=['satellite','street'].includes(savedView?.baseLayer)?savedView.baseLayer:'satellite';
 activeSiteLayoutBoundaries=restoreConfirmedLayout&&Array.isArray(facts.relevantBoundaries)?facts.relevantBoundaries.filter(line=>Array.isArray(line)&&line.length>=2).map(line=>line.map(point=>({lat:Number(point.lat),lng:Number(point.lng)}))):[];
 const savedMatches=restoreSavedBuilding&&dims.ready&&Number(saved.width)===dims.width&&Number(saved.length)===dims.length;
@@ -435,13 +442,14 @@ if(gateMessage)siteLayoutGateMessage='';
 app.innerHTML=`<main class="container stage1-workspace site-layout-page site-layout-workspace site-layout-redesign">
 ${projectJourneyNav(p,"siteLayout","yourProject")}
 <section class="stage1-technical-header site-layout-intro site-layout-redesign-hero" aria-labelledby="siteLayoutTitle">
- <div><div class="eyebrow">Stage 1 · Site Layout</div><h1 id="siteLayoutTitle">Position your building</h1><p>Place the footprint, then mark every site boundary.</p></div>
+ <div><div class="eyebrow">Stage 1 · Site Layout</div><h1 id="siteLayoutTitle">Position your building</h1><p>Place the footprint, then draw your site boundary.</p></div>
  <dl class="site-layout-project-summary"><div><dt>Site</dt><dd>${esc(addressText||'No address')}</dd></div><div><dt>Building</dt><dd class="site-layout-dimensions"><strong>${esc(String(dims.length))} m × ${esc(String(dims.width))} m</strong></dd></div></dl>
 </section>
 <section class="stage1-tech-card site-layout-map-card">
  ${gateMessage?'<div class="site-layout-warning" role="alert">'+esc(gateMessage)+'</div>':''}
  ${changedDimensions?'<div class="site-layout-warning">Dimensions changed. Confirm the position again.</div>':''}
  <p id="siteLayoutAddressStatus" class="site-layout-note" role="status" aria-live="polite">Locating site…</p>
+ <p class="site-layout-note">The page scrolls as normal over the map. Click the map, or hold Ctrl (Cmd on a Mac), to zoom with the mouse wheel.</p>
  <details class="site-layout-map-config">
   <summary>Map options</summary>
   <div class="site-layout-config-grid">
@@ -459,10 +467,10 @@ ${projectJourneyNav(p,"siteLayout","yourProject")}
  <p class="site-layout-disclaimer">Approximate layout only, not surveyed or approved.</p>
 </section>
 <section id="siteLayoutBoundaryStep" class="stage1-tech-card site-layout-boundary-card" ${activeSiteLayoutBuildingConfirmed?'':'hidden'}>
- <h2>Mark every site boundary</h2>
+ <h2>Mark your site boundary</h2>
  <p id="siteLayoutBoundaryCount" class="map-status"></p>
- <p id="siteLayoutBoundaryStatus" class="map-status">Tap the map to mark each boundary, then Done.</p>
- <div class="site-layout-boundary-controls"><button id="undoSiteLayoutBoundaryBtn" class="btn secondary" onclick="undoSiteLayoutBoundaryPoint()">Undo</button><button id="finishSiteLayoutBoundaryBtn" class="btn secondary" onclick="finishSiteLayoutBoundary()">Done</button></div>
+ <p id="siteLayoutBoundaryStatus" class="map-status">${SITE_LAYOUT_BOUNDARY_HELP}</p>
+ <div class="site-layout-boundary-controls"><button id="undoSiteLayoutBoundaryBtn" type="button" class="btn secondary" onclick="undoSiteLayoutBoundaryPoint()">Undo</button><button id="finishSiteLayoutBoundaryBtn" type="button" class="btn secondary" onclick="finishSiteLayoutBoundary()">Done</button></div>
 </section>
 <div class="site-layout-sticky-actions">
  <span id="siteLayoutActionSummary"></span>
@@ -500,8 +508,14 @@ activeSiteLayoutMap.on('click',event=>{
  const point={lat:event.lngLat.lat,lng:event.lngLat.lng};
  if(activeSiteLayoutBuildingConfirmed){
   if(siteLayoutStep()==='done')invalidateSiteLayoutHandoff();
+  // Clicking the first point (three or more points drawn) closes the outline: the first point is repeated as the last.
+  const first=activeSiteLayoutBoundaryDraft[0];
+  if(first&&activeSiteLayoutBoundaryDraft.length>=3){
+   const a=activeSiteLayoutMap.project([first.lng,first.lat]),b=event.point;
+   if(Math.hypot(a.x-b.x,a.y-b.y)<=SITE_LAYOUT_CLOSE_PIXELS){activeSiteLayoutBoundaryDraft.push({lat:first.lat,lng:first.lng});finishSiteLayoutBoundary();siteLayoutBoundaryStatus('Boundary closed. Confirm site layout when you are happy with it.');return}
+  }
   activeSiteLayoutBoundaryDraft.push(point);redrawSiteLayoutBoundaries();
-  siteLayoutBoundaryStatus('Points: '+activeSiteLayoutBoundaryDraft.length+'. Keep tapping, then Done.');refreshSiteLayoutBoundaryUI();return
+  siteLayoutBoundaryStatus(activeSiteLayoutBoundaryDraft.length<3?'Click each corner of your site boundary.':'Keep clicking each corner, then click the first point to close it.');refreshSiteLayoutBoundaryUI();return
  }
  if(!activeSiteLayoutMarker){placeSiteLayoutBuilding(p,point);siteLayoutStatus('Building placed. Drag to adjust.')}
 });

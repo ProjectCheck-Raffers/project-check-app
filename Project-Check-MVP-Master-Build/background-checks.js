@@ -426,29 +426,35 @@ function pcBgWallHasBoundary(a, b, centroid, lines) {
     return false;
   });
 }
+// Boundary lines with one closed outline treated as covering every side. A single drawn line of three or more points that
+// goes round the building (the building centre is inside it when closed) gets its closing side added if it was not already
+// closed, so the last side is never reported as "not marked". Other lines stay exactly as drawn.
+function pcBgPointInRing(pt, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i], b = ring[j];
+    if (((a.y > pt.y) !== (b.y > pt.y)) && (pt.x < (b.x - a.x) * (pt.y - a.y) / ((b.y - a.y) || 1e-12) + a.x)) inside = !inside;
+  }
+  return inside;
+}
+function pcBgBoundaryLinesClosed(lines, origin, centre) {
+  return lines.map(line => {
+    if (line.length < 3) return line;
+    const first = line[0], last = line[line.length - 1];
+    if (Number(first.lat) === Number(last.lat) && Number(first.lng) === Number(last.lng)) return line;
+    const ring = line.map(pt => pcFireExitLocal(pt, origin));
+    return pcBgPointInRing(centre, ring) ? line.concat([first]) : line;
+  });
+}
 // Per-wall minimum distance (m) to the nearest user-drawn boundary line, keyed by
 // elevation letter (A front, B right, C back, D left — footprint corner order
 // used by Site Layout and the Building Design site reference). Returns null when
 // boundaries were skipped, not yet confirmed, or no lines exist. A wall with no
 // marked boundary on the side it faces is null (unmarked = need info).
 function pcBgBoundaryDistances(p) {
-  const facts = (p && p.facts) || {}, fp = facts.buildingFootprint || {};
-  if (facts.siteBoundaryStatus !== 'confirmed') return null;
-  const lines = (Array.isArray(facts.relevantBoundaries) ? facts.relevantBoundaries : []).filter(line => Array.isArray(line) && line.length >= 2);
-  const corners = pcFireExitFootprintCorners(fp);
-  if (!lines.length || !corners) return null;
-  const origin = { lat: corners.reduce((t, c) => t + c.lat, 0) / 4, lng: corners.reduce((t, c) => t + c.lng, 0) / 4 };
-  const local = corners.map(c => pcFireExitLocal(c, origin));
-  const walls = [['A', local[0], local[1]], ['B', local[1], local[2]], ['C', local[2], local[3]], ['D', local[3], local[0]]];
-  const localLines = lines.map(line => line.map(pt => pcFireExitLocal(pt, origin)));
-  const out = {};
-  walls.forEach(([letter, a, b]) => {
-    if (!pcBgWallHasBoundary(a, b, { x: 0, y: 0 }, localLines)) { out[letter] = null; return; }
-    let min = Infinity;
-    lines.forEach(line => { for (let i = 0; i < line.length - 1; i++) { const d = pcFireExitSegDist(a, b, pcFireExitLocal(line[i], origin), pcFireExitLocal(line[i + 1], origin)); if (d < min) min = d; } });
-    out[letter] = Number.isFinite(min) ? Math.round(min * 100) / 100 : null;
-  });
-  return out;
+  // Each wall is measured to the boundary on its outward side (the same measure as the facing distances below), so a
+  // boundary that runs past a corner is never counted as "nearest" to the next wall.
+  return pcBgFacingBoundaryDistances(p);
 }
 
 // Building Regulations (ADB Vol 2 13.5, Diagram 13.2): each wall is measured only to the
@@ -468,7 +474,7 @@ function pcBgFacingBoundaryDistances(p) {
   const local = corners.map(c => pcFireExitLocal(c, origin));
   const walls = [['A', local[0], local[1]], ['B', local[1], local[2]], ['C', local[2], local[3]], ['D', local[3], local[0]]];
   const segs = [];
-  lines.forEach(line => { for (let i = 0; i < line.length - 1; i++) segs.push([pcFireExitLocal(line[i], origin), pcFireExitLocal(line[i + 1], origin)]); });
+  pcBgBoundaryLinesClosed(lines, origin, { x: 0, y: 0 }).forEach(line => { for (let i = 0; i < line.length - 1; i++) segs.push([pcFireExitLocal(line[i], origin), pcFireExitLocal(line[i + 1], origin)]); });
   const maxAngle = 80 * Math.PI / 180;
   const out = {};
   walls.forEach(([letter, a, b]) => {
@@ -640,7 +646,7 @@ function pcBuildingRegsSite(p) {
   const origin = { lat: corners.reduce((t, c) => t + c.lat, 0) / 4, lng: corners.reduce((t, c) => t + c.lng, 0) / 4 };
   const local = corners.map(c => pcFireExitLocal(c, origin));
   const segs = [];
-  lines.forEach(l => { for (let i = 0; i < l.length - 1; i++) segs.push([pcFireExitLocal(l[i], origin), pcFireExitLocal(l[i + 1], origin)]); });
+  pcBgBoundaryLinesClosed(lines, origin, { x: 0, y: 0 }).forEach(l => { for (let i = 0; i < l.length - 1; i++) segs.push([pcFireExitLocal(l[i], origin), pcFireExitLocal(l[i + 1], origin)]); });
   const dist = (a, b) => segs.reduce((m, q) => Math.min(m, pcFireExitSegDist(a, b, q[0], q[1])), Infinity);
   const wall = { A: [local[0], local[1]], B: [local[1], local[2]], C: [local[2], local[3]], D: [local[3], local[0]] };
   const along = (letter, m) => { const [a, b] = wall[letter], len = Math.hypot(b.x - a.x, b.y - a.y) || 1, t = Math.max(0, Math.min(1, m / len)); return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }; };
@@ -700,6 +706,8 @@ function pcBuildingRegsClearSpace(site, distances, doors, fireExits) {
 }
 function pcBuildingRegsCompute(p, fireExits) {
   const { W, L, doors } = pcBuildingRegsDims(p), site = pcBuildingRegsSite(p), b = pcBuildingRegsBoundary(site);
+  // Distances are to the boundary on each wall's outward side; 'contact' still says where the nearest point lies.
+  if (site) b.distances = pcBgFacingBoundaryDistances(p);
   const fe = fireExits && fireExits.doors ? fireExits.doors : null;
   return {
     version: PC_BG_REGS_VERSION,

@@ -11,6 +11,7 @@
     'Stage 1 · Site boundary': { cls: 'dc-page-map', stage: 1, cardSelector: '.container > .card' },
     'Stage 1 · Client details': { cls: 'dc-page-client', stage: 1, cardSelector: '.container > .card' },
     'Stage 1 complete · Free report': { cls: 'dc-page-report', stage: 1 },
+    'Stage 1 – still needed · Free report': { cls: 'dc-page-report', stage: 1 },
     'Stage 2 complete': { cls: 'dc-page-report', stage: 2 },
     'Stage 2 · Doors & drawing review': { cls: 'dc-page-doorsreview', stage: 2 },
     'Supplier comparison': { cls: 'dc-page-workspace', stage: 0 },
@@ -99,7 +100,8 @@
   }
 
   const REPORT_CARD_TONE = {
-    'Industrial building reference visual': 'white',
+    'Example image – not your building': 'white',
+    'Wind and snow loads': 'white',
     'Project summary': 'green-soft',
     'Building specification (customer-supplied)': 'white',
     'Site & footprint information': 'white',

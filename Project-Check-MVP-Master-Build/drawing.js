@@ -142,13 +142,15 @@ function pcTitleBlock(p, tbX, tbY, tbW, tbH) {
 // ---- Shared grid layout (3 columns x 2 rows) used by both renderers ----
 const PC_GRID = { row1Y: 64, row2Y: 264, maxH: 148, maxW: 230, cols: [44, 300, 560] };
 
-function buildingDrawingSVG(p) {
+// opts.stage1: the Stage 1 report and PDF. Names risks only, so no indicative fire exits and no roof frame or steel grid figures
+// are drawn; only openings the client added themselves appear.
+function buildingDrawingSVG(p, opts) {
   const geom = buildGeometry(p);
   const w = geom.width, l = geom.length, h = geom.eaveHeight;
   if (!w || !l || !h) return '';
   if (geom.structureType === 'canopy') return renderCanopyDrawingSVG(p, geom);
   const design = pcReportDesignGeometry(p, geom);
-  return renderStandardDrawingSVG(p, design);
+  return renderStandardDrawingSVG(p, design, opts || {});
 }
 
 // ---- One source with Building Design (building-layout.js) ----
@@ -280,14 +282,15 @@ function pcPlanRoofItem(item, geom, x, y, pw, ph, kind) {
   }
   return `<g data-report-skylight="${pcEscXml(item.ref || 'S')}"><rect x="${f(sx)}" y="${f(sy)}" width="${f(sw)}" height="${f(sh)}" fill="#e6f4fb" stroke="${PC_SKY}" stroke-width=".8"/><line x1="${f(sx + sw * .25)}" y1="${f(sy)}" x2="${f(sx + sw * .25)}" y2="${f(sy + sh)}" stroke="${PC_SKY}" stroke-width=".4"/><line x1="${f(sx + sw * .75)}" y1="${f(sy)}" x2="${f(sx + sw * .75)}" y2="${f(sy + sh)}" stroke="${PC_SKY}" stroke-width=".4"/><text x="${f(sx + sw / 2)}" y="${f(Math.max(y + 5, sy - 1.5))}" font-size="4.4" text-anchor="middle" fill="${PC_INK}">${pcEscXml(item.ref || 'S')}</text></g>`;
 }
-function pcDesignPlanPanel(p, geom, fireExits, slotX, slotY, maxW, maxH) {
+function pcDesignPlanPanel(p, geom, fireExits, slotX, slotY, maxW, maxH, opts) {
+  opts = opts || {};
   const L = Number(geom.length), W = Number(geom.width);
   const scale = Math.min((maxW - 24) / L, (maxH - 26) / W);
   const pw = L * scale, ph = W * scale;
   const x = slotX + (maxW - pw) / 2 + 6, y = slotY + (maxH - ph) / 2 + 4, f = n => n.toFixed(1);
   let frames = '';
   const lengthBay = pcBayInfo(p, geom, 'right');
-  for (let i = 1; i < lengthBay.count; i++) { const xx = x + pw * i / lengthBay.count; frames += `<line x1="${f(xx)}" y1="${f(y)}" x2="${f(xx)}" y2="${f(y + ph)}" stroke="${PC_GREEN}" stroke-width=".6" stroke-dasharray="2,1.5"/>`; }
+  for (let i = 1; i < lengthBay.count && !opts.stage1; i++) { const xx = x + pw * i / lengthBay.count; frames += `<line x1="${f(xx)}" y1="${f(y)}" x2="${f(xx)}" y2="${f(y + ph)}" stroke="${PC_GREEN}" stroke-width=".6" stroke-dasharray="2,1.5"/>`; }
   const openings = geom.doors.concat(fireExits);
   const lanes = pcPlanLanes(openings, geom, x, y, pw, ph);
   const order = { window: 0, personnel: 1, double: 1, fire: 1, roller: 2 };
@@ -303,7 +306,7 @@ function pcDesignPlanPanel(p, geom, fireExits, slotX, slotY, maxW, maxH) {
     ${pcDimLine(x, y - 17, x + pw, y - 17)}<text x="${f(x + pw / 2)}" y="${f(y - 20)}" font-size="6.5" text-anchor="middle" fill="${PC_DIM}">${L} m length</text>
     ${pcDimLine(x - 18, y, x - 18, y + ph)}<text x="${f(x - 21)}" y="${f(y + ph / 2)}" font-size="6.5" text-anchor="middle" fill="${PC_DIM}" transform="rotate(-90 ${f(x - 21)} ${f(y + ph / 2)})">${W} m width</text>
     <text x="${slotX + maxW / 2}" y="${slotY + maxH + 24}" font-size="9" text-anchor="middle" fill="${PC_INK}" font-weight="700">PLAN</text>
-    <text x="${slotX + maxW / 2}" y="${slotY + maxH + 33}" font-size="6" text-anchor="middle" fill="${PC_DIM}">Roof frames ${lengthBay.count} × ${lengthBay.spacing.toFixed(2)} m · Rotation ${Math.round(angle)}°</text>`;
+    <text x="${slotX + maxW / 2}" y="${slotY + maxH + 33}" font-size="6" text-anchor="middle" fill="${PC_DIM}">${opts.stage1 ? '' : 'Roof frames ' + lengthBay.count + ' × ' + lengthBay.spacing.toFixed(2) + ' m · '}Rotation ${Math.round(angle)}°</text>`;
   return svg;
 }
 
@@ -332,7 +335,8 @@ function pcElevationOpening(d, geom, x0, x1, yFloor, yEave, len) {
   const label = k === 'fire' ? String(d.ref || 'FE') : String(d.ref || pcPlanRef(d));
   return `<g data-report-opening="${pcEscXml(d.ref || '')}" data-wall="${pcEscXml(d.wall)}">${body}<text x="${f(x + w / 2)}" y="${f(Math.max(yEave - 2, y - 2))}" font-size="4.6" text-anchor="middle" fill="${k === 'fire' ? PC_GREEN : PC_INK}">${pcEscXml(label)}</text></g>`;
 }
-function pcDesignElevationPanel(p, geom, view, fireExits, slotX, slotY, maxW, maxH) {
+function pcDesignElevationPanel(p, geom, view, fireExits, slotX, slotY, maxW, maxH, opts) {
+  opts = opts || {};
   const wall = view.wall, len = Math.max(.1, pcWallLength(geom, wall));
   const eave = Math.max(.1, Number(geom.eaveHeight) || 0), ridge = Math.max(eave, Number(geom.ridgeHeight) || eave);
   const gable = wall === 'front' || wall === 'back', f = n => n.toFixed(1);
@@ -343,7 +347,7 @@ function pcDesignElevationPanel(p, geom, view, fireExits, slotX, slotY, maxW, ma
   const roof = gable
     ? `<path d="M ${f(x0)} ${f(yEave)} L ${f((x0 + x1) / 2)} ${f(ridgeY)} L ${f(x1)} ${f(yEave)} Z" fill="#e3f1e6" stroke="${PC_GREEN}" stroke-width=".9"/>`
     : `<path d="M ${f(x0)} ${f(yEave)} L ${f(x0 + inset)} ${f(ridgeY)} L ${f(x1 - inset)} ${f(ridgeY)} L ${f(x1)} ${f(yEave)} Z" fill="#e3f1e6" stroke="${PC_GREEN}" stroke-width=".9"/>`;
-  const cols = pcColumnPositions(p, geom, wall);
+  const cols = opts.stage1 ? [] : pcColumnPositions(p, geom, wall);
   let bays = '';
   cols.forEach((c, i) => {
     const x = x0 + dw * c.metres / len, edge = i === 0 || i === cols.length - 1;
@@ -364,7 +368,8 @@ function pcDesignElevationPanel(p, geom, view, fireExits, slotX, slotY, maxW, ma
 }
 
 // Legend + roof summary under the title block text.
-function pcDesignLegend(geom, x, y) {
+function pcDesignLegend(geom, x, y, opts) {
+  const showFire = !(opts && opts.stage1) || geom.doors.some(d => d && d.type === 'fireExit');
   const panels = geom.solarArrays.reduce((t, a) => t + Math.max(1, Math.floor(Number(a.columns) || 1)) * Math.max(1, Math.floor(Number(a.rows) || 1)), 0);
   const roofLine = `Roof: ${geom.skylights.length} skylight${geom.skylights.length === 1 ? '' : 's'} · ${geom.solarArrays.length} solar array${geom.solarArrays.length === 1 ? '' : 's'}${panels ? ' (' + panels + ' panels)' : ''}`;
   return `<g data-report-legend="1">
@@ -373,7 +378,7 @@ function pcDesignLegend(geom, x, y) {
     <line x1="${x + 140}" y1="${y + 1}" x2="${x + 152}" y2="${y + 1}" stroke="${PC_INK}" stroke-width="3"/><text x="${x + 155}" y="${y + 4}" font-size="5.5" fill="${PC_INK}">RD Roller door</text>
     <rect x="${x}" y="${y + 9}" width="8" height="5" fill="#e6f4fb" stroke="${PC_SKY}" stroke-width=".7"/><text x="${x + 11}" y="${y + 14}" font-size="5.5" fill="${PC_INK}">Skylight</text>
     <rect x="${x + 66}" y="${y + 9}" width="8" height="5" fill="${PC_SOLAR}" stroke="#d99a1e" stroke-width=".6"/><text x="${x + 77}" y="${y + 14}" font-size="5.5" fill="${PC_INK}">PV Solar array</text>
-    <path d="M${x + 140} ${y + 13} L${x + 140} ${y + 7} L${x + 146} ${y + 13}" fill="none" stroke="${PC_GREEN}" stroke-width=".7"/><text x="${x + 149}" y="${y + 14}" font-size="5.5" fill="${PC_INK}">FE Fire exit</text>
+    ${showFire ? `<path d="M${x + 140} ${y + 13} L${x + 140} ${y + 7} L${x + 146} ${y + 13}" fill="none" stroke="${PC_GREEN}" stroke-width=".7"/><text x="${x + 149}" y="${y + 14}" font-size="5.5" fill="${PC_INK}">FE Fire exit</text>` : ''}
     <text x="${x}" y="${y + 24}" font-size="5.5" fill="${PC_DIM}">${pcEscXml(roofLine)}</text></g>`;
 }
 
@@ -388,21 +393,22 @@ function pcDrawingFireExits(p) {
 }
 // ---- STANDARD BUILDING: Plan + Elevations A/B/C/D, matching the Building Design
 // page views (building-layout.js) and read from the same confirmed geometry ----
-function renderStandardDrawingSVG(p, geom) {
+function renderStandardDrawingSVG(p, geom, opts) {
+  opts = opts || {};
   const h = geom.eaveHeight, g = PC_GRID;
   // Customer openings plus the project's own confirmed indicative fire exits
   // (same source as Building Design). Read from the project p, never page state,
   // and never stored in geometry.doors. Empty when unconfirmed or unavailable.
-  const fireExits = pcDrawingFireExits(p);
+  const fireExits = opts.stage1 ? [] : pcDrawingFireExits(p);
   const defs = `<defs><marker id="pcArrow" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 Z" fill="${PC_DIM}"/></marker></defs>`;
 
   // Row 1: Plan, A (front), B (right). Row 2: C (back), D (left), title block.
-  const plan = pcDesignPlanPanel(p, geom, fireExits, g.cols[0], g.row1Y, g.maxW, g.maxH);
+  const plan = pcDesignPlanPanel(p, geom, fireExits, g.cols[0], g.row1Y, g.maxW, g.maxH, opts);
   const slots = [[g.cols[1], g.row1Y], [g.cols[2], g.row1Y], [g.cols[0], g.row2Y], [g.cols[1], g.row2Y]];
-  const elevations = PC_DESIGN_VIEWS.map((v, i) => pcDesignElevationPanel(p, geom, v, fireExits, slots[i][0], slots[i][1], g.maxW, g.maxH)).join('');
+  const elevations = PC_DESIGN_VIEWS.map((v, i) => pcDesignElevationPanel(p, geom, v, fireExits, slots[i][0], slots[i][1], g.maxW, g.maxH, opts)).join('');
 
   const tbX = g.cols[2], tbY = g.row2Y, tbW = 300, tbH = g.maxH;
-  const titleBlock = pcTitleBlock(p, tbX, tbY, tbW, tbH) + pcDesignLegend(geom, tbX + 106, tbY + 108);
+  const titleBlock = pcTitleBlock(p, tbX, tbY, tbW, tbH) + pcDesignLegend(geom, tbX + 106, tbY + 108, opts);
 
   const notes = `<text x="44" y="460" font-size="7" fill="${PC_DIM}">FACT: eaves height (${h} m) and openings are from your confirmed Building Design. INFERENCE: roof form and ridge height are a Project Check</text>
     <text x="44" y="471" font-size="7" fill="${PC_DIM}">indicative preliminary assumption only, not a surveyed or engineered eaves/roof design — final roof geometry requires professional design.</text>`;

@@ -1,5 +1,7 @@
 {
   "rewrites": [
-    { "source": "/platform-config.js", "destination": "/api/platform-config" }
+    { "source": "/platform-config.js", "destination": "/api/platform-config" },
+    { "source": "/:route(pricing|terms|privacy|contact|signin|create|createProject|dashboard|profile|profileEdit|project|projectSettings|projectDocuments|stage1Workspace|stage1Confirm|stage1Summary|stage1|yourProject|siteLayout|buildingLayout|stage2Summary|stage2|quotes|quotationSummary|doors|evidenceLedger)/:rest*", "destination": "/index.html" },
+    { "source": "/:route(pricing|terms|privacy|contact|signin|create|createProject|dashboard|profile|profileEdit|project|projectSettings|projectDocuments|stage1Workspace|stage1Confirm|stage1Summary|stage1|yourProject|siteLayout|buildingLayout|stage2Summary|stage2|quotes|quotationSummary|doors|evidenceLedger)", "destination": "/index.html" }
   ]
 }

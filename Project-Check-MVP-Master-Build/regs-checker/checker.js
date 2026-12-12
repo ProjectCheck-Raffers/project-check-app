@@ -423,16 +423,16 @@
   // Words for the Permitted development section (Stage 1 report and PDF). Takes the saved regsChecker record.
   function describePermittedDevelopment(saved) {
     var tail = ' Get professional support.';
-    if (!saved) return { status: 'unknown', text: "We can't yet say whether this is permitted development. Missing: the Building Design confirmation." };
+    if (!saved) return { status: 'unknown', text: "We need more information to confirm what planning your building needs." };
     var e = (saved.results || []).filter(function (x) { return x.ruleId === 'PLAN_PD'; })[0];
     if (!e) {
-      if (saved.pdApproved === false) return { status: 'unknown', text: "We can't yet say whether this is permitted development. Missing: the permitted development check has not been approved yet." + tail };
-      return { status: 'unknown', text: "We can't yet say whether this is permitted development. Missing: the information needed for the check." };
+      if (saved.pdApproved === false) return { status: 'unknown', text: "We need more information to confirm what planning your building needs." + tail };
+      return { status: 'unknown', text: "We need more information to confirm what planning your building needs." };
     }
     var m = e.measured || {};
     if (m.status === 'not-pd') return { status: 'not-pd', text: 'Full planning permission is likely to be needed: ' + (m.reasons || []).join('; ') + '. Get professional support.' };
-    if (m.status === 'likely-pd') return { status: 'likely-pd', text: "On the information given, this looks likely to fall within permitted development (Class H). This isn't confirmed \u2013 get professional support to confirm." };
-    return { status: 'unknown', text: "We can't yet say whether this is permitted development. Missing: " + ((m.missing || []).join('; ') || 'the information needed for the check') + '.' };
+    if (m.status === 'likely-pd') return { status: 'likely-pd', text: "On the information given, planning permission may not be needed for this building. This isn't confirmed \u2013 get professional support to confirm." };
+    return { status: 'unknown', text: "We need more information to confirm what planning your building needs." + ((m.missing || []).length ? ' Missing: ' + m.missing.join('; ') + '.' : '') };
   }
 
   root.describePermittedDevelopment = describePermittedDevelopment;

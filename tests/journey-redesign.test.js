@@ -90,7 +90,7 @@ test('Your project page: items 3-12 in plain English, upload prompts, no removed
   const ctx = loadApp();
   const p = baseProject(); ctx.setProjects([p]);
   const html = ctx.yourProjectMarkup(p);
-  ['How long do you need the building?', 'Will anything flammable or hazardous be stored or used inside?', 'Will more than 60 people be inside at the busiest time?',
+  ['How long do you need the building?', 'Will anything flammable or hazardous be stored or used inside?', 'Will a lot of people be inside at the busiest time?',
     'Will the building be heated?', 'Is a mezzanine or upper floor planned?', 'Will it link to, or sit close to, an existing building?', 'What is on the area now?',
     'Are there any underground services or overhead power lines near where the building will go?', 'Will your business keep working on site during the build?',
     'What do you already have?', 'Planning decision', 'Building Control approval', 'None yet', 'Site photos', 'Service drawings'].forEach(text => assert(html.includes(text), text));
@@ -131,7 +131,9 @@ test('Your project: old saved values load; heated drives the old temperature fac
   ctx.setProjects([p]);
   const html = ctx.yourProjectMarkup(p);
   assert(/<option value="Tarmac \/ asphalt" selected>/.test(html));
-  assert(/<option value="Yes — sits close to an existing building \(within about 1 m\)" selected>/.test(html));
+  // The old saved answer carried a figure; it loads onto the same choice without it.
+  assert(/<option value="Yes — sits close to an existing building" selected>/.test(html));
+  assert(!/within about 1 m/.test(html));
   ctx.yourProjectApply(p, { heated: 'Yes' });
   assert.strictEqual(p.facts.temperatureCondition, 'Ambient working temperature — heated');
   // Regs checker inputs: hazardous stands in for "what will be stored"; "28 days or less" gives 28 days.
@@ -219,11 +221,11 @@ test('Stage 1 report page: risk names grouped, no figures, sources or explanatio
   ctx.stage1Summary(ID);
   const html = stripSvg(ctx.app.innerHTML);
   GROUPS.forEach(title => assert(html.includes(`<h3>${title}</h3>`), title));
-  assert.strictEqual((html.match(/Potential design fault: fire regulations/g) || []).length, 1);
+  assert.strictEqual((html.match(/Fire spread to the boundary/g) || []).length, 1);
   assert(html.includes('Planning probably needed'));
-  assert(html.includes('Energy rules (Part L) – Get professional support'));
+  assert(html.includes('Energy rules – Get professional support'));
   assert(html.includes('Flammable or hazardous materials inside'));
-  assert(html.includes('Your duties as the client (CDM 2015)'));
+  assert(html.includes('Your duties as the client') && !html.includes('CDM 2015'));
   assert(html.includes('Stage 2 shows what each risk means for your project, what to do about it and who can help.'));
   assert(/route\('stage2Summary'/.test(html) && /Go to Stage 2/.test(html));
   FORBIDDEN_STAGE1().forEach(re => assert(!re.test(html), String(re)));
@@ -241,7 +243,7 @@ test('Stage 1 PDF: same names and group headings, no figures, sources or explana
   const body = lines.slice(lines.findIndex(l => l === 'YOUR BUILDING')).join('\n');
   assert(body.length > 0, 'PDF body printed');
   GROUPS.forEach(title => assert(body.includes(title.toUpperCase()), title));
-  assert.strictEqual((body.match(/Potential design fault: fire regulations/g) || []).length, 1);
+  assert.strictEqual((body.match(/Fire spread to the boundary/g) || []).length, 1);
   assert(body.includes('Planning probably needed'));
   assert(body.includes('Stage 2 shows what each risk means for your project, what to do about it and who can help.'));
   FORBIDDEN_STAGE1().forEach(re => assert(!re.test(body), String(re)));
@@ -307,4 +309,258 @@ test('Stage 1 screens name risks only: envelope and site observations moved to S
   const guidance = ctx.stage2GuidanceMarkup(p);
   assert(guidance.includes('Building envelope context') && guidance.includes('Stage 1 site observations'), 'shown in Stage 2 guidance');
   assert(guidance.indexOf('Building envelope context') > guidance.indexOf('What your risks mean'));
+});
+
+
+// ---- Fix pass 2 (12 Dec 2026) -------------------------------------------------------------------------------------------
+const STAGE1_BANNED = [/60 people/, /within about 1 m/, /indicative ridge height of/, /CDM 2015/, /\(Part L\)/, /2027 energy/, /Potential design fault/, /Building regulations exemption/,
+  /Wind load not yet recorded/, /Indicative steel grid/, /Clear height/, /Your services/, /Your safety duties/, /Page 14/, /permitted development/i, /\bFE[1-4]\b/, /Roof frames/, /first-time buyer/i, /\bStuart\b/];
+
+test('Stage 1 screens and report carry none of the removed wording; fire exits only if the client added them', () => {
+  const ctx = loadApp();
+  const p = reportProject(ctx); p.stage1Complete = false; p.stage1SummaryConfirmed = false;
+  p.facts.buildingFootprint = { center: { lat: 51.15, lng: -1.15 }, width: 20, length: 30, angle: 0 };
+  p.facts.adjacentExistingBuilding = 'Yes — sits close to an existing building (within about 1 m)';
+  for (const r of ['projectSettings', 'yourProject', 'siteLayout', 'buildingLayout', 'stage1Confirm', 'stage1Workspace']) {
+    ctx.location.hash = `#${r}/${ID}`; ctx.render();
+    const html = stripSvg(ctx.app.innerHTML);
+    STAGE1_BANNED.forEach(re => assert(!re.test(html), `${r}: ${re}`));
+  }
+  const p2 = reportProject(ctx);
+  ctx.stage1Summary(ID);
+  const report = stripSvg(ctx.app.innerHTML);
+  STAGE1_BANNED.forEach(re => assert(!re.test(report), `report: ${re}`));
+  ['Fire spread to the boundary', 'Guidance only, not professional advice.'].forEach(text => assert(report.includes(text), text));
+  assert(!/Building regulations exemption|Accessible access \(Part M\)/.test(report));
+  // The drawing under the report: no auto fire exits and no roof frame or steel grid figures.
+  p2.geometry = ctx.buildGeometry(p2);
+  const draw = ctx.buildingDrawingSVG(p2, { stage1: true });
+  assert(draw.length > 0 && !/Roof frames|FE Fire exit|>B1 /.test(draw), 'Stage 1 drawing');
+  const full = ctx.buildingDrawingSVG(p2);
+  assert(/Roof frames/.test(full), 'Stage 2 drawing keeps the frames');
+  // Building Design (Stage 1): no roller-door warning, no steel grid or wind line.
+  assert.strictEqual(ctx.buildingDesignStage1Only({ stage1Complete: false }), true);
+  assert.strictEqual(ctx.buildingDesignStage1Only({ stage1Complete: true }), false);
+  assert.strictEqual(ctx.buildingDesignRollerBoxMarkup({ stage1Complete: false, facts: {} }, {}, 'Drawing', false, 0), '');
+  const bd = read('building-layout.js');
+  assert(!/Wind load not yet recorded/.test(bd) && /Design wind pressure \(estimate\)/.test(bd) && !/Page 14/.test(bd));
+});
+
+test('Report status: "STAGE 1 COMPLETE" only when nothing is still needed', () => {
+  const ctx = loadApp();
+  const p = reportProject(ctx);
+  p.backgroundChecks.regsChecker.results = [];
+  p.risks1 = [];
+  const clean = ctx.stage1ReportStatus(p);
+  assert.strictEqual(ctx.stage1RiskGroups(p).needInfo.length + ctx.stage1RiskGroups(p).notMatching.length, 0);
+  assert(/Stage 1 complete/.test(clean));
+  p.facts.heated = 'Not sure';
+  assert.strictEqual(ctx.stage1ReportStatus(p), 'Stage 1 – still needed · Free report');
+});
+
+test('Your project: follow-up hides and clears unless the parent is Yes; Not sure is allowed', () => {
+  const ctx = loadApp();
+  const p = baseProject(); ctx.setProjects([p]);
+  const html = ctx.yourProjectMarkup(p);
+  assert(/id="yp_adjacentKind_wrap" hidden style="display:none"/.test(html));
+  assert(html.includes('It links to it') && html.includes('It sits close to it') && !/within about/.test(html));
+  const kindOptions = (html.match(/id="yp_adjacentKind"[\s\S]*?<\/select>/) || [''])[0];
+  assert(/>Not sure<\/option>/.test(kindOptions));
+  // A stale follow-up answer is ignored when the parent says No.
+  const root = { querySelector: sel => ({ value: { '#yp_adjacentExisting': 'No', '#yp_adjacentKind': 'Yes — links or joins to an existing building' }[sel] || '' }), querySelectorAll: () => [] };
+  assert.strictEqual(ctx.yourProjectCollect(root).adjacentKind, '');
+  ctx.yourProjectApply(p, { adjacentExisting: 'Yes', adjacentKind: 'Yes — not sure whether it links or sits close' });
+  assert.strictEqual(ctx.yourProjectValue(p, 'adjacentKind'), 'Yes — not sure whether it links or sits close');
+  assert.strictEqual(ctx.projectAdjacentBuildingNeedsJunction(p.facts), true);
+  ctx.yourProjectApply(p, { adjacentExisting: 'No', adjacentKind: 'Yes — links or joins to an existing building' });
+  assert.strictEqual(ctx.yourProjectValue(p, 'adjacentKind'), '');
+});
+
+test('Every Stage 1 answer saves and shows on the Project Summary; Not sure is never "no information missing"', () => {
+  const ctx = loadApp();
+  const p = baseProject(); ctx.setProjects([p]);
+  Object.assign(p.facts, withBoundary({ regsNation: 'England' }));
+  const all = { buildingDuration: 'Up to 1 year', hazardous: 'Yes', peopleOver60: 'Yes', heated: 'Yes', mezzanine: 'Yes', mezzanineUse: 'Storage', adjacentExisting: 'Yes', adjacentKind: 'Yes — links or joins to an existing building', base: 'Hardcore / stone', services: 'Yes', siteInUseDuringBuild: 'Yes', alreadyHave: ['civils', 'buildingControl'] };
+  ctx.yourProjectApply(p, all);
+  const rows = Object.fromEntries(Array.from(ctx.yourProjectAnswerRows(p), r => Array.from(r)));
+  assert.strictEqual(rows['Will the building be heated?'], 'Yes');
+  assert.strictEqual(rows['Will anything flammable or hazardous be stored or used inside?'], 'Yes');
+  assert.strictEqual(rows['Will a lot of people be inside at the busiest time?'], 'Yes');
+  assert.strictEqual(rows['What is on the area now?'], 'Hardcore');
+  assert.strictEqual(rows['Does it link to it, or sit close to it?'], 'It links to it');
+  assert.strictEqual(rows['What will it be used for?'], 'Storage');
+  assert.strictEqual(rows['What do you already have?'], 'Civils quote or drawings, Building Control approval');
+  assert.strictEqual(Array.from(ctx.yourProjectMissing(p)).length, 0);
+  ctx.stage1Confirm(ID);
+  let html = ctx.app.innerHTML;
+  assert(/Will the building be heated\?<\/dt><dd>Yes</.test(html));
+  assert(/route\('yourProject','/.test(html) && /editProjectField\('/.test(html), 'Change links back to the source pages');
+  // Not sure: listed as still needed, and the "no information is missing" line is not shown.
+  ctx.yourProjectApply(p, { heated: 'Not sure' });
+  ctx.stage1Confirm(ID);
+  html = ctx.app.innerHTML;
+  assert(!/No information is missing/.test(html), 'not sure');
+  assert(/Will the building be heated\? – you answered Not sure/.test(html));
+  // Blank answers are listed too.
+  ctx.yourProjectApply(p, { heated: 'Yes', services: '' });
+  ctx.stage1Confirm(ID);
+  assert(!/No information is missing/.test(ctx.app.innerHTML));
+});
+
+test('Wall-to-boundary distances: a rectangle building inside a rectangle boundary gives four correct non-zero distances', () => {
+  const ctx = loadApp();
+  const lat0 = 51.15, lng0 = -1.15, mLat = 111320, mLng = 111320 * Math.cos(lat0 * Math.PI / 180);
+  const pt = (x, y) => ({ lat: lat0 + y / mLat, lng: lng0 + x / mLng });
+  const W = 30, H = 20, left = 8, right = 12, bottom = 5, top = 9; // building 30 x 20 m, margins in metres
+  const corners = [pt(-W / 2, -H / 2), pt(W / 2, -H / 2), pt(W / 2, H / 2), pt(-W / 2, H / 2)]; // A bottom, B right, C top, D left
+  const R = [pt(-W / 2 - left, -H / 2 - bottom), pt(W / 2 + right, -H / 2 - bottom), pt(W / 2 + right, H / 2 + top), pt(-W / 2 - left, H / 2 + top)];
+  const expected = { A: bottom, B: right, C: top, D: left };
+  const shapes = { 'four lines': [[R[0], R[1]], [R[1], R[2]], [R[2], R[3]], [R[3], R[0]]], 'one closed outline': [[...R, R[0]]], 'one outline, last side not clicked': [R] };
+  for (const [name, lines] of Object.entries(shapes)) {
+    const p = { facts: { siteBoundaryStatus: 'confirmed', buildingFootprint: { corners, center: pt(0, 0), width: H, length: W, angle: 0 }, relevantBoundaries: lines } };
+    ctx.p__ = p;
+    const near = ctx.run('pcBgBoundaryDistances(p__)'), facing = ctx.run('pcBgFacingBoundaryDistances(p__)');
+    for (const k of ['A', 'B', 'C', 'D']) {
+      assert(near[k] > 0.5, `${name}: ${k} not zero`);
+      assert(Math.abs(near[k] - expected[k]) < 0.05, `${name}: ${k} ${near[k]} vs ${expected[k]}`);
+      assert(Math.abs(facing[k] - expected[k]) < 0.05, `${name} facing ${k}`);
+    }
+    const regs = ctx.run('pcBuildingRegsCompute(p__, null)');
+    for (const k of ['A', 'B', 'C', 'D']) assert(Math.abs(regs.boundaryDistances[k] - expected[k]) < 0.05, `${name}: stored ${k}`);
+  }
+  // A line that does not go round the building is left as drawn: the side it never faces stays "not marked".
+  const one = { facts: { siteBoundaryStatus: 'confirmed', buildingFootprint: { corners, center: pt(0, 0), width: H, length: W, angle: 0 }, relevantBoundaries: [[R[0], R[1]]] } };
+  ctx.p__ = one;
+  assert.strictEqual(ctx.run('pcBgBoundaryDistances(p__)').C, null);
+});
+
+test('Site Layout: footprint sides are true metres (longitude scaled by cos latitude) and a new building lies along east-west', () => {
+  const ctx = loadApp();
+  for (const lat of [0, 51.15, 57.5]) {
+    const c = ctx.metresToFootprintCorners({ lat, lng: -1 }, 20, 30, 90).map(([la, ln]) => ({ lat: la, lng: ln }));
+    const m = (a, b) => Math.hypot((b.lng - a.lng) * 111320 * Math.cos(lat * Math.PI / 180), (b.lat - a.lat) * 111320);
+    assert(Math.abs(m(c[0], c[1]) - 20) < 0.05 && Math.abs(m(c[1], c[2]) - 30) < 0.05, `sides at ${lat}`);
+    const eastWest = Math.abs(c[1].lng - c[2].lng) * 111320 * Math.cos(lat * Math.PI / 180), northSouth = Math.abs(c[1].lat - c[2].lat) * 111320;
+    assert(eastWest > northSouth, 'length runs east-west by default');
+  }
+  const src = read('site-layout.js'), css = read('site-layout-presentation.css');
+  assert(/SITE_LAYOUT_DEFAULT_ANGLE=90/.test(src));
+  assert(src.includes('Draw one line around your whole site boundary. Click each corner, then click the first point to close it.'));
+  assert(/site-layout-map-key i\.is-boundary\{border-color:#a15c00\}/.test(css) && /'line-color':'#a15c00'/.test(src), 'legend colour matches the line');
+  assert(/scrollTo\(keepX,keepY\)/.test(src), 'Done keeps the page position');
+  const app = read('app.js');
+  assert(/function pcMapWheelGuard/.test(app) && /event\.ctrlKey\|\|event\.metaKey/.test(app) && !/scrollZoom\.enable\(\);\n/.test(src));
+});
+
+test('Pricing page: two items, no monthly figure, no fee text, VAT note; linked from menu and footer; in the sitemap', () => {
+  const ctx = loadApp();
+  ctx.location.hash = '#pricing'; ctx.render();
+  const html = ctx.app.innerHTML;
+  ['Free check – £0', 'See the likely risks with your building project.', 'Project plan – monthly', 'From Stage 2, for the life of your project.', 'Price to be confirmed',
+    'All prices exclude VAT.', 'Professionals and councils charge their own fees.'].forEach(text => assert(html.includes(text), text));
+  assert.deepStrictEqual(html.match(/£\s?[\d,.]+/g), ['£0'], 'only £0 appears');
+  assert(!/per month|a month|referral|introduction|supplier fee|commission/i.test(html));
+  assert.strictEqual((html.replace('Professionals and councils charge their own fees.', '').match(/\bfees?\b/gi) || []).length, 0, 'no other fee text');
+  const index = read('index.html');
+  assert(/data-route="pricing"/.test(index) && (index.match(/data-route="pricing"/g) || []).length >= 2, 'menu and footer');
+  assert(read('sitemap.xml').includes('/pricing'));
+  const vercel = JSON.parse(read('vercel.json'));
+  assert(vercel.rewrites.some(r => /pricing/.test(r.source) && r.destination === '/index.html'), 'deep links');
+  assert(vercel.rewrites.some(r => /stage2/.test(r.source) && /:rest/.test(r.source)), 'nested deep links');
+  assert(/<base href="\/">/.test(index));
+});
+
+test('Home and Contact: SEO wording restored, wording softened, enquiries closed behind one flag', () => {
+  const ctx = loadApp();
+  ctx.home();
+  const html = ctx.app.innerHTML;
+  assert(html.includes('Know the risks before you buy your prefabricated building') && html.includes('Start your free check'));
+  assert(html.includes('Often cheaper than a traditional build') && html.includes('can often go up in weeks rather than months'));
+  assert(!/compared to months/.test(html));
+  assert(html.includes('30%') && html.includes('Built from more than 200 real industrial building projects'));
+  assert(!/consultation/i.test(html), 'no free consultation button');
+  assert(!/Power, water and drains/.test('') && html.includes('Power, water and drains') && html.includes('Your duties as the client') && !/Your services|Your safety duties/.test(html));
+  ctx.contactPage();
+  const contact = ctx.app.innerHTML;
+  assert(contact.includes('Enquiries open soon. Please check back.') && !/<form|>Send</.test(contact));
+  const index = read('index.html');
+  assert(index.includes('<title>Prefabricated and industrial building risks | Project Check</title>') && index.includes('<h1>Know the risks before you buy your prefabricated building</h1>'));
+  assert(/id="drawerContact"[^>]*hidden/.test(index));
+  assert(/const CONTACT_ENQUIRIES_ON=false;/.test(read('app.js')));
+});
+
+test('Sign-in, Terms and quotations: internal wording removed', () => {
+  const src = read('app.js');
+  [/Secure test-platform authentication/, /Access is by invitation/, />CEO Admin Access</, /sent securely to Supabase/, /prototype records the request/, /supplier-matching workflow/,
+    /Supplier Agreement/, /non-circumvention/, /supplier commercial arrangements/, /commercial arrangements with suppliers/].forEach(re => assert(!re.test(src), String(re)));
+  const ctx = loadApp();
+  ctx.termsPage();
+  assert(!/Supplier Agreement|non-circumvention|commercial arrangements/i.test(ctx.app.innerHTML));
+  const p = reportProject(ctx); p.stage2Complete = false;
+  ctx.quotes(ID);
+  const html = ctx.app.innerHTML;
+  assert(html.includes('Supplier quotations') && html.includes('Back to Stage 2'), 'quotations render without a pop-up');
+  assert(!/prototype|production will/.test(html));
+  assert(/"quotes","quotationSummary","pricing"/.test(src), 'header and menu on the quotations page');
+  assert(/body\[data-review-shell\]\.dc-active \.topbar/.test(read('site-layout-presentation.css')), 'logo no longer overlaps the menu');
+});
+
+test('Dashboard: Start a new project; several projects per account', () => {
+  const ctx = loadApp();
+  const a = baseProject(), b = baseProject({ id: '99999999-2222-4333-8444-555555555555', name: 'Second project' });
+  ctx.setProjects([a, b]);
+  ctx.dashboard();
+  const html = ctx.app.innerHTML;
+  assert(html.includes('Start a new project') && html.includes('Example project') && html.includes('Second project'));
+  assert(/onclick="newProject\(\)"/.test(html));
+  assert.strictEqual(ctx.run('myProjects().length'), 2);
+  assert(/case 'createProject':projectBriefModal\(undefined,false,true\)/.test(read('app.js')));
+  assert(/crypto\.randomUUID\(\),owner:state\.user\.id/.test(read('app.js')), 'a fresh project, nothing overwritten');
+});
+
+test('Stage 2: planning notice upload and permission type, I do not know, prefill from Stage 1, wind and snow, CDM and sources', () => {
+  const ctx = loadApp();
+  const p = reportProject(ctx);
+  const qs = Array.from(ctx.stage2QuestionsFor(p));
+  const perm = qs.find(q => q[0] === 'planningPermissionType');
+  assert.deepStrictEqual(Array.from(perm[3]), ['Temporary', 'Full', 'Not applied yet', 'Not sure']);
+  assert(perm[1] === 'Is your permission temporary or full?');
+  assert(ctx.stage2ExtraPanel(p, perm).includes('Planning decision notice'));
+  assert(ctx.stage2ExtraPanel(p, ['topo']) === '');
+  // Every select has a way to say it is not known; the "If known" and number questions have the tick and can be left blank.
+  qs.filter(q => q[2] === 'select').forEach(q => assert(Array.from(q[3]).some(o => /not sure|unknown|not assessed|not yet|i don't know|not applicable/i.test(o)), q[0]));
+  assert(!qs.find(q => q[0] === 'regsStored')[3].every(o => !/Not sure/.test(o)) && qs.find(q => q[0] === 'regsStored')[3].length === 3, 'Q23 full options');
+  assert(ctx.stage2Control(['slabThicknessDetail', 'If known…', 'text', ''], '').includes("I don't know"));
+  ['slabThicknessDetail', 'planningDetail', 'occupancy'].forEach(key => assert(ctx.run('STAGE2_OPTIONAL_KEYS').includes(key), key));
+  assert(!qs.some(q => /heating/i.test(q[1])), 'heating is not asked again');
+  // Stage 1 answers pre-filled.
+  p.facts.mezzanine = 'Yes'; p.stage2 = {};
+  assert(ctx.stage2FromStage1Note(p, ['mezzanine']).includes('From Stage 1 – confirm or change'));
+  assert.strictEqual(ctx.stage2FromStage1Note(p, ['topo']), '');
+  // Hazardous warning only after Yes.
+  p.stage2 = { hazardous: 'No' }; p.facts.hazardous = 'No'; ctx.runStage2Risks(p);
+  assert(!p.risks2.some(r => /Hazardous\/unusual/.test(r)));
+  p.stage2 = { hazardous: 'Yes' }; ctx.runStage2Risks(p);
+  assert(p.risks2.some(r => /Hazardous\/unusual/.test(r)));
+  p.stage2 = { hazardous: 'Not sure', surfaceCondition: "I don't know" }; ctx.runStage2Risks(p);
+  assert(!p.risks2.some(r => /Hazardous\/unusual|Footprint condition/.test(r)));
+  // Summary: wind and snow, example image, trades, sources in plain words, Planning – Need info.
+  p.stage2 = {}; p.postcode = 'AB1 2CD';
+  ctx.location.hash = `#stage2Summary/${ID}`; ctx.render();
+  let html = ctx.app.innerHTML;
+  ['Wind and snow loads', 'Example image – not your building', 'Apart from the building supplier, who else will work on site?',
+    'Groundworks/civils', 'Electrician', 'Plumber/drainage', 'Mezzanine installer', 'Racking installer', 'Fire protection', 'Other', 'Not sure yet',
+    'Approved Document B (fire safety) Volume 2, Section 13 – the government guidance on fire spread to the boundary (England)', 'Construction (Design and Management) Regulations 2015',
+    'Health and Safety Executive (HSE)'].forEach(text => assert(html.includes(text), text));
+  assert(/supplier(&#039;|')s wind and snow figures/.test(html));
+  assert(!/Industrial building reference visual|Source: ADB/.test(html));
+  assert(!/permitted development/i.test(html), 'banned phrase');
+  assert(!/\d\s?(m\/s|kN)/.test(html.split('Wind and snow loads')[1].split('</div>')[0]), 'no invented wind or snow values');
+  assert.strictEqual(ctx.stage2SourceText('Approved Document H'), 'Approved Document H – the government guidance on drainage (England)');
+  p.backgroundChecks.regsChecker = { nation: 'England', pdApproved: false, results: [] };
+  assert(ctx.stage2GuidanceMarkup(p).includes('Planning – Need info'));
+  p.postcode = 'BT1 1AA';
+  ctx.location.hash = `#stage2Summary/${ID}`; ctx.render();
+  html = ctx.app.innerHTML;
+  assert(html.includes('Construction (Design and Management) Regulations (Northern Ireland) 2016') && html.includes('HSENI') && !html.includes('(HSE)'));
 });

@@ -1008,13 +1008,16 @@ function buildingDesignLeafDoorSvg(x,y,w,h,opts={}){
 // shown read-only on the Building Design plan and elevations ONLY while the design
 // is confirmed and locked. Never stored in geometry.doors; Edit Building Design
 // deletes them (editConfirmedBuildingDesign -> pcFireExitClear).
+// Stage 1 names risks only: until Stage 1 is complete the Building Design page shows no indicative fire exits, no steel grid or
+// wind figures and no roller-door comparison. Fire exits show only if the client added them. Stage 2 (Review doors & drawing) shows them.
+function buildingDesignStage1Only(project){return Boolean(project)&&!project.stage1Complete}
 function buildingDesignAutoFireDoors(){
   const state=activeBuildingDesign;
   // Fire doors draw only on a confirmed (locked) design — never while unlocked
   // for editing, and never from a preview or cached checks.
   if(!state||!state.locked||state.editingConfirmed||typeof pcBackgroundChecksFor!=='function')return [];
   const p=getP(state.projectId);
-  if(!p||!(typeof pcFireExitDesignConfirmed!=='function'||pcFireExitDesignConfirmed(p)))return [];
+  if(!p||buildingDesignStage1Only(p)||!(typeof pcFireExitDesignConfirmed!=='function'||pcFireExitDesignConfirmed(p)))return [];
   const before=p.backgroundChecks?p.backgroundChecks.sourceFingerprint:null;
   let checks=null;
   try{checks=pcBackgroundChecksFor(p)}catch(error){return []}
@@ -1233,7 +1236,7 @@ function buildingDesignTabsMarkup(){
 }
 function buildingDesignSiteReferenceMarkup(){
   return '<section class="bd-site-reference" aria-labelledby="buildingDesignSiteReferenceTitle">'+
-    '<div class="bd-site-reference-copy"><div class="eyebrow">Confirmed Site Layout</div><h2 id="buildingDesignSiteReferenceTitle">Match openings to the site</h2><p id="buildingDesignSiteReferenceDescription">This is the saved Page 14 satellite view. Select the elevation that faces the required access point.</p><strong id="buildingDesignSiteReferenceCurrent"></strong><div class="bd-site-reference-key" role="group" aria-label="Site elevation orientation">'+
+    '<div class="bd-site-reference-copy"><div class="eyebrow">Confirmed Site Layout</div><h2 id="buildingDesignSiteReferenceTitle">Match openings to the site</h2><p id="buildingDesignSiteReferenceDescription">This is your saved satellite view. Select the elevation that faces the required access point.</p><strong id="buildingDesignSiteReferenceCurrent"></strong><div class="bd-site-reference-key" role="group" aria-label="Site elevation orientation">'+
     [['a','A','Gable'],['b','B','Sidewall'],['c','C','Gable'],['d','D','Sidewall']].map(([view,label,type])=>'<button type="button" data-site-elevation="'+view+'" onclick="buildingDesignSetView(\''+view+'\')"><b>'+label+'</b><span>'+type+'</span></button>').join('')+
     '</div></div><div id="buildingDesignSiteMap" class="bd-site-reference-map" role="img" aria-label="Confirmed Site Layout satellite view with Elevations A, B, C and D marked"></div></section>'
 }
@@ -1389,13 +1392,13 @@ function buildingDesignRenderControls(){
   const bearing=view.wall?buildingDesignWallBearing(view.wall):buildingDesignBearing(Number(facts.buildingFootprint?.angle)||0);
   const windowUnavailable=Boolean(view.wall&&!['right','left'].includes(view.wall)),planView=!view.wall,selectedOpening=buildingDesignSelectedDoor(),deleteOpeningDisabled=state.locked||!selectedOpening||selectedOpening.type==='skylight'||selectedOpening.type==='solar',deleteSkylightDisabled=state.locked||!selectedOpening||selectedOpening.type!=='skylight',deleteSolarDisabled=state.locked||!selectedOpening||selectedOpening.type!=='solar';
   const wallGrid=view.wall?buildingDesignBayInfo(state.geometry,view.wall):null,lengthGrid=buildingDesignBayInfo(state.geometry,'right'),gableGrid=buildingDesignBayInfo(state.geometry,'front'),windLoad=buildingDesignWindLoad(project);
-  const gridSummary=buildingDesignIsSteelProject(project)
+  const gridSummary=buildingDesignStage1Only(project)?'':buildingDesignIsSteelProject(project)
     ?(planView
       ?'Indicative steel grid · '+lengthGrid.count+' roof-frame bays at '+lengthGrid.spacing.toFixed(2)+' m · '+gableGrid.count+' gable bays at '+gableGrid.spacing.toFixed(2)+' m'
-      :'Indicative steel grid · '+wallGrid.count+' equal bays at '+wallGrid.spacing.toFixed(2)+' m')+(Number.isFinite(windLoad)?' · Wind '+windLoad.toFixed(2)+' kN/m²':' · Wind load not yet recorded')
+      :'Indicative steel grid · '+wallGrid.count+' equal bays at '+wallGrid.spacing.toFixed(2)+' m')+(Number.isFinite(windLoad)?' · Design wind pressure (estimate) '+windLoad.toFixed(2)+' kN/m²':'')
     :'Separate non-steel framing rules apply to this construction.';
   host.innerHTML='<div class="eyebrow">Building controls</div><div class="bd-controls-title"><div><h2>'+esc(view.label)+'</h2><p>'+esc(view.side)+(view.wall?' · '+buildingDesignBayInfo(state.geometry,view.wall).count+' bays':'')+'</p></div>'+(state.locked?'<span class="bd-locked-badge">Confirmed</span>':'')+'</div>'+
-    '<p class="bd-grid-summary">'+esc(gridSummary)+'</p>'+
+    (gridSummary?'<p class="bd-grid-summary">'+esc(gridSummary)+'</p>':'')+
     (planView
       ?'<div class="bd-add-label">Add a roof opening</div><div class="bd-add-buttons is-plan"><button type="button" class="btn green" '+(state.locked?'disabled':'')+' onclick="buildingDesignAddSkylight()">＋ Skylight</button><button type="button" class="bd-delete bd-delete-placement" '+(deleteSkylightDisabled?'disabled':'')+' onclick="buildingDesignDeleteDoor()">Delete skylight</button></div><p class="bd-opening-guidance">Skylights are available in Plan view only and sit between the indicative structural roof frames.</p>'+
         '<div class="bd-add-label">Add solar panels</div><div class="bd-add-buttons is-plan"><button type="button" class="btn green" '+(state.locked?'disabled':'')+' onclick="buildingDesignAddSolarArray()">＋ Solar panels</button><button type="button" class="btn secondary bd-fill-solar" '+(state.locked?'disabled':'')+' onclick="buildingDesignFillRoofSolar()">Fill roof with solar</button><button type="button" class="bd-delete bd-delete-placement" '+(deleteSolarDisabled?'disabled':'')+' onclick="buildingDesignDeleteDoor()">Delete solar array</button></div><p class="bd-opening-guidance">Each click fills the next free roof bay with a solar array, between the roof frames and clear of the skylight rows. Drag an array to snap it to another free bay, or use Fill roof with solar to fill every free bay.</p>'
@@ -1462,6 +1465,7 @@ function buildingDesignRollerDoorDetail(data,index,drawingLabel){
     (pair.notes.length?'<div class="bd-roller-notes"><strong>Needs checking</strong><ul>'+pair.notes.map(note=>'<li>'+esc(note)+'</li>').join('')+'</ul></div>':'<p class="bd-roller-ok">Nothing to check for this door.</p>');
 }
 function buildingDesignRollerBoxMarkup(project,drawing,drawingLabel,open,selectedIndex){
+  if(buildingDesignStage1Only(project))return '';
   if(!projectIsSteelFreeStanding(projectFacts(project)))return '';
   const data=buildingDesignRollerBoxData(project,drawing);
   const index=data.pairs[selectedIndex]?selectedIndex:0;
@@ -1494,7 +1498,7 @@ function buildingDesignRenderRollerComparison(project,drawing){
 const BUILDING_DESIGN_FIRE_EXIT_LABEL='Fire exits can also be used as personnel doors';
 function buildingDesignFireExitOptionMarkup(state){
   const p=state&&getP(state.projectId);
-  if(!p||typeof pcFireExitIsIndustrial!=='function'||!pcFireExitIsIndustrial(p))return '';
+  if(!p||buildingDesignStage1Only(p)||typeof pcFireExitIsIndustrial!=='function'||!pcFireExitIsIndustrial(p))return '';
   const on=typeof pcFireExitPersonnelOption==='function'&&pcFireExitPersonnelOption(p);
   const open=buildingDesignFireInfoOpen;
   return '<div class="bd-fire-option" id="buildingDesignFireExitOption"><div class="bd-fire-option-row"><label><input type="checkbox" id="buildingDesignPdFireExits" '+(on?'checked ':'')+(state.locked?'disabled ':'')+'onchange="buildingDesignSetPdFireExits(this.checked)"><span class="bd-fire-option-text">'+esc(BUILDING_DESIGN_FIRE_EXIT_LABEL)+'</span></label><button type="button" class="bd-fire-info" id="buildingDesignFireExitInfoButton" aria-expanded="'+open+'" aria-controls="buildingDesignFireExitInfo" aria-label="About fire exits and personnel doors" title="About fire exits and personnel doors" onclick="buildingDesignToggleFireInfo()">&#9432;</button></div></div>'
@@ -1502,7 +1506,7 @@ function buildingDesignFireExitOptionMarkup(state){
 // 2026-11-19 (the owner): the ⓘ explanation sits beside the Delete opening button.
 function buildingDesignFireExitInfoMarkup(state){
   const p=state&&getP(state.projectId);
-  if(!p||typeof pcFireExitIsIndustrial!=='function'||!pcFireExitIsIndustrial(p))return '';
+  if(!p||buildingDesignStage1Only(p)||typeof pcFireExitIsIndustrial!=='function'||!pcFireExitIsIndustrial(p))return '';
   return '<p class="bd-fire-info-text" id="buildingDesignFireExitInfo"'+(buildingDesignFireInfoOpen?'':' hidden')+'>'+esc(PC_FIRE_EXIT_PD_NOTE)+'</p>'
 }
 // The ⓘ explanation stays open or closed across re-renders of the panel.

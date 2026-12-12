@@ -3,13 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Free 10 minute consultation before you build | Project Check</title>
+  <base href="/">
+  <title>Prefabricated and industrial building risks | Project Check</title>
   <meta name="description" content="Independent, step-by-step advice for your industrial or commercial building. Spot the costly problems before you pick a quote.">
   <link rel="canonical" href="https://project-check-app.vercel.app/">
   <link rel="icon" type="image/png" href="/assets/project-check-logo.png">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="en_GB">
-  <meta property="og:title" content="Know the risks before you buy your building | Project Check">
+  <meta property="og:title" content="Know the risks before you buy your prefabricated building | Project Check">
   <meta property="og:description" content="Independent, step-by-step advice before you pick a quote.">
   <meta property="og:url" content="https://project-check-app.vercel.app/">
   <meta property="og:image" content="https://project-check-app.vercel.app/assets/project-check-logo.png">
@@ -19,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="styles.css?v=landing-r6-match-20261206b">
-  <link rel="stylesheet" href="site-layout-presentation.css?v=s1-report-workspace-btn-20261118">
+  <link rel="stylesheet" href="site-layout-presentation.css?v=jr-20261212c">
   <link rel="stylesheet" href="building-layout.css?v=mobile-action-bar-20261118">
   <link rel="stylesheet" href="cross-device-audit.css?v=20261107">
 </head>
@@ -61,7 +62,8 @@
       <button type="button" id="drawerHome" data-route="home" data-drawer-route="home">Home</button>
       <button type="button" id="projectsBtn" data-route="dashboard" data-drawer-route="dashboard">My Projects</button>
       <button type="button" id="profileBtn" data-route="profile" data-drawer-route="profile">Profile &amp; Settings</button>
-      <button type="button" id="drawerContact" data-route="contact" data-drawer-route="contact">Free 10 minute consultation</button>
+      <button type="button" id="drawerPricing" data-route="pricing" data-drawer-route="pricing">Pricing</button>
+      <button type="button" id="drawerContact" data-route="contact" data-drawer-route="contact" hidden>Free 10 minute consultation</button>
       <div class="drawer-signout-separator" id="drawerSignoutSeparator" hidden aria-hidden="true"></div>
       <button type="button" class="drawer-signout" id="authBtn">Sign out</button>
       <button type="button" id="drawerSignIn">Sign in</button>
@@ -73,13 +75,14 @@
     </div>
   </aside>
   <main id="app"><!-- Static SEO copy: app.js replaces the whole of #app when it renders (app.innerHTML), so this never duplicates the H1. -->
-    <section class="r5-hero" aria-label="Project Check introduction"><div class="r5-wrap r5-hero-inner"><h1>Know the risks before you buy your building</h1><p class="r5-lead">Understand the risks, requirements and missing information before you commit to your industrial building project.</p></div></section>
+    <section class="r5-hero" aria-label="Project Check introduction"><div class="r5-wrap r5-hero-inner"><h1>Know the risks before you buy your prefabricated building</h1><p class="r5-lead">Understand the risks, requirements and missing information before you commit to your industrial building project.</p></div></section>
   </main>
   <footer class="sitefooter">
     <img class="sitefooter-logo" src="assets/project-check-banner-logo.png" alt="Project Check — Know before you build.">
     <nav class="sitefooter-primary" aria-label="Footer navigation">
       <button type="button" data-route="home">Home</button>
       <button type="button" data-route="dashboard">My Projects</button>
+      <button type="button" data-route="pricing">Pricing</button>
       <button type="button" data-route="contact">Contact</button>
     </nav>
     <span class="sitefooter-copy">&copy; 2026 Project Check</span>
@@ -88,17 +91,17 @@
   <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js" integrity="sha384-3WUbXI7T+/GIrWP/5MDMjhzLyHQ+0utF3PnJ7ozD7UeN1/bbZ96Hk+Vvd024VYfW" crossorigin="anonymous"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
   <script src="geometry.js?v=anon-20261126"></script>
-  <script src="drawing.js?v=jr-20261212"></script>
-  <script src="background-checks.js?v=regs-fix-20261126"></script>
+  <script src="drawing.js?v=jr-20261212c"></script>
+  <script src="background-checks.js?v=jr-20261212c"></script>
   <script src="assets/vendor/pdfjs/pdf.min.js" integrity="sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e"></script>
   <script src="evidence.js?v=anon-20261126"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="platform-config.js?v=20260911-3"></script>
   <script src="platform.js?v=events-slim-20261126"></script>
-  <script src="site-layout.js?v=jr-20261212b"></script>
-  <script src="building-layout.js?v=jr-20261212b"></script>
-  <script src="regs-checker/checker.js?v=jr-20261212"></script>
-  <script src="app.js?v=jr-20261212b"></script>
-  <script src="site-layout-presentation.js?v=roller-page-removed-20261114"></script>
+  <script src="site-layout.js?v=jr-20261212c"></script>
+  <script src="building-layout.js?v=jr-20261212c"></script>
+  <script src="regs-checker/checker.js?v=jr-20261212c"></script>
+  <script src="app.js?v=jr-20261212c"></script>
+  <script src="site-layout-presentation.js?v=jr-20261212c"></script>
 </body>
 </html>
