@@ -6,7 +6,7 @@ Anonymised record. Technical facts and lessons only. UNKNOWN means the documents
 |---|---|
 | Building | Free-standing single-span A-frame steel warehouse (IPE columns), bolt-down, demountable. Storage and distribution. |
 | Size | 38.0 m wide × 41.0 m long, 7.0 m eaves, about 8.4 m ridge. Floor area about 1,558 m². |
-| Design loads | Snow zone 53 kg/m², basic wind speed 24.5 m/s, altitude about 125 m. |
+| Design loads | Snow and wind design loads: site-specific values redacted (wind in the 21–25 m/s band, low-altitude site). |
 | Cladding | Walls: 60 mm PIR panels. Roof: 80 mm PIR panels. The documents give no U-values. Ridge rooflights 41 m long. |
 | Doors | Roller doors (3.5 m wide × 3.5–4.5 m high, depending on revision), fire doors shown on the plan (number UNKNOWN), and 3 vehicle ramps into the building. |
 | Heating | UNKNOWN. Small offices were proposed inside. |

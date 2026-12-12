@@ -9,7 +9,7 @@ Anonymised record. UNKNOWN means not shown in the documents.
 | Cladding | Roof: 100 mm PIR, **U 0.21**. Walls: 80 mm PIR, **U 0.27**. |
 | Doors | 1 insulated roller door 4 × 5.5 m and 2 push-bar fire doors (U 1.4). |
 | Extras | **Parapets** (833 mm) on both sides and one gable. **Smoke vents were excluded from the quote** and left for the customer to source. |
-| Loads | Snow 0.35 kN/m², wind 0.75 kN/m². |
+| Loads | Snow and wind loads: site-specific values redacted. |
 | Foundations (customer scope) | New ground-bearing slab 21 × 16 m, 8 pad foundations of 1.2 × 1.2 × 0.6 m, 200 mm PAV2 slab and a gas-membrane DPM. |
 | Heating | UNKNOWN. The higher insulation suggests it may be heated, but the documents don't say. |
 | Planning | **Lawful Development Certificate (proposed), granted March 2026: lawful under GPDO 2015 Schedule 2 Part 7 Class H, so planning permission not required.** The Class H.2 conditions on curtilage, use and materials were listed. |

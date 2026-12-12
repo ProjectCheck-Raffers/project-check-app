@@ -5,7 +5,7 @@ Anonymised record. UNKNOWN means not shown in the documents.
 | Item | Fact |
 |---|---|
 | Building | Free-standing, bolt-down, demountable. Joined to the existing building by a small link block. Processing and storage. |
-| Size | 9.5 × 14 m, 6 m eaves (6.84 m overall height in the planning statement). Snow 25 kg/m², wind 22.5 m/s. Galvanised steel. |
+| Size | 9.5 × 14 m, 6 m eaves (6.84 m overall height in the planning statement). Snow and wind loads: site-specific values redacted (wind in the 21–25 m/s band). Galvanised steel. |
 | Cladding | **Two boundary-facing walls: 120 mm mineral wool, U 0.40, 60 min fire protection.** Other walls: 60 mm PIR, U 0.36. Roof: 80 mm PIR, U 0.27, 10° pitch. **40 solar PV modules on the roof.** |
 | Doors | 1 roller door 4 × 4 m and 1 personnel door. Fire exits UNKNOWN. |
 | Heating | UNKNOWN. |

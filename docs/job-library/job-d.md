@@ -5,7 +5,7 @@ Anonymised record. UNKNOWN means not shown in the documents.
 | Item | Fact |
 |---|---|
 | Building | Insulated IPE steel, demountable. Indoor sports training hall with **no heating**. |
-| Size | 18.45 × 37.86 m, 7.5 m eaves, 8.0 m ridge, 698.5 m². Snow 0.29 kN/m². |
+| Size | 18.45 × 37.86 m, 7.5 m eaves, 8.0 m ridge, 698.5 m². Snow load: site-specific value redacted. |
 | Cladding | Walls: 60 mm PIR, U 0.36. Roof: 80 mm PIR, U 0.27. Joints foamed. Floor: 6 mm sports turf. |
 | Doors | 3 double doors. |
 | Fit-out | A mezzanine was added a month later by another contractor. Lighting, CCTV, smoke detection and manual call points were designed by a separate M&E designer. |
