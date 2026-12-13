@@ -1433,3 +1433,93 @@ Carried forward unchanged from the previous nightly record and not re-checked by
 ### Note
 
 This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
+
+## Nightly continuity record – 2026-12-13
+
+### Date and stopping point
+
+13 December 2026, recorded by the GitHub Actions workflow `nightly-continuity.yml` (run 49113539668). The current stopping point visible in the repository is as follows.
+
+Live `approved` HEAD when this run read the branch is `8202b03618b61ab37164c0d7866c47707e2f5d9e` ("docs(continuity): nightly continuity record – 2026-12-12 [skip ci]", 12 December 2026 14:39 Europe/London). The last non-continuity commit on `approved` within the fetched history is `99c7fff8832ab2a15ea1dd966f44beb70df41efc` ("Home page: match Figma round 6 visual details (stacked logo, padding, circular step icons, band sizing)", 6 December 2026 11:51 Europe/London).
+
+Commits on `approved` in the 24 hours before this run:
+
+- `8202b03618b61ab37164c0d7866c47707e2f5d9e` ("docs(continuity): nightly continuity record – 2026-12-12 [skip ci]", github-actions[bot])
+
+Pull requests closed or merged in the same 24 hours:
+
+- None.
+
+This run has no access to private chats, so any Project Check work outside GitHub cannot be determined from the repository.
+
+### Live-verified approved HEAD
+
+`8202b03618b61ab37164c0d7866c47707e2f5d9e` on `approved` ("docs(continuity): nightly continuity record – 2026-12-12 [skip ci]", 12 December 2026 14:39 Europe/London), read live from GitHub immediately before this entry was written.
+
+### Open PRs
+
+Read live: 5 open PR(s); none touched by this record. Check-run results were not read by this run.
+
+PR #18, "Security go-live: redact public docs, admin-only evidence ledger", head `security-golive-2026-12-12` (`60db6d6eaffc90f2e32aa65056508ee64bd450fd`), base `review` (`ca45ad65a0b6b7c77caee7d734fd8722122451bc`); created 12 December 2026 14:43 Europe/London, last updated 12 December 2026 14:43 Europe/London; open, not draft, unmerged; not touched.
+
+PR #17, "Journey redesign GB-58: new Stage 1/Stage 2 question journey (not for merge until Stuart says)", head `journey-redesign-2026-12-12` (`67cab22092c4cb4127afeb098e9650cad0a1b055`), base `review` (`ca45ad65a0b6b7c77caee7d734fd8722122451bc`); created 12 December 2026 13:47 Europe/London, last updated 12 December 2026 16:38 Europe/London; open, not draft, unmerged; not touched.
+
+PR #16, "Question changes 9 Dec rebuilt on live, Stage 1/2 split (not for merge until Stuart says)", head `question-changes-2026-12-10` (`7443df76c02aab172cdab69921e00e9b33f835d8`), base `review` (`ca45ad65a0b6b7c77caee7d734fd8722122451bc`); created 10 December 2026 15:38 Europe/London, last updated 12 December 2026 14:43 Europe/London; open, not draft, unmerged; not touched.
+
+PR #15, "Question changes agreed 9 Dec 2026", head `question-changes-2026-12-09` (`f7978151c6ca3d81dd276bd0161d6e988bb1a49f`), base `gap-fixes-5dec` (`98ad55813b1da8ed48a14b9c9d5b8b53a78a4e07`); created 9 December 2026 16:44 Europe/London, last updated 9 December 2026 19:03 Europe/London; open, not draft, unmerged; not touched.
+
+PR #14, "Free report: wind m/s and snow zone card (moved from PR 13)", head `wind-snow-free-report` (`55759fa95a607a20434e688fa4a2200a9e987bb4`), base `approved` (`8202b03618b61ab37164c0d7866c47707e2f5d9e`); created 3 December 2026 13:40 Europe/London, last updated 12 December 2026 14:44 Europe/London; draft and unmerged; not touched.
+
+### Unresolved blockers
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+- None recorded in the previous nightly record.
+
+### Note
+
+This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
