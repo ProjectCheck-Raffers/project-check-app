@@ -136,7 +136,7 @@ function pcTitleBlock(p, tbX, tbY, tbW, tbH) {
     <text x="${textX}" y="${tbY + 30}" font-size="${address.length > 62 ? 5.4 : 6.5}" fill="${PC_DIM}">${pcEscXml(address)}</text>
     <text x="${textX}" y="${tbY + 44}" font-size="6.5" fill="${PC_DIM}">Drawing: Preliminary plan &amp; elevations</text>
     <text x="${textX}" y="${tbY + 56}" font-size="6.5" fill="${PC_DIM}">Ref: ${ref}</text>
-    <text x="${textX}" y="${tbY + 68}" font-size="6.5" fill="${PC_DIM}">Date: ${new Date().toLocaleDateString()}</text>
+    <text x="${textX}" y="${tbY + 68}" font-size="6.5" fill="${PC_DIM}">Date: ${new Date().toLocaleDateString('en-GB')}</text>
     <text x="${textX}" y="${tbY + 80}" font-size="6.5" fill="${PC_DIM}">Status: ${stageLabel} — preliminary</text>
     <text x="${textX}" y="${tbY + 94}" font-size="6.5" font-weight="700" fill="#a15c00">Not for construction. Not structurally verified.</text>`;
 }
@@ -156,7 +156,7 @@ function pcTitleBlockNarrow(p, geom, tbX, tbY, tbW, tbH, opts, hasFireExits) {
     <line x1="${textX - 10}" y1="${tbY + 6}" x2="${textX - 10}" y2="${tbY + 90}" stroke="${PC_INK}" stroke-width=".6"/>${logo}
     <text x="${textX}" y="${tbY + 17}" font-size="${PC_NARROW_TB.name}" font-weight="700" fill="${PC_INK}">${pcEscXml(name)}</text>
     <text x="${textX}" y="${tbY + 29}" font-size="${fs}" fill="${PC_DIM}">${pcEscXml(address)}</text>
-    ${line(0, 'Drawing: Preliminary plan &amp; elevations')}${line(1, 'Ref: ' + ref)}${line(2, 'Date: ' + new Date().toLocaleDateString())}${line(3, 'Status: ' + stageLabel + ' — preliminary')}
+    ${line(0, 'Drawing: Preliminary plan &amp; elevations')}${line(1, 'Ref: ' + ref)}${line(2, 'Date: ' + new Date().toLocaleDateString('en-GB'))}${line(3, 'Status: ' + stageLabel + ' — preliminary')}
     <text x="${tbX + 8}" y="${tbY + 106}" font-size="${fs}" font-weight="700" fill="#a15c00">Not for construction. Not structurally verified.</text>
     <line x1="${tbX + 6}" y1="${tbY + 114}" x2="${tbX + tbW - 6}" y2="${tbY + 114}" stroke="${PC_INK}" stroke-width=".4"/>`;
   return top + pcDesignLegendNarrow(geom, tbX + 10, tbY + 120, hasFireExits);

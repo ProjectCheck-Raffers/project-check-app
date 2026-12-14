@@ -836,7 +836,7 @@ test('Live fix: phone drawing stacks in one column, wide drawing and PDF path un
   assert.strictEqual(ctx.buildingDrawingForScreen(p, { stage1: true }), wide);
   assert(!/buildingDrawingForScreen/.test(read('app.js').split('async function downloadReport')[1] || ''), 'PDF path does not use the screen helper');
   assert(/\.svg-wrap svg\[data-narrow\]\{min-width:0/.test(read('styles.css')), 'narrow svg not forced to 640px');
-  assert(/app\.js\?v=jr-20261214b/.test(read('index.html')) && /drawing\.js\?v=jr-20261214d/.test(read('index.html')));
+  assert(/app\.js\?v=jr-20261214e/.test(read('index.html')) && /drawing\.js\?v=jr-20261214e/.test(read('index.html')));
 });
 
 test('Live fix: phone drawing captions clear the next panel/title block and labels are phone-sized', () => {
@@ -896,4 +896,13 @@ test('Live fix: phone title block rows, key/detail text size, plan door labels c
   assert(H > tbTop + Number(tb[2]), 'svg height covers title block and notes');
   const wide = ctx.buildingDrawingSVG(p, { stage1: true });
   assert(/font-size="5.5"/.test(wide), 'wide key unchanged');
+});
+
+test('drawing title-block date is UK DD/MM/YYYY', () => {
+  const ctx = loadApp();
+  const p = baseProject();
+  p.geometry = ctx.buildGeometry(p);
+  const uk = /Date: \d{2}\/\d{2}\/\d{4}</;
+  assert(uk.test(ctx.buildingDrawingSVG(p, { stage1: true, narrow: true })), 'narrow date DD/MM/YYYY');
+  assert(uk.test(ctx.buildingDrawingSVG(p, { stage1: true })), 'wide date DD/MM/YYYY');
 });
