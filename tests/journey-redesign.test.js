@@ -820,3 +820,44 @@ test('Group E: Stage 2 PDF prints the same lines as the report page', async () =
   await ctx.downloadReport(ID, 's2');
   assert.strictEqual(lines.length, before);
 });
+
+// ---- Live fixes 14 Dec 2026 ----
+test('Live fix: phone drawing stacks in one column, wide drawing and PDF path unchanged', () => {
+  const ctx = loadApp();
+  const p = baseProject();
+  p.geometry = ctx.buildGeometry(p);
+  const wide = ctx.buildingDrawingSVG(p, { stage1: true });
+  const narrow = ctx.buildingDrawingSVG(p, { stage1: true, narrow: true });
+  assert(/viewBox="0 0 900 480"/.test(wide) && !/data-narrow/.test(wide), 'wide drawing unchanged');
+  const box = narrow.match(/viewBox="0 0 (\d+) (\d+)"/);
+  assert(box && Number(box[1]) < 400 && Number(box[2]) > Number(box[1]), 'narrow drawing is a tall single column');
+  assert(/data-narrow="1"/.test(narrow) && /PRELIMINARY PROJECT CHECK DRAWING/.test(narrow), 'narrow drawing has banner');
+  // The screen helper falls back to the wide drawing when the screen is not narrow (matchMedia stub says it is not).
+  assert.strictEqual(ctx.buildingDrawingForScreen(p, { stage1: true }), wide);
+  assert(!/buildingDrawingForScreen/.test(read('app.js').split('async function downloadReport')[1] || ''), 'PDF path does not use the screen helper');
+  assert(/\.svg-wrap svg\[data-narrow\]\{min-width:0/.test(read('styles.css')), 'narrow svg not forced to 640px');
+  assert(/app\.js\?v=jr-20261214b/.test(read('index.html')) && /drawing\.js\?v=jr-20261214b/.test(read('index.html')));
+});
+
+test('Live fix: Building Design opening finder counts the indicative fire exits that are drawn', () => {
+  const ctx = loadApp();
+  ctx.run('activeBuildingDesign={geometry:{doors:[],skylights:[],solarArrays:[]},selectedDoorId:null}');
+  ctx.run('buildingDesignAutoFireDoors=function(){return [{id:"fe2",ref:"FE2",type:"fireExit",wall:"right"}]}');
+  const html = ctx.run('buildingDesignFindOpeningMarkup()');
+  assert(!/No openings yet|disabled/.test(html) && /Choose from 1 item/.test(html) && /value="fe2"/.test(html), html);
+  ctx.run('buildingDesignAutoFireDoors=function(){return []}');
+  assert(/No openings yet/.test(ctx.run('buildingDesignFindOpeningMarkup()')));
+});
+
+test('Live fix: refresh waits for the stored session before any protected route is decided', () => {
+  const ctx = loadApp();
+  assert.strictEqual(ctx.routeWaitsForSession('dashboard', true), true);
+  assert.strictEqual(ctx.routeWaitsForSession('stage2', true), true);
+  assert.strictEqual(ctx.routeWaitsForSession('home', true), false);
+  assert.strictEqual(ctx.routeWaitsForSession('signin', true), false);
+  assert.strictEqual(ctx.routeWaitsForSession('dashboard', false), false);
+  const src = read('app.js');
+  assert(/if\(routeWaitsForSession\(r,sessionRestoring\)\)\{app\.replaceChildren\(\);return\}/.test(src), 'render gate');
+  assert(/finally\{sessionRestoring=false;syncAuth\(\);render\(\)\}/.test(src), 'render after restore, success or not');
+  assert(/persistSession:true,autoRefreshToken:true/.test(read('platform.js')));
+});

@@ -583,6 +583,7 @@ body:is([data-page="home"],[data-page="signin"],[data-page="create"]) .brand-log
 .small-list div{padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
 .svg-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;padding:10px;background:#fff}
 .svg-wrap svg{min-width:640px}
+.svg-wrap svg[data-narrow]{min-width:0;width:100%}
 /* Global Logo Prominence Update (2026-08-26): shared by both the Stage 1 and
    Stage 2 completion/report screens (stage1Summary()/stage2Summary() in
    app.js, same markup pattern) — one rule, no per-stage duplication. The

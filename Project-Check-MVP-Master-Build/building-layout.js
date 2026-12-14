@@ -1374,15 +1374,17 @@ function buildingDesignFindOpeningMarkup(){
   // grouped by elevation and roof. Choosing one jumps to its view and selects it.
   const state=activeBuildingDesign,geometry=state.geometry,selectedId=state.selectedDoorId;
   const kindOrder={roller:0,personnel:1,double:2,window:3};
-  const option=item=>'<option value="'+esc(item.id)+'"'+(item.id===selectedId?' selected':'')+'>'+esc((item.ref?item.ref+' · ':'')+buildingDesignDoorName(item))+'</option>';
+  const fireDoors=buildingDesignAutoFireDoors();
+  const option=item=>'<option value="'+esc(item.id)+'"'+(item.id===selectedId?' selected':'')+'>'+esc((item.ref?item.ref+' · ':'')+(item.type==='fireExit'?'Indicative fire exit '+item.ref:buildingDesignDoorName(item)))+'</option>';
   const groups=['a','b','c','d'].map(key=>{
     const wall=BUILDING_DESIGN_VIEWS[key].wall;
     const items=geometry.doors.filter(door=>door.wall===wall).sort((first,second)=>(kindOrder[buildingDesignOpeningKind(first)]??9)-(kindOrder[buildingDesignOpeningKind(second)]??9)||(Number(first.offset)||0)-(Number(second.offset)||0));
+    items.push(...fireDoors.filter(door=>door.wall===wall));
     return items.length?'<optgroup label="'+esc(BUILDING_DESIGN_VIEWS[key].label)+'">'+items.map(option).join('')+'</optgroup>':''
   }).join('');
   const roofItems=[...(geometry.skylights||[]),...(geometry.solarArrays||[])];
   const roof=roofItems.length?'<optgroup label="Roof (Plan)">'+roofItems.map(option).join('')+'</optgroup>':'';
-  const total=geometry.doors.length+roofItems.length;
+  const total=geometry.doors.length+fireDoors.length+roofItems.length;
   return '<div class="bd-find-opening"><label class="bd-add-label" for="buildingDesignFindOpening">Find an opening</label><select id="buildingDesignFindOpening" class="bd-find-select" '+(total?'':'disabled')+'><option value="">'+(total?'Choose from '+total+' item'+(total===1?'':'s')+'…':'No openings yet')+'</option>'+groups+roof+'</select></div>'
 }
 function buildingDesignRenderControls(){
@@ -1407,6 +1409,8 @@ function buildingDesignRenderControls(){
   const finder=host.querySelector('#buildingDesignFindOpening');
   if(finder)finder.onchange=()=>{
     if(!finder.value)return;
+    const fire=buildingDesignAutoFireDoors().find(door=>door.id===finder.value);
+    if(fire){activeBuildingDesign.view=buildingDesignViewForWall(fire.wall);buildingDesignRenderInteractive();return}
     buildingDesignSelectDoor(finder.value,true);
     document.querySelector('.bd-selected-card')?.scrollIntoView({block:'nearest'});
   };

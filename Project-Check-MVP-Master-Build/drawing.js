@@ -108,22 +108,24 @@ function pcGableElevationPanel(x, y, maxW, maxH, w, h, rh, doors, wall, title, o
   return { svg, ox, groundY, eaveY, apexY, scale };
 }
 
-function pcBanner(subtitle) {
-  return `<rect x="0" y="0" width="900" height="40" fill="${PC_INK}"/>
-    <text x="450" y="17" font-size="13" font-weight="800" text-anchor="middle" fill="#ffffff">PRELIMINARY PROJECT CHECK DRAWING</text>
-    <text x="450" y="32" font-size="9.5" text-anchor="middle" fill="#b9dfbf">${pcEscXml(subtitle)}</text>`;
+function pcBanner(subtitle, narrowW) {
+  const bw = narrowW || 900, mid = bw / 2;
+  return `<rect x="0" y="0" width="${bw}" height="40" fill="${PC_INK}"/>
+    <text x="${mid}" y="17" font-size="${narrowW ? 10.5 : 13}" font-weight="800" text-anchor="middle" fill="#ffffff">PRELIMINARY PROJECT CHECK DRAWING</text>
+    <text x="${mid}" y="32" font-size="${narrowW ? 7 : 9.5}" text-anchor="middle" fill="#b9dfbf">${pcEscXml(subtitle)}</text>`;
 }
 
 // Title block — identical content/position contract for both structure types, always
 // in the row-2, column-3 grid slot so svgToPngDataUrl() never needs to branch.
-function pcTitleBlock(p, tbX, tbY, tbW, tbH) {
-  const logoSize = 84;
+function pcTitleBlock(p, tbX, tbY, tbW, tbH, narrow) {
+  const logoSize = narrow ? 52 : 84;
   const ref = 'PC-' + String(p.id || 'DRAFT').replace(/[^A-Za-z0-9]/g, '').slice(0, 8).toUpperCase();
   const stageLabel = p.stage2Complete ? 'Stage 2' : (p.stage1Complete ? 'Stage 1' : 'Draft');
-  const textX = tbX + logoSize + 22;
+  const textX = tbX + logoSize + (narrow ? 14 : 22);
   // Keep the address inside the title block (long addresses ran past the border).
   const fullAddress = String(p.address || 'Address not confirmed');
-  const address = fullAddress.length > 76 ? fullAddress.slice(0, 75).trimEnd() + '…' : fullAddress;
+  const addrMax = narrow ? 56 : 76;
+  const address = fullAddress.length > addrMax ? fullAddress.slice(0, addrMax - 1).trimEnd() + '…' : fullAddress;
   const logoBlock = PC_LOGO_DATA_URL
     ? pcMonogramSVG(tbX + 8, tbY + (tbH - logoSize) / 2, logoSize)
     : `<text x="${tbX + 8}" y="${tbY + tbH / 2}" font-size="11" font-weight="800" fill="${PC_INK}">PROJECT CHECK</text>`;
@@ -144,6 +146,12 @@ const PC_GRID = { row1Y: 64, row2Y: 264, maxH: 148, maxW: 230, cols: [44, 300, 5
 
 // opts.stage1: the Stage 1 report and PDF. Names risks only, so no roof frame or steel grid figures are drawn.
 // Indicative fire exits are drawn in Stage 1 as in Stage 2 (symbols and the FE key only, no extra text or figures).
+// On-screen drawings: stacked phone layout at narrow widths. Not used for the PDF.
+function pcIsNarrowScreen() {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 640px)').matches;
+}
+function buildingDrawingForScreen(p, opts) { return buildingDrawingSVG(p, pcIsNarrowScreen() ? { ...(opts || {}), narrow: true } : opts); }
+
 function buildingDrawingSVG(p, opts) {
   const geom = buildGeometry(p);
   const w = geom.width, l = geom.length, h = geom.eaveHeight;
@@ -402,6 +410,8 @@ function renderStandardDrawingSVG(p, geom, opts) {
   const fireExits = pcDrawingFireExits(p);
   const defs = `<defs><marker id="pcArrow" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 Z" fill="${PC_DIM}"/></marker></defs>`;
 
+  if (opts.narrow) return renderStandardDrawingNarrowSVG(p, geom, opts, fireExits, defs, h);
+
   // Row 1: Plan, A (front), B (right). Row 2: C (back), D (left), title block.
   const plan = pcDesignPlanPanel(p, geom, fireExits, g.cols[0], g.row1Y, g.maxW, g.maxH, opts);
   const slots = [[g.cols[1], g.row1Y], [g.cols[2], g.row1Y], [g.cols[0], g.row2Y], [g.cols[1], g.row2Y]];
@@ -414,6 +424,24 @@ function renderStandardDrawingSVG(p, geom, opts) {
     <text x="44" y="471" font-size="7" fill="${PC_DIM}">indicative preliminary assumption only, not a surveyed or engineered eaves/roof design — final roof geometry requires professional design.</text>`;
 
   return `<svg viewBox="0 0 900 480" xmlns="http://www.w3.org/2000/svg" data-report-source="building-design" style="width:100%;height:auto;background:#fff">${defs}${pcBanner('For early project assessment only — not for construction.')}${plan}${elevations}${titleBlock}${notes}</svg>`;
+}
+
+// Phone layout (opts.narrow, set only for the on-screen drawing at narrow widths; never for the PDF):
+// the same panels stacked in one column, then the title block and key, so nothing needs sideways scrolling.
+function renderStandardDrawingNarrowSVG(p, geom, opts, fireExits, defs, h) {
+  const g = PC_GRID, W = 270, gap = 8, x = (W - g.maxW) / 2;
+  let y = 52;
+  const plan = pcDesignPlanPanel(p, geom, fireExits, x, y, g.maxW, g.maxH, opts);
+  y += g.maxH + gap;
+  const elevations = PC_DESIGN_VIEWS.map(v => { const out = pcDesignElevationPanel(p, geom, v, fireExits, x, y, g.maxW, g.maxH, opts); y += g.maxH + gap; return out; }).join('');
+  const tbW = W - 16, tbX = 8, tbY = y, tbH = g.maxH;
+  const titleBlock = pcTitleBlock(p, tbX, tbY, tbW, tbH, true) + pcDesignLegend(geom, tbX + 14, tbY + 108, opts, fireExits.length > 0);
+  const wrap = (t, n) => { const lines = []; let cur = ''; t.split(' ').forEach(w => { if ((cur + ' ' + w).trim().length > n) { lines.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); }); if (cur) lines.push(cur); return lines; };
+  const noteLines = wrap(`FACT: eaves height (${h} m) and openings are from your confirmed Building Design. INFERENCE: roof form and ridge height are a Project Check indicative preliminary assumption only, not a surveyed or engineered eaves/roof design — final roof geometry requires professional design.`, 62);
+  const ny = tbY + tbH + 16;
+  const notes = noteLines.map((t, i) => `<text x="${tbX}" y="${ny + i * 10}" font-size="6.5" fill="${PC_DIM}">${pcEscXml(t)}</text>`).join('');
+  const H = ny + noteLines.length * 10 + 6;
+  return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" data-report-source="building-design" data-narrow="1" style="width:100%;height:auto;background:#fff">${defs}${pcBanner('For early project assessment only — not for construction.', W)}${plan}${elevations}${titleBlock}${notes}</svg>`;
 }
 
 // ---- CANOPY: 5-view drawing (roof plan, clad left/right sides, open front, connection

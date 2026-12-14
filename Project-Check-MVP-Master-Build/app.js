@@ -299,7 +299,12 @@ quick.textContent=quickLabel;quick.onclick=quickAction;
 document.querySelectorAll("[data-drawer-route]").forEach(button=>{const activeRoute=r==="profileEdit"?"profile":["project","projectSettings","projectDocuments","stage1Workspace","stage1Confirm","siteLayout","buildingLayout"].includes(r)?"dashboard":r;const active=button.dataset.drawerRoute===activeRoute;button.classList.toggle("active",active);if(active)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current")});
 const accountPanel=document.querySelector("#drawerAccount");accountPanel.hidden=true;document.querySelector("#drawerAccountName").textContent="";
 }
-async function restorePlatformSession(){if(stage1ReviewRequested||!window.ProjectCheckPlatform?.enabled)return;try{let remote=await ProjectCheckPlatform.hydrateState();if(!remote.user)return;state.user=remote.user;state.users=remote.users;state.projects=remote.projects;save();syncAuth();render()}catch(e){console.error('Project Check: session restore failed',e)}}
+// A refresh must not decide "signed out" before the stored session is read: protected routes wait (neutral blank) until restore finishes,
+// otherwise requireUser() sends the page to #signin and the route is lost.
+let sessionRestoring=Boolean(window.ProjectCheckPlatform?.enabled)&&!stage1ReviewRequested;
+const PUBLIC_ROUTES_NO_WAIT=['home','signin','create','terms','privacy','contact','pricing'];
+function routeWaitsForSession(r,restoring){return Boolean(restoring)&&!PUBLIC_ROUTES_NO_WAIT.includes(r)}
+async function restorePlatformSession(){if(!sessionRestoring)return;try{let remote=await ProjectCheckPlatform.hydrateState();if(remote.user){state.user=remote.user;state.users=remote.users;state.projects=remote.projects;save()}}catch(e){console.error('Project Check: session restore failed',e)}finally{sessionRestoring=false;syncAuth();render()}}
 setTimeout(restorePlatformSession,0);
 // Approved Four-Icon Set (2026-08-30): all four CHECK/UNDERSTAND/DECIDE/
 // MOVE FORWARD icons now use the owner's approved reference image
@@ -2605,7 +2610,7 @@ let p=getP(id);if(!p)return route('dashboard');
 document.body.dataset.page='stage1-shell';
 // 12 Dec 2026: risk names only, grouped (stage1ReportMarkup), then the preliminary illustration and the DECIDE block.
 // No figures, distances, sources, explanations, solutions, envelope/site observations, foundation advice or door comparisons.
-const drawing=buildingDrawingSVG({...p,facts:{...p.facts,structure:stage1KnownValue(p,"structure"),use:stage1KnownValue(p,"use")}},{stage1:true});
+const drawing=buildingDrawingForScreen({...p,facts:{...p.facts,structure:stage1KnownValue(p,"structure"),use:stage1KnownValue(p,"use")}},{stage1:true});
 app.innerHTML=`<div class="container stage1-report"><div class="pagehead"><div class="workspace-identity"><img class="workspace-logo" src="assets/project-check-logo.png" alt="Project Check — Know before you build."><div><div class="eyebrow">${stage1ReportStatus(p)}</div><h1>Project Check — Stage 1 Free Report</h1><p class="meta">${esc(p.name)} · ${esc(p.address)}</p></div></div><button class="btn secondary" onclick="route('project','${esc(id)}')">Project workspace</button></div>
 <p class="meta">The risks we found from your answers. Each one is a name only.</p>
 <p class="meta stage1-guidance-only">Guidance only, not professional advice.</p>
@@ -3060,7 +3065,7 @@ renderDoorReview(id)
 }
 function renderDoorReview(id,justConfirmed){
 let p=getP(id);if(!p)return;
-const geom=p.geometry,issues=validateGeometry(geom),sel=geom.doors.find(d=>d.id===doorReviewSelected)||null,svg=buildingDrawingSVG(p);
+const geom=p.geometry,issues=validateGeometry(geom),sel=geom.doors.find(d=>d.id===doorReviewSelected)||null,svg=buildingDrawingForScreen(p);
 app.innerHTML=`<div class="container"><div class="pagehead"><div><div class="eyebrow">Stage 2 · Doors & drawing review</div><h1>${esc(p.name)}</h1><p class="meta">Generate → review → adjust → confirm → regenerate.</p></div><button class="btn secondary" onclick="route('project','${esc(id)}')">Save & exit</button></div>
 ${justConfirmed?'<div class="banner green"><b>Confirmed.</b><div class="meta">Door positions are saved. Every plan and elevation view now reflects this project geometry.</div></div>':''}
 <div class="card"><div class="svg-wrap">${svg||'<p class="meta">Add width, length and eaves height in Stage 1 to generate a drawing.</p>'}</div></div>
@@ -3084,7 +3089,7 @@ d.offset=Math.max(0,Math.min(max,Math.round(Number(val)*10)/10));
 d.source='customer';
 let slider=document.querySelector('#doorSlider'),numeric=document.querySelector('#doorNumeric');
 if(slider)slider.value=d.offset;if(numeric)numeric.value=d.offset;
-let wrap=document.querySelector('.svg-wrap');if(wrap)wrap.innerHTML=buildingDrawingSVG(p);
+let wrap=document.querySelector('.svg-wrap');if(wrap)wrap.innerHTML=buildingDrawingForScreen(p);
 let status=document.querySelector('#doorStatus');if(status)status.textContent=`${doorLabel(d)}: approximately ${d.offset} m from the left-hand corner of the ${wallName(d.wall)} wall.`;
 let meta=document.querySelector('#doorMeta-'+d.id);if(meta)meta.textContent=`${wallName(d.wall)} wall · ${d.offset} m from left-hand corner · ${d.width} m wide${d.type==='roller'?` × ${d.height} m high (${d.access||'access not set'})`:''}`;
 let issuesBox=document.querySelector('#geomIssues');if(issuesBox)issuesBox.innerHTML=renderGeomIssues(validateGeometry(geom))
@@ -3325,7 +3330,7 @@ tag.content='noindex, nofollow'}
 function render(){
 // A deep link such as /pricing or /stage2Summary/<id> opens the same page as the hash route (the host serves the app for these paths).
 if(!location.hash&&location.pathname&&location.pathname!=='/'){const deep=location.pathname.replace(/^\/+|\/+$/g,'');if(deep&&/^[A-Za-z0-9]+(\/[0-9a-f-]{36})?$/.test(deep)){try{history.replaceState(null,'','/#'+deep)}catch(e){}location.hash='#'+deep}}
-syncAuth();let [r,id]=(location.hash.slice(1)||'home').split('/');if(id&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))id=undefined;
+syncAuth();let [r,id]=(location.hash.slice(1)||'home').split('/');if(routeWaitsForSession(r,sessionRestoring)){app.replaceChildren();return}if(id&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))id=undefined;
 // Pricing Back/Home Navigation Fix (2026-08-30) continued: exposes the
 // current route on <body> so the mobile Home-nav-button exemption below
 // (styles.css) can be scoped to ONLY the public pages that share this
