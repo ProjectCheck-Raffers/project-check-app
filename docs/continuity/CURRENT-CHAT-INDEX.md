@@ -1523,3 +1523,94 @@ Carried forward unchanged from the previous nightly record and not re-checked by
 ### Note
 
 This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
+
+## Nightly continuity record – 2026-12-14
+
+### Date and stopping point
+
+14 December 2026, recorded by the GitHub Actions workflow `nightly-continuity.yml` (run 49301515484). The current stopping point visible in the repository is as follows.
+
+Live `approved` HEAD when this run read the branch is `cff4e998a97508ce202af08bde7e228a52ff9276` ("Merge pull request #17 from ProjectCheck-Raffers/journey-redesign-2026-12-12", 14 December 2026 13:42 Europe/London). The last non-continuity commit on `approved` within the fetched history is `cff4e998a97508ce202af08bde7e228a52ff9276` ("Merge pull request #17 from ProjectCheck-Raffers/journey-redesign-2026-12-12", 14 December 2026 13:42 Europe/London).
+
+Commits on `approved` in the 24 hours before this run:
+
+- `cff4e998a97508ce202af08bde7e228a52ff9276` ("Merge pull request #17 from ProjectCheck-Raffers/journey-redesign-2026-12-12", ProjectCheck-Raffers)
+- `b8a5a78d35bd38e263e7c2da677a8f6aa9cdd4a2` ("Merge approved (PR #18) and remove invented CDM 2-firms notification trigger (Claude Code)", ProjectCheck-Raffers)
+- `ccf583f193ca511d84c2e25c908cb8fb02fc0fd5` ("Merge pull request #18 from ProjectCheck-Raffers/security-golive-2026-12-12", ProjectCheck-Raffers)
+- `b8f92a235e1ec081f729da1ca16478c9c34b007e` ("Stage 1 drawing: show indicative fire exits and FE key, as Stage 2 (Claude Code)", ProjectCheck-Raffers)
+
+Pull requests closed or merged in the same 24 hours:
+
+- PR #17, "Journey redesign GB-58: new Stage 1/Stage 2 question journey (not for merge until Stuart says)": merged (merge commit `cff4e998a97508ce202af08bde7e228a52ff9276`) at 2026-12-14T13:42:18Z.
+- PR #18, "Security go-live: redact public docs, admin-only evidence ledger": merged (merge commit `ccf583f193ca511d84c2e25c908cb8fb02fc0fd5`) at 2026-12-14T13:40:04Z.
+- PR #16, "Question changes 9 Dec rebuilt on live, Stage 1/2 split (not for merge until Stuart says)": closed without merge at 2026-12-14T13:39:44Z.
+- PR #15, "Question changes agreed 9 Dec 2026": closed without merge at 2026-12-14T13:39:41Z.
+- PR #14, "Free report: wind m/s and snow zone card (moved from PR 13)": closed without merge at 2026-12-14T13:37:34Z.
+
+This run has no access to private chats, so any Project Check work outside GitHub cannot be determined from the repository.
+
+### Live-verified approved HEAD
+
+`cff4e998a97508ce202af08bde7e228a52ff9276` on `approved` ("Merge pull request #17 from ProjectCheck-Raffers/journey-redesign-2026-12-12", 14 December 2026 13:42 Europe/London), read live from GitHub immediately before this entry was written.
+
+### Open PRs
+
+Read live: 0 open PR(s); none touched by this record. Check-run results were not read by this run.
+
+None.
+
+### Unresolved blockers
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+- None recorded in the previous nightly record.
+
+### Note
+
+This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
