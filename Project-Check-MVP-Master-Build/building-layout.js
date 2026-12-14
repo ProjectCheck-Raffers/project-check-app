@@ -57,12 +57,12 @@ function buildingDesignCurrent(){
 function buildingDesignFingerprint(p,geometry){
   const footprint=buildingDesignProjectFacts(p).buildingFootprint||{};
   const roofPitch=typeof projectRoofPitch==='function'?Number(projectRoofPitch(p)):(Number(buildingDesignProjectFacts(p).roofPitch)||0);
-  const windLoad=buildingDesignWindLoad(p),steel=buildingDesignIsSteelProject(p);
+  const steel=buildingDesignIsSteelProject(p);
   return [
     buildingDesignRound(geometry.width),buildingDesignRound(geometry.length),
     buildingDesignRound(geometry.eaveHeight),buildingDesignRound(geometry.ridgeHeight),
     buildingDesignRound(roofPitch),buildingDesignRound(footprint.angle),
-    Number.isFinite(windLoad)?buildingDesignRound(windLoad,3):'unknown',steel?'steel':'non-steel'
+    'unknown',steel?'steel':'non-steel'
   ].join('|')
 }
 function buildingDesignBearing(value){
@@ -95,19 +95,22 @@ function buildingDesignIsSteelProject(project){
   // selection is excluded until its separate rules are supplied.
   return true
 }
-function buildingDesignGridForLength(wallLength,project=buildingDesignCurrent()?.project){
-  const length=Math.max(0,Number(wallLength)||0),windLoad=buildingDesignWindLoad(project),steel=buildingDesignIsSteelProject(project);
-  if(!length)return {count:1,spacing:0,wallLength:length,windLoad,steel,highWind:false};
+// Stage 1 grid works from the building size only. The 0.85 kN/m2 wind rule is a Stage 2 rule (opts.stage2),
+// labelled "Project Check indicative rule, not from BS EN 1991".
+function buildingDesignGridForLength(wallLength,project=buildingDesignCurrent()?.project,opts){
+  const length=Math.max(0,Number(wallLength)||0),steel=buildingDesignIsSteelProject(project);
+  if(!length)return {count:1,spacing:0,wallLength:length,steel,highWind:false};
   if(!steel){
     const facts=buildingDesignProjectFacts(project||{}),design=project?.buildingDesign||{},requested=Number(design.baySpacing||facts.baySpacing),target=Number.isFinite(requested)&&requested>0?requested:5.2;
     const count=Math.max(1,Math.round(length/target));
-    return {count,spacing:length/count,wallLength:length,windLoad,steel:false,highWind:false}
+    return {count,spacing:length/count,wallLength:length,steel:false,highWind:false}
   }
+  const windLoad=opts&&opts.stage2?buildingDesignWindLoad(project):null;
   const highWind=Number.isFinite(windLoad)&&windLoad>=.85;
   const count=highWind
     ?Math.max(1,Math.floor(length/5)+1)
     :Math.max(1,Math.ceil(length/6),Math.round(length/5.2));
-  return {count,spacing:length/count,wallLength:length,windLoad,steel:true,highWind}
+  return {count,spacing:length/count,wallLength:length,steel:true,highWind}
 }
 function buildingDesignSanitizeSkylights(geometry){
   if(!geometry)return geometry;
@@ -293,8 +296,8 @@ function buildingDesignIssues(geometry){
     if(!validWalls.includes(door.wall))issues.push({doorId:door.id,message:buildingDesignDoorName(door)+' is not assigned to a valid elevation.'});
     if(!Number.isFinite(width)||width<=0)issues.push({doorId:door.id,message:buildingDesignDoorName(door)+' needs a positive width.'});
     if(!Number.isFinite(height)||height<=0)issues.push({doorId:door.id,message:buildingDesignDoorName(door)+' needs a positive height.'});
-    else if(eaves&&bottom+height>eaves+.001)issues.push({doorId:door.id,message:buildingDesignDoorName(door)+' extends above the recorded clear height ('+eaves+' m).'});
-    if(buildingDesignIsFreeGableRoller(door)&&width>7.001)issues.push({doorId:door.id,message:buildingDesignDoorName(door)+' cannot exceed 7.0 m on a gable wall.'});
+    else if(eaves&&bottom+height>eaves+.001)issues.push({doorId:door.id,message:buildingDesignDoorName(door)+' extends above the recorded eaves height ('+eaves+' m).'});
+    if(buildingDesignIsFreeGableRoller(door)&&width>7.001)issues.push({doorId:door.id,message:buildingDesignDoorName(door)+' is too wide for a gable wall.'});
     if(door.type==='window'){
       if(!['right','left'].includes(door.wall))issues.push({doorId:door.id,message:'Casement windows are available on sidewalls B and D only.'});
       const bounds=buildingDesignWindowBayBounds(door,geometry);
@@ -505,7 +508,7 @@ function buildingDesignUpdateDoor(field,value){
   if(!door||activeBuildingDesign.locked||!['width','height','sillHeight'].includes(field))return;
   const number=Number(value);
   if(!Number.isFinite(number)||(field==='sillHeight'?number<0:number<=0)){alert('Enter a valid '+field+' in metres.');buildingDesignRenderInteractive();return}
-  if(field==='width'&&buildingDesignIsFreeGableRoller(door)&&number>7){alert('Gable roller doors can be up to 7.0 metres wide.');buildingDesignRenderInteractive();return}
+  if(field==='width'&&buildingDesignIsFreeGableRoller(door)&&number>7){alert('This door is too wide for a gable wall.');buildingDesignRenderInteractive();return}
   if(door.type==='window'){
     const candidate=buildingDesignMarkOpeningCustomer({...door,[field]:buildingDesignRound(number,2)});
     if(field==='width'){
@@ -839,7 +842,6 @@ function buildingDesignSaveModel(status){
     baySpacing:buildingDesignRound(buildingDesignBayInfo(p.geometry,'right').spacing,2),
     structuralGrid:{
       material:buildingDesignIsSteelProject(p)?'steel':'non-steel',
-      windLoad:buildingDesignWindLoad(p),
       lengthBayCount:buildingDesignBayInfo(p.geometry,'right').count,
       lengthBaySpacing:buildingDesignRound(buildingDesignBayInfo(p.geometry,'right').spacing,2),
       gableBayCount:buildingDesignBayInfo(p.geometry,'front').count,
@@ -1008,13 +1010,16 @@ function buildingDesignLeafDoorSvg(x,y,w,h,opts={}){
 // shown read-only on the Building Design plan and elevations ONLY while the design
 // is confirmed and locked. Never stored in geometry.doors; Edit Building Design
 // deletes them (editConfirmedBuildingDesign -> pcFireExitClear).
+// Stage 1 names risks only: until Stage 1 is complete the Building Design page shows no indicative fire exits, no steel grid or
+// wind figures and no roller-door comparison. Fire exits show only if the client added them. Stage 2 (Review doors & drawing) shows them.
+function buildingDesignStage1Only(project){return Boolean(project)&&!project.stage1Complete}
 function buildingDesignAutoFireDoors(){
   const state=activeBuildingDesign;
   // Fire doors draw only on a confirmed (locked) design — never while unlocked
   // for editing, and never from a preview or cached checks.
   if(!state||!state.locked||state.editingConfirmed||typeof pcBackgroundChecksFor!=='function')return [];
   const p=getP(state.projectId);
-  if(!p||!(typeof pcFireExitDesignConfirmed!=='function'||pcFireExitDesignConfirmed(p)))return [];
+  if(!p||buildingDesignStage1Only(p)||!(typeof pcFireExitDesignConfirmed!=='function'||pcFireExitDesignConfirmed(p)))return [];
   const before=p.backgroundChecks?p.backgroundChecks.sourceFingerprint:null;
   let checks=null;
   try{checks=pcBackgroundChecksFor(p)}catch(error){return []}
@@ -1093,7 +1098,7 @@ function buildingDesignElevationSvg(){
     '<rect x="690" y="10" width="190" height="30" rx="8" class="bd-orientation-badge"/><text x="785" y="30" text-anchor="middle" class="bd-orientation-label">Facing '+bearing.label+' '+bearing.degrees+'°</text>'+
     '<line x1="'+x0+'" y1="62" x2="'+x1+'" y2="62" class="bd-dimension-line"/><line x1="'+x0+'" y1="52" x2="'+x0+'" y2="72" class="bd-dimension-line"/><line x1="'+x1+'" y1="52" x2="'+x1+'" y2="72" class="bd-dimension-line"/><text x="450" y="53" text-anchor="middle" class="bd-dimension-label">'+wallLength.toFixed(1)+' m overall '+(wall==='front'||wall==='back'?'width':'length')+'</text>'+
     '<rect x="'+x0+'" y="'+yEave+'" width="'+(x1-x0)+'" height="'+(yFloor-yEave)+'" class="bd-wall"/>'+roof+bays+doors+gableFrames+
-    '<line x1="70" y1="'+yEave+'" x2="70" y2="'+yFloor+'" class="bd-dimension-line"/><line x1="60" y1="'+yEave+'" x2="80" y2="'+yEave+'" class="bd-dimension-line"/><line x1="60" y1="'+yFloor+'" x2="80" y2="'+yFloor+'" class="bd-dimension-line"/><text x="55" y="'+((yEave+yFloor)/2)+'" text-anchor="middle" transform="rotate(-90 55 '+((yEave+yFloor)/2)+')" class="bd-dimension-label">'+Number(geometry.eaveHeight).toFixed(1)+' m clear height</text>'+
+    '<line x1="70" y1="'+yEave+'" x2="70" y2="'+yFloor+'" class="bd-dimension-line"/><line x1="60" y1="'+yEave+'" x2="80" y2="'+yEave+'" class="bd-dimension-line"/><line x1="60" y1="'+yFloor+'" x2="80" y2="'+yFloor+'" class="bd-dimension-line"/><text x="55" y="'+((yEave+yFloor)/2)+'" text-anchor="middle" transform="rotate(-90 55 '+((yEave+yFloor)/2)+')" class="bd-dimension-label">'+Number(geometry.eaveHeight).toFixed(1)+' m eaves height</text>'+
     '<text x="450" y="'+Math.max(82,ridgeY-8)+'" text-anchor="middle" class="bd-ridge-label">INDICATIVE RIDGE '+Number(geometry.ridgeHeight).toFixed(2)+' m</text>'+
     '<rect x="18" y="438" width="864" height="32" rx="8" class="bd-canvas-status"/><text x="30" y="459" class="bd-canvas-status-text">'+esc(view.label+(selected?' · '+buildingDesignDoorName(selected)+' selected · '+buildingDesignBayLabel(selected,geometry):' · No opening selected')+(buildingDesignIsFreeGableRoller(selected)?' · Free position on gable':' · Snap to bay: '+(state.snap?'ON':'OFF')))+'</text>'+
     '</svg>'
@@ -1233,7 +1238,7 @@ function buildingDesignTabsMarkup(){
 }
 function buildingDesignSiteReferenceMarkup(){
   return '<section class="bd-site-reference" aria-labelledby="buildingDesignSiteReferenceTitle">'+
-    '<div class="bd-site-reference-copy"><div class="eyebrow">Confirmed Site Layout</div><h2 id="buildingDesignSiteReferenceTitle">Match openings to the site</h2><p id="buildingDesignSiteReferenceDescription">This is the saved Page 14 satellite view. Select the elevation that faces the required access point.</p><strong id="buildingDesignSiteReferenceCurrent"></strong><div class="bd-site-reference-key" role="group" aria-label="Site elevation orientation">'+
+    '<div class="bd-site-reference-copy"><div class="eyebrow">Confirmed Site Layout</div><h2 id="buildingDesignSiteReferenceTitle">Match openings to the site</h2><p id="buildingDesignSiteReferenceDescription">This is your saved satellite view. Select the elevation that faces the required access point.</p><strong id="buildingDesignSiteReferenceCurrent"></strong><div class="bd-site-reference-key" role="group" aria-label="Site elevation orientation">'+
     [['a','A','Gable'],['b','B','Sidewall'],['c','C','Gable'],['d','D','Sidewall']].map(([view,label,type])=>'<button type="button" data-site-elevation="'+view+'" onclick="buildingDesignSetView(\''+view+'\')"><b>'+label+'</b><span>'+type+'</span></button>').join('')+
     '</div></div><div id="buildingDesignSiteMap" class="bd-site-reference-map" role="img" aria-label="Confirmed Site Layout satellite view with Elevations A, B, C and D marked"></div></section>'
 }
@@ -1356,7 +1361,6 @@ function buildingDesignOpeningControls(){
     '<div class="bd-selected-heading"><div><div class="eyebrow">Selected opening</div><h3>'+esc(buildingDesignDoorName(door))+'</h3></div><span class="bd-bay-badge">'+esc(bay)+'</span></div>'+
     '<div class="bd-door-fields '+(windowOpening?'has-sill':'')+'"><label>Width<input id="buildingDesignDoorWidth" type="number" min="0.1" '+(freeGableRoller?'max="7" ':'')+'step="0.1" value="'+esc(Number(door.width).toFixed(2))+'" '+(locked?'disabled':'')+' onchange="buildingDesignUpdateDoor(\'width\',this.value)"><span>metres</span></label><label>Height<input id="buildingDesignDoorHeight" type="number" min="0.1" '+(windowOpening?'max="'+esc(buildingDesignRound((Number(geometry.eaveHeight)||0)-Number(door.sillHeight||0),2))+'" ':'')+'step="0.1" value="'+esc(Number(door.height).toFixed(2))+'" '+(locked?'disabled':'')+' onchange="buildingDesignUpdateDoor(\'height\',this.value)"><span>metres</span></label>'+(windowOpening?'<label>Sill height<input id="buildingDesignWindowSill" type="number" min="0" max="'+esc(windowVertical.max)+'" step="0.1" value="'+esc(Number(door.sillHeight||0).toFixed(2))+'" '+(locked?'disabled':'')+' onchange="buildingDesignUpdateDoor(\'sillHeight\',this.value)"><span>metres</span></label>':'')+'</div>'+
     rollerAccess+
-    (freeGableRoller?'<p class="bd-opening-guidance">Gable roller doors can be positioned freely and may be up to 7.0 m wide. Indicative columns adjust around the opening.</p>':'')+
     (windowOpening?'<p class="bd-opening-guidance">Casement windows are available on sidewalls B and D only. Drag in any direction to position the window anywhere within '+esc(bay)+', from low level to near the eaves.</p>':'')+
     (bayControlled?'<div class="bd-position-label">Selected bay</div><div class="bd-bay-navigation"><button type="button" class="btn secondary" '+(locked||openingBay.index===0?'disabled':'')+' onclick="buildingDesignMoveOpeningToBay(-1)">← Previous bay</button><strong>'+esc(bay)+'</strong><button type="button" class="btn secondary" '+(locked||openingBay.index===openingBay.info.count-1?'disabled':'')+' onclick="buildingDesignMoveOpeningToBay(1)">Next bay →</button></div>':'')+
     (door.type==='personnel'?'<div class="bd-position-label">Side of '+esc(bay)+'</div><div class="bd-bay-side-controls" role="group" aria-label="'+esc(buildingDesignDoorName(door))+' side within '+esc(bay)+'"><button type="button" class="btn secondary '+(baySide==='left'?'is-active':'')+'" aria-pressed="'+(baySide==='left')+'" '+(locked?'disabled':'')+' onclick="buildingDesignPlacePersonnelDoor(\'left\')">Left side of bay</button><button type="button" class="btn secondary '+(baySide==='right'?'is-active':'')+'" aria-pressed="'+(baySide==='right')+'" '+(locked?'disabled':'')+' onclick="buildingDesignPlacePersonnelDoor(\'right\')">Right side of bay</button></div>':'')+
@@ -1388,14 +1392,7 @@ function buildingDesignRenderControls(){
   const openingNavigation=buildingDesignFindOpeningMarkup();
   const bearing=view.wall?buildingDesignWallBearing(view.wall):buildingDesignBearing(Number(facts.buildingFootprint?.angle)||0);
   const windowUnavailable=Boolean(view.wall&&!['right','left'].includes(view.wall)),planView=!view.wall,selectedOpening=buildingDesignSelectedDoor(),deleteOpeningDisabled=state.locked||!selectedOpening||selectedOpening.type==='skylight'||selectedOpening.type==='solar',deleteSkylightDisabled=state.locked||!selectedOpening||selectedOpening.type!=='skylight',deleteSolarDisabled=state.locked||!selectedOpening||selectedOpening.type!=='solar';
-  const wallGrid=view.wall?buildingDesignBayInfo(state.geometry,view.wall):null,lengthGrid=buildingDesignBayInfo(state.geometry,'right'),gableGrid=buildingDesignBayInfo(state.geometry,'front'),windLoad=buildingDesignWindLoad(project);
-  const gridSummary=buildingDesignIsSteelProject(project)
-    ?(planView
-      ?'Indicative steel grid · '+lengthGrid.count+' roof-frame bays at '+lengthGrid.spacing.toFixed(2)+' m · '+gableGrid.count+' gable bays at '+gableGrid.spacing.toFixed(2)+' m'
-      :'Indicative steel grid · '+wallGrid.count+' equal bays at '+wallGrid.spacing.toFixed(2)+' m')+(Number.isFinite(windLoad)?' · Wind '+windLoad.toFixed(2)+' kN/m²':' · Wind load not yet recorded')
-    :'Separate non-steel framing rules apply to this construction.';
   host.innerHTML='<div class="eyebrow">Building controls</div><div class="bd-controls-title"><div><h2>'+esc(view.label)+'</h2><p>'+esc(view.side)+(view.wall?' · '+buildingDesignBayInfo(state.geometry,view.wall).count+' bays':'')+'</p></div>'+(state.locked?'<span class="bd-locked-badge">Confirmed</span>':'')+'</div>'+
-    '<p class="bd-grid-summary">'+esc(gridSummary)+'</p>'+
     (planView
       ?'<div class="bd-add-label">Add a roof opening</div><div class="bd-add-buttons is-plan"><button type="button" class="btn green" '+(state.locked?'disabled':'')+' onclick="buildingDesignAddSkylight()">＋ Skylight</button><button type="button" class="bd-delete bd-delete-placement" '+(deleteSkylightDisabled?'disabled':'')+' onclick="buildingDesignDeleteDoor()">Delete skylight</button></div><p class="bd-opening-guidance">Skylights are available in Plan view only and sit between the indicative structural roof frames.</p>'+
         '<div class="bd-add-label">Add solar panels</div><div class="bd-add-buttons is-plan"><button type="button" class="btn green" '+(state.locked?'disabled':'')+' onclick="buildingDesignAddSolarArray()">＋ Solar panels</button><button type="button" class="btn secondary bd-fill-solar" '+(state.locked?'disabled':'')+' onclick="buildingDesignFillRoofSolar()">Fill roof with solar</button><button type="button" class="bd-delete bd-delete-placement" '+(deleteSolarDisabled?'disabled':'')+' onclick="buildingDesignDeleteDoor()">Delete solar array</button></div><p class="bd-opening-guidance">Each click fills the next free roof bay with a solar array, between the roof frames and clear of the skylight rows. Drag an array to snap it to another free bay, or use Fill roof with solar to fill every free bay.</p>'
@@ -1415,47 +1412,14 @@ function buildingDesignRenderControls(){
   };
   buildingDesignRenderRollerComparison(project,state.geometry);
 }
-// ---- Building Regulations and planning card (2026-11-25) ---------------------
-// Its own container (#buildingDesignRegsCard), rendered once and never by
-// buildingDesignRenderInteractive, so typing here is not interrupted by the
-// panels that re-render on every change. Answers are saved to project facts
-// (regsStored, regsServices, regsExistingArea, regsExistingHeight) and re-run
-// the regs checker. They do not touch the design, its fingerprint or its lock.
-const BUILDING_DESIGN_REGS_STORED=[['general','General storage'],['flammable','Flammable liquids, gases or spirits']];
-const BUILDING_DESIGN_REGS_SERVICES=['Yes','No','Not sure'];
+// ---- Building Regulations and planning card: removed from Building Design 12 Dec 2026 ----
+// What will be stored, heating/toilets/offices/services and the existing building area and height are asked in the
+// Stage 2 questions (app.js stage2Questions). Saved facts (regsStored, regsServices, regsExistingArea, regsExistingHeight) are kept.
 function buildingDesignLinksExisting(facts){
   const adjacent=typeof projectAdjacentExistingBuilding==='function'?projectAdjacentExistingBuilding(facts):'';
   const type=facts.buildingType||facts.structure||'';
   return adjacent.indexOf('Yes \u2014 links')===0||type==='Extension to an existing building'||type==='Building linked to existing premises'
 }
-function buildingDesignRegsCardMarkup(p){
-  const facts=buildingDesignProjectFacts(p),links=buildingDesignLinksExisting(facts);
-  const select=(id,label,key,options)=>'<div class="field"><label for="'+id+'">'+label+'</label><select id="'+id+'" onchange="buildingDesignSaveRegsAnswer(\''+key+'\',this.value)"><option value="">Choose\u2026</option>'+options.map(o=>{const value=Array.isArray(o)?o[0]:o,text=Array.isArray(o)?o[1]:o;return '<option value="'+esc(value)+'"'+(facts[key]===value?' selected':'')+'>'+esc(text)+'</option>'}).join('')+'</select></div>';
-  const number=(id,label,key)=>'<div class="field"><label for="'+id+'">'+label+'</label><input id="'+id+'" type="number" min="0" step="0.1" inputmode="decimal" value="'+esc(facts[key]===undefined||facts[key]===null?'':String(facts[key]))+'" onchange="buildingDesignSaveRegsAnswer(\''+key+'\',this.value)"></div>';
-  return '<h2>Building Regulations and planning</h2><p class="bd-regs-note">These answers update the checks. They do not change your drawing.</p>'+
-    select('buildingDesignRegsStored','What will be stored?','regsStored',BUILDING_DESIGN_REGS_STORED)+
-    select('buildingDesignRegsServices','Will this building have heating, toilets, offices or any services?','regsServices',BUILDING_DESIGN_REGS_SERVICES)+
-    (links?number('buildingDesignRegsExistingArea','Existing building floor area (m\u00b2)','regsExistingArea')+number('buildingDesignRegsExistingHeight','Existing building height (m)','regsExistingHeight'):'')+
-    '<p id="buildingDesignRegsSaved" class="bd-regs-saved" role="status" aria-live="polite"></p>'
-}
-function buildingDesignRenderRegsCard(){
-  const host=document.querySelector('#buildingDesignRegsCard'),current=buildingDesignCurrent();
-  if(host&&current&&current.project)host.innerHTML=buildingDesignRegsCardMarkup(current.project)
-}
-function buildingDesignSaveRegsAnswer(key,value){
-  if(!['regsStored','regsServices','regsExistingArea','regsExistingHeight'].includes(key))return;
-  const current=buildingDesignCurrent(),p=current&&current.project;
-  if(!p)return;
-  const facts=buildingDesignProjectFacts(p),clean=String(value==null?'':value).trim();
-  if(clean==='')delete facts[key];
-  else if(key==='regsExistingArea'||key==='regsExistingHeight'){const n=Number(clean);if(!Number.isFinite(n)||n<0)return;facts[key]=n}
-  else facts[key]=clean;
-  if(typeof save==='function')save();
-  if(typeof runRegsChecker==='function')runRegsChecker(p);
-  const note=document.querySelector('#buildingDesignRegsSaved');
-  if(note)note.textContent='Saved.'
-}
-window.buildingDesignSaveRegsAnswer=buildingDesignSaveRegsAnswer;
 const BD_ROLLER_REQUIREMENT_GAP='Some saved roller-door requirements are missing a clear size or access type.';
 const BD_ROLLER_GEOMETRY_COPY='Some requirement values were previously copied from geometry. Confirm them with the customer.';
 const BD_ROLLER_COUNT_DIFF='The roller-door count differs between the requirements and the drawing.';
@@ -1495,6 +1459,7 @@ function buildingDesignRollerDoorDetail(data,index,drawingLabel){
     (pair.notes.length?'<div class="bd-roller-notes"><strong>Needs checking</strong><ul>'+pair.notes.map(note=>'<li>'+esc(note)+'</li>').join('')+'</ul></div>':'<p class="bd-roller-ok">Nothing to check for this door.</p>');
 }
 function buildingDesignRollerBoxMarkup(project,drawing,drawingLabel,open,selectedIndex){
+  if(buildingDesignStage1Only(project))return '';
   if(!projectIsSteelFreeStanding(projectFacts(project)))return '';
   const data=buildingDesignRollerBoxData(project,drawing);
   const index=data.pairs[selectedIndex]?selectedIndex:0;
@@ -1527,7 +1492,7 @@ function buildingDesignRenderRollerComparison(project,drawing){
 const BUILDING_DESIGN_FIRE_EXIT_LABEL='Fire exits can also be used as personnel doors';
 function buildingDesignFireExitOptionMarkup(state){
   const p=state&&getP(state.projectId);
-  if(!p||typeof pcFireExitIsIndustrial!=='function'||!pcFireExitIsIndustrial(p))return '';
+  if(!p||buildingDesignStage1Only(p)||typeof pcFireExitIsIndustrial!=='function'||!pcFireExitIsIndustrial(p))return '';
   const on=typeof pcFireExitPersonnelOption==='function'&&pcFireExitPersonnelOption(p);
   const open=buildingDesignFireInfoOpen;
   return '<div class="bd-fire-option" id="buildingDesignFireExitOption"><div class="bd-fire-option-row"><label><input type="checkbox" id="buildingDesignPdFireExits" '+(on?'checked ':'')+(state.locked?'disabled ':'')+'onchange="buildingDesignSetPdFireExits(this.checked)"><span class="bd-fire-option-text">'+esc(BUILDING_DESIGN_FIRE_EXIT_LABEL)+'</span></label><button type="button" class="bd-fire-info" id="buildingDesignFireExitInfoButton" aria-expanded="'+open+'" aria-controls="buildingDesignFireExitInfo" aria-label="About fire exits and personnel doors" title="About fire exits and personnel doors" onclick="buildingDesignToggleFireInfo()">&#9432;</button></div></div>'
@@ -1535,7 +1500,7 @@ function buildingDesignFireExitOptionMarkup(state){
 // 2026-11-19 (the owner): the ⓘ explanation sits beside the Delete opening button.
 function buildingDesignFireExitInfoMarkup(state){
   const p=state&&getP(state.projectId);
-  if(!p||typeof pcFireExitIsIndustrial!=='function'||!pcFireExitIsIndustrial(p))return '';
+  if(!p||buildingDesignStage1Only(p)||typeof pcFireExitIsIndustrial!=='function'||!pcFireExitIsIndustrial(p))return '';
   return '<p class="bd-fire-info-text" id="buildingDesignFireExitInfo"'+(buildingDesignFireInfoOpen?'':' hidden')+'>'+esc(PC_FIRE_EXIT_PD_NOTE)+'</p>'
 }
 // The ⓘ explanation stays open or closed across re-renders of the panel.
@@ -1649,13 +1614,14 @@ function buildingDesignFreeReportReady(state){
 }
 function buildingDesignFreeReportMarkup(state){
   const ready=buildingDesignFreeReportReady(state);
-  return '<div class="bd-free-report" id="buildingDesignFreeReport"><button type="button" id="buildingDesignFreeReportButton" class="btn secondary" '+(ready?'':'disabled aria-describedby="buildingDesignFreeReportNote" ')+'onclick="buildingDesignOpenFreeReport()">Open Stage 1 Free Report</button>'+
-    (ready?'':'<p id="buildingDesignFreeReportNote" class="meta">Complete Site Layout and Building Design to open the free report.</p>')+'</div>'
+  return '<div class="bd-free-report" id="buildingDesignFreeReport"><button type="button" id="buildingDesignFreeReportButton" class="btn secondary" '+(ready?'':'disabled aria-describedby="buildingDesignFreeReportNote" ')+'onclick="buildingDesignOpenFreeReport()">Continue to Project Summary</button>'+
+    (ready?'':'<p id="buildingDesignFreeReportNote" class="meta">Complete Site Layout and Building Design to continue to your Project Summary.</p>')+'</div>'
 }
 function buildingDesignOpenFreeReport(){
   const state=activeBuildingDesign;
   if(!buildingDesignFreeReportReady(state))return;
-  confirmSteelStage1Summary(state.projectId,'stage1Summary')
+  // 12 Dec 2026: the Project Summary now comes after Building Design; the free report opens from there.
+  route('stage1Confirm',state.projectId)
 }
 window.buildingDesignOpenFreeReport=buildingDesignOpenFreeReport;
 function buildingDesignFocusToken(){
@@ -1967,12 +1933,11 @@ function buildingDesignSolarControls(array){
   return '<section class="bd-selected-card">'+
     '<div class="bd-selected-heading"><div><div class="eyebrow">Selected solar array</div><h3>'+esc(buildingDesignDoorName(array))+'</h3></div><span class="bd-bay-badge">'+esc(array.ref||'PV')+'</span></div>'+
     '<div class="bd-door-fields"><label>Panels along roof<input id="buildingDesignSolarColumns" type="number" min="1" max="'+BUILDING_DESIGN_SOLAR_MAX_PANELS_PER_SIDE+'" step="1" value="'+esc(buildingDesignSolarCount(array.columns,1))+'" '+(locked?'disabled':'')+' onchange="buildingDesignUpdateSolarArray(\'columns\',this.value)"><span>columns</span></label><label>Panels up slope<input id="buildingDesignSolarRows" type="number" min="1" max="'+BUILDING_DESIGN_SOLAR_MAX_PANELS_PER_SIDE+'" step="1" value="'+esc(buildingDesignSolarCount(array.rows,1))+'" '+(locked?'disabled':'')+' onchange="buildingDesignUpdateSolarArray(\'rows\',this.value)"><span>rows</span></label></div>'+
-    '<dl class="bd-solar-summary" id="buildingDesignSolarSummary"><div><dt>Panels</dt><dd>'+panels+'</dd></div><div><dt>Indicative capacity</dt><dd>'+esc(buildingDesignSolarRange(kwp,1,'kWp'))+'</dd></div><div><dt>Panel area</dt><dd>'+esc(buildingDesignSolarRange(area,0,'m²'))+'</dd></div><div><dt>Array size</dt><dd>'+esc(Number(array.length).toFixed(1)+' × '+Number(array.width).toFixed(1)+' m')+'</dd></div></dl>'+
-    ((geometry.solarArrays||[]).length>1?'<p class="bd-opening-guidance">All solar arrays: '+allPanels+' panels · '+esc(buildingDesignSolarRange(allKwp,1,'kWp'))+'.</p>':'')+
+    '<dl class="bd-solar-summary" id="buildingDesignSolarSummary"><div><dt>Panels</dt><dd>'+panels+'</dd></div><div><dt>Array size</dt><dd>'+esc(Number(array.length).toFixed(1)+' × '+Number(array.width).toFixed(1)+' m')+'</dd></div></dl>'+
+    ((geometry.solarArrays||[]).length>1?'<p class="bd-opening-guidance">All solar arrays: '+allPanels+' panels.</p>':'')+
     '<p class="bd-opening-guidance">Drag the array on the plan to snap it to another free roof bay, or fine-tune it below. It stays on the roof and clear of skylights.</p>'+
     '<div class="bd-position-label">Position across roof</div><div class="bd-position-controls"><button type="button" class="btn secondary" '+(locked?'disabled':'')+' onclick="buildingDesignNudgeSolarArray(-.1,0)">← 0.1 m</button><button type="button" class="btn secondary" '+(locked?'disabled':'')+' onclick="buildingDesignCentreDoor()">Centre</button><button type="button" class="btn secondary" '+(locked?'disabled':'')+' onclick="buildingDesignNudgeSolarArray(.1,0)">0.1 m →</button></div>'+
     '<div class="bd-position-label">Position along roof</div><div class="bd-window-height-controls"><button type="button" class="btn secondary" '+(locked?'disabled':'')+' onclick="buildingDesignNudgeSolarArray(0,-.1)">↑ 0.1 m</button><button type="button" class="btn secondary" '+(locked?'disabled':'')+' onclick="buildingDesignNudgeSolarArray(0,.1)">↓ 0.1 m</button></div>'+
-    '<p class="bd-solar-assumptions">Assumes panels of 2.2–2.4 m × 1.1 m (2.42–2.64 m²) and 5–6 m² of roof per kWp. Indicative only.</p>'+
     '</section><section id="buildingDesignValidation" class="bd-validation '+(issue?'has-issue':'is-valid')+'" role="status"><strong>'+(issue?'!':'✓')+'</strong><div><b>'+esc(issue?issue.message:'Solar array fits on the roof')+'</b><span>'+esc(issue?'Adjust the solar array before confirming.':'Clear of the roof edges and skylights.')+'</span></div></section>'
 }
 function buildingLayout(id){
@@ -1991,7 +1956,7 @@ function buildingLayout(id){
   }
   const source=buildingDesignSourceGeometry(p),geometry=source.geometry;
   if(!(Number(geometry.width)>0&&Number(geometry.length)>0&&Number(geometry.eaveHeight)>0)){
-    app.innerHTML='<main class="container stage1-workspace building-design-gate">'+projectJourneyNav(p,'buildingLayout','stage1Workspace')+'<section class="stage1-tech-card"><div class="eyebrow">Stage 1 · Building Design</div><h1>Building dimensions required</h1><p>Add the building length, width and clear height in Project Overview before opening Building Design.</p><button type="button" class="btn green" onclick="route(\'stage1Workspace\',\''+esc(p.id)+'\')">Back to Project Overview</button></section></main>';
+    app.innerHTML='<main class="container stage1-workspace building-design-gate">'+projectJourneyNav(p,'buildingLayout','stage1Workspace')+'<section class="stage1-tech-card"><div class="eyebrow">Stage 1 · Building Design</div><h1>Building dimensions required</h1><p>Add the building length, width and eaves height in Project Overview before opening Building Design.</p><button type="button" class="btn green" onclick="route(\'stage1Workspace\',\''+esc(p.id)+'\')">Back to Project Overview</button></section></main>';
     return
   }
   const saved=p.buildingDesign||{},fingerprint=buildingDesignFingerprint(p,geometry),sourceMatches=!saved.sourceFingerprint||saved.sourceFingerprint===fingerprint;
@@ -2014,14 +1979,13 @@ function buildingLayout(id){
   buildingDesignSelectFirstDoor();
   activeBuildingDesign.baseline.selectedDoorId=activeBuildingDesign.selectedDoorId;
   app.innerHTML='<main class="building-design-page">'+projectJourneyNav(p,'buildingLayout','siteLayout')+
-    '<header class="bd-page-header"><div><div class="bd-breadcrumb">'+esc(p.name)+' / Stage 1 / Building Design</div><h1>Design your building</h1><p>Position doors on the correct elevation, check the dimensions, then confirm the preliminary design.</p></div><dl class="bd-project-facts"><div><dt>'+esc(p.name)+'</dt><dd>'+esc(buildingDesignAddress(p))+'</dd><span>'+Number(geometry.length).toFixed(1)+' m × '+Number(geometry.width).toFixed(1)+' m · Clear height '+Number(geometry.eaveHeight).toFixed(1)+' m'+(roofPitch?' · Roof pitch '+buildingDesignRound(roofPitch,1)+'°':'')+' · Indicative ridge '+Number(geometry.ridgeHeight).toFixed(2)+' m</span></div></dl></header>'+
+    '<header class="bd-page-header"><div><div class="bd-breadcrumb">'+esc(p.name)+' / Stage 1 / Building Design</div><h1>Design your building</h1><p>Position doors on the correct elevation, check the dimensions, then confirm the preliminary design.</p></div><dl class="bd-project-facts"><div><dt>'+esc(p.name)+'</dt><dd>'+esc(buildingDesignAddress(p))+'</dd><span>'+Number(geometry.length).toFixed(1)+' m × '+Number(geometry.width).toFixed(1)+' m · Eaves height '+Number(geometry.eaveHeight).toFixed(1)+' m'+(roofPitch?' · Roof pitch '+buildingDesignRound(roofPitch,1)+'°':'')+' · Indicative ridge '+Number(geometry.ridgeHeight).toFixed(2)+' m</span></div></dl></header>'+
     (source.dimensionsChanged?'<div class="bd-source-warning">Project dimensions or roof pitch changed after the last saved geometry. This design has been refreshed from the current project facts and must be reviewed again.</div>':'')+
-    stage1SteelEnvelopeMarkup(p)+buildingDesignSiteReferenceMarkup()+'<div class="building-design-grid"><section class="bd-workspace" aria-label="Building drawing workspace"><div id="buildingDesignTabs" class="bd-view-tabs" role="toolbar" aria-label="Drawing views"></div><div class="bd-canvas-shell"><div id="buildingDesignCanvas" class="bd-canvas"></div></div><div class="bd-workspace-footer"><p>Drag an opening along the elevation or enter exact dimensions in the control panel.</p><div><button id="buildingDesignUndo" type="button" class="btn secondary" onclick="buildingDesignUndo()">Undo</button><button id="buildingDesignRedo" type="button" class="btn secondary" onclick="buildingDesignRedo()">Redo</button><button type="button" class="btn secondary" onclick="buildingDesignFitView()">Fit view</button><span class="bd-zoom-controls"><button type="button" aria-label="Zoom out" onclick="buildingDesignZoom(-.1)">−</button><b id="buildingDesignZoom">100%</b><button type="button" aria-label="Zoom in" onclick="buildingDesignZoom(.1)">＋</button></span><button id="buildingDesignResetButton" type="button" class="btn secondary" '+(activeBuildingDesign.locked?'disabled':'')+' onclick="buildingDesignReset()">Reset</button></div></div><section id="buildingDesignRegsCard" class="bd-regs-card" aria-label="Building Regulations and planning"></section></section><aside id="buildingDesignControls" class="bd-controls" aria-label="Building controls"></aside></div><div id="buildingDesignPhoneFire" class="bd-phone-only"></div>'+
+    buildingDesignSiteReferenceMarkup()+'<div class="building-design-grid"><section class="bd-workspace" aria-label="Building drawing workspace"><div id="buildingDesignTabs" class="bd-view-tabs" role="toolbar" aria-label="Drawing views"></div><div class="bd-canvas-shell"><div id="buildingDesignCanvas" class="bd-canvas"></div></div><div class="bd-workspace-footer"><p>Drag an opening along the elevation or enter exact dimensions in the control panel.</p><div><button id="buildingDesignUndo" type="button" class="btn secondary" onclick="buildingDesignUndo()">Undo</button><button id="buildingDesignRedo" type="button" class="btn secondary" onclick="buildingDesignRedo()">Redo</button><button type="button" class="btn secondary" onclick="buildingDesignFitView()">Fit view</button><span class="bd-zoom-controls"><button type="button" aria-label="Zoom out" onclick="buildingDesignZoom(-.1)">−</button><b id="buildingDesignZoom">100%</b><button type="button" aria-label="Zoom in" onclick="buildingDesignZoom(.1)">＋</button></span><button id="buildingDesignResetButton" type="button" class="btn secondary" '+(activeBuildingDesign.locked?'disabled':'')+' onclick="buildingDesignReset()">Reset</button></div></div></section><aside id="buildingDesignControls" class="bd-controls" aria-label="Building controls"></aside></div><div id="buildingDesignPhoneFire" class="bd-phone-only"></div>'+
     (projectIsSteelFreeStanding(facts)?'<div id="buildingDesignRollerComparison"></div>':'')+
-    '<p class="bd-disclaimer">Preliminary geometry only. This page does not verify structural design, fire safety, planning, Building Regulations or surveyed setting-out.</p><div id="buildingDesignPhoneReport" class="bd-phone-only"></div>'+
+    '<p class="bd-disclaimer">This page is a drawing guide only. It does not check the structure, fire safety, planning or the exact position on site.</p><div id="buildingDesignPhoneReport" class="bd-phone-only"></div>'+
     '<section id="buildingDesignActions" class="bd-persistent-actions" aria-label="Building design actions"></section><div id="buildingDesignLive" class="sr-only" aria-live="polite"></div></main>';
   buildingDesignRenderInteractive();
-  buildingDesignRenderRegsCard();
   buildingDesignInitSiteReference()
 }
 

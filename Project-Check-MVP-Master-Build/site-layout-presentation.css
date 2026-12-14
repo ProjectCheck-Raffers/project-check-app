@@ -2238,3 +2238,47 @@ body[data-review-shell].dc-page-report.dc-stage1-screen .topbar .brand-logo{widt
 @media(max-width:389px){
  body[data-review-shell].dc-page-report.dc-stage1-screen .topbar .brand-logo{width:clamp(135px,44vw,170px)}
 }
+
+/* ======================================================================
+   Fix pass 2 (12 Dec 2026)
+   ====================================================================== */
+/* The old Direction C header (fixed 858px, absolute logo) must not apply on any review-shell page: the logo overlapped
+   My Projects and the menu icon on the Stage 2 question pages. Same override the Stage 1 report already had, for every page. */
+body[data-review-shell].dc-active .topbar{position:sticky;top:0;width:auto;max-width:none;margin:0;padding:0 max(16px,calc((100vw - 1180px)/2));display:flex;flex-wrap:nowrap;justify-content:space-between;align-items:center;box-sizing:border-box}
+body[data-review-shell].dc-active .topbar .brand{position:static;left:auto;top:auto;flex:0 1 auto;width:auto;height:auto;margin:0}
+body[data-review-shell].dc-active .topbar .brand-logo{width:270px;height:58px}
+@media(max-width:768px){
+ body[data-review-shell].dc-active .topbar{padding:0 16px 0 12px}
+ body[data-review-shell].dc-active .topbar .brand-logo{width:190px;height:53px}
+}
+@media(max-width:480px){
+ body[data-review-shell].dc-active .topbar{padding-inline:10px}
+ body[data-review-shell].dc-active .topbar .brand-logo{width:clamp(135px,44vw,170px)}
+}
+/* A hidden follow-up question stays hidden (the field display rule overrode the hidden attribute). */
+[hidden]{display:none!important}
+/* The legend colour matches the drawn boundary line. */
+.site-layout-map-key i.is-boundary{border-color:#a15c00}
+/* The sticky bottom bar never covers the map, tabs or lists: room below the page, and the bar only sticks on a tall wide screen. */
+.site-layout-workspace,.site-layout-page{padding-bottom:120px}
+.site-layout-map-card{margin-bottom:24px}
+.bd-persistent-actions{margin-top:24px}
+body[data-page="buildingLayout"] #app>*:last-child{padding-bottom:24px}
+@media (max-width:900px),(max-height:760px){
+ .site-layout-sticky-actions,.bd-persistent-actions{position:static!important;bottom:auto}
+ .site-layout-sticky-actions{margin-top:16px;border-radius:14px;border:1px solid #c9d8cf;box-shadow:none;padding:12px 14px}
+ .site-layout-workspace,.site-layout-page{padding-bottom:32px}
+}
+/* The round elevation buttons on the Building Design site map stay clear of the elevation selector underneath. */
+.bd-site-reference-key{position:relative;z-index:3;margin-top:18px;clear:both}
+.bd-site-reference-map{margin-bottom:6px}
+@media (max-width:600px){
+ .bd-site-reference-key{grid-template-columns:repeat(2,1fr)}
+ .bd-site-reference-map{height:clamp(240px,60vw,300px)}
+}
+/* Pricing page and notes */
+.pricing-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:18px}
+@media (max-width:700px){.pricing-grid{grid-template-columns:1fr}}
+.pricing-card h2{margin:0 0 4px}.pricing-card .pricing-amount{font-size:1.5rem;font-weight:800;margin:6px 0 10px}
+.pricing-notes{margin-top:18px}
+.stage1-status-needed{color:#8a5a00}

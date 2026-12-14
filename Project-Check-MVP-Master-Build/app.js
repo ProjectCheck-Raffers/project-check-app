@@ -185,8 +185,19 @@ PC_BUILDING_REPORT_DATA_URL=await new Promise((resolve,reject)=>{let reader=new 
 }catch(e){/* reference image optional at runtime; PDF simply omits it */}
 }
 loadBuildingReportDataUrl();
-const SITE_SHELL_ROUTES=new Set(["home","signin","create","createProject","dashboard","project","projectSettings","projectDocuments","stage1Workspace","stage1","stage1Summary","stage1Confirm","siteLayout","buildingLayout","stage2","stage2Summary","profile","profileEdit","terms","privacy","contact"]);
+const SITE_SHELL_ROUTES=new Set(["home","signin","create","createProject","dashboard","project","projectSettings","projectDocuments","stage1Workspace","stage1","yourProject","stage1Summary","stage1Confirm","siteLayout","buildingLayout","stage2","stage2Summary","stage2Report","quotes","quotationSummary","pricing","profile","profileEdit","terms","privacy","contact"]);
 let drawerReturnFocus=null;
+// Stage 1 (12 Dec 2026): drawing the site boundary on the Site Layout map is mandatory. The Stage 1 pages after Site Layout
+// cannot be reached (direct URL, menu or buttons) until one is drawn; render() sends the client back to Site Layout.
+// Projects that already completed Stage 1 are never locked. Old "skipped" projects go back to drawing.
+const STAGE1_BOUNDARY_GATED_ROUTES=['buildingLayout','stage1Confirm','stage1Summary'];
+const STAGE1_BOUNDARY_REQUIRED_MESSAGE='Draw your site boundary on the map to continue.';
+let siteLayoutGateMessage='';
+function stage1SiteBoundaryDrawn(p){
+  const f=(p&&p.facts)||{};
+  return f.siteBoundaryStatus==='confirmed'&&Array.isArray(f.relevantBoundaries)&&f.relevantBoundaries.some(line=>Array.isArray(line)&&line.length>=2)
+}
+function stage1BoundaryGateBlocks(p){return !!p&&!p.stage1Complete&&!stage1SiteBoundaryDrawn(p)}
 function route(name,id){const next=id?`${name}/${id}`:name;if(location.hash.slice(1)===next)render();else location.hash=next}
 function closeSiteDrawer(restoreFocus=true){
 const drawer=document.querySelector("#siteDrawer"),backdrop=document.querySelector("#drawerBackdrop"),toggle=document.querySelector("#menuBtn");
@@ -214,7 +225,7 @@ function drawerJourneyItem(label,status,tone,routeName,projectId,current=false,d
 const routeAttributes=guest?' data-guest-step="1"':routeName&&!disabled?` data-route="${routeName}" data-id="${esc(projectId)}"`:"";
 return `<button type="button" class="drawer-journey-item ${tone}${current?" current":""}${next&&!current?" next":""}"${routeAttributes}${current?' aria-current="page"':""}${disabled?" disabled":""}><span class="drawer-journey-dot" aria-hidden="true"></span><span class="drawer-journey-name">${esc(label)}</span><span class="drawer-journey-status">${esc(current?"Current":next?`Next · ${status}`:status)}</span></button>`
 }
-const DRAWER_STAGE1_STEPS=["Project Overview","Project Details","Initial Questions","Project Documents","Project Summary","Site Layout","Building Design","Stage 1 Free Report"];
+const DRAWER_STAGE1_STEPS=["Project Overview","Project Details","Your project","Site Layout","Building Design","Project Summary","Stage 1 Free Report"];
 function drawerGuestStart(){closeSiteDrawer(false);if(state.user)newProject();else authModal("create")}
 function drawerGuestStep(){closeSiteDrawer(false);if(state.user)newProject();else authModal("signin")}
 function renderDrawerProjectJourney(p,currentRoute){
@@ -237,23 +248,19 @@ const startButton=document.querySelector("#drawerGuestStart");if(startButton)sta
 return;
 }
 const facts=projectFacts(p);
-const questions=stage1QuestionsFor(p),answered=questions.filter(question=>stage1QuestionAnswered(p,question)).length,total=questions.length;
-const documents=stage1EvidenceCount(p);
-const detailsComplete=[facts.role,facts.buildingUse,facts.buildingType,p.address,facts.length,facts.width,facts.height].every(stage1HasValue)&&projectSteelRequirementsComplete(facts);
-const questionsComplete=total>0?answered===total:detailsComplete;
-const questionsStatus=total>0?(questionsComplete?"Complete":`${answered} of ${total} answered`):(questionsComplete?"Complete":"Questions to answer");
-const siteLayoutComplete=facts.siteLayoutStatus==="confirmed";
+const detailsComplete=[facts.role,facts.buildingUse,facts.buildingType,p.address,facts.length,facts.width,facts.height].every(stage1HasValue);
+const yourProjectLeft=yourProjectMissing(p).length,yourProjectComplete=!yourProjectLeft;
+const siteLayoutComplete=facts.siteLayoutStatus==="confirmed"&&!stage1BoundaryGateBlocks(p);
 const buildingDesignComplete=siteLayoutComplete&&facts.buildingDesignStatus==="confirmed";
 const currentKey=currentRoute==="project"?"stage1Workspace":currentRoute;
 const summaryComplete=Boolean(p.stage1SummaryConfirmed);
 const reportComplete=Boolean(p.stage1Complete);
 const steps=[
   {key:"projectSettings",label:"Project Details",done:detailsComplete,hint:"Details to add"},
-  {key:"stage1",label:"Initial Questions",done:questionsComplete,status:questionsStatus,hint:questionsStatus},
-  {key:"projectDocuments",label:"Project Documents",done:documents>0,status:`${documents} file${documents===1?"":"s"}`,tone:"evidence",hint:"No documents yet"},
-  {key:"stage1Confirm",label:"Project Summary",done:summaryComplete,hint:"Not confirmed yet"},
-  {key:"siteLayout",label:"Site Layout",done:siteLayoutComplete,hint:"Site not laid out yet"},
-  {key:"buildingLayout",label:"Building Design",done:buildingDesignComplete,hint:"Building not designed yet"}
+  {key:"yourProject",label:"Your project",done:yourProjectComplete,hint:`${yourProjectLeft} to answer`},
+  {key:"siteLayout",label:"Site Layout",done:siteLayoutComplete,hint:"Site boundary not drawn yet"},
+  {key:"buildingLayout",label:"Building Design",done:buildingDesignComplete,hint:"Building not designed yet"},
+  {key:"stage1Confirm",label:"Project Summary",done:summaryComplete,hint:"Not confirmed yet"}
 ];
 steps.push({key:"stage1Summary",label:"Stage 1 Free Report",done:reportComplete,hint:"Not generated yet"});
 const doneCount=steps.filter(step=>step.done).length;
@@ -266,7 +273,7 @@ journey.innerHTML=`
   <div class="drawer-stage-heading">Stage 1 · Initial Project Check</div>
   ${drawerJourneyItem("Project Overview",reportComplete?"Complete":`${doneCount} of ${steps.length} steps done`,reportComplete?"complete":"pending","stage1Workspace",p.id,currentKey==="stage1Workspace")}
   ${steps.map(step=>drawerJourneyItem(step.label,step.done?(step.status||"Complete"):step.hint,step.done?(step.tone||"complete"):"todo",step.key,p.id,currentKey===step.key,false,step.key===nextKey)).join("")}
-  ${drawerJourneyItem("Stage 2","After your free report","locked","",p.id,false,true)}
+  ${reportComplete?drawerJourneyItem("Stage 2","Open","pending","stage2Summary",p.id,currentKey==="stage2Summary"):drawerJourneyItem("Stage 2","After your free report","locked","",p.id,false,true)}
 `;
 }
 
@@ -274,14 +281,15 @@ function syncAuth(){
 const on=!!state.user,parts=(location.hash.slice(1)||"home").split("/"),r=parts[0],id=parts[1],authenticatedPage=["createProject","dashboard","project","projectSettings","projectDocuments","stage1Workspace","stage1Confirm","siteLayout","buildingLayout","profile","profileEdit"].includes(r);
 const included=SITE_SHELL_ROUTES.has(r),quick=document.querySelector("#quickActionBtn"),projectsButton=document.querySelector("#projectsBtn"),profileButton=document.querySelector("#profileBtn");
 document.querySelector("#siteNavActions").hidden=!included;
+const drawerContact=document.querySelector("#drawerContact");if(drawerContact)drawerContact.hidden=!CONTACT_ENQUIRIES_ON;
 if(!included)closeSiteDrawer(false);
 projectsButton.hidden=!on;profileButton.hidden=!on;document.querySelector("#drawerSignIn").hidden=on;document.querySelector("#drawerCreateAccount").hidden=on;document.querySelector("#drawerSignoutSeparator").hidden=!on;document.querySelector("#authBtn").hidden=!on;
-const activeProjectId=id&&["project","projectSettings","projectDocuments","stage1Workspace","stage1","stage1Summary","stage1Confirm","siteLayout","buildingLayout","stage2","stage2Summary","profile","profileEdit"].includes(r)?id:(firstProject()?.id||"");
+const activeProjectId=id&&["project","projectSettings","projectDocuments","stage1Workspace","stage1","yourProject","stage1Summary","stage1Confirm","siteLayout","buildingLayout","stage2","stage2Summary","stage2Report","profile","profileEdit"].includes(r)?id:(firstProject()?.id||"");
 const activeProject=activeProjectId?getP(activeProjectId):firstProject();
 renderDrawerProjectJourney(activeProject,r);
 if(activeProjectId)profileButton.dataset.id=activeProjectId;else delete profileButton.dataset.id;
 let quickLabel="My Projects",quickAction=()=>route("dashboard");
-if(r==="terms"||r==="privacy"){quickLabel="Home";quickAction=()=>route("home")}
+if(r==="terms"||r==="privacy"||r==="pricing"){quickLabel="Home";quickAction=()=>route("home")}
 else if(!on){quickLabel="Start";quickAction=()=>authModal("create")}
 else if(r==="dashboard"){quickLabel="Profile & Settings";quickAction=()=>route("profile",activeProjectId||undefined)}
 else if(r==="profileEdit"){quickLabel="Profile Overview";quickAction=()=>route("profile",activeProjectId||undefined)}
@@ -325,22 +333,25 @@ const HOMEPAGE_JOURNEY=[
 {icon:'check',label:'Stage 1 · Free – shows the problems',detail:'Describe your project and site. Project Check shows the problems, the missing information and the items that need professional support.'},
 {icon:'decide',label:'Stage 2 · Paid – shows the solutions',detail:'Bring planning, Building Regulations and drawing evidence together into clear solutions.'}
 ];
+// Contact enquiries are not switched on yet. Set this to true to bring back the free consultation buttons, the contact form and its Send button.
+const CONTACT_ENQUIRIES_ON=false;
+const CONTACT_CLOSED_NOTE='Enquiries open soon. Please check back.';
 function home(){
 // Round 6 landing page (Figma "Landing page round 6"). Copy is word for word from Figma. Exactly one H1 (the hero headline).
 const startAction=state.user?"route('dashboard')":"authModal('create')";
-const consult=(cls)=>`<button type="button" class="r5-btn ${cls}" data-route="contact">Book a free 10-minute consultation</button>`;
-const start=(cls)=>`<button type="button" class="r5-btn ${cls}" onclick="${startAction}">Start a project</button>`;
-const pitfalls=[["Your planning","planning"],["Your base","base"],["Your fire risks","fire-risks"],["Your services","services"],["Your design","design"],["Your safety duties","safety-duties"]];
-const ticks=["Prefabricated buildings can go up in weeks compared to months for a traditional build","Bolted to the surface","Often no new groundworks, if the base suits","Cheaper than a traditional build"];
+const consult=(cls)=>CONTACT_ENQUIRIES_ON?`<button type="button" class="r5-btn ${cls}" data-route="contact">Book a free 10-minute consultation</button>`:'';
+const start=(cls)=>`<button type="button" class="r5-btn ${cls}" onclick="${startAction}">Start your free check</button>`;
+const pitfalls=[["Your planning","planning"],["Your base","base"],["Your fire risks","fire-risks"],["Power, water and drains","services"],["Your design","design"],["Your duties as the client","safety-duties"]];
+const ticks=["Prefabricated buildings can often go up in weeks rather than months","Bolted to the surface","Often no new groundworks, if the base suits","Often cheaper than a traditional build"];
 const journey=[["check","Check","Will you need planning? See the problems first"],["understand","Understand","Understand what your site needs"],["decide","Decide","Decide your next steps"],["moveforward","Move forward","Move forward with the right professional support"]];
 app.innerHTML=`<div class="r5-home">
-<section class="r5-hero" aria-label="Project Check introduction"><div class="r5-wrap r6-hero-card"><span class="r6-hero-circle" aria-hidden="true"></span><span class="r6-hero-dots" aria-hidden="true"></span><span class="r6-hero-lines" aria-hidden="true"></span><div class="r5-hero-inner"><img class="r5-hero-logo" src="assets/project-check-logo.png" alt="Project Check — Know before you build."><span class="r6-rule" aria-hidden="true"></span><h1>Know the risks before you buy your building</h1><p class="r5-lead">Understand the risks, requirements and missing information before you commit to your industrial building project.</p><div class="r5-cta-row">${start("r5-btn-primary")}${consult("r5-btn-secondary")}</div></div></div></section>
-<section class="r5-section r6-building" aria-labelledby="r6BuildH"><div class="r5-wrap r6-building-layout"><div class="r6-building-pic"><img src="assets/r6-building.png" alt="Prefabricated industrial building with loading doors" width="1000" height="562" loading="lazy"></div><div class="r6-building-text"><h2 id="r6BuildH" class="r5-h2">Need more space? A prefabricated building could be the answer</h2><p class="r5-body">Prefabricated steel and aluminium buildings give UK businesses warehouse, storage, workshop or production space sooner than a traditional build. They're made off site and bolted together at your premises. Some need little new foundation work, and an existing concrete yard may be suitable once an engineer has checked it.</p><div class="r6-callout"><p>Prefabricated buildings can go up in weeks compared to months for a traditional build.</p><p>Getting the site ready is often what takes longer.</p></div><p class="r5-muted">Planning permission, building regulations approval, ground conditions, drainage, access and safety paperwork can all affect the work needed before installation.</p><p class="r6-closing">Project Check helps you understand what your project needs before you commit.</p></div></div></section>
+<section class="r5-hero" aria-label="Project Check introduction"><div class="r5-wrap r6-hero-card"><span class="r6-hero-circle" aria-hidden="true"></span><span class="r6-hero-dots" aria-hidden="true"></span><span class="r6-hero-lines" aria-hidden="true"></span><div class="r5-hero-inner"><img class="r5-hero-logo" src="assets/project-check-logo.png" alt="Project Check — Know before you build."><span class="r6-rule" aria-hidden="true"></span><h1>Know the risks before you buy your prefabricated building</h1><p class="r5-lead">Understand the risks, requirements and missing information before you commit to your industrial building project.</p><div class="r5-cta-row">${start("r5-btn-primary")}${consult("r5-btn-secondary")}</div></div></div></section>
+<section class="r5-section r6-building" aria-labelledby="r6BuildH"><div class="r5-wrap r6-building-layout"><div class="r6-building-pic"><img src="assets/r6-building.png" alt="Prefabricated industrial building with loading doors" width="1000" height="562" loading="lazy"></div><div class="r6-building-text"><h2 id="r6BuildH" class="r5-h2">Need more space? A prefabricated building could be the answer</h2><p class="r5-body">Prefabricated steel and aluminium buildings give UK businesses warehouse, storage, workshop or production space sooner than a traditional build. They're made off site and bolted together at your premises. Some need little new foundation work, and an existing concrete yard may be suitable once an engineer has checked it.</p><div class="r6-callout"><p>Prefabricated buildings can often go up in weeks rather than months.</p><p>Getting the site ready is often what takes longer.</p></div><p class="r5-muted">Planning permission, building regulations approval, ground conditions, drainage, access and safety paperwork can all affect the work needed before installation.</p><p class="r6-closing">Project Check helps you understand what your project needs before you commit.</p></div></div></section>
 <section class="r5-section r5-alt" aria-labelledby="r5YardH"><div class="r5-wrap r5-yard-layout"><div class="r5-yard-text"><h2 id="r5YardH" class="r5-h2">Can a prefabricated building go on my existing yard?</h2><p class="r5-body">Prefabricated steel and aluminium buildings, extensions and canopies bolt to the surface, so they can often sit on a suitable existing base, such as a yard, lorry park or loading bay. That only works if the base suits the building.</p><p class="r5-muted">Temporary and semi-permanent buildings still usually need planning permission and a yearly maintenance check.</p></div><ul class="r5-ticks">${ticks.map(t=>`<li><img src="assets/r5-icon-tick.svg" alt="" aria-hidden="true" width="22" height="22"><span>${t}</span></li>`).join("")}</ul></div></section>
 <section class="r5-section" aria-labelledby="r5CostsH"><div class="r5-wrap"><h2 id="r5CostsH" class="r5-h2 r5-h2-wide">The hidden costs of a prefabricated building</h2><p class="r5-body">You get a supplier quote and you're told to buy. Months later, the extra work turns up.</p><div class="r6-cost-cards">${pitfalls.map(p=>`<article class="r6-cost-card"><img src="assets/r6-icon-${p[1]}.svg" alt="" aria-hidden="true" width="72" height="72"><h3>${p[0]}</h3></article>`).join("")}</div><p class="r6-cost-shows">Project Check shows which of these apply to your site.</p><p class="r5-outcome">In our experience, these can add up to 30% to the combined cost of the building and its base, and hold a project up for six months.</p></div></section>
 <section class="r5-section r5-alt" aria-labelledby="r6JourneyH"><div class="r5-wrap"><h2 id="r6JourneyH" class="r5-h2 r6-journey-h">From idea to <span>informed decision.</span></h2><ol class="r6-journey">${journey.map(j=>`<li class="r6-journey-step"><img src="assets/project-check-icon-${j[0]}.png" alt="" aria-hidden="true" width="84" height="84"><div><h3>${j[1]}</h3><p>${j[2]}</p></div></li>`).join("")}</ol></div></section>
-<section class="r5-band" aria-labelledby="r5TalkH"><div class="r5-wrap"><h2 id="r5TalkH">Free 10-minute consultation before you build</h2><p>Built from more than 200 real industrial building projects. Project Check asks the questions an experienced project manager asks on every job.</p>${consult("r5-btn-white")}</div></section>
-<footer class="home-footer r5-footer"><img src="assets/project-check-banner-logo.png" alt="Project Check — Know before you build."><nav aria-label="Homepage footer"><button data-route="home">Home</button><button onclick="${state.user?"logout()":"authModal()"}">${state.user?'Sign out':'Sign in'}</button></nav><span></span><div class="home-footer-legal"><div><button data-route="contact">Contact</button></div><small>© 2026 Project Check</small></div></footer>
+<section class="r5-band" aria-labelledby="r5TalkH"><div class="r5-wrap"><h2 id="r5TalkH">${CONTACT_ENQUIRIES_ON?'Free 10-minute consultation before you build':'Know before you build'}</h2><p>Built from more than 200 real industrial building projects. Project Check asks the questions an experienced project manager asks on every job.</p>${consult("r5-btn-white")}</div></section>
+<footer class="home-footer r5-footer"><img src="assets/project-check-banner-logo.png" alt="Project Check — Know before you build."><nav aria-label="Homepage footer"><button data-route="home">Home</button><button data-route="pricing">Pricing</button><button onclick="${state.user?"logout()":"authModal()"}">${state.user?'Sign out':'Sign in'}</button></nav><span></span><div class="home-footer-legal"><div><button data-route="contact">Contact</button></div><small>© 2026 Project Check</small></div></footer>
 <p class="r5-guidance">Guidance only, not professional advice.</p>
 </div>`}
 // Two-stage journey shared by the homepage and the sign-in sidebar.
@@ -424,7 +435,7 @@ d.innerHTML=`<div class="card auth-modal">
 <div class="auth-modal-header"><img class="auth-logo" src="assets/project-check-logo.png" alt="Project Check — Know before you build."><button type="button" class="auth-close" id="authClose" aria-label="Close">&times;</button></div>
 <div class="auth-panel" id="authPanelSignin">
 <div class="auth-intro"><span class="auth-badge">Secure sign in</span><h2>Welcome back</h2><p class="meta auth-center">Sign in to continue your Project Check.</p></div>
-<button class="btn green full" id="adminQuickBtn" hidden>CEO Admin Access</button>
+<button class="btn green full" id="adminQuickBtn" hidden aria-hidden="true" tabindex="-1">Admin</button>
 <div class="field"><label for="siEmail">Business email</label><input id="siEmail" type="email" autocomplete="email" placeholder="name@company.com"></div>
 <div class="field"><label for="siPass">Password</label><div class="password-field"><input id="siPass" type="password" autocomplete="current-password" placeholder="Enter your password"><button type="button" class="pw-toggle" data-target="siPass" aria-label="Show password">${AUTH_EYE_ICON}</button></div></div>
 <p class="field-note"><button type="button" class="linklike" id="showRecovery">Forgot your password?</button></p>
@@ -439,7 +450,7 @@ d.innerHTML=`<div class="card auth-modal">
 <p class="auth-switch"><button type="button" class="linklike" id="cancelRecovery">Return to sign in</button></p>
 </div>
 <div class="auth-panel" id="authPanelReset" style="display:none">
-<div class="auth-intro"><span class="auth-badge">Secure recovery</span><h2>Choose a new password</h2><p class="meta auth-center">Use at least 8 characters. Your password is sent securely to Supabase and is never stored by Project Check.</p></div>
+<div class="auth-intro"><span class="auth-badge">Secure recovery</span><h2>Choose a new password</h2><p class="meta auth-center">Use at least 8 characters. Your password is sent securely and is never stored by Project Check.</p></div>
 <div class="field"><label>New password</label><div class="password-field"><input id="resetPass" type="password" autocomplete="new-password" placeholder="Enter a new password"><button type="button" class="pw-toggle" data-target="resetPass" aria-label="Show password">${AUTH_EYE_ICON}</button></div></div>
 <div class="field"><label>Confirm new password</label><div class="password-field"><input id="resetPassConfirm" type="password" autocomplete="new-password" placeholder="Enter it again"><button type="button" class="pw-toggle" data-target="resetPassConfirm" aria-label="Show password">${AUTH_EYE_ICON}</button></div></div>
 <button class="btn green full" id="resetPasswordBtn">Save new password</button>
@@ -464,7 +475,7 @@ d.innerHTML=`<div class="card auth-modal">
 <p class="meta">Your Project Record stays with you from start to finish.</p>
 <div class="journey-steps auth-journey">${journeyHtml}</div>
 </div>
-<div class="auth-footer"><span class="meta">Secure test-platform authentication. Access is by invitation.</span></div>
+<div class="auth-footer"></div>
 </div>`;
 if(embedded){
 app.replaceChildren(d);
@@ -575,7 +586,7 @@ state.users.push(u);state.user={id:u.id,email:u.email};save();closeAuthModal(d,p
 const li=(items)=>`<ul>${items.map(x=>`<li>${x}</li>`).join('')}</ul>`;
 const ol=(items)=>`<ol>${items.map(x=>`<li>${x}</li>`).join('')}</ol>`;
 const TERMS_SECTIONS=[
-[1,'About Project Check','<p>1.1 Project Check is an independent project-assessment, risk-identification and project-support service for industrial building projects.</p><p>1.2 Project Check is intended to help businesses identify potential project issues earlier, gather relevant information and evidence, understand what requires further investigation and make better-informed decisions before and during an industrial building project.</p><p>1.3 Depending on the service being used, Project Check may provide:</p>'+li(['project questions and assessments','document review and analysis','preliminary plans and elevations','risk identification','recommended actions','project evidence records','Stage 1 and Stage 2 outputs','project-support services','review of developing project information','supplier identification and comparison','and access to protected supplier-payment arrangements'])+'<p>1.4 Project Check does not replace appropriately qualified professional advisers, contractors or statutory authorities.</p>'],
+[1,'About Project Check','<p>1.1 Project Check is an independent project-assessment, risk-identification and project-support service for industrial building projects.</p><p>1.2 Project Check is intended to help businesses identify potential project issues earlier, gather relevant information and evidence, understand what requires further investigation and make better-informed decisions before and during an industrial building project.</p><p>1.3 Depending on the service being used, Project Check may provide:</p>'+li(['project questions and assessments','document review and analysis','preliminary plans and elevations','risk identification','recommended actions','project evidence records','Stage 1 and Stage 2 outputs','project-support services','review of developing project information','and supplier identification and comparison'])+'<p>1.4 Project Check does not replace appropriately qualified professional advisers, contractors or statutory authorities.</p>'],
 [2,'Business users only','<p>2.1 Project Check is provided exclusively for business use.</p><p>2.2 By creating an account, purchasing a service or using Project Check, you confirm that you are acting wholly or mainly for purposes relating to your trade, business, craft or profession and not as a consumer.</p><p>2.3 Where you use Project Check for a company or other organisation, you confirm that you have authority to act on its behalf.</p>'],
 [3,'How Project Check assesses a project','<p>3.1 Project Check assesses available project information to identify potential risks, requirements, inconsistencies and matters requiring further investigation.</p><p>3.2 Project Check may use:</p>'+li(['information provided by you','documents uploaded by you','mapping and site information','third-party information',"Project Check's knowledge, rules and assessment systems",'automated analysis','and human review and relevant project experience'])+'<p>3.3 Project Check may identify matters that should subsequently be reviewed or determined by an appropriately qualified professional, contractor or statutory body.</p><p>3.4 Identification of a matter by Project Check is not itself formal professional certification, approval or statutory determination.</p><p>3.5 Depending on the project, the information Project Check reviews may relate to a number of different disciplines, including where applicable:</p>'+li(['planning','site constraints','building specification','supplier building information','structural information and structural reactions','foundations','civils','drainage','levels','surveys','ground/geotechnical information','utilities and services','Building Regulations and Building Control information','fire and access information','specialist layouts','quotations','and programme/project information'])+'<p>3.6 Project Check may identify a possible relationship, interface or dependency between different items of project information — for example, that structural information may be relevant to foundation information, or that a change in one project package may potentially affect another.</p><p>3.7 Identifying a possible interface or dependency is not, and must not be treated as, Project Check independently certifying structural adequacy, foundation adequacy, geotechnical suitability, drainage adequacy, Building Regulations compliance or any other professional design matter. Professional responsibility for those matters remains with the appropriately appointed party.</p><p>3.8 Reviewing information relating to a discipline listed in clause 3.5 does not make Project Check the appointed professional for that discipline.</p>'],
 [4,'What Project Check does not do','<p>4.1 Unless expressly appointed under a separate written agreement, Project Check does not:</p>'+li(['approve or certify a building, site or design','provide structural, civil or geotechnical engineering certification','provide planning permission','provide Building Regulations approval','undertake Building Control functions','certify structural calculations','certify foundations or slabs','undertake physical site investigations or surveys','undertake topographical, drainage, utilities or geotechnical surveys','provide professional fire-engineering certification','guarantee regulatory compliance','guarantee planning approval','guarantee supplier performance','guarantee project cost or programme','or guarantee that every possible project risk has been identified'])+'<p>4.2 Project Check identifies and flags matters requiring attention. Where professional investigation, design, certification or statutory determination is required, that work must be undertaken by the appropriate competent person.</p><p>4.3 The absence of a Project Check warning does not mean that no project risk exists.</p>'],
@@ -585,43 +596,37 @@ const TERMS_SECTIONS=[
 [8,'Document status, provenance and evidence certainty','<p>8.1 The person who uploads a document is not necessarily the person who created or issued it (the <b>originator</b>), and uploading a document does not by itself establish that the uploader is its originator.</p><p>8.2 A document being uploaded to Project Check does not by itself establish that the document is approved, current, construction-ready, professionally certified or authority-approved.</p><p>8.3 Where reasonably possible, Project Check may seek to classify or assess uploaded information by reference to available evidence such as title blocks, document references, revision or status information, provenance, transmittals, authority decisions or professional confirmations. Project Check does not guarantee that this classification is complete or correct, and a customer should not rely on it in place of confirming document status directly with the relevant originator or authority.</p><p>8.4 Project Check may distinguish between information that is directly observed or stated in the evidence provided, information that is inferred from available evidence, and information that is confirmed by stronger documentary, professional or authority evidence.</p><p>8.5 Project Check does not represent an inference of this kind as professional certification, and a matter recorded as inferred or possible should not be treated as confirmed unless and until stronger evidence is obtained.</p>'],
 [9,'How Project Check may analyse uploaded information','<p>9.1 As part of providing the service, Project Check may, where technically possible and appropriate, process uploaded evidence to:</p>'+li(['extract text','identify document metadata','identify drawing or document references','identify revision or status information','extract structured project facts','identify geometry or dimensions where technically supported','compare information against the existing project record','identify inconsistencies','identify potential missing information','identify possible dependencies between items of project information','identify potentially superseded information','and support the identification of risks and recommended actions'])+'<p>9.2 Project Check does not claim that every drawing or document can be automatically interpreted, and does not claim that automated drawing or geometry analysis is available for every document type or format.</p><p>9.3 Project Check’s current data-intelligence capability is under active development. Project Check does not currently represent that it:</p>'+li(['trains artificial-intelligence models on customer project information','permanently retains extracted project intelligence for reuse across other customers’ projects','anonymises and commercially reuses all uploaded information','automatically deletes source files once information has been extracted from them','operates a complete, general-purpose dependency-identification engine across every project discipline','operates a complete drawing-geometry extraction engine for every drawing type','or continuously monitors every revision to every item of project information without limitation'])+'<p>9.4 If Project Check later introduces a capability that retains or reuses information or intelligence derived from customer, supplier or professional evidence beyond the individual project it was provided for, Project Check will review and document the legal, confidentiality and data-protection basis for doing so — including purpose, lawful basis, transparency, de-identification, retention, data minimisation, customer/supplier rights and security — before that capability is introduced, and will update these Terms and the Privacy Notice accordingly where required.</p>'],
 [10,'Stage 1 and Stage 2','<p>10.1 Project Check may support an evolving project record for an industrial building project across Stage 1 (free – shows the problems) and Stage 2 (paid – shows the solutions).</p><p>10.2 The precise functionality, questions and outputs available within each stage may develop and be reviewed as Project Check is improved. No particular question, question set or sequence within a stage is fixed or final, and Project Check may add, remove, reorder or reword questions or workflow steps from time to time.</p><p>10.3 Project Check may progressively assess and maintain project information as the project develops, rather than treating each stage as a one-off, disconnected exercise.</p><p>10.4 Any paid service will be identified before you incur a charge.</p>'],
-[11,'Stage 2 Project Check Report and Assessment','<p>11.1 Stage 2 is a paid Project Check report and assessment service.</p><p>11.2 Before purchasing Stage 2, you may already have:</p>'+li(['supplied project information','answered Project Check questions','uploaded documents','and received earlier Project Check findings or outputs'])+'<p>11.3 Stage 2 provides further processing, assessment, analysis and generation of the applicable report and associated service.</p><p>11.4 Stage 2 is the paid stage of Project Check.</p><p>11.5 The precise scope and price of the Stage 2 service selected will be displayed before purchase.</p><p>11.6 The Stage 2 fee relates to Project Check’s report, assessment and associated service. It is not payment for a supplier introduction or building contract.</p>'],
+[11,'Stage 2 Project Check Report and Assessment','<p>11.1 Stage 2 is a paid Project Check report and assessment service.</p><p>11.2 Before purchasing Stage 2, you may already have:</p>'+li(['supplied project information','answered Project Check questions','uploaded documents','and received earlier Project Check findings or outputs'])+'<p>11.3 Stage 2 provides further processing, assessment, analysis and generation of the applicable report and associated service.</p><p>11.4 Stage 2 is the paid stage of Project Check.</p><p>11.5 The precise scope and price of the Stage 2 service selected will be displayed before purchase.</p><p>11.6 The Stage 2 fee is for Project Check’s report, assessment and associated service only.</p>'],
 [12,'Stage 2 payment and refunds','<p>12.1 Payment is required before substantive Stage 2 processing and report generation begins.</p><p>12.2 Once substantive Stage 2 assessment, processing or report generation has commenced, the Stage 2 fee is non-refundable.</p><p>12.3 This reflects the fact that Project Check has commenced providing the purchased service.</p><p>12.4 If Project Check is unable to provide the purchased Stage 2 service and the relevant substantive service has not been delivered, Project Check will provide an appropriate refund.</p><p>12.5 The Stage 2 fee is separate from any later supplier quotation, supplier appointment or building contract.</p><p>12.6 The Stage 2 fee is not refundable merely because:</p>'+li(['you choose not to proceed with a building','no supplier is appointed','you decide not to proceed with a supplier presented by Project Check','you appoint another supplier','or the project subsequently changes'])],
 [13,'Supplier identification','<p>13.1 Where appropriate, Project Check may identify potential industrial building suppliers based on the project information available.</p><p>13.2 Project Check will normally seek to present <b>three suitable supplier options</b>.</p><p>13.3 There may be circumstances where fewer than three suitable options are reasonably available.</p><p>13.4 The final decision whether to progress with or appoint any supplier belongs to you.</p><p>13.5 Project Check does not guarantee that a supplier presented will:</p>'+li(['be the cheapest supplier available','accept the project','maintain an initial price indefinitely','meet every requirement without further development','obtain necessary approvals','remain financially solvent','or perform its contract without delay, defect or dispute'])+'<p>13.6 You remain entitled to undertake whatever commercial, financial, technical and legal due diligence you consider appropriate before appointing a supplier.</p>'],
-[14,'Supplier relationships','<p>14.1 Project Check works with independent industrial building suppliers and may have separate commercial arrangements with suppliers participating in the Project Check supplier network.</p><p>14.2 Any supplier quotation presented to you will show the price offered for your project before you decide whether to proceed.</p><p>14.3 Project Check assesses potential suppliers against the requirements and information available for your project. A separate commercial relationship with a supplier does not alter Project Check’s project findings or the supplier’s responsibility for its own quotation and contract.</p><p>14.4 You remain free to decide whether to proceed with any supplier presented by Project Check.</p>'],
+[14,'Supplier relationships','<p>14.1 Project Check works with independent industrial building suppliers.</p><p>14.2 Any supplier quotation presented to you will show the price offered for your project before you decide whether to proceed.</p><p>14.3 Project Check’s project findings are not affected by which supplier you choose. Project Check assesses potential suppliers against the requirements and information available for your project, and the supplier remains responsible for its own quotation and contract.</p><p>14.4 You remain free to decide whether to proceed with any supplier presented by Project Check.</p>'],
 [15,'Supplier quotations and contracts','<p>15.1 Each supplier is responsible for its own quotation and contractual terms.</p><p>15.2 Supplier terms may cover matters including:</p>'+li(['scope','specification','exclusions','price','payment milestones','programme','detailed design','manufacturing','procurement','delivery','installation','warranties','snagging','and completion'])+'<p>15.3 Project Check does not impose a universal supplier payment schedule.</p><p>15.4 Payment arrangements will vary between suppliers and projects.</p><p>15.5 You must review and accept the selected supplier’s quotation and contract before proceeding.</p><p>15.6 Unless expressly agreed otherwise, the contract for the design, manufacture, supply and/or installation of the building will be between:</p><p><b>you and the selected supplier.</b></p><p>15.7 Project Check does not become the building supplier, manufacturer or contractor merely because it identified or introduced that supplier.</p>'],
-[16,'Supplier price','<p>16.1 Before you decide whether to proceed, you will be shown the selected supplier’s proposed contract price and payment terms.</p><p>16.2 The supplier’s quotation or contract will identify the amount that you are being asked to pay for the project.</p><p>16.3 Any separate mandatory Project Check transaction-administration charge or third-party payment-provider charge payable by you will be disclosed before commitment.</p><p>16.4 No undisclosed mandatory charge will be added after you have accepted the applicable transaction terms.</p><p>16.5 Applicable VAT will be dealt with in accordance with the relevant supplier, Project Check and payment-provider documentation.</p>'],
+[16,'Supplier price','<p>16.1 Before you decide whether to proceed, you will be shown the selected supplier’s proposed contract price and payment terms.</p><p>16.2 The supplier’s quotation or contract will identify the amount that you are being asked to pay for the project.</p><p>16.3 No undisclosed mandatory charge will be added after you have accepted the applicable transaction terms.</p><p>16.4 Applicable VAT will be dealt with in accordance with the relevant supplier, Project Check and payment-provider documentation.</p>'],
 [17,'Supplier payment milestones','<p>17.1 Supplier payment milestones are governed by the selected supplier’s contract.</p><p>17.2 Project Check does not represent that supplier contracts will follow any particular deposit, interim-payment or final-payment percentages.</p><p>17.3 Depending on the supplier and project, milestones may relate to matters including:</p>'+li(['supplier appointment','commencement of design','production information','engineering information','material procurement','manufacture','delivery','mobilisation','erection','completion','and snagging'])+'<p>17.4 The payment milestones that apply are those agreed in the selected supplier’s contract.</p>'],
 [18,'Larger and more complex projects','<p>18.1 Some projects may involve a wider construction programme or separately appointed professional team.</p><p>18.2 This may include:</p>'+li(['a Quantity Surveyor','project manager','civil engineer','groundworks contractor','drainage works','utilities works','car parks','retaining structures','foundations','or other construction packages'])+'<p>18.3 Where those circumstances apply, the customer and its professional team may negotiate bespoke supplier payment arrangements and project milestones.</p><p>18.4 Project Check does not override properly agreed project-specific arrangements.</p><p>18.5 Where necessary, Project Check’s involvement in a larger or more complex project may also be documented separately.</p>'],
-[19,'Protected Payment Service','<p>19.1 For certain supplier appointments, Project Check intends to offer a protected payment arrangement through an appropriately authorised, regulated or otherwise legally suitable third-party payment provider.</p><p>19.2 The exact form of the payment arrangement will depend upon the provider selected and the transaction structure.</p><p>19.3 Project Check will not describe a payment arrangement as regulated escrow unless that description is legally appropriate for the service being provided.</p><p>19.4 Before making the relevant payment, you will be told:</p>'+li(['the identity of the payment provider','the amount to be paid','any applicable payment-provider charge','the applicable release process','and any separate terms you must accept'])+'<p>19.5 Supplier-project funds handled through the payment provider are not treated as ordinary Project Check trading receipts merely because Project Check facilitates the transaction.</p>'],
-[20,'First supplier payment','<p>20.1 Where the Protected Payment Service applies, the first payment required under the selected supplier’s contract will ordinarily be made through the applicable payment arrangement.</p><p>20.2 The amount of the first payment is determined by the supplier’s contract and is not fixed by Project Check.</p><p>20.3 Funds will be held, safeguarded, processed or released in accordance with the terms of the payment provider and the applicable supplier transaction.</p><p>20.4 Project Check does not intend routinely to receive the whole supplier payment into its ordinary operating account and then forward the supplier’s money itself.</p><p>20.5 Different arrangements may apply to unusual or larger projects where expressly documented.</p>'],
-[21,'Five-Day Supplier Confirmation Period','<p>21.1 Where the Protected Payment Service applies, the first supplier payment will ordinarily be subject to a <b>5-Day Supplier Confirmation Period</b>.</p><p>21.2 The purpose of this period is to allow you and the selected supplier to communicate directly before the protected supplier payment is released.</p><p>21.3 During this period:</p>'+li(['you may speak directly with the supplier','the supplier may clarify its quotation, scope and working arrangements','Project Check may support those discussions where appropriate','protected supplier funds remain unreleased','and the supplier must not commence chargeable design, procurement or manufacturing work in reliance upon those unreleased funds'])+'<p>21.4 Direct communication between you and the selected supplier does not alter the contractual or commercial arrangements governing the Project Check introduction or supplier transaction.</p><p>21.5 The 5-Day Supplier Confirmation Period is a contractual business-to-business process and is not a statutory consumer cooling-off period.</p><p>21.6 Once you confirm that you wish to proceed and the applicable payment conditions have been satisfied, the protected supplier payment may be released.</p>'],
-[22,'Deciding not to proceed during the Supplier Confirmation Period','<p>22.1 If you decide not to proceed with the selected supplier during the applicable Supplier Confirmation Period, unreleased supplier-project funds will be dealt with in accordance with the applicable supplier and payment-provider terms.</p><p>22.2 Any unavoidable non-refundable third-party transaction cost will be disclosed before the relevant payment is made.</p><p>22.3 The separate Stage 2 Project Check fee remains governed by clause 12.</p><p>22.4 Where appropriate, Project Check may continue helping you consider another supplier option.</p>'],
-[23,'Subsequent supplier payments','<p>23.1 After the first payment process has completed, subsequent supplier payments are governed by the selected supplier’s contract.</p><p>23.2 Project Check does not require all future project payments to pass through Project Check.</p><p>23.3 Depending on the project, later payments may be made directly to the supplier or through another agreed mechanism.</p><p>23.4 The supplier remains responsible for satisfying the contractual requirements associated with its payment milestones.</p>'],
-[24,'Project Check after supplier appointment','<p>24.1 Project Check’s involvement does not necessarily end when a supplier is appointed.</p><p>24.2 You may continue using Project Check as the project develops and additional information becomes available.</p><p>24.3 This may include:</p>'+li(['supplier drawings','elevations','structural reactions','engineering information','ground-investigation reports','topographical information','drainage information','utilities information','civils information','foundation information','slab information','revised project information','site discoveries','and other developing project evidence'])+'<p>24.4 Depending on the service available, Project Check may compare new information against the existing project record and identify:</p>'+li(['changed assumptions','inconsistencies','new risks','missing information','and matters requiring further professional or supplier action'])+'<p>24.5 As Project Support, Project Check may help you: maintain the project evidence record; identify new or revised information; identify apparent inconsistencies; understand outstanding actions or information; coordinate relevant project interfaces; and identify matters requiring supplier or professional attention.</p><p>24.6 Project Support does not automatically make Project Check your project manager, contract administrator, structural engineer, civil engineer, architect, Quantity Surveyor, Principal Designer, Principal Contractor or Building Control body, unless Project Check is separately appointed to that role under a legally appropriate written agreement.</p><p>24.7 Continued Project Check involvement does not make Project Check responsible for the selected supplier’s contractual obligations.</p>'],
-[25,'Quantity Surveyors, project managers and professional advisers','<p>25.1 You may appoint your own Quantity Surveyor, project manager, engineer, architect or other professional adviser.</p><p>25.2 Project Check is intended to complement rather than replace properly appointed professionals.</p><p>25.3 Where a Quantity Surveyor, project manager or other professional is appointed, that person may take responsibility under their own appointment for matters such as:</p>'+li(['commercial management','payment assessment','programme management','package coordination','and contract administration'])+'<p>25.4 Project Check does not become the project’s Quantity Surveyor, contract administrator, engineer or project manager merely because it continues to review information relating to the project.</p><p>25.5 Project Check may work alongside your professional team and may receive or review information provided by them where authorised.</p>'],
-[26,'Supplier responsibility','<p>26.1 The selected supplier remains responsible for the obligations it accepts under its own contract.</p><p>26.2 Depending upon that contract, those responsibilities may include:</p>'+li(['detailed design','engineering','production drawings','elevation drawings','structural reactions','material procurement','manufacture','delivery','erection','installation','quality','snagging','warranties','and agreed compliance obligations'])+'<p>26.3 Project Check is not responsible merely because a supplier introduced through Project Check subsequently breaches its separate contract with you.</p><p>26.4 Nothing in these Terms removes responsibility for Project Check’s own acts or omissions where liability cannot lawfully be excluded.</p>'],
-[27,'Transaction administration and payment-provider charges','<p>27.1 Project Check may charge a modest administration charge where it administers a protected supplier transaction.</p><p>27.2 A third-party payment provider may separately charge for its payment, safeguarding, escrow or release service.</p><p>27.3 Any charge payable by you will be shown before you commit to the transaction.</p><p>27.4 The final Project Check transaction-administration charging method will be confirmed before production launch.</p>'],
-[28,'Human project support','<p>28.1 Certain Project Check services may include human project support.</p><p>28.2 Unless separately agreed in writing, that support forms part of the Project Check assessment and project-support service.</p><p>28.3 It does not constitute a separate appointment as:</p>'+li(['engineer','architect','Quantity Surveyor','project manager','contract administrator','Building Control body','or other regulated or professionally appointed consultant'])+'<p>28.4 Project Check may help you understand information, identify issues and determine appropriate next actions.</p><p>28.5 Where specialist professional judgement, certification or design responsibility is required, Project Check may recommend that you obtain the appropriate professional advice.</p>'],
-[29,'Intellectual property','<p>29.1 Project Check owns or licenses the software, methodologies, assessment structures, rules, systems, branding, report structures and other intellectual property used to provide Project Check.</p><p>29.2 You retain ownership of material you upload, subject to any rights belonging to third parties.</p><p>29.3 You may use Project Check reports and outputs for the project for which they were created.</p><p>29.4 You may share relevant outputs with:</p>'+li(['employees','professional advisers','consultants','contractors','and prospective or appointed suppliers'])+'<p>29.5 Project Check’s underlying methodology, software or risk logic must not be reproduced, resold, reverse engineered or used to create a competing service without written permission.</p><p>29.6 Project Check’s right to process your uploaded material, including the structured analysis and extraction described in clause 9, is limited to providing the Project Check service for your project. It does not grant Project Check an unrestricted licence to commercially reuse identifiable customer or supplier proprietary material outside that project.</p>'],
-[30,'Confidentiality','<p>30.1 Project Check will take reasonable measures to protect confidential project information provided to it.</p><p>30.2 Project information may be shared where reasonably necessary to:</p>'+li(['provide the Project Check service','obtain supplier quotations','progress an authorised supplier transaction','work with authorised professional advisers','operate necessary technology and payment services','or comply with legal obligations'])+'<p>30.3 Personal information is handled separately under the Project Check Privacy Notice.</p>'],
-[31,'Data protection and privacy','<p>31.1 Project Check will process personal information in accordance with applicable UK data-protection law.</p><p>31.2 The Project Check Privacy Notice will explain:</p>'+li(['what information is collected','why it is processed','applicable lawful bases','relevant recipients','retention','security','individual rights','and deletion requests'])+'<p>31.3 Project Check will maintain an appropriate process for valid requests for erasure of personal data, subject to any lawful retention requirements.</p>'],
-[32,'Third-party systems and information','<p>32.1 Project Check may rely on third-party systems and information including:</p>'+li(['maps','satellite or aerial imagery','location services','payment providers','hosting providers','and external datasets'])+'<p>32.2 Third-party systems or information may occasionally be unavailable, incomplete or inaccurate.</p><p>32.3 Project Check does not guarantee the accuracy or continuous availability of third-party services.</p><p>32.4 Material project information should be independently verified where appropriate.</p>'],
-[33,'Service availability','<p>33.1 Project Check will use reasonable efforts to provide its services reliably.</p><p>33.2 Project Check does not guarantee uninterrupted or error-free availability.</p><p>33.3 Services may temporarily be unavailable because of maintenance, upgrades, technical failures, security requirements, third-party outages or circumstances outside Project Check’s reasonable control.</p>'],
-[34,'Liability','<p>34.1 Nothing in these Terms excludes or limits liability where doing so would be unlawful.</p><p>34.2 In particular, nothing excludes liability for:</p>'+li(['death or personal injury caused by negligence','fraud','fraudulent misrepresentation','or another liability that cannot lawfully be excluded'])+'<p>34.3 Subject to applicable law, Project Check will not be liable for indirect or consequential business losses including:</p>'+li(['loss of profit','loss of revenue','loss of business opportunity','or loss of anticipated savings'])+'<p>34.4 Project Check will not be liable for loss resulting directly from a decision to proceed contrary to an express Project Check recommendation that further professional investigation or verification is required.</p><p>34.5 Project Check will not be responsible for loss caused directly by materially incorrect information supplied by you where Project Check could not reasonably have identified that information as incorrect.</p><p>34.6 Project Check does not accept responsibility for a selected supplier’s independent contractual performance merely because that supplier was identified or introduced through Project Check.</p><p>34.7 Project Check remains responsible for its own contractual obligations subject to limitations permitted by law.</p><p>34.8 Project Check’s aggregate financial liability cap will be inserted after confirmation of:</p>'+li(['insurance arrangements','service exposure','supplier-transaction exposure','and external legal advice'])+'<p><b>[FINAL LIABILITY CAP TO BE INSERTED BEFORE PRODUCTION LAUNCH]</b></p>'],
-[35,'Insurance','<p>35.1 Project Check’s insurance arrangements are to be confirmed before production launch.</p><p>35.2 Project Check will not make representations about insurance protection that has not actually been placed and verified.</p>'],
-[36,'Accounts and security','<p>36.1 You are responsible for keeping your account credentials secure.</p><p>36.2 You should notify Project Check promptly if you believe your account has been accessed without authority.</p><p>36.3 Project Check will take reasonable technical and organisational measures to protect its systems and information.</p>'],
-[37,'Suspension and termination','<p>37.1 Project Check may suspend or terminate access where:</p>'+li(['these Terms are materially breached','fraud or unlawful activity is reasonably suspected','continued use creates a material security or regulatory risk','properly due Project Check fees remain unpaid','or Project Check is legally required to act'])+'<p>37.2 Termination of Project Check access does not automatically terminate a separate contract already entered into between you and a supplier.</p><p>37.3 Rights and payment obligations arising before termination continue where applicable.</p>'],
-[38,'Complaints','<p>38.1 Complaints concerning Project Check services should be raised directly with Project Check.</p><p>38.2 Project Check will investigate and respond within a reasonable period.</p><p>38.3 Complaints concerning a supplier’s design, manufacture, installation or contractual performance should ordinarily be addressed under that supplier’s contract.</p><p>38.4 Project Check may assist you in understanding or documenting an issue without thereby accepting responsibility for resolving the supplier’s contractual dispute.</p>'],
-[39,'Relationship between the parties','<p>39.1 Nothing in these Terms creates a partnership or joint venture between you and Project Check.</p><p>39.2 Project Check does not become your engineer, architect, Quantity Surveyor, contract administrator, principal contractor or project manager unless separately appointed in writing for a specifically defined service.</p><p>39.3 Project Check may have separate commercial arrangements with suppliers participating in the Project Check supplier network.</p><p>39.4 Those arrangements are governed separately and do not make Project Check responsible for the supplier’s contractual performance.</p>'],
-[40,'Changes to these Terms','<p>40.1 Each production version of these Terms will have an effective date and version number.</p><p>40.2 Project Check may amend these Terms where reasonably necessary.</p><p>40.3 Material changes affecting an ongoing paid service will be communicated appropriately.</p><p>40.4 Updated Terms will not retrospectively rewrite a completed transaction.</p><p>40.5 Project Check may retain evidence of the Terms version accepted for a relevant service or transaction.</p>'],
-[41,'Acceptance and electronic records','<p>41.1 Before purchasing a paid Project Check service, you will be required to affirmatively accept the applicable Terms.</p><p>41.2 Project Check may retain an electronic record showing:</p>'+li(['the Terms version accepted','date and time of acceptance','relevant business or account identity','and associated project or transaction information'])+'<p>41.3 A supplier transaction may separately require acceptance of:</p>'+li(['the supplier quotation','supplier contract','supplier payment schedule','Protected Payment terms','and payment-provider terms'])],
-[42,'Entire agreement','<p>42.1 These Terms, together with the applicable Project Check service description and any expressly incorporated transaction-specific terms, constitute the agreement for the relevant Project Check service.</p><p>42.2 The selected supplier’s contract is a separate agreement between you and that supplier.</p><p>42.3 Nothing in this clause limits liability for fraud or fraudulent misrepresentation.</p>'],
-[43,'Severability and waiver','<p>43.1 If any provision of these Terms is held to be invalid or unenforceable, the remaining provisions will continue to apply.</p><p>43.2 A failure or delay in enforcing a contractual right does not automatically waive that right.</p>'],
-[44,'Third-party rights','<p>44.1 Unless expressly stated otherwise, a person who is not a party to the relevant Project Check agreement has no right to enforce these Terms under the Contracts (Rights of Third Parties) Act 1999.</p>'],
-[45,'Governing law and jurisdiction','<p>45.1 These Terms are intended to be governed by the laws of England and Wales.</p><p>45.2 Subject to confirmation of the final Project Check legal entity and formal legal review, the courts of England and Wales will have exclusive jurisdiction.</p>'],
-[46,'Project Check legal details','<p>The following information must be completed before production launch:</p><p><b>Legal entity:</b> [TO BE CONFIRMED]<br><b>Trading name:</b> Project Check<br><b>Company number:</b> [TO BE CONFIRMED]<br><b>Registered office:</b> [TO BE CONFIRMED]<br><b>Country of registration:</b> [TO BE CONFIRMED]<br><b>VAT number:</b> [IF APPLICABLE]<br><b>Contact email:</b> [TO BE CONFIRMED]<br><b>Telephone:</b> [TO BE CONFIRMED]</p>'],
-[47,'Required work before production launch','<p>Before these Terms are issued as final production Terms, Project Check must confirm:</p>'+ol(["Project Check’s operating legal entity",'VAT registration and accounting treatment','final Stage 2 service definition','the separate Project Check Supplier Agreement','supplier introduction and non-circumvention protection','supplier commercial arrangements','the protected-payment provider and legal payment structure','FCA/payment-services treatment','payment-provider charges','any Project Check transaction-administration charge','treatment of unusual or QS-managed larger projects','Project Check insurance',"Project Check’s liability cap",'the final Privacy Notice','data-retention and erasure procedures','the legal/privacy review required before any future cross-project data-intelligence or evidence-reuse capability (see clause 9.4) is introduced','and independent review and approval by an appropriately qualified UK solicitor'])+'<p><b>END OF DRAFT</b></p>']
+[19,'Subsequent supplier payments','<p>19.1 Supplier payments are governed by the selected supplier’s contract.</p><p>19.2 Subsequent supplier payments are made as set out in the selected supplier’s contract.</p><p>19.3 Depending on the project, later payments may be made directly to the supplier or through another agreed mechanism.</p><p>19.4 The supplier remains responsible for satisfying the contractual requirements associated with its payment milestones.</p>'],
+[20,'Project Check after supplier appointment','<p>20.1 Project Check’s involvement does not necessarily end when a supplier is appointed.</p><p>20.2 You may continue using Project Check as the project develops and additional information becomes available.</p><p>20.3 This may include:</p>'+li(['supplier drawings','elevations','structural reactions','engineering information','ground-investigation reports','topographical information','drainage information','utilities information','civils information','foundation information','slab information','revised project information','site discoveries','and other developing project evidence'])+'<p>20.4 Depending on the service available, Project Check may compare new information against the existing project record and identify:</p>'+li(['changed assumptions','inconsistencies','new risks','missing information','and matters requiring further professional or supplier action'])+'<p>20.5 As Project Support, Project Check may help you: maintain the project evidence record; identify new or revised information; identify apparent inconsistencies; understand outstanding actions or information; coordinate relevant project interfaces; and identify matters requiring supplier or professional attention.</p><p>20.6 Project Support does not automatically make Project Check your project manager, contract administrator, structural engineer, civil engineer, architect, Quantity Surveyor, Principal Designer, Principal Contractor or Building Control body, unless Project Check is separately appointed to that role under a legally appropriate written agreement.</p><p>20.7 Continued Project Check involvement does not make Project Check responsible for the selected supplier’s contractual obligations.</p>'],
+[21,'Quantity Surveyors, project managers and professional advisers','<p>21.1 You may appoint your own Quantity Surveyor, project manager, engineer, architect or other professional adviser.</p><p>21.2 Project Check is intended to complement rather than replace properly appointed professionals.</p><p>21.3 Where a Quantity Surveyor, project manager or other professional is appointed, that person may take responsibility under their own appointment for matters such as:</p>'+li(['commercial management','payment assessment','programme management','package coordination','and contract administration'])+'<p>21.4 Project Check does not become the project’s Quantity Surveyor, contract administrator, engineer or project manager merely because it continues to review information relating to the project.</p><p>21.5 Project Check may work alongside your professional team and may receive or review information provided by them where authorised.</p>'],
+[22,'Supplier responsibility','<p>22.1 The selected supplier remains responsible for the obligations it accepts under its own contract.</p><p>22.2 Depending upon that contract, those responsibilities may include:</p>'+li(['detailed design','engineering','production drawings','elevation drawings','structural reactions','material procurement','manufacture','delivery','erection','installation','quality','snagging','warranties','and agreed compliance obligations'])+'<p>22.3 Project Check is not responsible merely because a supplier whose quotation is presented through Project Check subsequently breaches its separate contract with you.</p><p>22.4 Nothing in these Terms removes responsibility for Project Check’s own acts or omissions where liability cannot lawfully be excluded.</p>'],
+[23,'Human project support','<p>23.1 Certain Project Check services may include human project support.</p><p>23.2 Unless separately agreed in writing, that support forms part of the Project Check assessment and project-support service.</p><p>23.3 It does not constitute a separate appointment as:</p>'+li(['engineer','architect','Quantity Surveyor','project manager','contract administrator','Building Control body','or other regulated or professionally appointed consultant'])+'<p>23.4 Project Check may help you understand information, identify issues and determine appropriate next actions.</p><p>23.5 Where specialist professional judgement, certification or design responsibility is required, Project Check may recommend that you obtain the appropriate professional advice.</p>'],
+[24,'Intellectual property','<p>24.1 Project Check owns or licenses the software, methodologies, assessment structures, rules, systems, branding, report structures and other intellectual property used to provide Project Check.</p><p>24.2 You retain ownership of material you upload, subject to any rights belonging to third parties.</p><p>24.3 You may use Project Check reports and outputs for the project for which they were created.</p><p>24.4 You may share relevant outputs with:</p>'+li(['employees','professional advisers','consultants','contractors','and prospective or appointed suppliers'])+'<p>24.5 Project Check’s underlying methodology, software or risk logic must not be reproduced, resold, reverse engineered or used to create a competing service without written permission.</p><p>24.6 Project Check’s right to process your uploaded material, including the structured analysis and extraction described in clause 9, is limited to providing the Project Check service for your project. It does not grant Project Check an unrestricted licence to commercially reuse identifiable customer or supplier proprietary material outside that project.</p>'],
+[25,'Confidentiality','<p>25.1 Project Check will take reasonable measures to protect confidential project information provided to it.</p><p>25.2 Project information may be shared where reasonably necessary to:</p>'+li(['provide the Project Check service','obtain supplier quotations','progress an authorised supplier transaction','work with authorised professional advisers','operate necessary technology and payment services','or comply with legal obligations'])+'<p>25.3 Personal information is handled separately under the Project Check Privacy Notice.</p>'],
+[26,'Data protection and privacy','<p>26.1 Project Check will process personal information in accordance with applicable UK data-protection law.</p><p>26.2 The Project Check Privacy Notice will explain:</p>'+li(['what information is collected','why it is processed','applicable lawful bases','relevant recipients','retention','security','individual rights','and deletion requests'])+'<p>26.3 Project Check will maintain an appropriate process for valid requests for erasure of personal data, subject to any lawful retention requirements.</p>'],
+[27,'Third-party systems and information','<p>27.1 Project Check may rely on third-party systems and information including:</p>'+li(['maps','satellite or aerial imagery','location services','payment providers','hosting providers','and external datasets'])+'<p>27.2 Third-party systems or information may occasionally be unavailable, incomplete or inaccurate.</p><p>27.3 Project Check does not guarantee the accuracy or continuous availability of third-party services.</p><p>27.4 Material project information should be independently verified where appropriate.</p>'],
+[28,'Service availability','<p>28.1 Project Check will use reasonable efforts to provide its services reliably.</p><p>28.2 Project Check does not guarantee uninterrupted or error-free availability.</p><p>28.3 Services may temporarily be unavailable because of maintenance, upgrades, technical failures, security requirements, third-party outages or circumstances outside Project Check’s reasonable control.</p>'],
+[29,'Liability','<p>29.1 Nothing in these Terms excludes or limits liability where doing so would be unlawful.</p><p>29.2 In particular, nothing excludes liability for:</p>'+li(['death or personal injury caused by negligence','fraud','fraudulent misrepresentation','or another liability that cannot lawfully be excluded'])+'<p>29.3 Subject to applicable law, Project Check will not be liable for indirect or consequential business losses including:</p>'+li(['loss of profit','loss of revenue','loss of business opportunity','or loss of anticipated savings'])+'<p>29.4 Project Check will not be liable for loss resulting directly from a decision to proceed contrary to an express Project Check recommendation that further professional investigation or verification is required.</p><p>29.5 Project Check will not be responsible for loss caused directly by materially incorrect information supplied by you where Project Check could not reasonably have identified that information as incorrect.</p><p>29.6 Project Check does not accept responsibility for a selected supplier’s independent contractual performance merely because that supplier was identified through Project Check.</p><p>29.7 Project Check remains responsible for its own contractual obligations subject to limitations permitted by law.</p><p>29.8 Project Check’s aggregate financial liability cap will be inserted after confirmation of:</p>'+li(['insurance arrangements','service exposure','supplier-transaction exposure','and external legal advice'])+'<p><b>[FINAL LIABILITY CAP TO BE INSERTED BEFORE PRODUCTION LAUNCH]</b></p>'],
+[30,'Insurance','<p>30.1 Project Check’s insurance arrangements are to be confirmed before production launch.</p><p>30.2 Project Check will not make representations about insurance protection that has not actually been placed and verified.</p>'],
+[31,'Accounts and security','<p>31.1 You are responsible for keeping your account credentials secure.</p><p>31.2 You should notify Project Check promptly if you believe your account has been accessed without authority.</p><p>31.3 Project Check will take reasonable technical and organisational measures to protect its systems and information.</p>'],
+[32,'Suspension and termination','<p>32.1 Project Check may suspend or terminate access where:</p>'+li(['these Terms are materially breached','fraud or unlawful activity is reasonably suspected','continued use creates a material security or regulatory risk','properly due Project Check fees remain unpaid','or Project Check is legally required to act'])+'<p>32.2 Termination of Project Check access does not automatically terminate a separate contract already entered into between you and a supplier.</p><p>32.3 Rights and payment obligations arising before termination continue where applicable.</p>'],
+[33,'Complaints','<p>33.1 Complaints concerning Project Check services should be raised directly with Project Check.</p><p>33.2 Project Check will investigate and respond within a reasonable period.</p><p>33.3 Complaints concerning a supplier’s design, manufacture, installation or contractual performance should ordinarily be addressed under that supplier’s contract.</p><p>33.4 Project Check may assist you in understanding or documenting an issue without thereby accepting responsibility for resolving the supplier’s contractual dispute.</p>'],
+[34,'Relationship between the parties','<p>34.1 Nothing in these Terms creates a partnership or joint venture between you and Project Check.</p><p>34.2 Project Check does not become your engineer, architect, Quantity Surveyor, contract administrator, principal contractor or project manager unless separately appointed in writing for a specifically defined service.</p><p>34.3 Project Check is not responsible for a supplier’s contractual performance.</p>'],
+[35,'Changes to these Terms','<p>35.1 Each production version of these Terms will have an effective date and version number.</p><p>35.2 Project Check may amend these Terms where reasonably necessary.</p><p>35.3 Material changes affecting an ongoing paid service will be communicated appropriately.</p><p>35.4 Updated Terms will not retrospectively rewrite a completed transaction.</p><p>35.5 Project Check may retain evidence of the Terms version accepted for a relevant service or transaction.</p>'],
+[36,'Acceptance and electronic records','<p>36.1 Before purchasing a paid Project Check service, you will be required to affirmatively accept the applicable Terms.</p><p>36.2 Project Check may retain an electronic record showing:</p>'+li(['the Terms version accepted','date and time of acceptance','relevant business or account identity','and associated project or transaction information'])+'<p>36.3 A supplier transaction may separately require acceptance of:</p>'+li(['the supplier quotation','supplier contract','and supplier payment schedule'])],
+[37,'Entire agreement','<p>37.1 These Terms, together with the applicable Project Check service description and any expressly incorporated transaction-specific terms, constitute the agreement for the relevant Project Check service.</p><p>37.2 The selected supplier’s contract is a separate agreement between you and that supplier.</p><p>37.3 Nothing in this clause limits liability for fraud or fraudulent misrepresentation.</p>'],
+[38,'Severability and waiver','<p>38.1 If any provision of these Terms is held to be invalid or unenforceable, the remaining provisions will continue to apply.</p><p>38.2 A failure or delay in enforcing a contractual right does not automatically waive that right.</p>'],
+[39,'Third-party rights','<p>39.1 Unless expressly stated otherwise, a person who is not a party to the relevant Project Check agreement has no right to enforce these Terms under the Contracts (Rights of Third Parties) Act 1999.</p>'],
+[40,'Governing law and jurisdiction','<p>40.1 These Terms are intended to be governed by the laws of England and Wales.</p><p>40.2 Subject to confirmation of the final Project Check legal entity and formal legal review, the courts of England and Wales will have exclusive jurisdiction.</p>'],
+[41,'Project Check legal details','<p><b>Legal entity:</b> [TO BE CONFIRMED]<br><b>Trading name:</b> Project Check<br><b>Company number:</b> [TO BE CONFIRMED]<br><b>Registered office:</b> [TO BE CONFIRMED]<br><b>Country of registration:</b> [TO BE CONFIRMED]<br><b>VAT number:</b> [IF APPLICABLE]<br><b>Contact email:</b> [TO BE CONFIRMED]<br><b>Telephone:</b> [TO BE CONFIRMED]</p><p><b>END OF DRAFT</b></p>'],
 ];
 function termsPage(){
 app.innerHTML=`<div class="container"><div class="pagehead"><div><div class="eyebrow">Legal</div><h1>Project Check — Business Terms &amp; Conditions</h1><p class="meta">Version: Draft 5 · Date: 27 August 2026</p></div></div>
@@ -642,31 +647,30 @@ ${TERMS_SECTIONS.map(([n,title,body])=>`<div class="card legal-doc"><h2>${n}. ${
 // implemented"/"not claimed" statements and the draft/legal-review status
 // are preserved exactly as supplied — do not fill them in or mark this final.
 const PRIVACY_SECTIONS=[
-[1,'About this Privacy Policy','<p>This Privacy Policy explains how Project Check collects, uses, stores and shares personal information when you use the Project Check website, create an account, complete a project assessment, upload project information or evidence, purchase a Project Check service, request support, or ask us to help progress your project with a supplier.</p><p>Project Check is currently operating as a prototype/review build. The way information is stored in this prototype is materially different from the intended public production service. This is explained below.</p><p>The data controller for the production Project Check service will be:</p><p><b>[PROJECT CHECK LEGAL ENTITY / TRADING NAME]<br>[REGISTERED OR BUSINESS ADDRESS]<br>[PRIVACY CONTACT EMAIL]</b></p><p>These details must be completed and legally reviewed before public production launch.</p>'],
+[1,'About this Privacy Policy','<p>This Privacy Policy explains how Project Check collects, uses, stores and shares personal information when you use the Project Check website, create an account, complete a project assessment, upload project information or evidence, purchase a Project Check service, request support, or ask us to help progress your project with a supplier.</p><p>The data controller for the production Project Check service will be:</p><p><b>[PROJECT CHECK LEGAL ENTITY / TRADING NAME]<br>[REGISTERED OR BUSINESS ADDRESS]<br>[PRIVACY CONTACT EMAIL]</b></p><p>These details must be completed and legally reviewed before public production launch.</p>'],
 [2,'Who this notice applies to','<p>This notice applies to individuals whose personal information Project Check may process in connection with a business project, including:</p>'+li(['individuals using Project Check on behalf of a business customer','individuals working for or acting on behalf of a supplier or prospective supplier','consultants, engineers, contractors and other professional advisers involved in a project','and other individuals identified in project information or correspondence provided to Project Check'])+'<p>Project Check is a business-to-business service. It is not aimed at, and does not knowingly collect information directly from, individual consumers acting in a personal capacity.</p>'],
 [3,'Information we collect','<p>Depending on how you use Project Check, we may collect or process:</p>'+li(['your name','business or organisation','role or position','email address','mobile telephone number','account details','assessment answers','project and site information','map or site selections','project geometry','uploaded files and evidence','drawings','quotations','supplier or professional information','correspondence and support information','activity or progress information, where the system records it','and other technical or project information that may incidentally contain personal data'])+'<p>We will only collect information that is reasonably required to provide, operate, improve, secure or administer the relevant Project Check service.</p>'],
-[4,'How this prototype/review build stores information','<p><b>The current Project Check prototype/review build does not use the intended production account, database or file-storage architecture.</b></p><p>Account details, project answers and uploaded-file metadata are currently stored only within your own browser’s local storage on the device you use.</p><p>They are not currently stored in a Project Check production server or cloud database.</p><p>The production Project Check service will move authentication, account storage, project data and file handling to appropriate server-side systems before public launch.</p><p>The production infrastructure, processors, security controls, retention arrangements and international data-transfer position must be confirmed and reflected in this Privacy Policy before launch.</p><p>You should not treat this prototype/review build as production-grade data storage or security.</p>'],
+[4,'How we store information','<p>[HOSTING AND STORAGE PROVIDERS AND LOCATION – TO BE CONFIRMED]</p>'],
 [5,'Uploaded documents may contain other people’s personal data','<p>Business project files that you or others upload to Project Check may contain names, contact information or other personal data relating to people such as suppliers, consultants, engineers, employees, contractors or other project contacts.</p><p>If you upload or authorise the upload of a document that contains another person’s personal data, you confirm that you have an appropriate basis and authority to provide that information to Project Check for the purposes of the project.</p><p>Where Project Check becomes aware that uploaded material contains personal data relating to a third party, that data is handled in accordance with this Privacy Policy in the same way as other personal data described here.</p>'],
 [6,'How uploaded information may be processed','<p>Where technically possible and appropriate, uploaded information may be read, parsed, analysed, classified, structured and compared in order to:</p>'+li(['identify project facts','identify revisions or status information','identify inconsistencies or dependencies','and generate Project Check outputs such as reports, findings and recommended actions'])+'<p>Project Check does not claim that every uploaded drawing or document is automatically understood, and processing capability varies by document type and format. Further detail on how Project Check may analyse project information is set out in the Project Check Terms &amp; Conditions.</p>'],
-[7,'Why we use your information','<p>We may use your information to:</p>'+li(['create and operate your Project Check account','provide the Stage 1 assessment','provide the Stage 2 solutions report and associated project outputs','generate Project Check reports, drawings and other project outputs','respond to information, evidence or documents you submit','review project evidence you or others provide','provide support that you request','administer purchases of Project Check services','maintain appropriate transaction and customer-service records','identify potential project issues, risks, information gaps and possible next steps','help identify appropriate suppliers where this forms part of a service you request','facilitate supplier introductions or quotation requests where you ask us to do so','support supplier, customer and project interfaces where relevant','progress your project following your instructions','communicate with you about your account or project','protect the security and integrity of Project Check and prevent fraud','deal with complaints, disputes or legal claims','comply with legal and regulatory requirements','improve and administer the service where this is lawful and appropriately governed','and send marketing communications where we are legally permitted to do so'])+'<p>Using Project Check does not make Project Check the supplier or contractor for your building project merely because we assess your project, identify possible solutions, introduce suppliers or assist with quotation requests.</p><p>Where you later enter into a contract with a supplier, that supplier’s quotation, contract and terms govern the goods, works or services that supplier provides.</p>'],
-[8,'Our lawful bases for using personal information','<p>The lawful basis will depend on why we are using your information.</p><p>Our intended production bases may include:</p><p><b>Contract</b> — where processing is necessary to provide a Project Check service you have requested or purchased, operate your account, respond to your service request or take steps at your request before entering into a contract.</p><p><b>Legitimate interests</b> — where reasonably necessary for legitimate business purposes such as administering Project Check, maintaining appropriate project and transaction records, improving the service, protecting the platform, preventing misuse and managing or defending legal claims, provided those interests are not overridden by your rights and interests.</p><p><b>Legal obligation</b> — where we need to retain, use or disclose information to comply with applicable law, regulation, taxation, accounting or other legal obligations.</p><p><b>Consent</b> — where we specifically ask for consent and consent is the appropriate lawful basis, including certain marketing activities.</p><p>The exact lawful-basis mapping must be reviewed against the final production system and customer journey before public launch.</p>'],
-[9,'Service and project communications','<p>We may contact you where necessary in connection with:</p>'+li(['your Project Check account','an assessment you have started or completed','information or evidence you have submitted','a Project Check service you have requested or purchased','support you have requested','a supplier introduction or quotation process you have asked us to progress','security or important service information','or your existing Project Check project'])+'<p>These communications are service or project communications and are separate from optional marketing communications.</p>'],
+[7,'Why we use your information','<p>We may use your information to:</p>'+li(['create and operate your Project Check account','provide the Stage 1 assessment','provide the Stage 2 solutions report and associated project outputs','generate Project Check reports, drawings and other project outputs','respond to information, evidence or documents you submit','review project evidence you or others provide','provide support that you request','administer purchases of Project Check services','maintain appropriate transaction and customer-service records','identify potential project issues, risks, information gaps and possible next steps','help identify appropriate suppliers where this forms part of a service you request','facilitate supplier quotation requests where you ask us to do so','support supplier, customer and project interfaces where relevant','progress your project following your instructions','communicate with you about your account or project','protect the security and integrity of Project Check and prevent fraud','deal with complaints, disputes or legal claims','comply with legal and regulatory requirements','improve and administer the service where this is lawful and appropriately governed','and send marketing communications where we are legally permitted to do so'])+'<p>Using Project Check does not make Project Check the supplier or contractor for your building project merely because we assess your project, identify possible solutions or assist with quotation requests.</p><p>Where you later enter into a contract with a supplier, that supplier’s quotation, contract and terms govern the goods, works or services that supplier provides.</p>'],
+[8,'Our lawful bases for using personal information','<p>The lawful basis will depend on why we are using your information.</p><p>Our intended production bases may include:</p><p><b>Contract</b> — where processing is necessary to provide a Project Check service you have requested or purchased, operate your account, respond to your service request or take steps at your request before entering into a contract.</p><p><b>Legitimate interests</b> — where reasonably necessary for legitimate business purposes such as administering Project Check, maintaining appropriate project and transaction records, improving the service, protecting the platform, preventing misuse and managing or defending legal claims, provided those interests are not overridden by your rights and interests.</p><p><b>Legal obligation</b> — where we need to retain, use or disclose information to comply with applicable law, regulation, taxation, accounting or other legal obligations.</p><p><b>Consent</b> — where we specifically ask for consent and consent is the appropriate lawful basis, including certain marketing activities.</p>'],
+[9,'Service and project communications','<p>We may contact you where necessary in connection with:</p>'+li(['your Project Check account','an assessment you have started or completed','information or evidence you have submitted','a Project Check service you have requested or purchased','support you have requested','a supplier quotation process you have asked us to progress','security or important service information','or your existing Project Check project'])+'<p>These communications are service or project communications and are separate from optional marketing communications.</p>'],
 [10,'Marketing communications','<p>Marketing is separate from accepting the Project Check Terms &amp; Conditions and separate from the communications required to provide the Project Check service.</p><p>Where consent is required for marketing, we will ask for it separately. Marketing consent will not be a condition of using Project Check.</p><p>You can withdraw marketing consent or unsubscribe from marketing communications at any time.</p><p>Where applicable law permits marketing without consent in specific circumstances, Project Check will still provide the required opportunity to opt out.</p><p>Project Check must comply with applicable UK data-protection and electronic-marketing requirements when operating the production service.</p>'],
 [11,'Sharing information with suppliers','<p>Project Check is supplier-independent.</p><p>We do not sell your personal information to suppliers or provide suppliers with a general Project Check customer database.</p><p>Where you ask Project Check to obtain, facilitate or progress a supplier quotation or other supplier solution for your project, we may provide the relevant supplier with information reasonably required for that purpose.</p><p>Depending on the project, this may include:</p>'+li(['your name and relevant contact information','your company or organisation','project and site information','assessment information','building requirements','Project Check reports or drawings','and photographs, plans, documents or other project evidence that is relevant to the quotation or solution being requested'])+'<p>We will not treat a request for one supplier quotation as permission for unrelated suppliers to market to you.</p><p>Once information has been provided to a supplier for the requested purpose, that supplier may process relevant personal information for its own quotation, contracting, project-delivery, legal and administrative purposes.</p><p>Where it determines its own purposes and means of processing, the supplier may act as a separate data controller and should provide its own privacy information.</p><p>A supplier’s handling of personal information under its own contract and systems is separate from Project Check’s handling of that information.</p>'],
 [12,'Other organisations we may share information with','<p>In the production service, Project Check may also need to use trusted third-party service providers for functions such as:</p>'+li(['website and application hosting','database and file storage','account authentication','email, SMS or communications','mapping and location services','payment processing','security and monitoring','customer support','document or report generation','and professional, accounting or legal services'])+'<p>Where necessary, potential recipients of information may also include authorised suppliers, professional advisers, consultants, contractors, and statutory or legal authorities where required by law.</p><p>Sharing is limited to what is reasonably necessary for the purpose in question.</p><p>Where an organisation processes personal information on Project Check’s behalf, appropriate data-protection arrangements will be required.</p><p>We may also disclose information where required by law, a regulator, a court or other lawful authority, or where reasonably necessary to establish, exercise or defend legal rights.</p><p>The actual production providers and processing arrangements must be confirmed before public launch.</p>'],
 [13,'Payments','<p>Where you purchase a Project Check service, information necessary to administer the transaction may be processed by Project Check and its payment provider.</p><p>Project Check intends to use an appropriate third-party payment provider rather than storing full payment-card details itself.</p><p>The final payment provider and exact payment-data flow must be confirmed before production launch and this Privacy Policy updated accordingly.</p><p>Payments that you later make directly to an independent building supplier under that supplier’s quotation or contract are separate from payments for Project Check’s own services and will normally be processed under the supplier’s own systems and privacy arrangements.</p>'],
-[14,'Retention','<p>We aim to keep personal information only for as long as reasonably necessary for the purpose for which it was collected.</p><p>Different information may need to be retained for different periods, and project, legal, accounting, dispute or security obligations may require different retention periods for different categories of information.</p><p>Factors affecting retention may include:</p>'+li(['whether your Project Check account or project remains active','whether information is needed to provide a service you requested','transaction and accounting requirements','supplier-introduction or project records','complaint or dispute handling','security and fraud-prevention requirements','applicable limitation periods','and legal or regulatory obligations'])+'<p>Closing an account or requesting deletion does not necessarily mean that every record can immediately be deleted where Project Check has a lawful reason or legal obligation to retain particular information.</p><p>A formal production retention schedule must be established before public launch. Any future lightweight evidence-identity record (recorded internally as future architecture) is not represented as already implemented by this notice unless it is actually in production use.</p>'],
+[14,'Retention','<p>We aim to keep personal information only for as long as reasonably necessary for the purpose for which it was collected.</p><p>Different information may need to be retained for different periods, and project, legal, accounting, dispute or security obligations may require different retention periods for different categories of information.</p><p>Factors affecting retention may include:</p>'+li(['whether your Project Check account or project remains active','whether information is needed to provide a service you requested','transaction and accounting requirements','supplier quotation or project records','complaint or dispute handling','security and fraud-prevention requirements','applicable limitation periods','and legal or regulatory obligations'])+'<p>Closing an account or requesting deletion does not necessarily mean that every record can immediately be deleted where Project Check has a lawful reason or legal obligation to retain particular information.</p><p>A formal production retention schedule must be established before public launch. Any future lightweight evidence-identity record is not represented as already implemented by this notice unless it is actually in production use.</p>'],
 [15,'Your data-protection rights','<p>Depending on the circumstances and the lawful basis being used, UK data-protection law may give you rights including:</p>'+li(['the right to be informed about how your information is used','the right to request access to personal information held about you','the right to have inaccurate information corrected','the right to request erasure of personal information','the right to request restriction of processing','the right to object to certain processing','the right to data portability where applicable','and the right to withdraw consent where processing is based on consent'])+'<p>These rights are not all absolute and may not apply in every circumstance.</p><h3>Your right to object</h3><p><b>Where Project Check relies on legitimate interests, you may have the right to object to that processing. You also have the right to object to the use of your personal information for direct marketing.</b></p>'],
-[16,'Erasure — your right to be forgotten','<p>You may ask Project Check to delete personal information held about you.</p><p>The right to erasure is not absolute. Project Check may need to retain certain information where there is a lawful reason to do so, including where retention is required by law or is necessary for the establishment, exercise or defence of legal claims.</p><p><b>Prototype status: an automated data-erasure/request feature is not currently implemented in this prototype/review build.</b></p><p>To make a request during the prototype/review period, contact Project Check directly.</p><p>Do not assume that submitting information through the prototype automatically creates or completes a deletion request. Project Check does not promise instant deletion.</p><p><b>An operational deletion workflow is REQUIRED PRE-LAUNCH.</b></p>'],
-[17,'International transfers','<p>The current prototype does not represent the final production hosting or data-processing architecture.</p><p>Before production launch, Project Check must establish whether any personal information will be processed or accessed outside the United Kingdom and, where applicable, ensure that appropriate lawful transfer mechanisms and safeguards are in place.</p><p>This Privacy Policy must then be updated to explain those arrangements.</p>'],
-[18,'Security','<p>Project Check aims to use appropriate technical and organisational measures to protect personal information.</p><p>As part of the pre-launch compliance programme, Project Check intends to complete a formal security-readiness review and is targeting Cyber Essentials certification at the standard level.</p><p><b>Cyber Essentials certification is a target/pre-launch requirement — it has not been claimed by this prototype unless and until certification has actually been achieved.</b></p><p>The current prototype/review build should not be treated as having production-grade security.</p><p>Production Project Check must implement appropriate authentication, access controls, data storage, backup, security monitoring and other safeguards before public launch.</p>'],
+[16,'Erasure — your right to be forgotten','<p>You may ask Project Check to delete personal information held about you.</p><p>The right to erasure is not absolute. Project Check may need to retain certain information where there is a lawful reason to do so, including where retention is required by law or is necessary for the establishment, exercise or defence of legal claims.</p><p>To make a request, contact Project Check directly. Project Check does not promise instant deletion.</p><p><b>An operational deletion workflow is REQUIRED PRE-LAUNCH.</b></p>'],
+[17,'International transfers','<p>Before production launch, Project Check must establish whether any personal information will be processed or accessed outside the United Kingdom and, where applicable, ensure that appropriate lawful transfer mechanisms and safeguards are in place.</p><p>This Privacy Policy must then be updated to explain those arrangements.</p>'],
+[18,'Security','<p>Project Check aims to use appropriate technical and organisational measures to protect personal information.</p><p>Production Project Check must implement appropriate authentication, access controls, data storage, backup, security monitoring and other safeguards before public launch.</p>'],
 [19,'Cookies, analytics and similar technologies','<p>The final production website may use technologies necessary for operation, security, authentication or user preferences and may later use analytics or other optional technologies.</p><p>Any use of cookies, analytics or similar technologies must be reviewed against applicable UK requirements before production launch.</p><p>Where consent is legally required, those technologies must not be activated until the appropriate consent has been obtained.</p><p>A separate Cookie Notice or consent mechanism will be implemented where required.</p>'],
 [20,'Automated analysis and AI-assisted processing','<p>Project Check may use automated analysis, rules-based logic and AI-assisted processing to help analyse project evidence, identify project facts and support the outputs described in this notice.</p><p>Project Check does not use wholly automated processing to make legal or engineering decisions about you or your project without human involvement. Project Check outputs may require human or professional verification before being relied upon, and Project Check does not claim otherwise.</p>'],
 [21,'Cross-project learning and future data intelligence','<p><b>Project Check does not currently operate broad cross-project learning from customer, supplier or professional evidence.</b> Data-intelligence capabilities beyond the individual project (sometimes referred to internally as DI-01 to DI-06) have been recorded as future architecture and are not all fully implemented production capabilities today.</p><p>Before Project Check introduces any future capability that retains or reuses knowledge derived from customer, supplier or professional evidence beyond the individual project it was provided for, Project Check must determine and document:</p>'+li(['the purpose of the processing','the lawful basis','how it will be made transparent to affected individuals and businesses','the anonymisation or de-identification approach','confidentiality and intellectual-property treatment','retention','data minimisation','the data-subject and customer/supplier rights implications','security','and whether this Privacy Policy or the Terms &amp; Conditions require updating'])+'<p>That review must take place, and any resulting update to this notice must be made, before such a capability is introduced or used.</p>'],
 [22,'Changes to this Privacy Policy','<p>Project Check may update this Privacy Policy as the service develops, the production technology changes, new services are introduced or legal and regulatory requirements change.</p><p>The current version and its effective or last-updated date should be displayed on the Project Check website.</p><p>Where a change materially affects how personal information is used, Project Check will take appropriate steps to bring that change to users’ attention.</p>'],
 [23,'Contacting Project Check','<p>For questions about this Privacy Policy, the use of your personal information or to exercise a data-protection right, contact:</p><p><b>[PROJECT CHECK PRIVACY CONTACT]<br>[EMAIL ADDRESS]<br>[POSTAL ADDRESS IF REQUIRED]</b></p><p>These details must be completed before public production launch.</p>'],
 [24,'Complaints','<p>If you are unhappy with how Project Check has handled your personal information, please contact Project Check first so that we have an opportunity to investigate.</p><p>You also have the right to complain to the UK Information Commissioner’s Office (ICO).</p><p><b>Information about making a complaint is available from the ICO at www.ico.org.uk.</b></p><p>Whether Project Check has completed the ICO data-protection fee assessment/registration remains a <b>PRE-LAUNCH action</b> unless and until evidence confirms it has actually been completed.</p>'],
-[25,'Pre-launch compliance status','<p><b>This Privacy Policy remains a draft and must not be treated as final legal approval for the public production service.</b></p><p>Before public production launch, Project Check must complete the relevant privacy and data-protection compliance work, including confirming:</p>'+li(['the legal identity of the Project Check data controller','controller and privacy contact details','the final production data architecture','the categories of personal information actually collected','the lawful basis for each processing activity','supplier and third-party data-sharing arrangements','production processors and contracts','payment processing arrangements','retention periods','data-subject rights procedures','deletion/erasure procedures','international-transfer arrangements where applicable','cookie and analytics arrangements','security controls','whether the UK ICO data-protection fee applies and, if required, registration/payment','Cyber Essentials readiness/certification work','the legal/privacy review described in clause 21 before any future cross-project data-intelligence capability is introduced','and final specialist UK legal/data-protection review'])+'<p><b>Status: DRAFT — requires legal review before public production launch.</b></p>']
 ];
 function privacyPage(){
 app.innerHTML=`<div class="container"><div class="pagehead"><div><div class="eyebrow">Legal</div><h1>Project Check Privacy Policy</h1><p class="meta">Version: Draft 3 · Last updated: 27 August 2026</p></div></div>
@@ -724,18 +728,20 @@ app.innerHTML=`<div class="container customer-area workspace-dashboard" data-cus
 <div class="workspace-title-row"><div><div class="eyebrow">Customer workspace</div><h1>My Projects</h1><p class="workspace-stage">${p?"Welcome back":"Welcome"}, ${esc((u.name||"").split(" ")[0]||"there")}</p></div></div>
 ${p?`<h2 class="dashboard-active-name">${esc(p.name)}</h2><div class="stage-progress" aria-label="Stage 1 progress: ${progress(p)} percent"><span style="width:${progress(p)}%"></span></div><div class="workspace-progress-label"><span>Stage 1 progress · ${progress(p)}%</span><strong>${status(p)}</strong></div><ol class="dashboard-journey" aria-label="Your project journey">${["Check","Understand","Decide","Move forward"].map((name,i)=>`<li ${i===(p.stage2Complete?2:p.stage1Complete?1:0)?'aria-current="step"':""}><span>${i+1}</span>${name}</li>`).join("")}</ol>`:`<p class="meta">Your customer workspace is ready. Create your first project when you have its name, building use and site location.</p><button class="btn secondary" onclick="newProject()">Create project</button>`}</section>
 ${p?`<section class="card dashboard-next"><div class="eyebrow">Your next step</div><h2>Continue your project check</h2><p>Review your saved project details, edit anything that has changed and upload drawings you already have. Then continue when you are ready.</p><button class="btn green" onclick="route('stage1Workspace','${p.id}')">Open project overview</button></section>`:""}
-<section class="workspace-section"><div class="eyebrow">Your projects</div><div class="project-list">${ps.length?ps.map(function(item){return `<article class="project-summary card"><div><h2>${esc(item.name||"Untitled project")}</h2><p>${esc(item.address||"Site address not added")}</p><p class="meta">${lastSaved(item)}</p><p class="project-file-count">${(item.evidence||[]).length} project document(s)</p></div><div class="project-summary-actions"><strong>${status(item)} · Stage 1: ${progress(item)}%</strong></div></article>`}).join(""):`<article class="project-summary project-summary-empty card"><div><h2>No projects yet</h2><p>Your first project will appear here after you create it.</p></div><button class="btn green" onclick="newProject()">Create project</button></article>`}</div></section>
-<details class="card dashboard-guide"><summary>Stage 1 guide <span>View guide</span></summary><ol><li><strong>Check your project details.</strong> Open your Project Overview and use Edit to update your building information.</li><li><strong>Add any drawings you have.</strong> Upload drawings or supporting information from Project Overview. You can add them later if they are not ready.</li><li><strong>Continue Stage 1.</strong> Review your Project Summary, then use Site Layout to position the building and mark the nearby boundaries that matter.</li></ol></details></div><footer class="home-footer"><img src="assets/project-check-banner-logo.png" alt="Project Check — Know before you build."><nav aria-label="Account footer"><button data-route="home">Home</button><button data-route="signin">Sign in</button></nav><span></span><div class="home-footer-legal"><div></div><small>© 2026 Project Check</small></div></footer>`;
+<section class="workspace-section"><div class="eyebrow">Your projects</div>${ps.length?`<div class="actions dashboard-new-project"><button type="button" class="btn green" id="dashStartNew" onclick="newProject()">Start a new project</button></div>`:""}<div class="project-list">${ps.length?ps.map(function(item){return `<article class="project-summary card"><div><h2>${esc(item.name||"Untitled project")}</h2><p>${esc(item.address||"Site address not added")}</p><p class="meta">${lastSaved(item)}</p><p class="project-file-count">${(item.evidence||[]).length} project document(s)</p></div><div class="project-summary-actions"><strong>${status(item)} · Stage 1: ${progress(item)}%</strong><button type="button" class="btn secondary" onclick="route('stage1Workspace','${item.id}')">Open project</button></div></article>`}).join(""):`<article class="project-summary project-summary-empty card"><div><h2>No projects yet</h2><p>Your first project will appear here after you create it.</p></div><button class="btn green" onclick="newProject()">Create project</button></article>`}</div></section>
+<details class="card dashboard-guide"><summary>Stage 1 guide <span>View guide</span></summary><ol><li><strong>Check your project details.</strong> Open your Project Overview and use Edit to update your building information.</li><li><strong>Add any drawings you have.</strong> Upload drawings or supporting information from Project Overview. You can add them later if they are not ready.</li><li><strong>Continue Stage 1.</strong> Answer the Your project questions, then use Site Layout to position the building and draw your site boundary.</li></ol></details></div><footer class="home-footer"><img src="assets/project-check-banner-logo.png" alt="Project Check — Know before you build."><nav aria-label="Account footer"><button data-route="home">Home</button><button data-route="pricing">Pricing</button><button data-route="signin">Sign in</button></nav><span></span><div class="home-footer-legal"><div></div><small>© 2026 Project Check</small></div></footer>`;
 }
 function projectBriefModal(existingId,openUpload,embedded=false){
 if(!requireUser())return;if(existingId)return route('projectDocuments',existingId);const account=accountRecord()||{};let d=document.createElement('div');d.className=embedded?'create-project-screen':'modal';
 d.innerHTML=`<div class="card project-flow-modal"><div class="project-flow-head"><img src="assets/project-check-banner-logo.png" alt="Project Check — Know before you build."><button class="auth-close" id="npClose" aria-label="Close">&times;</button></div><div class="project-flow-intro"><div class="eyebrow">New project</div><h2>Start with the project</h2><p class="meta">Add the main facts first. Drawings can be added from Project Documents after the project is created.</p></div>
-<div id="briefFields"><div class="field"><label for="npName">Project name</label><input id="npName" placeholder="Enter your project name"></div><div class="field"><label for="npRole">Your role in this project</label><input id="npRole" placeholder="e.g. Managing Director, Facilities Manager or Project Manager"><p class="field-note">Use the role you have on this project. You can change it later.</p></div><div class="field"><label for="npUse">Building use</label><select id="npUse"><option value="">Select building use</option><option>Warehousing and general storage</option><option>Distribution and logistics</option><option>Manufacturing or factory use</option><option>Workshop or vehicle repair</option><option>Vehicle or plant wash facility</option><option>Timber or materials storage</option><option>Food production or chilled storage</option><option>Spray room or process enclosure</option><option>Indoor sports or leisure use</option><option>Other industrial or commercial use</option></select></div><div class="field"><label for="npType">Building type</label><select id="npType"><option value="">Select building type</option><option>Free-standing building</option><option>Extension to an existing building</option><option>Building linked to existing premises</option><option>Loading or dispatch canopy</option><option>Covered loading bay</option><option>Service-yard canopy</option><option>Enclosed workshop or process building</option><option>Temporary or demountable building</option><option>Other building type</option></select></div><fieldset class="field project-address-choice"><legend>Is the proposed building at your company address?</legend><label><input type="radio" name="npSiteSame" value="yes"> Yes — use company address</label><label><input type="radio" name="npSiteSame" value="no"> No — enter a different site address</label><p class="field-note">Company address: ${esc(account.companyAddress||"Not added")}</p></fieldset><div class="field" id="npAddressField" hidden><label for="npAddress">Proposed building site address</label><input id="npAddress" autocomplete="street-address" placeholder="Enter the full proposed site address including postcode"><p class="field-note">This address is saved to this project and used for Site Layout.</p></div><div class="dimensions-grid"><div class="field"><label for="npLength">Length (m)</label><input id="npLength" type="number" min="0"></div><div class="field"><label for="npWidth">Width (m)</label><input id="npWidth" type="number" min="0"></div><div class="field"><label for="npHeight">Clear height needed (m)</label><input id="npHeight" type="number" min="0"></div></div></div>
+<div id="briefFields"><div class="field"><label for="npName">Project name</label><input id="npName" placeholder="Enter your project name"></div><div class="field"><label for="npRole">Your role in this project</label><input id="npRole" placeholder="e.g. Managing Director, Facilities Manager or Project Manager"><p class="field-note">Use the role you have on this project. You can change it later.</p></div><div class="field"><label for="npUse">Building use</label><select id="npUse"><option value="">Select building use</option><option>Warehousing and general storage</option><option>Distribution and logistics</option><option>Manufacturing or factory use</option><option>Workshop or vehicle repair</option><option>Vehicle or plant wash facility</option><option>Timber or materials storage</option><option>Food production or chilled storage</option><option>Spray room or process enclosure</option><option>Indoor sports or leisure use</option><option>Other industrial or commercial use</option></select></div><div class="field"><label for="npType">Building type</label><select id="npType"><option value="">Select building type</option><option>Free-standing building</option><option>Extension to an existing building</option><option>Building linked to existing premises</option><option>Loading or dispatch canopy</option><option>Covered loading bay</option><option>Service-yard canopy</option><option>Enclosed workshop or process building</option><option>Temporary or demountable building</option><option>Other building type</option></select></div><fieldset class="field project-address-choice"><legend>Is the proposed building at your company address?</legend><label><input type="radio" name="npSiteSame" value="yes"> Yes — use company address</label><label><input type="radio" name="npSiteSame" value="no"> No — enter a different site address</label><p class="field-note">Company address: ${esc(account.companyAddress||"Not added")}</p></fieldset><div class="field" id="npAddressField" hidden><label for="npAddress">Proposed building site address</label><input id="npAddress" autocomplete="street-address" placeholder="Enter the full proposed site address including postcode"><p class="field-note">This address is saved to this project and used for Site Layout.</p></div><div class="dimensions-grid"><div class="field"><label for="npLength">Length (m)</label><input id="npLength" type="number" min="0"></div><div class="field"><label for="npWidth">Width (m)</label><input id="npWidth" type="number" min="0"></div><div class="field"><label for="npHeight">Eaves height (m)</label><input id="npHeight" type="number" min="0"></div><div class="field"><label for="npPitch">Roof pitch (degrees)</label><input id="npPitch" type="number" min="${PROJECT_ROOF_PITCH_MIN}" max="${PROJECT_ROOF_PITCH_MAX}" step="0.5" value="${PROJECT_ROOF_PITCH_DEFAULT}"><p class="field-note">Minimum 5° · standard 10° · maximum 22°.</p></div></div><p class="project-ridge-preview" aria-live="polite"><span>Calculated ridge height</span> <strong id="npRidge">Add width and eaves height</strong></p></div>
 <div class="actions"><button class="btn secondary" id="npCancel">Cancel</button><button class="btn green" id="npCreate">Create project</button></div></div>`;if(embedded){app.replaceChildren(d);const footer=document.createElement('footer');footer.className='home-footer';footer.innerHTML="<img src=\"assets/project-check-banner-logo.png\" alt=\"Project Check — Know before you build.\"><nav aria-label=\"Account footer\"><button data-route=\"home\">Home</button><button data-route=\"signin\">Sign in</button></nav><span></span><div class=\"home-footer-legal\"><div></div><small>© 2026 Project Check</small></div>";app.appendChild(footer)}else document.body.appendChild(d);
 const close=()=>{if(embedded)route('dashboard');else d.remove()};d.querySelector('#npClose').onclick=close;d.querySelector('#npCancel').onclick=close;
 const updateSiteAddressChoice=()=>{const choice=d.querySelector('input[name="npSiteSame"]:checked')?.value;d.querySelector('#npAddressField').hidden=choice!=="no"};
 d.querySelectorAll('input[name="npSiteSame"]').forEach(input=>input.onchange=updateSiteAddressChoice);
-d.querySelector('#npCreate').onclick=()=>{let name=d.querySelector('#npName').value.trim(),role=d.querySelector('#npRole').value.trim(),use=d.querySelector('#npUse').value,type=d.querySelector('#npType').value,siteChoice=d.querySelector('input[name="npSiteSame"]:checked')?.value;if(!name||!role||!use||!type||!siteChoice)return alert('Enter the project name, your role in this project, building use, building type and whether the site is your company address.');let address=siteChoice==='yes'?String(account.companyAddress||'').trim():d.querySelector('#npAddress').value.trim();if(siteChoice==='yes'&&!address)return alert('Your company address is not yet added. Choose "No" and enter the proposed building site address, or update your Profile first.');if(!address)return alert('Enter the proposed building site address.');let postcode=extractProjectPostcode(address);if(['npLength','npWidth','npHeight'].some(id=>{const v=d.querySelector('#'+id).value;return v!==''&&(!Number.isFinite(Number(v))||Number(v)<=0)}))return alert('Enter positive building dimensions, or leave unknown dimensions blank.');let p={id:crypto.randomUUID(),owner:state.user.id,name,address,postcode,status:'Active',stage:'Stage 1',created:now(),facts:{role,buildingUse:use,buildingType:type,length:d.querySelector('#npLength').value,width:d.querySelector('#npWidth').value,height:d.querySelector('#npHeight').value,roofPitch:String(PROJECT_ROOF_PITCH_DEFAULT)},stage2:{},evidence:[],quotes:[],supplierRequest:null,risks1:[],actions1:[],risks2:[],actions2:[],history:[{at:now(),text:'Project created'}],stage1Complete:false,stage2Complete:false,plan:null};state.projects.push(p);save();close();route('stage1Workspace',p.id)};
+const updateNewRidge=()=>{const next=projectRidgeHeight({facts:{}},d.querySelector('#npWidth').value,d.querySelector('#npHeight').value,d.querySelector('#npPitch').value);d.querySelector('#npRidge').textContent=next===null?'Add width and eaves height':`${next.toFixed(2)} m`};
+['#npWidth','#npHeight','#npPitch'].forEach(sel=>d.querySelector(sel).addEventListener('input',updateNewRidge));
+d.querySelector('#npCreate').onclick=()=>{let name=d.querySelector('#npName').value.trim(),role=d.querySelector('#npRole').value.trim(),use=d.querySelector('#npUse').value,type=d.querySelector('#npType').value,siteChoice=d.querySelector('input[name="npSiteSame"]:checked')?.value;if(!name||!role||!use||!type||!siteChoice)return alert('Enter the project name, your role in this project, building use, building type and whether the site is your company address.');let address=siteChoice==='yes'?String(account.companyAddress||'').trim():d.querySelector('#npAddress').value.trim();if(siteChoice==='yes'&&!address)return alert('Your company address is not yet added. Choose "No" and enter the proposed building site address, or update your Profile first.');if(!address)return alert('Enter the proposed building site address.');let postcode=extractProjectPostcode(address);if(['npLength','npWidth','npHeight'].some(id=>{const v=d.querySelector('#'+id).value;return v!==''&&(!Number.isFinite(Number(v))||Number(v)<=0)}))return alert('Enter positive building dimensions, or leave unknown dimensions blank.');let pitch=Number(d.querySelector('#npPitch').value);if(!Number.isFinite(pitch)||pitch<PROJECT_ROOF_PITCH_MIN||pitch>PROJECT_ROOF_PITCH_MAX)return alert(`Roof pitch must be between ${PROJECT_ROOF_PITCH_MIN}° and ${PROJECT_ROOF_PITCH_MAX}°.`);let p={id:crypto.randomUUID(),owner:state.user.id,name,address,postcode,status:'Active',stage:'Stage 1',created:now(),facts:{role,buildingUse:use,buildingType:type,length:d.querySelector('#npLength').value,width:d.querySelector('#npWidth').value,height:d.querySelector('#npHeight').value,roofPitch:String(pitch)},stage2:{},evidence:[],quotes:[],supplierRequest:null,risks1:[],actions1:[],risks2:[],actions2:[],history:[{at:now(),text:'Project created'}],stage1Complete:false,stage2Complete:false,plan:null};state.projects.push(p);save();close();route('stage1Workspace',p.id)};
 }
 function newProject(){route('createProject')}
 function uploadDrawings(id){route('projectDocuments',id)}
@@ -840,11 +846,11 @@ function legacyProjectWorkspace(id){
 if(!requireUser())return;let p=getP(id);if(!p)return route("dashboard");
 const facts=projectFacts(p),pitch=projectRoofPitch(p),ridge=projectRidgeHeight(p);
 app.innerHTML=`<div class="container project-page"><div class="pagehead"><div class="workspace-identity"><div><div class="eyebrow">Project workspace</div><h1>${esc(p.name)}</h1><p class="meta">${esc(p.address||"Address not yet confirmed")}${p.postcode?` · ${esc(p.postcode)}`:""}</p></div></div><button class="btn secondary project-settings-trigger" onclick="route('projectSettings','${p.id}')">Project Settings</button></div>
-<section class="card project-details-card" aria-labelledby="projectDetailsTitle"><div class="project-details-head"><div><div class="eyebrow">Saved project information</div><h2 id="projectDetailsTitle">Project details</h2><p>Review the information supplied for this building at any time.</p></div><button class="btn secondary" onclick="route('projectSettings','${p.id}')">Edit project details</button></div><dl class="project-detail-grid"><div><dt>Building use</dt><dd>${esc(facts.buildingUse||"Not added")}</dd></div><div><dt>Building type</dt><dd>${esc(facts.buildingType||"Not added")}</dd></div><div class="project-detail-location"><dt>Building location</dt><dd>${esc(p.address||"Not added")}</dd></div><div><dt>Postcode</dt><dd>${esc(p.postcode||"Not added")}</dd></div><div><dt>Length</dt><dd>${projectMeasure(facts.length)}</dd></div><div><dt>Width</dt><dd>${projectMeasure(facts.width)}</dd></div><div><dt>Clear height needed</dt><dd>${projectMeasure(facts.height)}</dd></div><div><dt>Roof pitch</dt><dd>${pitch}°</dd><small>Permitted range 5°–22° · standard 10°</small></div><div class="project-detail-result"><dt>Calculated ridge height</dt><dd>${ridge===null?"Add width and clear height":`${ridge.toFixed(2)} m`}</dd><small>Clear height + roof rise at the selected pitch</small></div></dl></section>
+<section class="card project-details-card" aria-labelledby="projectDetailsTitle"><div class="project-details-head"><div><div class="eyebrow">Saved project information</div><h2 id="projectDetailsTitle">Project details</h2><p>Review the information supplied for this building at any time.</p></div><button class="btn secondary" onclick="route('projectSettings','${p.id}')">Edit project details</button></div><dl class="project-detail-grid"><div><dt>Building use</dt><dd>${esc(facts.buildingUse||"Not added")}</dd></div><div><dt>Building type</dt><dd>${esc(facts.buildingType||"Not added")}</dd></div><div class="project-detail-location"><dt>Building location</dt><dd>${esc(p.address||"Not added")}</dd></div><div><dt>Postcode</dt><dd>${esc(p.postcode||"Not added")}</dd></div><div><dt>Length</dt><dd>${projectMeasure(facts.length)}</dd></div><div><dt>Width</dt><dd>${projectMeasure(facts.width)}</dd></div><div><dt>Eaves height</dt><dd>${projectMeasure(facts.height)}</dd></div><div><dt>Roof pitch</dt><dd>${pitch}°</dd></div><div class="project-detail-result"><dt>Calculated ridge height</dt><dd>${ridge===null?"Add width and eaves height":`${ridge.toFixed(2)} m`}</dd><small>Calculated from your eaves height and roof pitch</small></div></dl></section>
 <section class="project-position card"><div><div class="eyebrow">You are here</div><h2>${esc(stage1Status(p))}</h2><p>${p.stage1Complete?"Your first assessment is complete. Continue from the available project stages below.":"Your project has been created. Begin Stage 1 when you are ready."}</p></div><span class="pill">${esc(p.status||"Active")}</span></section>
 <div class="grid4">
 <div class="card stage1-entry-card" data-stage1-entry><span class="pill">Stage 1 ${p.stage1Complete?"complete":"ready"}</span><h3>Initial Project Check</h3><p>Building, site, use, access and early risk assessment.</p><button class="btn green" onclick="route('stage1Workspace','${p.id}')">${p.stage1Complete?"Review Stage 1":"Open Stage 1 workspace"}</button><p class="field-note">This control opens the Stage 1 workspace.</p></div>
-<div class="card"><span class="pill blue">Stage 2 ${p.stage2Complete?"complete":p.stage1Complete?"available":"locked"}</span><h3>Deeper assessment</h3><p>Substrate, slab, surveys, planning, Building Regulations, fire and operational evidence.</p><button class="btn ${p.stage1Complete?"green":"secondary"}" ${p.stage1Complete?"":"disabled"} onclick="startStage2('${p.id}')">${p.stage2Complete?"Review Stage 2":"Open Stage 2"}</button></div>
+<div class="card"><span class="pill blue">Stage 2 ${p.stage2Complete?"complete":p.stage1Complete?"available":"locked"}</span><h3>Deeper assessment</h3><p>Ground, slab, surveys, planning, building control, fire and operational evidence.</p><button class="btn ${p.stage1Complete?"green":"secondary"}" ${p.stage1Complete?"":"disabled"} onclick="startStage2('${p.id}')">${p.stage2Complete?"Review Stage 2":"Open Stage 2"}</button></div>
 <div class="card"><span class="pill">Stage 2</span><h3>Doors & drawing</h3><p>Review the preliminary drawing and reposition, add or remove doors.</p><button class="btn ${p.stage1Complete?"green":"secondary"}" ${p.stage1Complete?"":"disabled"} onclick="route('doors','${p.id}')">Review doors & drawing</button></div>
 <div class="card"><span class="pill warn">Suppliers</span><h3>Quotations</h3><p>${p.quotes.length} quotation(s) recorded. ${p.supplierRequest?"Three-supplier request recorded.":"Request three suitable quotations after Stage 2."}</p><button class="btn" ${p.stage2Complete?"":"disabled"} onclick="route('quotes','${p.id}')">Supplier quotations</button></div>
 </div>
@@ -856,9 +862,9 @@ app.innerHTML=`<div class="container project-page"><div class="pagehead"><div cl
 }
 
 function projectJourneyNav(p,current,returnRoute="stage1Workspace"){
-const labels={overview:"Project overview",details:"Edit project details",documents:"Your documents",confirmation:"Project Summary",siteLayout:"Site Layout",buildingLayout:"Building Design"};
+const labels={overview:"Project overview",details:"Edit project details",documents:"Your documents",yourProject:"Your project",confirmation:"Project Summary",siteLayout:"Site Layout",buildingLayout:"Building Design"};
 const label=labels[current]||"Project overview";
-const backLabel=returnRoute==="stage1Confirm"?"Back to Project Summary":returnRoute==="siteLayout"?"Back to Site Layout":"Back to project overview";
+const backLabel=({stage1Confirm:"Back to Project Summary",siteLayout:"Back to Site Layout",yourProject:"Back to Your project",buildingLayout:"Back to Building Design"})[returnRoute]||"Back to project overview";
 let backControl;
 if(current==="overview")backControl='<span aria-current="page">Project overview</span>';
 else if(current==="documents")backControl=`<button class="btn secondary" onclick="returnFromProjectDocuments('${p.id}')">${backLabel}</button>`;
@@ -917,9 +923,12 @@ const PROJECT_STEEL_EVIDENCE_OPTIONS=[
 const PROJECT_ADJACENT_BUILDING_OPTIONS=[
 'No — stands clear of other buildings',
 'Yes — links or joins to an existing building',
-'Yes — sits close to an existing building (within about 1 m)'
+'Yes — sits close to an existing building',
+'Yes — not sure whether it links or sits close'
 ];
-function projectAdjacentExistingBuilding(facts){return PROJECT_ADJACENT_BUILDING_OPTIONS.includes(facts?.adjacentExistingBuilding)?facts.adjacentExistingBuilding:''}
+// Old saved answer (it carried a distance figure) loads as the same choice without the figure.
+const PROJECT_ADJACENT_LEGACY={'Yes — sits close to an existing building (within about 1 m)':'Yes — sits close to an existing building'};
+function projectAdjacentExistingBuilding(facts){const v=PROJECT_ADJACENT_LEGACY[facts?.adjacentExistingBuilding]||facts?.adjacentExistingBuilding;return PROJECT_ADJACENT_BUILDING_OPTIONS.includes(v)?v:''}
 function projectAdjacentBuildingNeedsJunction(facts){return projectAdjacentExistingBuilding(facts).startsWith('Yes')}
 function projectIsSteelFreeStanding(facts){
 return facts?.buildingType==='Free-standing building'||(!facts?.buildingType&&facts?.structure==='Free-standing building')
@@ -1015,7 +1024,7 @@ function stage1AdjacentJunctionApplies(p){const facts=projectFacts(p);return pro
 function stage1PermittedDevelopment(p){
   const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker;
   if(typeof describePermittedDevelopment==='function')return describePermittedDevelopment(saved);
-  return {status:'unknown',text:"We can't yet say whether this is permitted development. Missing: the permitted development check. Get professional support."}
+  return {status:'unknown',text:"We need more information to confirm what planning your building needs. Get professional support."}
 }
 // What the regs checker found, for the Stage 1 report and PDF. Returns null when nothing has been run.
 // Only approved rules are ever in the saved results. Customer-scope items read "get professional support",
@@ -1024,14 +1033,18 @@ function stage1RegsFindings(p){
   const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker;
   if(!saved)return null;
   const results=(saved.results||[]).filter(item=>item.ruleId!=='PLAN_PD');
-  if(saved.nation==='Scotland'||saved.nation==='Wales')return {problems:[],support:[saved.nation+' has different rules. These checks cover England only \u2013 get professional support.'],needInfo:[],allClear:false};
+  if(saved.nation==='Scotland'||saved.nation==='Wales')return {problems:[],support:[saved.nation+' has different rules. These checks cover England only \u2013 get professional support.'],needInfo:[],allClear:false,supportIds:['NATION'],needInfoIds:[]};
   if(!results.length)return null;
   const withSupport=text=>/professional support/i.test(text)?text:text.replace(/[.\s]*$/,'')+' \u2013 get professional support.';
-  const problems=results.filter(item=>item.result==='potential problem'&&item.scope!=='customer').map(item=>({text:item.stage1Problem,why:item.stage1WhyItMatters}));
+  const problems=results.filter(item=>item.result==='potential problem'&&item.scope!=='customer').map(item=>({ruleId:item.ruleId,text:item.stage1Problem,why:item.stage1WhyItMatters}));
   const support=[...new Set(results.filter(item=>item.scope==='customer'&&(item.result==='note'||item.result==='potential problem')).map(item=>withSupport(item.stage1Note||item.stage1Problem||'')).filter(Boolean))];
   const needInfo=[...new Set(results.filter(item=>item.result==='need info'&&item.needInfo).map(item=>item.needInfo))];
   if(!saved.nation)needInfo.unshift('The site country (set from the postcode in Site Layout)');
-  return {problems,support,needInfo,allClear:!problems.length&&!support.length&&!needInfo.length}
+  // Rule ids alongside the text, for the Stage 1 report names (12 Dec 2026).
+  const supportIds=[...new Set(results.filter(item=>item.scope==='customer'&&(item.result==='note'||item.result==='potential problem')).map(item=>item.ruleId))];
+  const needInfoIds=[...new Set(results.filter(item=>item.result==='need info'&&item.needInfo).map(item=>item.ruleId))];
+  if(!saved.nation)needInfoIds.unshift('NATION');
+  return {problems,support,needInfo,allClear:!problems.length&&!support.length&&!needInfo.length,supportIds,needInfoIds}
 }
 function stage1RegsCheckerMarkup(p){
   const found=stage1RegsFindings(p);
@@ -1048,14 +1061,9 @@ function stage1RegsCheckerMarkup(p){
 // Regs and planning answers still missing, for the Project Summary. Read from the project facts only.
 function stage1RegsMissingInfo(p){
   const facts=projectFacts(p),missing=[];
-  if(!facts.regsNation)missing.push('Building Regulations and planning: the site country (set from the postcode in Site Layout)');
-  if(facts.siteBoundaryStatus!=='confirmed'||!(Array.isArray(facts.relevantBoundaries)&&facts.relevantBoundaries.length))missing.push('Building Regulations and planning: every site boundary marked in Site Layout');
-  if(!facts.regsStored)missing.push('Building Regulations and planning: what will be stored (Building Design)');
-  if(!facts.regsServices||facts.regsServices==='Not sure')missing.push('Building Regulations and planning: whether the building will have heating, toilets, offices or any services (Building Design)');
-  if(typeof buildingDesignLinksExisting==='function'&&buildingDesignLinksExisting(facts)){
-    if(!stage1HasValue(facts.regsExistingArea))missing.push('Building Regulations and planning: existing building floor area (Building Design)');
-    if(!stage1HasValue(facts.regsExistingHeight))missing.push('Building Regulations and planning: existing building height (Building Design)')
-  }
+  if(!facts.regsNation)missing.push('The site country (set from the postcode in Site Layout)');
+  if(!stage1SiteBoundaryDrawn(p))missing.push('Your site boundary drawn in Site Layout');
+  // 12 Dec 2026: what will be stored, services and the existing building area/height are Stage 2 questions now.
   return missing
 }
 // Personnel doors come from Building Design (the saved drawing), not the retired Stage 1 question.
@@ -1165,89 +1173,437 @@ function stage1RollerOpeningListMarkup(p,drawing=p.geometry,drawingLabel='Saved 
     <h3>${esc(drawingLabel)} · ${drawn?.length??'Not recorded'}</h3>${drawn?list(drawn):''}
     ${needsReview.length?`<p><strong>Needs checking</strong></p><ul>${needsReview.map(note=>`<li>${esc(note)}</li>`).join('')}</ul>`:''}</section>`;
 }
+// ==== Journey redesign (12 Dec 2026) ===========================================================================
+// "Your project" (Stage 1, after Project Details and before Site Layout): one page of plain Yes / No / Not sure
+// questions, follow-ups only after Yes, then "What do you already have?" and the upload prompts.
+// Existing fact keys are reused: heated, base, services, adjacentExistingBuilding, mezzanine, hazardous.
+// New keys: buildingDuration, peopleOver60, mezzanineUse, siteInUseDuringBuild, alreadyHave.
+const YOUR_PROJECT_YES_NO=[['Yes','Yes'],['No','No'],['Not sure','Not sure']];
+const YOUR_PROJECT_LINKS=PROJECT_ADJACENT_BUILDING_OPTIONS[1],YOUR_PROJECT_CLOSE=PROJECT_ADJACENT_BUILDING_OPTIONS[2],YOUR_PROJECT_KIND_UNSURE=PROJECT_ADJACENT_BUILDING_OPTIONS[3];
+// Stored values match the existing base answers read by the regs checker (FOUNDATION_BASE).
+const YOUR_PROJECT_BASE_OPTIONS=[['Concrete slab','Concrete slab'],['Tarmac / asphalt','Tarmac'],['Hardcore / stone','Hardcore'],['Soil / grass','Soil or grass'],['Existing building / structure','Existing building'],['Mixed','Mixed'],['Not sure','Not sure']];
+// Surface answers saved by the old Project Details question load onto the same choices (nothing is lost).
+const YOUR_PROJECT_BASE_LEGACY={'Concrete slab or concrete hardstanding':'Concrete slab','Tarmac or asphalt':'Tarmac / asphalt','Hardcore or stone':'Hardcore / stone','Soil or grass':'Soil / grass','Mixed surfaces':'Mixed','Existing building':'Existing building / structure'};
+const YOUR_PROJECT_ITEMS=[
+  {key:'buildingDuration',label:'How long do you need the building?',options:[['28 days or less','28 days or less'],['Up to 1 year','Up to 1 year'],['Longer than 1 year','Longer than 1 year'],['Permanent','Permanent'],['Not sure','Not sure']]},
+  {key:'hazardous',label:'Will anything flammable or hazardous be stored or used inside?'},
+  {key:'peopleOver60',label:'Will a lot of people be inside at the busiest time?'},
+  {key:'heated',label:'Will the building be heated?'},
+  {key:'mezzanine',label:'Is a mezzanine or upper floor planned?',followUp:{key:'mezzanineUse',label:'What will it be used for?',type:'text'}},
+  {key:'adjacentExisting',label:'Will it link to, or sit close to, an existing building?',followUp:{key:'adjacentKind',label:'Does it link to it, or sit close to it?',options:[[YOUR_PROJECT_LINKS,'It links to it'],[YOUR_PROJECT_CLOSE,'It sits close to it'],[YOUR_PROJECT_KIND_UNSURE,'Not sure']]}},
+  {key:'base',label:'What is on the area now?',options:YOUR_PROJECT_BASE_OPTIONS},
+  {key:'services',label:'Are there any underground services or overhead power lines near where the building will go?'},
+  {key:'siteInUseDuringBuild',label:'Will your business keep working on site during the build?'}
+];
+const YOUR_PROJECT_HAVE=[['planningDecision','Planning decision'],['planningDrawings','Planning drawings'],['civils','Civils quote or drawings'],['buildingQuote','Building quote or supplier drawings'],['buildingControl','Building Control approval'],['none','None yet']];
+const YOUR_PROJECT_UPLOADS={planningDecisionNotice:'Planning decision notice',windSnowFigures:"Your supplier's wind and snow figures",planningDecision:'Your planning decision',planningDrawings:'Your planning drawings',civils:'Your civils quote or drawings',buildingQuote:'Your building quote or supplier drawings',buildingControl:'Your Building Control approval',sitePhotos:'Site photos',serviceDrawings:'Service drawings (underground services or power lines)'};
+function yourProjectValue(p,key){
+  const f=projectFacts(p),adjacent=String(PROJECT_ADJACENT_LEGACY[f.adjacentExistingBuilding]||f.adjacentExistingBuilding||'');
+  if(key==='adjacentExisting')return adjacent.startsWith('Yes')?'Yes':adjacent.startsWith('No')?'No':adjacent==='Not sure'?'Not sure':'';
+  if(key==='adjacentKind'){const kind=projectAdjacentExistingBuilding(f);return [YOUR_PROJECT_LINKS,YOUR_PROJECT_CLOSE,YOUR_PROJECT_KIND_UNSURE].includes(kind)?kind:''}
+  if(key==='base')return YOUR_PROJECT_BASE_LEGACY[f.base]||f.base||'';
+  if(key==='mezzanine'||key==='hazardous')return f[key]||(p.stage2&&p.stage2[key])||'';
+  return stage1HasValue(f[key])?String(f[key]):'';
+}
+function yourProjectHave(p){const have=projectFacts(p).alreadyHave;return Array.isArray(have)?have.filter(id=>YOUR_PROJECT_HAVE.some(([key])=>key===id)):[]}
+// Labels of the questions still to answer (a follow-up counts only after Yes).
+function yourProjectMissing(p){
+  const missing=[];
+  YOUR_PROJECT_ITEMS.forEach(item=>{
+    const value=yourProjectValue(p,item.key);
+    if(!value)missing.push(item.label);
+    else if(value==='Yes'&&item.followUp&&!item.followUp.type&&!yourProjectValue(p,item.followUp.key))missing.push(item.followUp.label);
+  });
+  if(!yourProjectHave(p).length)missing.push('What do you already have?');
+  return missing
+}
+// Saves the page's answers into the project facts. answers: {key: value, ..., alreadyHave: [ids]}.
+function yourProjectApply(p,answers){
+  const f=projectFacts(p),set=(key,value)=>{if(stage1HasValue(value))f[key]=String(value).trim();else delete f[key]};
+  ['buildingDuration','hazardous','peopleOver60','mezzanine','services','siteInUseDuringBuild','base'].forEach(key=>{if(key in answers)set(key,answers[key])});
+  if('mezzanine' in answers){if(f.mezzanine==='Yes')set('mezzanineUse',answers.mezzanineUse);else delete f.mezzanineUse}
+  if('heated' in answers){
+    const before=f.heated;set('heated',answers.heated);
+    // The heated answer replaces the old temperature question. An old saved temperature condition follows a changed answer.
+    if(f.temperatureCondition&&f.heated!==before)f.temperatureCondition=({Yes:'Ambient working temperature — heated',No:'Ambient storage — unheated'})[f.heated]||'Not sure yet';
+  }
+  if('adjacentExisting' in answers){
+    const value=answers.adjacentExisting;
+    if(value==='Yes'){if([YOUR_PROJECT_LINKS,YOUR_PROJECT_CLOSE,YOUR_PROJECT_KIND_UNSURE].includes(answers.adjacentKind))f.adjacentExistingBuilding=answers.adjacentKind;else if(!String(f.adjacentExistingBuilding||'').startsWith('Yes'))f.adjacentExistingBuilding='Yes'}
+    else if(value==='No')f.adjacentExistingBuilding=PROJECT_ADJACENT_BUILDING_OPTIONS[0];
+    else if(value==='Not sure')f.adjacentExistingBuilding='Not sure';
+    else delete f.adjacentExistingBuilding;
+  }
+  if(Array.isArray(answers.alreadyHave)){
+    let have=answers.alreadyHave.filter(id=>YOUR_PROJECT_HAVE.some(([key])=>key===id));
+    if(have.length>1)have=have.filter(id=>id!=='none');
+    if(have.length)f.alreadyHave=have;else delete f.alreadyHave;
+  }
+}
+function yourProjectOptionLabel(item,value){const options=item.options||YOUR_PROJECT_YES_NO,match=options.find(([v])=>v===value);return match?match[1]:value}
+// [label, answer] rows for the Project Summary.
+function yourProjectAnswerRows(p){
+  const rows=[];
+  YOUR_PROJECT_ITEMS.forEach(item=>{
+    const value=yourProjectValue(p,item.key);
+    rows.push([item.label,value?yourProjectOptionLabel(item,value):'']);
+    if(value==='Yes'&&item.followUp){const follow=yourProjectValue(p,item.followUp.key);rows.push([item.followUp.label,item.followUp.options?yourProjectOptionLabel(item.followUp,follow):follow])}
+  });
+  rows.push(['What do you already have?',yourProjectHave(p).map(id=>YOUR_PROJECT_HAVE.find(([key])=>key===id)[1]).join(', ')]);
+  return rows
+}
+function yourProjectSelect(id,options,value,extra=''){
+  const known=options.some(([v])=>v===value),list=value&&!known?[[value,value],...options]:options;
+  return `<select id="${id}"${extra}><option value="">Choose…</option>${list.map(([v,text])=>`<option value="${esc(v)}"${v===value?' selected':''}>${esc(text)}</option>`).join('')}</select>`
+}
+function yourProjectUploadPanel(p,have){
+  const prompts=[...have.filter(id=>id!=='none'),'sitePhotos','serviceDrawings'];
+  const files=id=>(p.evidence||[]).filter(entry=>entry.uploadFor===id);
+  return `<h2>Upload what you have</h2><p class="meta">PDF, DOCX, DWG, PNG or JPG. ${uploadsLabel(p,'Stage 1')}. Your files are kept with your project and checked in the background.</p>
+<div class="your-project-upload-list stage1-evidence-list">${prompts.map(id=>`<div class="stage1-evidence-row your-project-upload-row"><div><strong>${esc(YOUR_PROJECT_UPLOADS[id])}</strong>${files(id).length?`<p class="meta">${files(id).length} file${files(id).length===1?'':'s'} added</p>`:''}</div><button type="button" class="btn secondary" data-yp-upload="${id}">Upload</button></div>`).join('')}</div>
+<input id="ypUploadInput" type="file" accept=".pdf,.docx,.dwg,.png,.jpg,.jpeg" hidden><p id="ypUploadStatus" role="status" aria-live="polite"></p>`
+}
+function yourProjectMarkup(p){
+  const field=item=>{
+    const value=yourProjectValue(p,item.key),follow=item.followUp;
+    let html=`<div class="field your-project-item" data-yp-item="${item.key}"><label for="yp_${item.key}">${esc(item.label)}</label>${yourProjectSelect('yp_'+item.key,item.options||YOUR_PROJECT_YES_NO,value,follow?` data-yp-follow="yp_${follow.key}_wrap"`:'')}${item.note?`<p class="field-note">${esc(item.note)}</p>`:''}</div>`;
+    if(follow){
+      const followValue=yourProjectValue(p,follow.key);
+      html+=`<div class="field your-project-follow-up" id="yp_${follow.key}_wrap"${value==='Yes'?'':' hidden style="display:none"'}><label for="yp_${follow.key}">${esc(follow.label)}</label>${follow.type==='text'?`<input id="yp_${follow.key}" type="text" value="${esc(followValue)}">`:yourProjectSelect('yp_'+follow.key,follow.options,followValue)}</div>`;
+    }
+    return html
+  };
+  const have=yourProjectHave(p);
+  return `<main class="container stage1-workspace your-project-page">
+${projectJourneyNav(p,"yourProject","stage1Workspace")}
+<section class="stage1-technical-header"><div><div class="eyebrow">Stage 1 · Your project</div><h1>Your project</h1><p>A few plain questions about your building and site. Choose Not sure if you do not know.</p></div></section>
+<section class="stage1-tech-card your-project-questions" aria-label="Your project questions"><div class="profile-form">${YOUR_PROJECT_ITEMS.map(field).join('')}</div></section>
+<section class="stage1-tech-card your-project-have" aria-labelledby="ypHaveTitle"><h2 id="ypHaveTitle">What do you already have?</h2><p class="meta">Tick all that apply.</p><div class="your-project-have-list" style="display:grid;gap:4px">${YOUR_PROJECT_HAVE.map(([id,text])=>`<label class="your-project-tick" style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" name="yp_have" value="${id}"${have.includes(id)?' checked':''} style="width:20px;height:20px;flex:none"> ${esc(text)}</label>`).join('')}</div></section>
+<section class="stage1-tech-card your-project-uploads" id="ypUploads" aria-label="Upload what you have">${yourProjectUploadPanel(p,have)}</section>
+<section class="stage1-workspace-action"><div><div class="eyebrow">Next</div><h2>Site Layout</h2><p>Place your building and draw your site boundary on the map.</p></div><button type="button" class="btn green" id="ypSave">Save and continue to Site Layout</button></section>
+</main>`
+}
+function yourProjectCollect(root){
+  const answers={},value=id=>{const el=root.querySelector('#'+id);return el?String(el.value||'').trim():''};
+  YOUR_PROJECT_ITEMS.forEach(item=>{answers[item.key]=value('yp_'+item.key);if(item.followUp)answers[item.followUp.key]=answers[item.key]==='Yes'?value('yp_'+item.followUp.key):''});
+  answers.alreadyHave=[...root.querySelectorAll('input[name="yp_have"]:checked')].map(box=>box.value);
+  return answers
+}
+function yourProjectRerunChecks(p){if(p.backgroundChecks&&p.backgroundChecks.regsChecker&&typeof runRegsChecker==='function')runRegsChecker(p)}
+function yourProject(id){
+  if(!requireUser())return;const p=getP(id);if(!p)return route('dashboard');
+  document.body.dataset.page='yourProject';
+  app.innerHTML=yourProjectMarkup(p);
+  const root=app,uploads=root.querySelector('#ypUploads');
+  root.querySelectorAll('[data-yp-follow]').forEach(select=>select.addEventListener('change',()=>{const wrap=root.querySelector('#'+select.dataset.ypFollow);if(!wrap)return;const show=select.value==='Yes';wrap.hidden=!show;wrap.style.display=show?'':'none';if(!show)wrap.querySelectorAll('select,input').forEach(el=>{el.value=''})}));
+  const ticks=[...root.querySelectorAll('input[name="yp_have"]')];
+  const wireUploads=()=>{
+    const input=uploads.querySelector('#ypUploadInput');let target='';
+    uploads.querySelectorAll('[data-yp-upload]').forEach(button=>button.onclick=()=>{
+      // Keep what has been answered so far before the upload refreshes the panel.
+      yourProjectApply(p,yourProjectCollect(root));save();
+      target=button.dataset.ypUpload;input.value='';input.click()
+    });
+    input.onchange=()=>{const before=(p.evidence||[]).length;uploadProjectFiles(p,input,()=>{(p.evidence||[]).slice(before).forEach(entry=>{entry.uploadFor=target});save();uploads.innerHTML=yourProjectUploadPanel(p,yourProjectCollect(root).alreadyHave);wireUploads()},uploads.querySelector('#ypUploadStatus'))};
+  };
+  ticks.forEach(box=>box.addEventListener('change',()=>{
+    if(box.checked&&box.value==='none')ticks.forEach(other=>{if(other!==box)other.checked=false});
+    else if(box.checked)ticks.forEach(other=>{if(other.value==='none')other.checked=false});
+    uploads.innerHTML=yourProjectUploadPanel(p,yourProjectCollect(root).alreadyHave);wireUploads()
+  }));
+  wireUploads();
+  root.querySelector('#ypSave').onclick=()=>{
+    yourProjectApply(p,yourProjectCollect(root));
+    const missing=yourProjectMissing(p);
+    if(missing.length){save();return alert(`Please answer: ${missing[0]}`)}
+    p.history.push({at:now(),text:'Your project answers saved'});
+    yourProjectRerunChecks(p);save();route('siteLayout',id)
+  };
+}
+
+// ---- Stage 1 report: risk names only (12 Dec 2026) ----------------------------------------------------------------
+// Built from the existing findings (runStage1Risks p.risks1, stage1RegsFindings, stage1PermittedDevelopment) plus the
+// Your project answers. Names only: no figures, distances, sources, explanations or solutions. Stage 2 has the detail.
+const STAGE1_REPORT_GROUPS=[['planning','Your planning risks'],['fire','Your fire risks'],['regs','Your building regulations risks'],['groundworks','Your groundworks risks'],['hs','Your health and safety duties'],['notMatching','Not matching'],['needInfo','Need info']];
+const STAGE1_BOUNDARY_FAULT_LINE='Fire spread to the boundary';
+const STAGE1_BOUNDARY_FIRE_RULES=['B_BOUNDARY','B_BOUNDARY_1M'];
+const STAGE1_GET_SUPPORT='Get professional support';
+// Findings that are not risks, so they are never listed on the Stage 1 report or PDF.
+const STAGE1_NOT_RISKS=['BR_SCHED2_EXEMPT'];
+const STAGE1_DECIDE_TEXT='Stage 2 shows what each risk means for your project, what to do about it and who can help.';
+// ruleId -> [group, short name]. Customer-scope items add "Get professional support".
+const STAGE1_RISK_NAMES={
+  B_HEIGHT_10M:['fire','Building height and fire'],B_RIDGE_18M:['fire','Building height and external walls'],
+  B_FIRE_ACCESS_11M:['fire','Fire engine access'],B_TRAVEL:['fire','Distance to fire exits'],B_EXITS:['fire','Number of fire exits'],
+  B_ROOFLIGHTS:['fire','Rooflights near a boundary or fire wall'],A_FRAME_BOUNDARY:['regs','Frame and foundations near the boundary'],
+  L_ENERGY:['regs','Energy rules'],L_2027_HEATED:['regs','Energy rules'],
+  M_ACCESS:['regs','Accessible access'],F_CONDENSATION:['regs','Condensation'],H_DRAINAGE_QUOTE:['groundworks','Surface water drainage'],
+  FOUNDATION_BASE:['groundworks','Base and foundations'],SITE_LEVELS:['groundworks','Site levels'],PROGRAMME:['planning','Programme'],
+  REUSE_SURFACE:['groundworks','Reusing the existing surface'],LOW_TEMPERATURE:['regs','Low temperature building'],
+  B_BOUNDARY:['needInfo','Site boundary on every side'],B_BOUNDARY_1M:['needInfo','Site boundary on every side'],B_BOUNDARY_FIRERATED_QUOTE:['needInfo','Site boundary on every side'],
+  NATION:['regs','Site country']
+};
+function stage1RuleScope(ruleId){const rules=(typeof window!=='undefined'&&window.PC_REGS_RULES&&window.PC_REGS_RULES.rules)||[];const rule=rules.find(r=>r.id===ruleId);return rule?rule.scope||'':''}
+function stage1RiskGroups(p){
+  const groups={};STAGE1_REPORT_GROUPS.forEach(([key])=>groups[key]=[]);
+  const add=(group,name)=>{if(name&&!groups[group].includes(name))groups[group].push(name)};
+  const named=(ruleId,customer)=>{const n=STAGE1_RISK_NAMES[ruleId];if(!n)return null;return [n[0],customer?`${n[1]} – ${STAGE1_GET_SUPPORT}`:n[1]]};
+  const f=projectFacts(p),answer=key=>yourProjectValue(p,key);
+  // Planning: permitted development status only, never the reasons.
+  const pd=stage1PermittedDevelopment(p).status;
+  add('planning',pd==='not-pd'||pd==='likely-pd'?'Planning permission – probably needed':'Planning – Need info');
+  if(answer('buildingDuration')==='Not sure')add('needInfo','How long you need the building');
+  // Answer checks and legacy Stage 1 risks (p.risks1).
+  (p.risks1||[]).forEach(risk=>{if(!risk.ruleId||risk.ruleId==='NONE'||STAGE1_NOT_RISKS.includes(risk.ruleId))return;const n=named(risk.ruleId,stage1RuleScope(risk.ruleId)==='customer'||risk.ruleId==='LOW_TEMPERATURE');if(n)add(n[0],n[1])});
+  // Regs checker findings.
+  const found=stage1RegsFindings(p);
+  if(found){
+    found.problems.forEach(item=>{
+      if(STAGE1_NOT_RISKS.includes(item.ruleId))return;
+      if(STAGE1_BOUNDARY_FIRE_RULES.includes(item.ruleId))return add('fire',STAGE1_BOUNDARY_FAULT_LINE);
+      const n=named(item.ruleId,false);if(n)add(n[0]==='needInfo'?'fire':n[0],n[1]);else add('regs','Potential building issue');
+    });
+    (found.supportIds||[]).filter(ruleId=>!STAGE1_NOT_RISKS.includes(ruleId)).forEach(ruleId=>{const n=named(ruleId,true);if(n)add(n[0],n[1])});
+    (found.needInfoIds||[]).filter(ruleId=>!STAGE1_NOT_RISKS.includes(ruleId)).forEach(ruleId=>{const n=STAGE1_RISK_NAMES[ruleId];add('needInfo',n?n[1]:'Building checks')});
+  }
+  // Your project answers.
+  const yes=key=>answer(key)==='Yes',unsure=key=>answer(key)==='Not sure';
+  if(yes('hazardous'))add('fire','Flammable or hazardous materials inside');else if(unsure('hazardous'))add('needInfo','Flammable or hazardous materials');
+  if(yes('peopleOver60'))add('fire','A lot of people inside');else if(unsure('peopleOver60'))add('needInfo','How many people will be inside');
+  if(unsure('heated'))add('needInfo','Whether the building will be heated');
+  if(yes('mezzanine'))add('regs',`Mezzanine or upper floor – ${STAGE1_GET_SUPPORT}`);else if(unsure('mezzanine'))add('needInfo','Mezzanine or upper floor');
+  if(yes('adjacentExisting'))add('regs','Link to or close to an existing building');else if(unsure('adjacentExisting'))add('needInfo','Link to or close to an existing building');
+  if(yes('services'))add('groundworks','Underground services or power lines');else if(unsure('services'))add('needInfo','Underground services or power lines');
+  // Health and safety (CDM 2015): every commercial client has duties.
+  add('hs','Your duties as the client');
+  if(yes('services'))add('hs','Working near services or power lines');
+  if(yes('siteInUseDuringBuild'))add('hs','Keeping your site safe while you keep working');else if(unsure('siteInUseDuringBuild'))add('needInfo','Whether your business keeps working on site');
+  stage1NotMatchingAreas(p).forEach(area=>add('notMatching',area));
+  return groups
+}
+// "Stage 1 complete" only when nothing is still needed; otherwise "Stage 1 – still needed".
+function stage1ReportStatus(p){const groups=stage1RiskGroups(p);return groups.needInfo.length||groups.notMatching.length?'Stage 1 – still needed · Free report':'Stage 1 complete · Free report'}
+// The Stage 1 report as lines, shared by the report page and the PDF so they say exactly the same.
+function stage1ReportLines(p){
+  const f=projectFacts(p),ridge=projectRidgeHeight(p),lines=[];
+  const size=value=>stage1HasValue(value)?`${value} m`:'Not added';
+  lines.push({kind:'heading',text:'Your building'});
+  [['Length',size(f.length)],['Width',size(f.width)],['Eaves height',size(f.height)],['Roof pitch',`${projectRoofPitch(p)}°`],['Calculated ridge height',ridge===null?'Not calculated':`${ridge.toFixed(2)} m`]].forEach(([label,value])=>lines.push({kind:'fact',text:`${label}: ${value}`}));
+  const groups=stage1RiskGroups(p);
+  STAGE1_REPORT_GROUPS.forEach(([key,title])=>{
+    lines.push({kind:'heading',text:title});
+    if(groups[key].length)groups[key].forEach(name=>lines.push({kind:'risk',text:name}));
+    else lines.push({kind:'none',text:'None from your answers.'});
+  });
+  lines.push({kind:'heading',text:'What next'});
+  lines.push({kind:'decide',text:STAGE1_DECIDE_TEXT});
+  return lines
+}
+// Report page groups (the "What next" lines are the DECIDE block on the page).
+function stage1ReportMarkup(p){
+  let html='';
+  for(const line of stage1ReportLines(p)){
+    if(line.kind==='heading'&&line.text==='What next')break;
+    if(line.kind==='heading')html+=`${html?'</ul></section>':''}<section class="card stage1-report-group" style="margin-top:18px"><h3>${esc(line.text)}</h3><ul class="stage1-report-list">`;
+    else html+=`<li class="stage1-report-${line.kind}">${esc(line.text)}</li>`;
+  }
+  return html+(html?'</ul></section>':'')
+}
+
+// ---- Stage 2 summary sections (12 Dec 2026) -------------------------------------------------------------------------
+// Plain-words names for the sources (England only: the code holds no source names for the other nations).
+function stage2SourceText(rule){
+  // The plain-word label from rules.json (clientSourceLabel). England only: no source is shown for the other nations.
+  const info=rule&&typeof rule==='object'?rule:{};
+  return info.clientSourceLabel||''
+}
+function stage2RuleInfo(ruleId){const rules=(typeof window!=='undefined'&&window.PC_REGS_RULES&&window.PC_REGS_RULES.rules)||[];return rules.find(r=>r.id===ruleId)||{}}
+// Stage 2 solution text per risk (stage2-content.js). Which sections apply comes from the saved regs results, the Stage 1 risks and the Stage 2 answers.
+const STAGE2_SOLUTION_RULES={fireBoundary:['B_BOUNDARY','B_BOUNDARY_1M','B_HEIGHT_10M','A_FRAME_BOUNDARY','B_BOUNDARY_FIRERATED_QUOTE','B_ROOFLIGHTS'],fireExits:['B_EXITS','B_TRAVEL','B_DOORS_QUOTE'],energy:['L_ENERGY','L_2027_HEATED','L_ROOFLIGHT_U_QUOTE'],slabBase:['FOUNDATION_BASE'],drainage:['H_DRAINAGE_QUOTE']};
+function stage2SolutionSections(p){
+  if(typeof S2C_SOLUTIONS==='undefined')return [];
+  const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker,results=(saved&&saved.results)||[],nation=(saved&&saved.nation)||'';
+  const ids=new Set([...results.filter(item=>item.result!=='ok').map(item=>item.ruleId),...(p.risks1||[]).map(item=>item&&item.ruleId)]);
+  const hit=key=>STAGE2_SOLUTION_RULES[key].some(id=>ids.has(id));
+  const s2=p.stage2||{},planned=!!(p.evidence||[]).find(entry=>entry.uploadFor==='planningDecisionNotice'),duration=yourProjectValue(p,'buildingDuration');
+  const pick=[];
+  if(stage1PermittedDevelopment(p).status==='unknown')pick.push('planningNeedInfo');
+  if(['Approved','Submitted'].includes(s2.planning)||planned)pick.push('decisionNotice');
+  if(['Temporary','Not sure'].includes(s2.planningPermissionType)||['28 days or less','Up to 1 year'].includes(duration))pick.push('temporaryOrFull');
+  if(hit('fireBoundary'))pick.push('fireBoundary');
+  if(hit('fireExits'))pick.push('fireExits');
+  if(hit('energy'))pick.push('energy');
+  pick.push('buildingControlRoute');
+  if(hit('slabBase'))pick.push('slabBase');
+  if(hit('drainage')||(s2.drainInfo&&s2.drainInfo!=='Yes — drawings / survey'))pick.push('drainage');
+  return pick.map(key=>({title:S2C_SOLUTIONS[key].title,lines:s2cSolutionLines(S2C_SOLUTIONS[key],nation)}))
+}
+function stage2SolutionsMarkup(p){
+  const sections=stage2SolutionSections(p);
+  return sections.length?`<h4>What to do about each risk</h4>${sections.map(sec=>`<section class="stage2-solution"><h5>${esc(sec.title)}</h5>${s2cLinesHtml(sec.lines,esc)}</section>`).join('')}`:''
+}
+// Guidance per risk: the full regs findings with why it matters, the source and what to do, and the permitted development detail.
+function stage2GuidanceMarkup(p){
+  const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker,results=(saved&&saved.results)||[];
+  const england=(saved&&saved.nation)==='England';
+  const detail=item=>{const rule=stage2RuleInfo(item.ruleId),todo=rule.stage2Solution&&!/to write$/i.test(rule.stage2Solution)?rule.stage2Solution:'',source=england?stage2SourceText(rule):'';
+    return `${item.stage1WhyItMatters?`<br>${esc(item.stage1WhyItMatters)}`:''}${todo?`<br><b>What to do:</b> ${esc(todo)}`:''}${source?`<br><span class="meta">Source: ${esc(source)} (England)</span>`:''}`};
+  const problems=results.filter(item=>item.result==='potential problem').map(item=>`<li><strong>${esc(item.stage1Problem||item.stage1Note||'')}</strong>${detail(item)}</li>`);
+  const notes=results.filter(item=>item.result==='note').map(item=>`<li><strong>${esc(item.stage1Note||'')}</strong>${detail(item)}</li>`);
+  const needInfo=[...new Set(results.filter(item=>item.result==='need info'&&item.needInfo).map(item=>item.needInfo))];
+  const pd=stage1PermittedDevelopment(p);
+  return `<div class="card stage2-guidance" style="margin-top:18px"><h3>What your risks mean</h3>
+<h4>Planning</h4>${pd.status==='unknown'?'<p><strong>Planning – Need info</strong></p>':''}<p class="stage1-pd-${esc(pd.status)}">${esc(pd.text)}</p>
+${problems.length?`<h4>Potential issues</h4><ul class="stage1-regs-list">${problems.join('')}</ul>`:''}
+${notes.length?`<h4>${STAGE1_GET_SUPPORT}</h4><ul class="stage1-regs-list">${notes.join('')}</ul>`:''}
+${needInfo.length?`<h4>Need info</h4><p>We can't check these yet. Missing:</p><ul class="stage1-regs-list">${needInfo.map(text=>`<li>${esc(text)}</li>`).join('')}</ul>`:''}
+${!results.length?'<p class="meta">The building regulations checks run when your Building Design is confirmed.</p>':''}
+${stage2SolutionsMarkup(p)}
+<p class="meta">Guide only – confirm with Building Control.</p></div>
+<div class="stage1-confirmation stage2-guidance-notes" style="display:grid;gap:16px;margin-top:16px">${stage1SteelEnvelopeMarkup(p)}${stage1BaseFoundationsMarkup(p)}${stage1AdjacentJunctionMarkup(p)}${stage1SteelSiteMarkup(p)}</div>
+${stage2WindSnowMarkup(p)}`
+}
+// Wind and snow loads (Stage 2 only): the text from stage2-content.js, then one card per uploaded supplier document.
+// No value is invented or filled in: until the supplier's figures are read, every field says so.
+const STAGE2_WIND_SNOW_UNITS={0:' (kN/m²)',2:' (kN/m²)'};
+function stage2WindSnowDocs(p){return (p.evidence||[]).filter(entry=>entry&&entry.uploadFor==='windSnowFigures')}
+function stage2WindSnowLines(p){
+  const c=S2C_WIND_SNOW,lines=[],docs=stage2WindSnowDocs(p);
+  lines.push({kind:'text',label:'',text:c.intro});
+  lines.push({kind:'label',text:c.meaningHeading});c.meaning.forEach(text=>lines.push({kind:'bullet',text}));
+  lines.push({kind:'label',text:c.askHeading});c.ask.forEach(text=>lines.push({kind:'bullet',text}));
+  lines.push({kind:'label',text:c.uploadHeading});c.upload.forEach(text=>lines.push({kind:'bullet',text}));
+  if(!docs.length){lines.push({kind:'text',label:'Status',text:c.emptyStatus});lines.push({kind:'text',label:'',text:c.emptyLine})}
+  docs.forEach((d,i)=>{
+    lines.push({kind:'label',text:`Supplier calculations – ${d.name||'document '+(i+1)}`});
+    c.cardLabels.forEach((name,n)=>lines.push({kind:'bullet',text:`${name}${STAGE2_WIND_SNOW_UNITS[n]||''}: ${c.notRead}`}))
+  });
+  if(docs.length>1)lines.push({kind:'text',label:'',text:`Compare the loads in ${docs.map((d,i)=>'Quote '+(i+1)).join(', ')}: ask each supplier to confirm the design wind load and design snow load are the same.`});
+  lines.push({kind:'text',label:'',text:c.footer});
+  return lines
+}
+function stage2WindSnowMarkup(p){
+  const c=S2C_WIND_SNOW,wind=typeof buildingDesignWindLoad==='function'?buildingDesignWindLoad(p):null;
+  return `<div class="card stage2-wind-snow" style="margin-top:18px"><h3>${esc(c.heading)}</h3>${!stage2WindSnowDocs(p).length?`<p><span class="pill">${esc(c.emptyStatus)}</span></p>`:''}${s2cLinesHtml(stage2WindSnowLines(p),esc)}<div id="s2WindSnowSlot">${stage2UploadSlot(p,'windSnowFigures',"Your supplier's wind and snow figures",'PDF, DOCX, DWG, PNG or JPG',c.emptyButton)}</div><p id="s2WindSnowStatus" role="status" aria-live="polite" class="meta"></p>${Number.isFinite(wind)&&wind>=.85?`<p class="meta">Steel grid spacing in the fire-exit check: ${esc(c.gridRuleLabel)}.</p>`:''}</div>`
+}
+function wireStage2WindSnow(p){
+  const host=document.querySelector('#s2WindSnowSlot');if(!host)return;
+  const draw=()=>{host.innerHTML=stage2UploadSlot(p,'windSnowFigures',"Your supplier's wind and snow figures",'PDF, DOCX, DWG, PNG or JPG',S2C_WIND_SNOW.emptyButton);wireStage2UploadSlots(p,host,draw)};
+  wireStage2UploadSlots(p,host,draw)
+}
+// Site boundaries: the boundary lines drawn in Site Layout and the per-wall distances saved from the map.
+function stage2BoundaryRows(p){
+  const f=projectFacts(p),bounds=Array.isArray(f.relevantBoundaries)?f.relevantBoundaries.filter(line=>Array.isArray(line)&&line.length>=2):[],types=Array.isArray(f.relevantBoundaryTypes)?f.relevantBoundaryTypes:[];
+  let regs=p.backgroundChecks&&p.backgroundChecks.buildingRegs;
+  if(!regs&&bounds.length&&typeof pcBuildingRegsCompute==='function'){try{regs=pcBuildingRegsCompute(p,null)}catch(e){regs=null}}
+  const wall=(set,w)=>{const m=set?Number(set[w]):NaN;return set&&set[w]!==null&&set[w]!==undefined&&Number.isFinite(m)?`${m.toFixed(1)} m (from your site map)`:'Not measured'};
+  return [
+    ...bounds.map((line,index)=>[`Boundary ${index+1}`,stage1HasValue(types[index])?String(types[index]):'Drawn on your site map']),
+    ...['A','B','C','D'].map(w=>[`Wall ${w} to the nearest boundary`,wall(regs&&regs.boundaryDistances,w)]),
+    ...['A','B','C','D'].map(w=>[`Wall ${w} to the boundary it faces`,wall(regs&&regs.facingBoundaryDistances,w)])
+  ]
+}
+function stage2BoundariesMarkup(p){
+  const rows=stage2BoundaryRows(p);
+  return `<div class="card stage2-site-boundaries" style="margin-top:18px"><h3>Site boundaries</h3><p class="meta">From the boundary you drew in Site Layout. Approximate, not a survey.</p><dl class="stage1-basis-grid">${rows.map(([label,value])=>`<div class="stage1-basis-item"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl></div>`
+}
+// Documents and evidence: every upload with what was read from it, the evidence notices and the not-matching detail.
+function stage2DocumentsMarkup(p){
+  const docs=(p.evidence||[]).filter(entry=>entry&&entry.stage!=='Quotation'),records=Array.isArray(p.evidenceRecords)?p.evidenceRecords:[],notices=stage1ConfirmationEvidenceNotices(p);
+  const readings=doc=>records.filter(r=>r&&r.source_file===doc.name&&stage1HasValue(r.extracted_value)).slice(0,8);
+  const doc=d=>`<article class="confirmation-document"><div><strong>${esc(d.name||'Project document')}</strong><p class="meta">${esc(d.uploadFor&&YOUR_PROJECT_UPLOADS[d.uploadFor]?YOUR_PROJECT_UPLOADS[d.uploadFor]+' · ':'')}${esc(d.documentType||d.discipline||'Project document')} · ${esc(d.documentStatus||d.extractionStatus||'Recorded')}${d.extractionNote?` · ${esc(d.extractionNote)}`:''}</p>${readings(d).length?`<ul class="stage2-readings">${readings(d).map(r=>`<li>${esc(String(r.subject||'').replace(/_/g,' '))}: ${esc(r.extracted_value)}${r.source_page_or_section?` <span class="meta">(${esc(r.source_page_or_section)})</span>`:''}</li>`).join('')}</ul>`:''}</div><button class="btn secondary journey-edit" onclick="viewProjectDocument('${p.id}',${p.evidence.indexOf(d)})">${/\.dwg$/i.test(d.name||'')?'Download DWG':'View'}</button></article>`;
+  const notice=n=>`<article class="confirmation-evidence-notice"><strong>${esc(n.label)}</strong><p>${n.type==='conflict'?`Not matching: your documents say something different from your answer`:'Your documents suggest'}${n.value?`: <b>${esc(n.value)}</b>`:''}</p><p class="meta">Source: ${esc(n.source)}${n.where?` · ${esc(n.where)}`:''}</p></article>`;
+  return `<div class="card stage1-confirmation stage2-documents" style="margin-top:18px"><h3>Documents and evidence</h3><p class="meta">${docs.length} document${docs.length===1?'':'s'} uploaded. What we read from them is shown under each one; your own answers are kept separately.</p>
+<div class="confirmation-document-list">${docs.length?docs.map(doc).join(''):'<p class="meta">No documents uploaded yet.</p>'}</div>
+${notices.length?`<div class="confirmation-evidence-notices"><h4>Evidence needing confirmation</h4>${notices.map(notice).join('')}</div>`:''}</div>`
+}
+// Your project team, in the order the work usually needs them, with the client's CDM duties alongside. Advice only.
+// Northern Ireland: BT postcodes (the project's postcode, or the one in the site address).
+function projectIsNorthernIreland(p){return /^BT\d/i.test(String(p.postcode||extractProjectPostcode(p.address)||'').trim())}
+const STAGE2_SITE_TRADES=typeof S2C_SITE_TRADES!=='undefined'?S2C_SITE_TRADES:[];
+const STAGE2_TRADE_EXCLUSIVE=['None yet','Not sure yet'];
+function stage2ProjectTeam(p){
+  const answer=key=>yourProjectValue(p,key),engineerLikely=answer('mezzanine')==='Yes'||answer('adjacentExisting')==='Yes'||(p.risks1||[]).some(r=>r.ruleId==='FOUNDATION_BASE');
+  return {
+    team:[
+      ['Planning consultant','Confirms whether you need planning permission and, if you do, prepares and submits the application. Project Check can introduce you to a planning consultant.'],
+      [engineerLikely?'Structural engineer':'Structural engineer (if needed)',`Designs the base and foundations from the building supplier's reaction loads${answer('mezzanine')==='Yes'?', and checks the mezzanine or upper floor':''}. Project Check can introduce you to a structural engineer.`],
+      ['Building inspector (Building Control)','Checks the design against the building regulations. Get Building Control approval before you order the building. Project Check can introduce you to a building inspector.'],
+      ['Civils contractor','Builds the base, drainage and any service connections to the engineer\'s design. Project Check can introduce you to a civils contractor.'],
+      ['Building supplier','Designs, supplies and erects the building once planning and Building Control are in place. Use Supplier quotations below to compare like for like.']
+    ],
+    cdmName:projectIsNorthernIreland(p)?'Construction (Design and Management) Regulations (Northern Ireland) 2016':'Construction (Design and Management) Regulations 2015 (CDM 2015)',
+    cdmBody:projectIsNorthernIreland(p)?'the Health and Safety Executive for Northern Ireland (HSENI)':'the Health and Safety Executive (HSE)',
+    cdm:[
+      'Make sure the project is planned and managed so the work is done safely.',
+      'If more than one contractor will work on site, appoint a principal designer and a principal contractor in writing.',
+      'Give your designers and contractors the information you hold about the site, such as drawings and service records.',
+      'Make sure a construction phase plan is in place before the work starts, and that welfare facilities are provided.',
+      ...(answer('siteInUseDuringBuild')==='Yes'?['Your business keeps working during the build: agree how the work area is kept separate from your staff, visitors and vehicles.']:[]),
+      ...(answer('services')==='Yes'?['Underground services or power lines are near: share what you know before any digging or lifting starts.']:[])
+    ]
+  }
+}
+function stage2TradesMarkup(p){
+  const chosen=Array.isArray(p.stage2&&p.stage2.siteTrades)?p.stage2.siteTrades:[];
+  return `<fieldset class="stage2-trades"><legend>Apart from the building supplier, who else will work on site?</legend>${STAGE2_SITE_TRADES.map(name=>`<label style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" name="s2trade" value="${esc(name)}"${chosen.includes(name)?' checked':''} style="width:20px;height:20px;flex:none"> ${esc(name)}</label>`).join('')}</fieldset>`
+}
+// The CDM block: the client's duties (stage2-content.js), then the text for each firm ticked, then the project's own extras.
+function stage2CdmLines(p){
+  const trades=Array.isArray(p.stage2&&p.stage2.siteTrades)?p.stage2.siteTrades:[],{cdm}=stage2ProjectTeam(p);
+  const lines=s2cCdmLines(projectIsNorthernIreland(p),trades);
+  const extras=cdm.filter(text=>/keeps working during the build|Underground services or power lines/.test(text));
+  if(extras.length){lines.push({kind:'label',text:'From your answers'});extras.forEach(text=>lines.push({kind:'bullet',text}))}
+  return lines
+}
+function wireStage2Trades(p){
+  const boxes=[...document.querySelectorAll('input[name="s2trade"]')];
+  boxes.forEach(box=>box.addEventListener('change',()=>{
+    if(box.checked&&STAGE2_TRADE_EXCLUSIVE.includes(box.value))boxes.forEach(other=>{if(other!==box)other.checked=false});
+    else if(box.checked)boxes.forEach(other=>{if(STAGE2_TRADE_EXCLUSIVE.includes(other.value))other.checked=false});
+    p.stage2=p.stage2||{};p.stage2.siteTrades=boxes.filter(item=>item.checked).map(item=>item.value);save();
+    const host=document.querySelector('#s2CdmLines');if(host)host.innerHTML=s2cLinesHtml(stage2CdmLines(p),esc)
+  }))
+}
+function stage2ProjectTeamMarkup(p){
+  const {team,cdmName,cdmBody}=stage2ProjectTeam(p),cdm=projectIsNorthernIreland(p)?S2C_CDM_NI:S2C_CDM_GB;
+  return `<div class="card stage2-project-team" style="margin-top:18px"><h3>Your project team</h3><p class="meta">The people who usually help, in the order you are likely to need them.</p>
+<div class="grid2"><ol class="stage2-team-list">${team.map(([who,what])=>`<li><strong>${esc(who)}</strong><br>${esc(what)}</li>`).join('')}</ol>
+<div><h4>${esc(cdm.heading)}</h4><p class="meta">${esc(cdmName)}</p>${stage2TradesMarkup(p)}<div id="s2CdmLines">${s2cLinesHtml(stage2CdmLines(p),esc)}</div><p class="meta">More on these duties from ${esc(cdmBody)}.</p></div></div></div>`
+}
+// ==== End journey redesign block ====================================================================================
 function projectSettings(id){
 if(!requireUser())return;const p=getP(id);if(!p)return route("dashboard");const facts=projectFacts(p),pitch=projectRoofPitch(p),ridge=projectRidgeHeight(p),returnRoute=projectEditReturnRoute||"stage1Workspace";projectEditReturnRoute="stage1Workspace";
-const temperatureCondition=projectTemperatureCondition(facts),existingBase=projectExistingBase(facts),steelFree=projectIsSteelFreeStanding(facts);
 app.innerHTML=`<div class="container customer-area project-management-page ceo-project-settings">${projectJourneyNav(p,"details",returnRoute)}<div class="customer-heading"><div><div class="eyebrow">Project Settings</div><h1>Edit project details</h1><p class="meta">Change your building details below. Save to return to the project journey.</p></div></div>
 <section class="card management-card"><div class="project-settings-section-head"><div><h2>Edit project details</h2><p class="meta">These are the details you entered when creating this project.</p></div><button class="btn secondary" id="cancelProjectSettingsTop">${returnRoute==="stage1Confirm"?"Back to Project Summary":"Back to project overview"}</button></div><div class="profile-form project-specification-form"><div class="field"><label for="psName">Project name</label><input id="psName" value="${esc(p.name||"")}"></div><div class="field"><label for="psRole">Your role in this project</label><input id="psRole" value="${esc(facts.role||"")}" placeholder="e.g. Managing Director, Facilities Manager or Project Manager"><p class="field-note">This belongs to this project, not your account profile.</p></div><div class="field"><label for="psStatus">Project status</label><select id="psStatus"><option ${p.status==="Active"||!p.status?"selected":""}>Active</option><option ${p.status==="On hold"?"selected":""}>On hold</option><option ${p.status==="Completed"?"selected":""}>Completed</option><option ${p.status==="Archived"?"selected":""}>Archived</option></select><p class="field-note">Put the project on hold, mark it completed or archive it here.</p></div><div class="field"><label for="psUse">Building use</label><select id="psUse">${projectOptionMarkup(BUILDING_USE_OPTIONS,facts.buildingUse||facts.use||"")}</select></div><div class="field"><label for="psType">Building type</label><select id="psType">${projectOptionMarkup(BUILDING_TYPE_OPTIONS,facts.buildingType||(projectIsSteelFreeStanding(facts)?"Free-standing building":""))}</select></div>
-<section id="psSteelRequirements" class="project-requirements-group" ${steelFree?'':'hidden'}>
-<div class="project-requirement-card">
-<h3>Temperature and building envelope</h3>
-<div class="field"><label for="psTemperatureCondition">What temperature conditions will the building need?</label><select id="psTemperatureCondition"><option value="">Choose…</option>${PROJECT_STEEL_TEMPERATURE_OPTIONS.map(value=>`<option value="${esc(value)}" ${temperatureCondition===value?'selected':''}>${esc(value)}${value==='Other temperature requirement'?' — enter required °C':''}</option>`).join('')}</select></div>
-<div class="field" id="psRequiredTemperatureWrap" ${temperatureCondition==='Other temperature requirement'?'':'hidden'}><label for="psRequiredTemperature">Required internal temperature (°C)</label><input id="psRequiredTemperature" type="number" step="0.1" inputmode="decimal" value="${esc(facts.requiredTemperatureC??'')}"><p class="field-note">Temperatures below 2°C will be flagged for specialist controlled-temperature review.</p></div>
-</div>
-<div class="project-requirement-card">
-<h3>Existing surface and supporting evidence</h3>
-<div class="field"><label for="psExistingBase">What is currently on the proposed building area?</label><select id="psExistingBase"><option value="">Choose…</option>${PROJECT_STEEL_BASE_OPTIONS.map(value=>`<option value="${esc(value)}" ${existingBase===value?'selected':''}>${esc(value)}</option>`).join('')}</select></div>
-<div class="field"><label for="psBaseReuse">Would you like to use the existing surface if it proves suitable?</label><select id="psBaseReuse"><option value="">Choose…</option>${PROJECT_STEEL_REUSE_OPTIONS.map(value=>`<option value="${esc(value)}" ${projectReuseIntention(facts)===value?'selected':''}>${esc(value)}</option>`).join('')}</select><p class="field-note">This records your intention. Project Check will not assume the existing surface is suitable without supporting evidence and competent assessment.</p></div>
-<div class="field" id="psSiteEvidenceWrap" ${projectReuseIntention(facts)&&projectReuseNeedsEvidenceAnswer(facts)?'':'hidden'}><label for="psSiteEvidence">Do you have any drawings, surveys or other information for the proposed building area?</label><select id="psSiteEvidence"><option value="">Choose…</option>${PROJECT_STEEL_EVIDENCE_OPTIONS.map(value=>`<option value="${esc(value)}" ${projectSiteEvidenceAvailability(facts)===value?'selected':''}>${esc(value)}</option>`).join('')}</select><p class="field-note">Upload anything you have. This may include a topographical or level survey, utility survey, drainage or CCTV information, slab or foundation drawings, ground investigation, or an existing site/building survey. You do not need to classify or interpret it.</p></div>
-</div>
-<div class="project-requirement-card">
-<h3>Existing buildings nearby</h3>
-<div class="field"><label for="psAdjacentBuilding">Will the new building link to, or sit close to, an existing building?</label><select id="psAdjacentBuilding"><option value="">Choose… (optional)</option>${PROJECT_ADJACENT_BUILDING_OPTIONS.map(value=>`<option value="${esc(value)}" ${projectAdjacentExistingBuilding(facts)===value?'selected':''}>${esc(value)}</option>`).join('')}</select><p class="field-note">Optional. If it links to or sits close to another building, the report will flag the junction so water can be kept out.</p></div>
-</div>
-</section>
-<div class="field"><label for="psAddress">Proposed building site address</label><input id="psAddress" autocomplete="street-address" value="${esc(p.address||"")}" placeholder="Enter the full proposed site address including postcode"><p class="field-note">This project address is used for Site Layout. Changing it requires the site layout to be confirmed again.</p></div><div class="field"><label for="psLength">Length (m)</label><input id="psLength" type="number" min="0.1" step="0.1" value="${esc(facts.length||"")}"></div><div class="field"><label for="psWidth">Width (m)</label><input id="psWidth" type="number" min="0.1" step="0.1" value="${esc(facts.width||"")}"></div><div class="field"><label for="psHeight">Clear height needed (m)</label><input id="psHeight" type="number" min="0.1" step="0.1" value="${esc(facts.height||"")}"></div><div class="field"><label for="psPitch">Roof pitch (degrees)</label><input id="psPitch" type="number" min="${PROJECT_ROOF_PITCH_MIN}" max="${PROJECT_ROOF_PITCH_MAX}" step="0.5" value="${pitch}" aria-describedby="psPitchHelp"><p class="field-note" id="psPitchHelp">Minimum 5° · standard 10° · maximum 22°.</p></div><div class="project-ridge-preview" aria-live="polite"><span>Calculated ridge height</span><strong id="psRidgeHeight">${ridge===null?"Add width and clear height":`${ridge.toFixed(2)} m`}</strong><p>Calculated from the customer dimensions and selected roof pitch.</p></div></div><div class="actions"><button class="btn green" id="saveProjectSettings">${returnRoute==="stage1Confirm"?"Save and return to Project Summary":"Save and return to overview"}</button><button class="btn secondary" id="cancelProjectSettings">Cancel</button></div></section>
+<div class="field"><label for="psAddress">Proposed building site address</label><input id="psAddress" autocomplete="street-address" value="${esc(p.address||"")}" placeholder="Enter the full proposed site address including postcode"><p class="field-note">This project address is used for Site Layout. Changing it requires the site layout to be confirmed again.</p></div><div class="field"><label for="psLength">Length (m)</label><input id="psLength" type="number" min="0.1" step="0.1" value="${esc(facts.length||"")}"></div><div class="field"><label for="psWidth">Width (m)</label><input id="psWidth" type="number" min="0.1" step="0.1" value="${esc(facts.width||"")}"></div><div class="field"><label for="psHeight">Eaves height (m)</label><input id="psHeight" type="number" min="0.1" step="0.1" value="${esc(facts.height||"")}"></div><div class="field"><label for="psPitch">Roof pitch (degrees)</label><input id="psPitch" type="number" min="${PROJECT_ROOF_PITCH_MIN}" max="${PROJECT_ROOF_PITCH_MAX}" step="0.5" value="${pitch}" aria-describedby="psPitchHelp"><p class="field-note" id="psPitchHelp">Minimum 5° · standard 10° · maximum 22°.</p></div><div class="project-ridge-preview" aria-live="polite"><span>Calculated ridge height</span><strong id="psRidgeHeight">${ridge===null?"Add width and eaves height":`${ridge.toFixed(2)} m`}</strong><p>Calculated from the customer dimensions and selected roof pitch.</p></div></div><div class="actions"><button class="btn green" id="saveProjectSettings">${returnRoute==="stage1Confirm"?"Save and return to Project Summary":"Save and return to overview"}</button><button class="btn secondary" id="cancelProjectSettings">Cancel</button></div></section>
 <section class="card management-card"><h2>Project Documents</h2><p class="meta">${(p.evidence||[]).length} document(s) are currently recorded for this project.</p><button class="btn secondary" onclick="openProjectDocuments('${p.id}','${returnRoute}')">Open Project Documents</button></section>
 <section class="card management-card project-settings-danger"><h2>Delete project</h2><p>Deletion is permanent and requires a separate warning and confirmation.</p><button type="button" class="project-settings-delete" onclick="confirmProjectDeletion('${p.id}')">Delete project</button></section></div>`;
 if(projectEditFocus?.id===id){const field=projectEditFocus.field;projectEditFocus=null;setTimeout(()=>{const target=document.getElementById(field);if(target){target.focus({preventScroll:true});target.scrollIntoView({block:"center",behavior:"smooth"})}},0)}
 const returnToProject=()=>route(returnRoute,p.id);
 document.querySelector("#cancelProjectSettingsTop").onclick=returnToProject;
 document.querySelector("#cancelProjectSettings").onclick=returnToProject;
-const updateRidgePreview=()=>{const next=projectRidgeHeight(p,psWidth.value,psHeight.value,psPitch.value);document.querySelector("#psRidgeHeight").textContent=next===null?"Add width and clear height":`${next.toFixed(2)} m`};
+const updateRidgePreview=()=>{const next=projectRidgeHeight(p,psWidth.value,psHeight.value,psPitch.value);document.querySelector("#psRidgeHeight").textContent=next===null?"Add width and eaves height":`${next.toFixed(2)} m`};
 ["psWidth","psHeight","psPitch"].forEach(fieldId=>document.querySelector(`#${fieldId}`).addEventListener("input",updateRidgePreview));
-const steelRequirements=document.querySelector("#psSteelRequirements");
-const updateSteelRequirementVisibility=()=>{steelRequirements.hidden=document.querySelector("#psType").value!=="Free-standing building"};
-const updateTemperatureRequirementVisibility=()=>{
-const condition=document.querySelector("#psTemperatureCondition").value;
-document.querySelector("#psRequiredTemperatureWrap").hidden=condition!=="Other temperature requirement"
-};
-const updateSiteEvidenceVisibility=()=>{
-const reuse=document.querySelector("#psBaseReuse").value;
-document.querySelector("#psSiteEvidenceWrap").hidden=!reuse||reuse==="No — a new base is planned";
-document.querySelector("#saveProjectSettings").textContent=reuse&&reuse!=="No — a new base is planned"&&document.querySelector("#psSiteEvidence").value==="Yes — upload them now"?"Save and upload documents":`${returnRoute==="stage1Confirm"?"Save and return to Project Summary":"Save and return to overview"}`
-};
-document.querySelector("#psType").addEventListener("change",updateSteelRequirementVisibility);
-document.querySelector("#psTemperatureCondition").addEventListener("change",updateTemperatureRequirementVisibility);
-document.querySelector("#psBaseReuse").addEventListener("change",updateSiteEvidenceVisibility);
-document.querySelector("#psSiteEvidence").addEventListener("change",updateSiteEvidenceVisibility);
-updateSiteEvidenceVisibility();
 document.querySelector("#saveProjectSettings").onclick=()=>{
 const name=psName.value.trim(),role=psRole.value.trim(),use=psUse.value,type=psType.value,address=psAddress.value.trim(),postcode=extractProjectPostcode(address),status=psStatus.value,length=psLength.value.trim(),width=psWidth.value.trim(),height=psHeight.value.trim(),roofPitch=Number(psPitch.value);
+// 12 Dec 2026: temperature, reuse-the-surface and drawings questions removed from Project Details; heating, the surface and
+// nearby buildings are asked on the Your project page. Saved values (temperatureCondition, requiredTemperatureC,
+// intendsToReuseExistingBase, siteEvidenceAvailability) are kept as they are.
 const steelFree=type==="Free-standing building";
-const temperatureCondition=document.querySelector("#psTemperatureCondition").value;
-const requiredTemperatureC=document.querySelector("#psRequiredTemperature").value.trim();
-const existingBase=document.querySelector("#psExistingBase").value;
-const intendsToReuseExistingBase=document.querySelector("#psBaseReuse").value;
-const siteEvidenceAvailability=document.querySelector("#psSiteEvidence").value;
-const adjacentExistingBuilding=document.querySelector("#psAdjacentBuilding").value;
 if(!name||!role||!use||!type||!address)return alert("Enter the project name, your role in this project, building use, building type and proposed building site address.");
-if(steelFree&&!temperatureCondition)return alert("Select the temperature conditions the building will need.");
-if(steelFree&&temperatureCondition==="Other temperature requirement"&&(requiredTemperatureC===""||!Number.isFinite(Number(requiredTemperatureC))))return alert("Enter the required internal temperature in °C.");
-if(steelFree&&!existingBase)return alert("Select what is currently on the proposed building area.");
-if(steelFree&&!intendsToReuseExistingBase)return alert("Answer whether you would like to use the existing surface if it proves suitable.");
-if(steelFree&&intendsToReuseExistingBase!=="No — a new base is planned"&&!siteEvidenceAvailability)return alert("Answer whether you have drawings, surveys or other information for the proposed building area.");
 if([length,width,height].some(value=>value!==""&&(!Number.isFinite(Number(value))||Number(value)<=0)))return alert("Enter positive building dimensions, or leave an unknown dimension blank.");
 if(!Number.isFinite(roofPitch)||roofPitch<PROJECT_ROOF_PITCH_MIN||roofPitch>PROJECT_ROOF_PITCH_MAX)return alert(`Roof pitch must be between ${PROJECT_ROOF_PITCH_MIN}° and ${PROJECT_ROOF_PITCH_MAX}°.`);
 const siteAddressChanged=address!==p.address;
 const nextFacts={...facts,role,buildingUse:use,buildingType:type,length,width,height,roofPitch:String(roofPitch)};
-let nextAssessments={...(p.stage1Assessments&&typeof p.stage1Assessments==="object"?p.stage1Assessments:{})};
-if(steelFree){
-Object.assign(nextFacts,{temperatureCondition,base:existingBase,intendsToReuseExistingBase});
-nextFacts.heated=({"Ambient working temperature — heated":"Yes","Ambient storage — unheated":"No","Other temperature requirement":"Not sure","Not sure yet":"Not sure"})[temperatureCondition];
-if(temperatureCondition==="Other temperature requirement")nextFacts.requiredTemperatureC=requiredTemperatureC;else delete nextFacts.requiredTemperatureC;
-delete nextFacts.ambientProtectionNeeded;
-if(adjacentExistingBuilding)nextFacts.adjacentExistingBuilding=adjacentExistingBuilding;else delete nextFacts.adjacentExistingBuilding;
-if(intendsToReuseExistingBase==="No — a new base is planned")delete nextFacts.siteEvidenceAvailability;else nextFacts.siteEvidenceAvailability=siteEvidenceAvailability;
-nextAssessments={...nextAssessments,specialistLowTemperatureFlag:temperatureCondition==="Other temperature requirement"&&Number(requiredTemperatureC)<2,baseSuitabilityStatus:intendsToReuseExistingBase==="No — a new base is planned"?"NOT_ASSESSED":"UNVERIFIED",anchoringSuitabilityStatus:"UNVERIFIED"}
-}
+const nextAssessments={...(p.stage1Assessments&&typeof p.stage1Assessments==="object"?p.stage1Assessments:{})};
 const steelSiteChanged=steelFree&&(siteAddressChanged||length!==String(facts.length||'')||width!==String(facts.width||''));
 if((siteAddressChanged||steelSiteChanged)&&nextFacts.siteLayoutStatus){nextFacts.siteLayoutStatus="needs_reconfirmation";nextFacts.siteLayoutAddressChangedAt=now()}
 if(steelFree&&(steelSiteChanged||height!==String(facts.height||'')||roofPitch!==projectRoofPitch(p))&&nextFacts.buildingDesignStatus){
   nextFacts.buildingDesignStatus="needs_reconfirmation";
 }
 const changed=name!==p.name||address!==p.address||postcode!==(p.postcode||"")||status!==(p.status||"Active")||JSON.stringify(nextFacts)!==JSON.stringify(facts)||JSON.stringify(nextAssessments)!==JSON.stringify(p.stage1Assessments||{});
-Object.assign(p,{name,address,postcode,status,facts:nextFacts,stage1Assessments:nextAssessments});if(changed)p.history.push({at:now(),text:siteAddressChanged?"Project details updated — proposed building site address changed; Site Layout requires reconfirmation":"Project details updated"});if(typeof pcBuildingRegsRun==='function')pcBuildingRegsRun(p);if(steelFree&&p.backgroundChecks&&p.backgroundChecks.regsChecker&&typeof runRegsChecker==='function')runRegsChecker(p);save();if(steelFree&&projectReuseNeedsEvidenceAnswer(nextFacts)&&siteEvidenceAvailability==="Yes — upload them now")openProjectDocuments(p.id,returnRoute);else route(returnRoute,p.id)
+Object.assign(p,{name,address,postcode,status,facts:nextFacts,stage1Assessments:nextAssessments});if(changed)p.history.push({at:now(),text:siteAddressChanged?"Project details updated — proposed building site address changed; Site Layout requires reconfirmation":"Project details updated"});if(typeof pcBuildingRegsRun==='function')pcBuildingRegsRun(p);if(steelFree&&p.backgroundChecks&&p.backgroundChecks.regsChecker&&typeof runRegsChecker==='function')runRegsChecker(p);save();route(returnRoute,p.id)
 };
 }
 async function uploadProjectFiles(p,input,refresh,status){
@@ -1301,7 +1657,7 @@ docs.forEach((entry,index)=>{
   event.target.disabled=true;
   try{
    if(!/\.(pdf|docx|dwg|png|jpe?g)$/i.test(file.name))throw new Error('Choose a PDF, DOCX, DWG, PNG or JPG file.');
-   if(!window.ProjectCheckPlatform?.enabled)throw new Error('Sign in to the test platform to retain a replacement file.');
+   if(!window.ProjectCheckPlatform?.enabled)throw new Error('Sign in to keep a replacement file.');
    const result=typeof extractEvidenceText==='function'?await extractEvidenceText(file):{text:null,status:'UNSUPPORTED',note:''};
    const path=await ProjectCheckPlatform.uploadProjectDocument(p.id,file);
    const {versions=[],...previous}=entry;
@@ -1584,8 +1940,8 @@ for(let idx=Math.max(0,startIdx);idx<questions.length;idx++){
 const question=questions[idx];
 if(!stage1QuestionAnswered(p,question))return moveStage1(id,idx);
 }
-// One route for every building type: Project Summary, then Site Layout, then Building Design.
-return route("stage1Confirm",id)
+// 12 Dec 2026: no Initial Questions are left; the journey continues on the Your project page.
+return route("yourProject",id)
 }
 function continueStage1(id){
 const p=getP(id);if(!p)return;
@@ -1624,22 +1980,17 @@ function stage1WorkspaceReadiness(p){
 const facts=projectFacts(p);
 const present=value=>value!==undefined&&value!==null&&String(value).trim()!=="";
 const basisValues=[facts.role,facts.buildingUse,facts.buildingType,p.address,facts.length,facts.width,facts.height,facts.roofPitch,projectRidgeHeight(p)];
-if(projectIsSteelFreeStanding(facts)){
-basisValues.push(projectTemperatureCondition(facts),projectExistingBase(facts),projectReuseIntention(facts));
-if(projectTemperatureCondition(facts)==="Other temperature requirement")basisValues.push(facts.requiredTemperatureC);
-if(projectReuseNeedsEvidenceAnswer(facts))basisValues.push(projectSiteEvidenceAvailability(facts))
-}
 const basis=basisValues.filter(present).length;
 const basisScore=Math.round((basis/basisValues.length)*45);
 const documentScore=Math.min(stage1EvidenceCount(p),2)*5;
-const questions=stage1QuestionsFor(p);
-const answered=questions.filter(question=>stage1QuestionAnswered(p,question)).length;
+// 12 Dec 2026: the question share now comes from the Your project page.
+const yourProjectTotal=YOUR_PROJECT_ITEMS.length+1,yourProjectLeft=Math.min(yourProjectTotal,yourProjectMissing(p).length);
 const checks=[
   Boolean(p.stage1SummaryConfirmed), facts.siteLayoutStatus==='confirmed',
   facts.siteLayoutStatus==='confirmed'&&facts.buildingDesignStatus==='confirmed'
 ];
 const detailsScore=Math.round(basis/basisValues.length*35);
-const questionsScore=Math.round((questions.length?answered/questions.length:1)*40);
+const questionsScore=Math.round((yourProjectTotal-yourProjectLeft)/yourProjectTotal*40);
 return p.stage1Complete&&stage1SteelReportGaps(p).length===0?100:
   Math.min(99,detailsScore+questionsScore+Math.round(checks.filter(Boolean).length/3*24));
 }
@@ -1649,17 +2000,12 @@ document.body.dataset.page="stage1Workspace";
 const facts=projectFacts(p),pitch=projectRoofPitch(p),ridge=projectRidgeHeight(p),readiness=stage1WorkspaceReadiness(p);
 const documents=(p.evidence||[]).filter(item=>item.stage==="Stage 1");
 const projectLocation=p.address||"";
-const basisComplete=[facts.role,facts.buildingUse,facts.buildingType,p.address,facts.length,facts.width,facts.height].every(value=>value!==undefined&&value!==null&&String(value).trim()!=="")&&projectSteelRequirementsComplete(facts);
+const basisComplete=[facts.role,facts.buildingUse,facts.buildingType,p.address,facts.length,facts.width,facts.height].every(value=>value!==undefined&&value!==null&&String(value).trim()!=="");
 const source=(label,type="customer")=>`<span class="stage1-source stage1-source--${type}"><span aria-hidden="true"></span>${label}</span>`;
-const basisItem=(label,value,sourceLabel="Customer entered",type="customer",wide=false)=>`<div class="stage1-basis-item${wide?" stage1-basis-wide":""}"><dt>${label}</dt><dd>${value}</dd>${source(sourceLabel,type)}${label==="Project documents"?`<button class="btn secondary" onclick="route('projectDocuments','${p.id}')">View all documents</button>`:`<button class="btn secondary journey-edit" aria-label="${type==="calculated"?"Edit dimensions":`Edit ${label.toLowerCase()}`}" onclick="editProjectField('${p.id}','${({"Role in project":"psRole","Building use":"psUse","Building type":"psType","Temperature conditions":"psTemperatureCondition","Existing surface":"psExistingBase","Reuse existing surface":"psBaseReuse","Site drawings or surveys":"psSiteEvidence","Proposed building site address":"psAddress","Length":"psLength","Clear span / width":"psWidth","Clear height needed":"psHeight","Roof pitch":"psPitch","Calculated ridge height":"psWidth"})[label]}')">Edit</button>`}</div>`;
-const steelRequirementDetails=projectIsSteelFreeStanding(facts)?`
-${basisItem("Temperature conditions",esc(projectTemperatureSummary(facts)||"Not added"))}
-${basisItem("Existing surface",esc(projectExistingBase(facts)||"Not added"))}
-${basisItem("Reuse existing surface",esc(projectReuseIntention(facts)||"Not answered"))}
-${projectReuseNeedsEvidenceAnswer(facts)?basisItem("Site drawings or surveys",esc(projectSiteEvidenceAvailability(facts)||"Not answered")):""}`:"";
+const basisItem=(label,value,sourceLabel="Customer entered",type="customer",wide=false)=>`<div class="stage1-basis-item${wide?" stage1-basis-wide":""}"><dt>${label}</dt><dd>${value}</dd>${source(sourceLabel,type)}${label==="Project documents"?`<button class="btn secondary" onclick="route('projectDocuments','${p.id}')">View all documents</button>`:`<button class="btn secondary journey-edit" aria-label="${type==="calculated"?"Edit dimensions":`Edit ${label.toLowerCase()}`}" onclick="editProjectField('${p.id}','${({"Role in project":"psRole","Building use":"psUse","Building type":"psType","Proposed building site address":"psAddress","Length":"psLength","Clear span / width":"psWidth","Eaves height":"psHeight","Roof pitch":"psPitch","Calculated ridge height":"psWidth"})[label]}')">Edit</button>`}</div>`;
 app.innerHTML=`<main class="container stage1-workspace">
 ${projectJourneyNav(p,"overview")}
-<section class="stage1-technical-header" aria-labelledby="stage1WorkspaceTitle"><div><div class="eyebrow">Stage 1 · Your project overview</div><h1 id="stage1WorkspaceTitle">${esc(p.name)}</h1><p>Check your details below. You can edit them or upload documents here, then continue to your Project Summary.</p></div><span class="pill">${p.stage1Complete?"Complete":"In progress"}</span></section>
+<section class="stage1-technical-header" aria-labelledby="stage1WorkspaceTitle"><div><div class="eyebrow">Stage 1 · Your project overview</div><h1 id="stage1WorkspaceTitle">${esc(p.name)}</h1><p>Check your details below. You can edit them or upload documents here, then continue to Your project.</p></div><span class="pill">${p.stage1Complete?"Complete":"In progress"}</span></section>
 <section class="stage1-readiness-card" aria-label="Stage 1 progress"><div class="stage1-readiness-row"><div><span>Stage 1 progress</span><strong>${readiness}%</strong></div><p>${p.stage1Complete?"Assessment complete":"Project information, documents and answered questions"}</p></div><div class="progressbar stage1-readiness-progress" aria-hidden="true"><span style="width:${readiness}%"></span></div></section>
 <section class="stage1-source-legend" aria-label="Information sources">${source("Customer entered")}${source("Drawing evidence","drawing")}${source("Calculated","calculated")}</section>
 <section class="stage1-tech-card" aria-labelledby="projectBasisTitle"><div class="stage1-section-heading"><span>01</span><div><h2 id="projectBasisTitle">Your project details</h2><p>Use Edit beside a detail to change it. Your changes return here automatically.</p></div><button class="btn secondary" onclick="route('projectSettings','${p.id}')">Edit project details</button></div>
@@ -1667,13 +2013,12 @@ ${projectJourneyNav(p,"overview")}
 ${basisItem("Role in project",esc(facts.role||"Not added"))}
 ${basisItem("Building use",esc(facts.buildingUse||"Not added"))}
 ${basisItem("Building type",esc(facts.buildingType||"Not added"))}
-${steelRequirementDetails}
 ${basisItem("Proposed building site address",esc(projectLocation||"Not added"),"Customer entered","customer",true)}
 ${basisItem("Length",projectMeasure(facts.length))}
 ${basisItem("Clear span / width",projectMeasure(facts.width))}
-${basisItem("Clear height needed",projectMeasure(facts.height))}
+${basisItem("Eaves height",projectMeasure(facts.height))}
 ${basisItem("Roof pitch",`${pitch}°`,"Customer selected")}
-${basisItem("Calculated ridge height",ridge===null?"Add width and clear height":`${ridge.toFixed(2)} m`,"Calculated","calculated")}
+${basisItem("Calculated ridge height",ridge===null?"Add width and eaves height":`${ridge.toFixed(2)} m`,"Calculated","calculated")}
 ${basisItem("Project documents",`${stage1EvidenceCount(p)} file${stage1EvidenceCount(p)===1?"":"s"}`,"Document register","drawing")}
 </dl></section>
 <section class="stage1-tech-card" aria-labelledby="evidenceReceivedTitle"><div class="stage1-section-heading"><span>02</span><div><h2 id="evidenceReceivedTitle">Your documents</h2><p>Upload drawings or supporting information here. Select View to open a file.</p></div><button class="btn secondary" onclick="route('projectDocuments','${p.id}')">View all documents</button></div>
@@ -1681,9 +2026,9 @@ ${basisItem("Project documents",`${stage1EvidenceCount(p)} file${stage1EvidenceC
 <section class="stage1-tech-card" aria-labelledby="initialChecksTitle"><div class="stage1-section-heading"><span>03</span><div><h2 id="initialChecksTitle">Initial project checks</h2><p>Early checks based only on the information currently available.</p></div></div>
 <div class="stage1-check-list">
 <article class="stage1-check-row ${basisComplete?"is-ready":"needs-input"}"><span aria-hidden="true"></span><div><strong>Project details ${basisComplete?"ready":"need information"}</strong><p>${basisComplete?"Use, type, location and dimensions are carried forward without re-entry.":"Use the Edit buttons above to add your missing details."}</p></div></article>
-<article class="stage1-check-row ${ridge===null?"needs-input":"is-ready"}"><span aria-hidden="true"></span><div><strong>Roof height estimate</strong><p>${ridge===null?"Add the clear span and clear height to calculate the ridge height.":`${pitch}° roof pitch produces an indicative ridge height of ${ridge.toFixed(2)} m for a ${projectMeasure(facts.width)} span.`}</p></div></article>
+<article class="stage1-check-row ${ridge===null?"needs-input":"is-ready"}"><span aria-hidden="true"></span><div><strong>Roof height estimate</strong><p>${ridge===null?"Add the width and eaves height to calculate the ridge height.":`Your ridge height is calculated from your width, eaves height and roof pitch.`}</p></div></article>
 </div></section>
-<section class="stage1-workspace-action"><div><div class="eyebrow">Ready for the next step?</div><h2>Next: Project Summary</h2><p>Review everything Project Check already holds before you place the proposed building on the site.</p></div><button class="btn green" onclick="route('stage1Confirm','${p.id}')">Continue to Project Summary</button></section>
+<section class="stage1-workspace-action"><div><div class="eyebrow">Ready for the next step?</div><h2>Next: Your project</h2><p>A few plain questions about your building and site, and a place to upload what you already have.</p></div><button class="btn green" onclick="route('yourProject','${p.id}')">Continue to Your project</button></section>
 </main>`;
 const upload=document.querySelector('#workspaceDocumentFiles');
 upload.onchange=()=>uploadProjectFiles(p,upload,()=>stage1Workspace(id),document.querySelector('#workspaceUploadStatus'));
@@ -1706,21 +2051,21 @@ requireValue(facts.buildingType,"Building type");
 requireValue(structure,"Stage 1 structure");
 requireValue(facts.length,"Building length");
 requireValue(facts.width,"Building clear span / width");
-requireValue(facts.height,"Building clear height");
+requireValue(facts.height,"Eaves height");
 requireValue(facts.roofPitch,"Roof pitch");
-if(projectIsSteelFreeStanding(facts)){
-requireValue(projectTemperatureCondition(facts),"Temperature conditions");
-if(projectTemperatureCondition(facts)==="Other temperature requirement")requireValue(facts.requiredTemperatureC,"Required internal temperature");
-requireValue(projectExistingBase(facts),"Existing surface");
-requireValue(projectReuseIntention(facts),"Intention to reuse the existing surface");
-if(projectReuseNeedsEvidenceAnswer(facts))requireValue(projectSiteEvidenceAvailability(facts),"Drawings, surveys or other site information")
-}
 return missing
 }
 function stage1SteelReportGaps(p){
   const gaps=stage1ConfirmationOutstanding(p);
   const facts=projectFacts(p);
   if(!facts.buildingPositionStatus||!facts.siteBoundaryStatus)gaps.push('Site Layout');
+  // 12 Dec 2026: a drawn site boundary and a confirmed Building Design are needed before the report. Never blocks a completed Stage 1.
+  if(!p.stage1Complete){
+    // The Your project answers replace the old temperature / reuse / drawings questions.
+    yourProjectMissing(p).forEach(label=>gaps.push(`Your project: ${label}`));
+    if(facts.siteBoundaryStatus&&!stage1SiteBoundaryDrawn(p))gaps.push('Site Layout: draw your site boundary');
+    if(facts.buildingDesignStatus!=='confirmed')gaps.push('Building Design');
+  }
   return gaps;
 }
 function confirmSteelStage1Summary(id,next){
@@ -1730,12 +2075,15 @@ function confirmSteelStage1Summary(id,next){
   save();
   route(next,id);
 }
+// Answers the uploaded documents are checked against (12 Dec 2026). Each is [fact key, area shown to the client].
+// Only the sizes: the evidence check compares text exactly, so address and use wording would flag almost every document.
+const STAGE1_EVIDENCE_CHECK_AREAS=[['width','Building size'],['length','Building size']];
 function stage1ConfirmationEvidenceNotices(p){
 if(typeof assessStage1QuestionEvidence!=="function")return [];
-const notices=[];
-stage1QuestionsFor(p).forEach(question=>{
+const notices=[],checked=p;
+[...stage1QuestionsFor(p).map(q=>[q[0],q[1]]),...STAGE1_EVIDENCE_CHECK_AREAS].forEach(question=>{
 try{
-const assist=assessStage1QuestionEvidence(p,question[0]);
+const assist=assessStage1QuestionEvidence(checked,question[0]);
 if(!assist)return;
 if(assist.status==="NEEDS_CUSTOMER_CONFIRMATION"&&assist.proposedRecord){
 notices.push({type:"proposal",label:question[1],value:assist.proposedValue,source:assist.proposedRecord.source_file||"Uploaded document",where:assist.proposedRecord.source_page_or_section||""})
@@ -1747,64 +2095,51 @@ notices.push({type:"conflict",label:question[1],value:assist.conflictProposedVal
 });
 return notices
 }
+// Project Summary (12 Dec 2026): answers and sizes only. No document list, readings, evidence detail or boundary figures
+// (those are on the Stage 2 summary). Documents that disagree with an answer show one line per area.
+const STAGE1_NOT_MATCHING_LINE='Not matching – we will go through this in Stage 2.';
+function stage1NotMatchingAreas(p){return [...new Set(stage1ConfirmationEvidenceNotices(p).filter(notice=>notice.type==="conflict").map(notice=>notice.area||notice.label))]}
+function stage1ConfirmMarkup(p){
+const facts=projectFacts(p),account=accountRecord()||state.user||{},ridge=projectRidgeHeight(p);
+const notSure=yourProjectAnswerRows(p).filter(([,value])=>value==='Not sure').map(([label])=>`${label} – you answered Not sure`);
+const outstanding=[...new Set([...stage1SteelReportGaps(p),...stage1RegsMissingInfo(p),...notSure])],notMatching=stage1NotMatchingAreas(p);
+const changeLink=(label,onclick)=>`<button type="button" class="btn secondary journey-edit" onclick="${onclick}" aria-label="Change ${esc(label)}">Change</button>`;
+const tag=(label,type="customer")=>`<span class="stage1-source stage1-source--${type}"><span aria-hidden="true"></span>${esc(label)}</span>`;
+const missing='<span class="confirmation-missing">Still required</span>';
+const valueOr=value=>stage1HasValue(value)?esc(value):missing;
+const metres=value=>stage1HasValue(value)?esc(value)+" m":missing;
+const item=(label,value,sourceLabel="Customer entered",type="customer")=>`<div class="stage1-basis-item"><dt>${esc(label)}</dt><dd>${value}</dd>${tag(sourceLabel,type)}</div>`;
+const section=(n,title,intro,body,change="")=>`<section class="stage1-tech-card confirmation-section"><div class="stage1-section-heading"><span>${n}</span><div><h2>${title}</h2><p>${intro}</p></div>${change}</div>${body}</section>`;
+return `<main class="container stage1-workspace stage1-confirmation">
+${projectJourneyNav(p,"confirmation","buildingLayout")}
+<section class="stage1-technical-header confirmation-intro" aria-labelledby="stage1ConfirmTitle"><div><div class="eyebrow">Stage 1 · Project Summary</div><h1 id="stage1ConfirmTitle">Check your answers</h1><p>Your answers and building sizes for <strong>${esc(p.name)}</strong>. Use Change next to a section to go back to the page it came from.</p></div></section>
+${section("01","Project","Account and project information.",`<dl class="stage1-basis-grid">
+${item("Project name",valueOr(p.name),"Project record")}
+${item("Customer name",valueOr(facts.name||p.customerName||account.name),"Account / project record")}
+${item("Company",valueOr(account.company),"Account record")}
+${item("Role in project",valueOr(facts.role))}
+${item("Proposed building site address",valueOr(p.address),"Project record")}
+</dl>`)}
+${section("02","Building","From Project Details.",`<dl class="stage1-basis-grid">
+${item("Building use",valueOr(facts.buildingUse),"Project record")}
+${item("Building type",valueOr(facts.buildingType),"Project record")}
+${item("Length",metres(facts.length),"Project record")}
+${item("Width",metres(facts.width),"Project record")}
+${item("Eaves height",metres(facts.height),"Project record")}
+${item("Roof pitch",stage1HasValue(facts.roofPitch)?esc(facts.roofPitch)+"°":missing,"Customer selected")}
+${item("Calculated ridge height",ridge===null?'<span class="confirmation-missing">Waiting for dimensions</span>':esc(ridge.toFixed(2))+" m","Calculated from your sizes and roof pitch","calculated")}
+</dl>`,changeLink("project details",`editProjectField('${p.id}','psName','stage1Confirm')`))}
+${section("03","Your project","Your answers on the Your project page.",`<dl class="stage1-basis-grid">${yourProjectAnswerRows(p).map(([label,value])=>item(label,valueOr(value),value?"Customer entered":"Still required",value?"customer":"pending")).join("")}</dl>`,changeLink("your project answers",`route('yourProject','${p.id}')`))}
+${notMatching.length?section("04","Not matching","Your documents and your answers do not agree here.",`<ul class="stage1-not-matching">${notMatching.map(area=>`<li><strong>${esc(area)}</strong>: ${esc(STAGE1_NOT_MATCHING_LINE)}</li>`).join("")}</ul>`):""}
+<section class="stage1-tech-card confirmation-section confirmation-outstanding"><div class="stage1-section-heading"><span>${notMatching.length?"05":"04"}</span><div><h2>Information still required</h2><p>Anything missing, or answered Not sure, is listed here.</p></div></div>
+${outstanding.length?`<ul>${outstanding.map(text=>`<li>${esc(text)}</li>`).join("")}</ul>`:'<p class="confirmation-ready">No information is missing from the sections above.</p>'}</section>
+<section class="stage1-workspace-action confirmation-actions"><div><div class="eyebrow">Ready?</div><h2>Open your Stage 1 Free Report</h2><p>Your report names the risks we found from your answers.</p></div><div class="confirmation-action-buttons"><button class="btn secondary" onclick="route('buildingLayout','${p.id}')">Back to Building Design</button><button class="btn green" onclick="confirmSteelStage1Summary('${p.id}','stage1Summary')">Open Stage 1 Free Report</button></div></section>
+</main>`
+}
 function stage1Confirm(id){
 if(!requireUser())return;const p=getP(id);if(!p)return route("dashboard");
 document.body.dataset.page="stage1Confirm";
-const facts=projectFacts(p),account=accountRecord()||state.user||{},ridge=projectRidgeHeight(p);
-const docs=(p.evidence||[]).filter(item=>item.stage==="Stage 1"),outstanding=[...stage1SteelReportGaps(p),...stage1RegsMissingInfo(p)],evidenceNotices=stage1ConfirmationEvidenceNotices(p);
-const tag=(label,type="customer")=>`<span class="stage1-source stage1-source--${type}"><span aria-hidden="true"></span>${esc(label)}</span>`;
-const valueOr=value=>stage1HasValue(value)?esc(value):'<span class="confirmation-missing">Still required</span>';
-const item=(label,value,sourceLabel="Customer entered",type="customer")=>`<div class="stage1-basis-item"><dt>${esc(label)}</dt><dd>${value}</dd>${tag(sourceLabel,type)}</div>`;
-const steelRequirementItems=projectIsSteelFreeStanding(facts)?`
-${item("Temperature conditions",valueOr(projectTemperatureSummary(facts)),projectTemperatureCondition(facts)?"Customer entered":"Still required",projectTemperatureCondition(facts)?"customer":"pending")}
-${item("Existing surface",valueOr(projectExistingBase(facts)),projectExistingBase(facts)?"Customer entered":"Still required",projectExistingBase(facts)?"customer":"pending")}
-${item("Intention to reuse existing surface",valueOr(projectReuseIntention(facts)),projectReuseIntention(facts)?"Customer entered":"Still required",projectReuseIntention(facts)?"customer":"pending")}
-${projectReuseNeedsEvidenceAnswer(facts)?item("Drawings, surveys or site information",valueOr(projectSiteEvidenceAvailability(facts)),projectSiteEvidenceAvailability(facts)?"Customer entered":"Still required",projectSiteEvidenceAvailability(facts)?"customer":"pending"):""}
-${item("Link to or near an existing building",esc(projectAdjacentExistingBuilding(facts)||"Not answered (optional)"),projectAdjacentExistingBuilding(facts)?"Customer entered":"Optional",projectAdjacentExistingBuilding(facts)?"customer":"pending")}`:"";
-app.innerHTML=`<main class="container stage1-workspace stage1-confirmation">
-${projectJourneyNav(p,"confirmation","stage1Workspace")}
-<section class="stage1-technical-header confirmation-intro" aria-labelledby="stage1ConfirmTitle"><div><div class="eyebrow">Stage 1 · Project Summary</div><h1 id="stage1ConfirmTitle">Check what we already know</h1><p>Project Check has carried forward the information already held for <strong>${esc(p.name)}</strong>. This is a read-only checkpoint. If anything needs changing, go back to Project Overview and use the existing project controls there.</p></div></section>
-<section class="stage1-source-legend confirmation-legend" aria-label="Information sources">${tag("Customer / project record")}${tag("Drawing evidence","drawing")}${tag("Calculated","calculated")}${tag("Still to confirm","pending")}</section>
-
-<section class="stage1-tech-card confirmation-section"><div class="stage1-section-heading"><span>01</span><div><h2>Project</h2><p>Account and project information already held.</p></div></div><dl class="stage1-basis-grid">
-${item("Project name",valueOr(p.name),"Project record","customer")}
-${item("Customer name",valueOr(facts.name||p.customerName||account.name),"Account / project record")}
-${item("Company",valueOr(account.company),"Account record")}
-${item("Project status",valueOr(p.status||"Active"),"Project record","customer")}
-${item("Role in project",valueOr(facts.role),stage1HasValue(facts.role)?"Customer entered":"Still required",stage1HasValue(facts.role)?"customer":"pending")}
-</dl></section>
-
-<section class="stage1-tech-card confirmation-section"><div class="stage1-section-heading"><span>02</span><div><h2>Site</h2><p>The site information currently held for this project.</p></div></div><dl class="stage1-basis-grid">
-${item("Proposed building site address",valueOr(p.address),"Project record","customer")}
-</dl></section>
-
-<section class="stage1-tech-card confirmation-section"><div class="stage1-section-heading"><span>03</span><div><h2>Building</h2><p>Project details carried into Stage 1 without re-entry.</p></div></div><dl class="stage1-basis-grid">
-${item("Building use",valueOr(facts.buildingUse),"Project record","customer")}
-${item("Building type",valueOr(facts.buildingType),"Project record","customer")}
-${steelRequirementItems}
-${item("Stage 1 structure",valueOr(stage1KnownValue(p,"structure")),stage1HasValue(stage1KnownValue(p,"structure"))?"Carried forward from building type":"Still required",stage1HasValue(stage1KnownValue(p,"structure"))?"customer":"pending")}
-${item("Length",stage1HasValue(facts.length)?esc(facts.length)+" m":'<span class="confirmation-missing">Still required</span>',"Project record","customer")}
-${item("Clear span / width",stage1HasValue(facts.width)?esc(facts.width)+" m":'<span class="confirmation-missing">Still required</span>',"Project record","customer")}
-${item("Clear height",stage1HasValue(facts.height)?esc(facts.height)+" m":'<span class="confirmation-missing">Still required</span>',"Project record","customer")}
-${item("Roof pitch",stage1HasValue(facts.roofPitch)?esc(facts.roofPitch)+"°":'<span class="confirmation-missing">Still required</span>',stage1HasValue(facts.roofPitch)?"Customer selected":"Still required",stage1HasValue(facts.roofPitch)?"customer":"pending")}
-${item("Calculated ridge height",ridge===null?'<span class="confirmation-missing">Waiting for dimensions</span>':esc(ridge.toFixed(2))+" m","Calculated from current dimensions and roof pitch","calculated")}
-</dl></section>
-
-<section class="stage1-tech-card confirmation-section"><div class="stage1-section-heading"><span>04</span><div><h2>Documents and evidence</h2><p>${docs.length} Stage 1 document${docs.length===1?"":"s"} currently attached. Document evidence remains separate from confirmed customer facts.</p></div></div>
-<div class="confirmation-document-list">${docs.length?docs.map(document=>`<article class="confirmation-document"><div><strong>${esc(document.name||"Project document")}</strong><p class="meta">${esc(document.documentType||document.discipline||"Project document")} · ${esc(document.documentStatus||document.extractionStatus||"Recorded")}</p>${tag("Drawing evidence","drawing")}</div><button class="btn secondary journey-edit" onclick="viewProjectDocument('${p.id}',${p.evidence.indexOf(document)})">${/\.dwg$/i.test(document.name||"")?"Download DWG":"View"}</button></article>`).join(""):'<p class="meta">No Stage 1 project documents are attached yet.</p>'}</div>
-${evidenceNotices.length?`<div class="confirmation-evidence-notices"><h3>Evidence needing confirmation</h3>${evidenceNotices.map(notice=>`<article class="confirmation-evidence-notice"><strong>${esc(notice.label)}</strong><p>${notice.type==="conflict"?"Document evidence conflicts with information already held.":"Document evidence suggests"}${notice.value?`: <b>${esc(notice.value)}</b>`:""}</p><p class="meta">Source: ${esc(notice.source)}${notice.where?` · ${esc(notice.where)}`:""}</p>${tag(notice.type==="conflict"?"Conflict — confirmation required":"Unconfirmed document proposal","pending")}</article>`).join("")}</div>`:""}
-</section>
-
-<section class="stage1-tech-card confirmation-section confirmation-outstanding"><div class="stage1-section-heading"><span>05</span><div><h2>Information still required</h2><p>Only information missing from the sections above is listed here.</p></div></div>
-${outstanding.length?`<ul>${outstanding.map(text=>`<li>${esc(text)}</li>`).join("")}</ul>`:'<p class="confirmation-ready">No information is missing from the sections above.</p>'}</section>
-
-<section class="stage1-workspace-action confirmation-actions"><div><div class="eyebrow">Ready for the site?</div><h2>Continue to Site Layout</h2><p>Next, place the building on the site using the dimensions already saved in this project.</p></div><div class="confirmation-action-buttons"><button class="btn secondary" onclick="route('stage1Workspace','${p.id}')">Back to Project Overview</button><button class="btn green" onclick="route('siteLayout','${p.id}')">Continue to Site Layout</button></div></section>
-</main>`;
-{
-  const actions=app.querySelector('.confirmation-action-buttons');
-  actions.querySelector('.btn.green').onclick=()=>confirmSteelStage1Summary(id,'siteLayout');
-  // "Open Stage 1 Free Report" lives on the Building Design page (buildingDesignFreeReportMarkup).
-}
+app.innerHTML=stage1ConfirmMarkup(p);
 }
 
 function stage1(id){
@@ -2113,6 +2448,20 @@ el.textContent=b===0?'Map view: facing North':`Map view: facing ${b}°`
 // not 3D/tilt. touchZoomRotate (pinch-zoom + two-finger rotate together) is left at
 // its MapLibre default of enabled; touchPitch (two-finger vertical-drag tilt) is
 // explicitly disabled so a rotate gesture can never also tilt the map.
+// Mouse wheel over a map scrolls the page. The wheel zooms the map only after the map is clicked (or touched), or while Ctrl/Cmd is held.
+function pcMapWheelGuard(map){
+if(!map||!map.scrollZoom||typeof map.getContainer!=='function')return;
+let active=false,timer=null;
+const apply=()=>{if(active)map.scrollZoom.enable();else map.scrollZoom.disable()};
+apply();
+const box=map.getContainer();
+['mousedown','touchstart'].forEach(type=>box.addEventListener(type,()=>{active=true;apply()},{passive:true}));
+box.addEventListener('mouseleave',()=>{active=false;apply()});
+box.addEventListener('wheel',event=>{
+if(active||!(event.ctrlKey||event.metaKey))return;
+map.scrollZoom.enable();clearTimeout(timer);timer=setTimeout(apply,300)
+},{capture:true,passive:true})
+}
 function createProjectCheckMap(containerId,center,zoom,bearing){
 let map=new maplibregl.Map({
 container:containerId,style:mapStyleSpec(),
@@ -2121,6 +2470,7 @@ pitch:0,maxPitch:0,minPitch:0,pitchWithRotate:false,touchPitch:false,
 attributionControl:true
 });
 map.addControl(new maplibregl.NavigationControl({showCompass:true,showZoom:true,visualizePitch:false}),'top-right');
+pcMapWheelGuard(map);
 map.on('rotate',()=>updateBearingReadout(map));
 updateBearingReadout(map);
 return map
@@ -2167,20 +2517,20 @@ let f=p.facts,risks=[];
 // boundary/neighbour/approvals-adjacent; 'engineering' = building
 // specification/compliance-adjacent; 'site' = the two site/map confirmation
 // flags; 'general' = programme/commercial, not discipline-specific.
-const add=(text,category,discipline)=>risks.push({text,category,discipline:discipline||'general'});
+const add=(text,category,discipline,ruleId)=>risks.push({text,category,discipline:discipline||'general',ruleId:ruleId||''});
 // Stage 1 answer checks (foundation/base, site levels, programme) come from the regs checker:
 // rules FOUNDATION_BASE, SITE_LEVELS and PROGRAMME in regs-checker/rules.json, run by
 // stage1AnswerChecks() in regs-checker/checker.js. Boundary, heating and services/drainage flags
 // are covered by the regs-checker rules (B_BOUNDARY*, A_FRAME_BOUNDARY, L_ENERGY, L_2027_HEATED,
 // H_DRAINAGE_QUOTE) and are not repeated here.
 const answerChecks=typeof stage1AnswerChecks==='function'?stage1AnswerChecks(p):{risks:[],needInfo:[]};
-answerChecks.risks.forEach(item=>add(item.text,item.category,item.discipline));
-if(projectReuseIntention(f)==='Yes — assess it for reuse')add('The customer would like to reuse the existing surface if it proves suitable; levels, drainage, services, structural capacity and anchoring suitability remain unverified.','cost','civils');
-if(projectReuseIntention(f)==='Not sure')add('Reuse of the existing surface is undecided; evidence is needed before any saving or replacement cost can be assumed.','cost','civils');
+answerChecks.risks.forEach(item=>add(item.text,item.category,item.discipline,item.ruleId));
+if(projectReuseIntention(f)==='Yes — assess it for reuse')add('The customer would like to reuse the existing surface if it proves suitable; levels, drainage, services, structural capacity and anchoring suitability remain unverified.','cost','civils','REUSE_SURFACE');
+if(projectReuseIntention(f)==='Not sure')add('Reuse of the existing surface is undecided; evidence is needed before any saving or replacement cost can be assumed.','cost','civils','REUSE_SURFACE');
 const steel=projectIsSteelFreeStanding(f);
 let specialistLowTemperatureFlag=steel?stage1SteelEnvelope(f).label==='Get professional support':Boolean(p.stage1Assessments?.specialistLowTemperatureFlag);
-if(specialistLowTemperatureFlag)add('The stated internal temperature is below 2°C and requires specialist low-temperature envelope and temperature-control review.','cost','engineering');
-if(!risks.length)add(steel?'No immediate high-level issue was triggered by the information supplied. The project still needs competent verification before firm commitments.':'No immediate high-level issue was triggered by the information supplied, but Stage 2 evidence is still required before major commitments.','issue','general');
+if(specialistLowTemperatureFlag)add('The stated internal temperature is below 2°C and requires specialist low-temperature envelope and temperature-control review.','cost','engineering','LOW_TEMPERATURE');
+if(!risks.length)add(steel?'No immediate high-level issue was triggered by the information supplied. The project still needs competent verification before firm commitments.':'No immediate high-level issue was triggered by the information supplied, but Stage 2 evidence is still required before major commitments.','issue','general','NONE');
 let actions=[steel?'Resolve the evidence gaps and obtain competent checks before making a firm supplier commitment.':'Complete Stage 2 before relying on the project as ready for firm supplier commitment.'];
 if(projectReuseNeedsEvidenceAnswer(f)&&!p.evidence.length)actions.push('Upload any available topographical, utility, drainage, slab/foundation, ground-investigation or existing-site information for review.');
 if(f.buildingPositionStatus==='skipped'||f.siteBoundaryStatus!=='confirmed')actions.push('Confirm the building position and site boundary on a map as soon as possible.');
@@ -2253,76 +2603,29 @@ let p=getP(id);if(!p)return route('dashboard');
   syncAuth();
 }
 document.body.dataset.page='stage1-shell';
-let missing=[...stage1MissingInfo(p),...stage1RegsMissingInfo(p)];
-let resolvedFacts={...p.facts,structure:stage1KnownValue(p,"structure"),use:stage1KnownValue(p,"use")};
-let reportProject={...p,facts:resolvedFacts};
-let drawing=buildingDrawingSVG(reportProject);
-let steelRequirementRows=projectIsSteelFreeStanding(p.facts)?`
-<div><b>Temperature conditions:</b> ${esc(projectTemperatureSummary(p.facts)||'—')}</div>
-<div><b>Existing surface:</b> ${esc(projectExistingBase(p.facts)||'—')}</div>
-<div><b>Intention to reuse existing surface:</b> ${esc(projectReuseIntention(p.facts)||'Not answered')}</div>
-${projectReuseNeedsEvidenceAnswer(p.facts)?`<div><b>Drawings, surveys or site information:</b> ${esc(projectSiteEvidenceAvailability(p.facts)||'Not answered')}</div>`:''}`:`
-<div><b>Heated:</b> ${esc(p.facts.heated||'—')}</div>
-<div><b>Existing surface/base:</b> ${esc(p.facts.base||'—')}</div>`;
-// Stage 1 must never present itself as Planning/Civils/Engineering
-// professional conclusions (MASTER-SPEC.md § "Stage 1–4 continuity...").
-// Every heading below is explicitly labelled "at Stage 1 level" /
-// "preliminary" and every line is a FLAG for Stage 2 investigation, not an
-// approval, certification or final position.
-app.innerHTML=`<div class="container"><div class="pagehead"><div class="workspace-identity"><img class="workspace-logo" src="assets/project-check-logo.png" alt="Project Check — Know before you build."><div><div class="eyebrow">Stage 1 complete · Free report</div><h1>Project Check — Stage 1 Free Report</h1><p class="meta">${esc(p.name)} · ${esc(p.address)}</p></div></div><button class="btn secondary" onclick="route('project','${esc(id)}')">Project workspace</button></div>
-
-<div class="card"><h3>Project summary</h3><div class="grid2 small-list">
-<div><b>Customer:</b> ${esc(p.facts.name||p.customerName||(accountRecord()||state.user||{}).name||'Not supplied')}${p.facts.role?` — ${esc(p.facts.role)}`:''}</div>
-<div><b>Site (as typed by customer):</b> ${esc(p.address||'Not confirmed')}</div>
-<div><b>Programme:</b> ${esc(p.facts.programme||'—')}</div>
-<div><b>Evidence supplied so far:</b> ${p.evidence.length} file reference(s)</div>
-</div></div>
-
-<div class="card" style="margin-top:18px"><h3>Building specification (customer-supplied)</h3><div class="grid2 small-list">
-<div><b>Structure type:</b> ${esc(resolvedFacts.structure||'—')}</div>
-<div><b>Use:</b> ${esc(resolvedFacts.use||'—')}</div>
-<div><b>Dimensions:</b> ${esc(p.facts.width||'—')} m × ${esc(p.facts.length||'—')} m, clear height ${esc(p.facts.height||'—')} m</div>
-${steelRequirementRows}
-<div><b>Personnel doors:</b> ${esc(stage1PersonnelDoorsText(p))}</div>
-</div><p class="meta" style="margin-top:8px">These are the customer's own answers, not independently verified by Project Check.</p></div>
-${stage1RollerOpeningListMarkup(p)}
-
-<div class="card" style="margin-top:18px"><h3>Site &amp; footprint information</h3><div class="grid2 small-list">
- <div><b>Visible level:</b> ${esc(p.facts.level||'Not known')}</div><div><b>Known drains or services:</b> ${esc(p.facts.services||'Not known')}</div><div><b>Calculated indicative ridge:</b> ${projectRidgeHeight(p)?.toFixed(2)??'Not calculated'} m</div>
-<div><b>Building position:</b> ${p.facts.buildingPositionStatus==='confirmed'?'Confirmed on map (customer-placed)':'Not yet confirmed on a map — typed address only'}</div>
-<div><b>Site boundary:</b> ${p.facts.siteBoundaryStatus==='confirmed'?'Confirmed on map (customer-drawn)':'Not yet confirmed on a map'}</div>
-</div><p class="meta" style="margin-top:8px">Map-drawn positions/boundaries reflect the customer's own placement on a satellite map at typical residential/commercial accuracy — they are not a professional survey.</p></div>
-${stage1SteelEnvelopeMarkup(p)+stage1SteelSiteMarkup(p)+stage1BaseFoundationsMarkup(p)+stage1AdjacentJunctionMarkup(p)+stage1RegsCheckerMarkup(p)}
-
-<div class="card" style="margin-top:18px"><h3>Industrial building reference visual</h3><p class="meta">Illustrative reference image of a modern industrial/warehouse-style building, shown for general context only — this is not a depiction of your specific proposed building. Your project-specific preliminary illustration, based on the dimensions you supplied, is shown separately below.</p><img class="report-building" src="assets/project-check-building-reports.png" alt="Illustrative modern industrial building, shown for general reference only"></div>
-
-<div class="card stage1-permitted-development" style="margin-top:18px"><h3>Permitted development</h3><p class="stage1-pd-${stage1PermittedDevelopment(p).status}">${esc(stage1PermittedDevelopment(p).text)}</p></div>
-
-<div class="card" style="margin-top:18px"><h3>Civils &amp; site observations — at Stage 1 level</h3><p class="meta">Based only on what is visible/known about the site so far — not a ground investigation or civils design.</p>${stage1DisciplineBlock(p,'civils','Preliminary civils-adjacent flags','No civils-adjacent flag was identified from the answers supplied.')}</div>
-
-<div class="card" style="margin-top:18px"><h3>Engineering &amp; Compliance — preliminary flags</h3><p class="meta">Project Check identifies matters that may need coordination — it does not provide structural, fire or Building Regulations approval.</p>${stage1DisciplineBlock(p,'engineering','Preliminary engineering/compliance flags','No engineering/compliance flag was identified from the answers supplied.')}</div>
-
-<div class="card" style="margin-top:18px"><h3>Other preliminary flags</h3>${stage1DisciplineBlock(p,'site','Site/map confirmation','')}${stage1DisciplineBlock(p,'general','General/programme','')}</div>
-
-<div class="card" style="margin-top:18px"><h3>Assumptions / information not yet established</h3>${missing.length?`<div class="action-list">${missing.map(m=>`<div class="risk">${esc(m)}</div>`).join('')}</div>`:'<p class="meta">No outstanding information gaps were identified from the answers supplied.</p>'}</div>
-
-
-${drawing?`<div class="card" style="margin-top:18px"><h3>Preliminary building illustration</h3><p class="meta">Preliminary Stage 1 illustration only, based on the dimensions supplied — not a construction or fabrication drawing.</p><div class="svg-wrap">${drawing}</div></div>`:''}
-
-<div class="card" style="margin-top:18px"><h3>Download your Stage 1 Free Report</h3><button class="btn" onclick="downloadReport('${esc(id)}','s1')">Download Stage 1 PDF</button></div></div>`
+// 12 Dec 2026: risk names only, grouped (stage1ReportMarkup), then the preliminary illustration and the DECIDE block.
+// No figures, distances, sources, explanations, solutions, envelope/site observations, foundation advice or door comparisons.
+const drawing=buildingDrawingSVG({...p,facts:{...p.facts,structure:stage1KnownValue(p,"structure"),use:stage1KnownValue(p,"use")}},{stage1:true});
+app.innerHTML=`<div class="container stage1-report"><div class="pagehead"><div class="workspace-identity"><img class="workspace-logo" src="assets/project-check-logo.png" alt="Project Check — Know before you build."><div><div class="eyebrow">${stage1ReportStatus(p)}</div><h1>Project Check — Stage 1 Free Report</h1><p class="meta">${esc(p.name)} · ${esc(p.address)}</p></div></div><button class="btn secondary" onclick="route('project','${esc(id)}')">Project workspace</button></div>
+<p class="meta">The risks we found from your answers. Each one is a name only.</p>
+<p class="meta stage1-guidance-only">Guidance only, not professional advice.</p>
+${stage1ReportMarkup(p)}
+${drawing?`<div class="card" style="margin-top:18px"><h3>Preliminary building illustration</h3><p class="meta">Preliminary Stage 1 illustration only, based on the sizes you gave — not a construction or fabrication drawing.</p><div class="svg-wrap">${drawing}</div></div>`:''}
+<section class="card stage1-decide" style="margin-top:18px"><div class="eyebrow">Decide</div><h2>What next</h2><p>${esc(STAGE1_DECIDE_TEXT)}</p><div class="actions"><button class="btn green" onclick="route('stage2Summary','${esc(id)}')">Go to Stage 2</button><button class="btn secondary" onclick="downloadReport('${esc(id)}','s1')">Download Stage 1 PDF</button></div></section></div>`
 }
 
 const stage2Questions=[
 ['beneathSurface','What is known to be beneath the visible surface?','select',['Existing concrete slab','Hardcore / stone build-up','Made ground / fill','Natural ground','Mixed / uncertain','Unknown','New Base Design']],
 ['slabThickness','Is the existing slab thickness known?','select',['Yes','No','Not applicable','Not sure']],
-['slabThicknessDetail','If known, what slab thickness information do you have?','text','e.g. 200 mm, variable, drawing reference, unknown'],
+['slabThicknessDetail','If known, what slab thickness information do you have?','text','e.g. 200 mm, variable, drawing reference'],
 ['reinforcement','Is the slab reinforcement known?','select',['Yes','No','Not applicable','Not sure']],
 ['groundTesting','Has any ground or slab investigation been completed?','select',['Yes — ground investigation','Yes — trial pits','Yes — core samples / slab testing','Yes — more than one of these','No','In progress','Not sure']],
-['surfaceCondition','What is known about the condition of the footprint?','select',['No obvious issues reported','Cracking / settlement','Potholes / damaged surface','Standing water / drainage issue','Heavy vehicle damage','Multiple issues','Not assessed']],
+['surfaceCondition','What is known about the condition of the footprint?','select',['No obvious issues reported','Cracking / settlement','Potholes / damaged surface','Standing water / drainage issue','Heavy vehicle damage','Multiple issues','Not assessed',"I don't know"]],
 ['topo','Is a topographical/level survey available?','select',['Yes','No','In progress','Not sure']],
 ['drainInfo','Is reliable drainage information available?','select',['Yes — drawings / survey','Partly','No','Not sure']],
 ['serviceInfo','Is reliable underground-service information available?','select',['Yes — survey / verified drawings','Partly','No','Not sure']],
 ['planning','What is the planning position?','select',['Not started','Pre-application / advice stage','Application being prepared','Submitted','Approved','Permission believed not required','Not sure']],
+['planningPermissionType','Is your permission temporary or full?','select',['Temporary','Full','Not applied yet','Not sure']],
 ['planningConstraints','Are any planning constraints or previous conditions known?','select',['Yes','No','Not sure']],
 ['planningDetail','Planning constraints / previous history details','textarea','Add anything known about conditions, neighbours, highways, height, appearance or previous applications'],
 ['buildingControl','What is the Building Regulations / Building Control position?','select',['Not started','Building Control route selected','Design information being prepared','Application / plans submitted','Approved / accepted stage reached','Not sure']],
@@ -2340,8 +2643,45 @@ const stage2Questions=[
 // project with a value already saved under the old key still renders
 // correctly in the Stage 2 report instead of falling back to the raw key.
 ['ev','Is EV charging planned inside or immediately around the building?','select',['Yes','No','Not sure']],
-['supplierQuotes','Do you already have supplier quotations for this project?','select',['Yes — one','Yes — two','Yes — three or more','No','Not yet']]
+['supplierQuotes','Do you already have supplier quotations for this project?','select',['Yes — one','Yes — two','Yes — three or more','No','Not yet','Not sure']],
+// 12 Dec 2026: moved from the Stage 1 Building Design "Building Regulations and planning" block. Saved to the project facts
+// (the regs checker reads them there). The existing building questions only show when the Stage 1 link/close answer is Yes.
+['regsStored','What will be stored?','select',['General storage','Flammable liquids, gases or spirits','Not sure']],
+['regsServices','Will there be offices, toilets or a canteen inside?','select',['Yes','No','Not sure']],
+['regsExistingArea','What is the floor area of the existing building (m²)? Leave blank if you do not know.','number',''],
+['regsExistingHeight','How tall is the existing building (m)? Leave blank if you do not know.','number','']
 ];
+const STAGE2_FACT_KEYS={regsStored:{'General storage':'general','Flammable liquids, gases or spirits':'flammable'},regsServices:null,regsExistingArea:null,regsExistingHeight:null};
+// "If known" questions: a blank answer is allowed (no blocking pop-up), and the client can tick "I don't know".
+const STAGE2_OPTIONAL_KEYS=['regsExistingArea','regsExistingHeight','slabThicknessDetail','planningDetail','occupancy'];
+const STAGE2_UNKNOWN="I don't know";
+// Answered in Stage 1 (Your project): shown pre-filled in Stage 2.
+const STAGE2_FROM_STAGE1_KEYS=['mezzanine','hazardous','buildingControl','supplierQuotes','slabThickness','reinforcement'];
+// What Stage 1 already told us, in the words of the Stage 2 answer ('' = nothing to fill in).
+function stage2PrefillValue(p,key){
+  const have=yourProjectHave(p),base=yourProjectValue(p,'base');
+  if(key==='mezzanine'||key==='hazardous')return yourProjectValue(p,key);
+  if(key==='buildingControl')return have.includes('buildingControl')?'Approved / accepted stage reached':'';
+  if(key==='supplierQuotes')return have.includes('buildingQuote')?'Yes — one':'';
+  if(key==='slabThickness'||key==='reinforcement')return base==='Soil / grass'?'Not applicable':'';
+  return ''
+}
+function stage2QuestionsFor(p){
+  const f=projectFacts(p),nearExisting=projectAdjacentBuildingNeedsJunction(f),services=yourProjectValue(p,'services'),hazardous=yourProjectValue(p,'hazardous');
+  return stage2Questions.filter(q=>{
+    if(['regsExistingArea','regsExistingHeight'].includes(q[0]))return nearExisting;
+    // Services information is asked only when Stage 1 said there are services near (Yes) or was not sure.
+    if(q[0]==='serviceInfo')return services==='Yes'||services==='Not sure'||!services;
+    // What will be stored comes from the Stage 1 flammable / hazardous answer; asked only when that was Not sure (or unanswered).
+    if(q[0]==='regsStored')return !(hazardous==='Yes'||hazardous==='No');
+    return true
+  })
+}
+function stage2Value(p,key){
+  const f=projectFacts(p);
+  if(key in STAGE2_FACT_KEYS){const map=STAGE2_FACT_KEYS[key],v=f[key];if(v===undefined||v===null){if(key==='regsStored'){const h=yourProjectValue(p,'hazardous');if(h==='Yes')return 'Flammable liquids, gases or spirits';if(h==='No')return 'General storage'}return (p.stage2&&p.stage2[key]===STAGE2_UNKNOWN)?STAGE2_UNKNOWN:''};return map?(Object.keys(map).find(k=>map[k]===v)||String(v)):String(v)}
+  return (p.stage2&&p.stage2[key])||(STAGE2_FROM_STAGE1_KEYS.includes(key)?stage2PrefillValue(p,key):'')
+}
 // Shared "evidence can be added at any time" panel rendered on every Stage 2
 // question — this is the one place that panel is templated, so adding the
 // upload control here covers all Stage 2 questions uniformly, not just the
@@ -2359,10 +2699,10 @@ const stage2Questions=[
 // correctly excluded from the Stage 1 two-file allowance (stage1EvidenceCount
 // only counts stage==='Stage 1'). There is no separate Stage 2 upload limit
 // in the existing product — none is introduced here, per instruction.
-// Stage 2 is not open yet: every building type stays on the one Stage 1 route.
-function startStage2(id){route('stage1Workspace',id)}
+// 12 Dec 2026: Stage 2 opens once Stage 1 is complete.
+function startStage2(id){const p=getP(id);route(p&&p.stage1Complete?'stage2Summary':'stage1Workspace',id)}
 function stage2EvidencePanelHTML(p){
-return `<div class="actions"><label class="btn secondary" for="s2files" style="display:inline-block">Upload files</label></div><input type="file" id="s2files" multiple style="display:none"><p class="meta">${uploadsLabel(p,p.stage)}</p><p class="meta">${p.evidence.length?`${p.evidence.length} file(s) recorded for this project: ${p.evidence.map(e=>esc(e.name)).join(', ')}`:'No files uploaded yet for this project.'}</p>`
+return `<div class="actions"><label class="btn secondary" for="s2files" style="display:inline-block">Upload files</label></div><input type="file" id="s2files" multiple style="display:none"><p class="meta">${uploadsLabel(p,p.stage)}</p><p class="meta stage2-upload-note">${esc(S2C_UPLOAD_NOTE)}</p><p class="meta">${p.evidence.length?`${p.evidence.length} file(s) recorded for this project: ${p.evidence.map(e=>esc(e.name)).join(', ')}`:'No files uploaded yet for this project.'}</p>`
 }
 function wireStage2EvidenceUpload(p){
 let inp=document.querySelector('#s2files');if(!inp)return;
@@ -2372,11 +2712,61 @@ let st=document.querySelector('#s2evidenceStatus');if(st)st.innerHTML=stage2Evid
 wireStage2EvidenceUpload(p)
 }
 }
+// Occupancy is still asked; the Stage 1 answer is shown beside it, and "Not matching" when the two disagree.
+function stage2OccupancyNote(p){
+  const stage1=yourProjectValue(p,'peopleOver60');if(!stage1)return '';
+  const typed=Number(p.stage2&&p.stage2.occupancy),many=Number.isFinite(typed)&&String(p.stage2.occupancy).trim()!==''?typed>60:null;
+  const clash=many!==null&&((stage1==='Yes'&&!many)||(stage1==='No'&&many));
+  return `<p class="banner stage2-from-stage1"><b>In Stage 1 you said:</b> ${esc(stage1)} – a lot of people inside at the busiest time.${clash?' <b>Not matching</b> – we will go through this with you.':''}</p>`
+}
+// Questions the client already answered in Stage 1 are filled in here: confirm or change.
+function stage2FromStage1Note(p,q){
+  if(q[0]==='occupancy')return stage2OccupancyNote(p);
+  if(!STAGE2_FROM_STAGE1_KEYS.includes(q[0])||(p.stage2&&p.stage2[q[0]])||!stage2PrefillValue(p,q[0]))return '';
+  return `<p class="banner green stage2-from-stage1"><b>From Stage 1 – confirm or change</b></p>`
+}
+// Text and number questions: an "I don't know" tick, so the client can carry on.
+function stage2Control(q,val){
+  if(q[2]==='select'||q[2]==='select-other')return controlFor(q,val);
+  const unknown=val===STAGE2_UNKNOWN;
+  return `${controlFor(q,unknown?'':val)}<label class="stage2-unknown" style="display:flex;gap:10px;align-items:center;min-height:44px;margin-top:8px"><input type="checkbox" id="answerUnknown"${unknown?' checked':''} style="width:20px;height:20px;flex:none"> ${STAGE2_UNKNOWN}</label>`
+}
+function wireStage2Unknown(){
+  const box=document.querySelector('#answerUnknown'),input=document.querySelector('#answer');
+  if(!box||!input)return;
+  const sync=()=>{input.disabled=box.checked;if(box.checked)input.value=''};
+  box.addEventListener('change',sync);sync()
+}
+// Extra upload slots on the planning questions and the wind and snow section.
+const STAGE2_PLANNING_KEYS=['planning','planningPermissionType'];
+function stage2UploadSlot(p,tag,title,note,buttonText){
+  const files=(p.evidence||[]).filter(entry=>entry.uploadFor===tag);
+  return `<div class="stage1-evidence-row your-project-upload-row stage2-upload-slot" data-s2-slot="${tag}"><div><strong>${esc(title)}</strong>${note?`<p class="meta">${esc(note)}</p>`:''}<p class="meta">${files.length?`${files.length} file${files.length===1?'':'s'} added`:'Nothing added yet'}. ${uploadsLabel(p,p.stage)}</p><p class="meta stage2-upload-note">${esc(S2C_UPLOAD_NOTE)}</p></div><button type="button" class="btn secondary" data-s2-upload="${tag}">${esc(buttonText||'Upload')}</button></div><input type="file" accept=".pdf,.docx,.dwg,.png,.jpg,.jpeg" hidden data-s2-input="${tag}">`
+}
+function stage2ExtraPanel(p,q){
+  if(!STAGE2_PLANNING_KEYS.includes(q[0]))return '';
+  return `<div class="banner stage2-planning-notice"><div id="s2PlanningSlot">${stage2UploadSlot(p,'planningDecisionNotice','Planning decision notice','PDF, DOCX, DWG, PNG or JPG')}</div><p id="s2PlanningStatus" role="status" aria-live="polite" class="meta"></p></div>`
+}
+// Wires every upload slot inside root: tags the new files and re-draws the slot.
+function wireStage2UploadSlots(p,root,redraw){
+  root.querySelectorAll('[data-s2-upload]').forEach(button=>{
+    const tag=button.dataset.s2Upload,input=root.querySelector(`[data-s2-input="${tag}"]`);
+    if(!input)return;
+    button.onclick=()=>{input.value='';input.click()};
+    input.onchange=()=>{const before=(p.evidence||[]).length;uploadProjectFiles(p,input,()=>{(p.evidence||[]).slice(before).forEach(entry=>{entry.uploadFor=tag});save();redraw()},document.querySelector('#s2PlanningStatus')||document.querySelector('#s2WindSnowStatus'))}
+  })
+}
+function wireStage2ExtraPanel(p,id){
+  const host=document.querySelector('#s2PlanningSlot');if(!host)return;
+  const draw=()=>{host.innerHTML=stage2UploadSlot(p,'planningDecisionNotice','Planning decision notice','PDF, DOCX, DWG, PNG or JPG');wireStage2UploadSlots(p,host,draw)};
+  wireStage2UploadSlots(p,host,draw)
+}
 function stage2(id){
 if(!requireUser())return;let p=getP(id);if(!p)return;
-let idx=Number(sessionStorage.getItem('s2q_'+id)||0);idx=Math.max(0,Math.min(stage2Questions.length-1,idx));let q=stage2Questions[idx],val=p.stage2[q[0]]||'';
-app.innerHTML=`<div class="container"><div class="pagehead"><div><div class="eyebrow">Stage 2 · Question ${idx+1} of ${stage2Questions.length}</div><h1>${esc(p.name)}</h1><p class="meta">Deeper evidence and risk assessment</p></div><button class="btn secondary" onclick="route('project','${esc(id)}')">Save & exit</button></div>${progressBar(idx,stage2Questions.length)}<div class="stage-layout"><div class="steps" tabindex="0" role="list" aria-label="Stage 2 questions">${stage2Questions.map((x,i)=>`<div class="step ${i===idx?'active':i<idx?'done':''}" role="listitem">${i+1}. ${esc(x[1].replace(/\?.*/,''))}</div>`).join('')}</div><div class="card"><h2>${esc(q[1])}</h2><div class="field">${controlFor(q,val)}</div><div class="banner"><b>Evidence can be added at any time.</b><div class="meta">Upload quotations, drawings, planning information, surveys, specifications and photographs in the project workspace.</div><div id="s2evidenceStatus" style="margin-top:10px">${stage2EvidencePanelHTML(p)}</div></div><div class="actions"><button class="btn secondary" ${idx===0?'disabled':''} onclick="moveStage2('${esc(id)}',${idx-1})">Back</button><button class="btn green" onclick="saveStage2('${esc(id)}',${idx})">${idx===stage2Questions.length-1?'Complete Stage 2':'Save & continue'}</button></div></div></div></div>`;
-wireStage2EvidenceUpload(p)
+const stage2Questions=stage2QuestionsFor(p);
+let idx=Number(sessionStorage.getItem('s2q_'+id)||0);idx=Math.max(0,Math.min(stage2Questions.length-1,idx));let q=stage2Questions[idx],val=stage2Value(p,q[0]);
+app.innerHTML=`<div class="container"><div class="pagehead"><div><div class="eyebrow">Stage 2 · Question ${idx+1} of ${stage2Questions.length}</div><h1>${esc(p.name)}</h1><p class="meta">Deeper evidence and risk assessment</p></div><button class="btn secondary" onclick="route('stage2Summary','${esc(id)}')">Save & exit</button></div>${progressBar(idx,stage2Questions.length)}<div class="stage-layout"><div class="steps" tabindex="0" role="list" aria-label="Stage 2 questions">${stage2Questions.map((x,i)=>`<div class="step ${i===idx?'active':i<idx?'done':''}" role="listitem">${i+1}. ${esc(x[1].replace(/\?.*/,''))}</div>`).join('')}</div><div class="card"><h2>${esc(q[1])}</h2>${stage2FromStage1Note(p,q)}<div class="field">${stage2Control(q,val)}</div>${stage2ExtraPanel(p,q)}<div class="banner"><b>Evidence can be added at any time.</b><div class="meta">${esc(S2C_UPLOAD_PROMPTS[q[0]]||'Upload quotations, drawings, planning information, surveys, specifications and photographs in the project workspace.')}</div><div id="s2evidenceStatus" style="margin-top:10px">${stage2EvidencePanelHTML(p)}</div></div><div class="actions"><button class="btn secondary" ${idx===0?'disabled':''} onclick="moveStage2('${esc(id)}',${idx-1})">Back</button><button class="btn green" onclick="saveStage2('${esc(id)}',${idx})">${idx===stage2Questions.length-1?'Complete Stage 2':'Save & continue'}</button></div></div></div></div>`;
+wireStage2EvidenceUpload(p);wireStage2ExtraPanel(p,id);wireStage2Unknown()
 // Same scroll-reset as stage1() (see the comment there) — question/evidence
 // content height varies here too (uploaded-file list length), and this is a
 // full innerHTML replacement with no navigation for the browser to reset
@@ -2385,15 +2775,28 @@ window.scrollTo(0,0)
 }
 function moveStage2(id,idx){sessionStorage.setItem('s2q_'+id,idx);stage2(id)}
 function saveStage2(id,idx){
-let p=getP(id),q=stage2Questions[idx],v=document.querySelector('#answer').value.trim();if(!v)return alert('Please answer this question before continuing.');p.stage2[q[0]]=v;p.history.push({at:now(),text:`Stage 2 information added: ${q[1]}`});save();
+let p=getP(id),stage2Questions=stage2QuestionsFor(p),q=stage2Questions[idx],v=document.querySelector('#answer').value.trim();
+const unknown=Boolean(document.querySelector('#answerUnknown')?.checked);
+if(unknown)v=STAGE2_UNKNOWN;
+if(!v&&!STAGE2_OPTIONAL_KEYS.includes(q[0]))return alert('Please answer this question before continuing.');
+if(q[0] in STAGE2_FACT_KEYS){
+  const f=projectFacts(p),map=STAGE2_FACT_KEYS[q[0]];
+  if(v===STAGE2_UNKNOWN){delete f[q[0]];p.stage2[q[0]]=STAGE2_UNKNOWN}
+  else if(!v)delete f[q[0]];
+  else if(q[2]==='number'){const n=Number(v);if(!Number.isFinite(n)||n<0)return alert('Enter a number, or leave it blank.');f[q[0]]=n;if(p.stage2[q[0]]===STAGE2_UNKNOWN)delete p.stage2[q[0]]}
+  else f[q[0]]=map?(map[v]||v):v;
+  if(typeof runRegsChecker==='function')runRegsChecker(p);
+}else p.stage2[q[0]]=v;
+p.history.push({at:now(),text:`Stage 2 information added: ${q[1]}`});save();
 if(idx===stage2Questions.length-1){sessionStorage.removeItem('s2q_'+id);p.stage2Complete=true;p.stage='Stage 2 complete';runStage2Risks(p);p.history.push({at:now(),text:'Stage 2 assessment completed'});save();stage2Summary(id)}else moveStage2(id,idx+1)
 }
 function runStage2Risks(p){
-let s=p.stage2,f=p.facts,risks=[],actions=[];
+let s={...p.stage2},f=p.facts,risks=[],actions=[];
+STAGE2_FROM_STAGE1_KEYS.forEach(key=>{const v=stage2PrefillValue(p,key);if(!s[key]&&v)s[key]=v});
 if(['Unknown','Mixed / uncertain'].includes(s.beneathSurface)||s.groundTesting==='No'||s.groundTesting==='Not sure')risks.push('Ground/slab evidence is insufficient to confirm the correct foundation or base solution.');
 if(['No','Not sure'].includes(s.slabThickness)&&f.base==='Concrete')risks.push('An existing concrete surface is present but its structural build-up/thickness is not confirmed.');
 if(['No','Not sure'].includes(s.reinforcement)&&f.base==='Concrete')risks.push('Existing slab reinforcement is not confirmed, so load/foundation assumptions remain uncertain.');
-if(s.surfaceCondition!=='No obvious issues reported'&&s.surfaceCondition!=='Not assessed')risks.push(`Footprint condition requires review: ${s.surfaceCondition}.`);
+if(s.surfaceCondition!=='No obvious issues reported'&&s.surfaceCondition!=='Not assessed'&&s.surfaceCondition!==STAGE2_UNKNOWN)risks.push(`Footprint condition requires review: ${s.surfaceCondition}.`);
 if(s.topo!=='Yes')risks.push('Reliable level/topographical evidence is not yet confirmed.');
 if(s.drainInfo!=='Yes — drawings / survey')risks.push('Drainage information is incomplete or unverified.');
 if(s.serviceInfo!=='Yes — survey / verified drawings')risks.push('Underground-service information is incomplete or unverified.');
@@ -2403,7 +2806,7 @@ if(s.fireStrategy!=='Yes')risks.push('Project-specific fire design information i
 if(s.racking==='Yes')risks.push('Significant racking can affect slab flatness/loading, layout, fire strategy and building coordination.');
 if(s.mezzanine==='Yes')risks.push('A mezzanine/internal upper floor changes structural, fire, access and Building Regulations requirements.');
 if(s.crane==='Yes')risks.push('Crane/suspended loads require specific structural coordination and must not be treated as a standard building load case.');
-if(s.hazardous!=='No')risks.push('Hazardous/unusual processes may materially affect fire, ventilation, separation and compliance requirements.');
+if(s.hazardous==='Yes')risks.push('Hazardous/unusual processes may materially affect fire, ventilation, separation and compliance requirements.');
 if(s.ev==='Yes')risks.push('EV charging should be coordinated with electrical capacity, layout and fire-risk considerations.');
 if(!risks.length)risks.push('No major Stage 2 issue was triggered by the answers supplied, but supplier quotations and final design information still require comparison and verification.');
 actions.push('Compare supplier quotations on a like-for-like basis before selecting a provider.');
@@ -2424,7 +2827,7 @@ p.risks2=risks;p.actions2=actions
 const PLANNING_LIFECYCLE_CUSTOMER_LABEL={PREPARATION:'Planning preparation',SUBMITTED:'Planning application submitted',VALIDATED:'Planning application validated',CONSULTATION_IN_PROGRESS:'Planning consultation underway',CONSULTATION_REVIEW:'Planning consultation being assessed',FAVOURABLE_FORMAL_DECISION_PENDING:'Planning progressing positively — formal decision pending',UNCERTAIN_MATERIAL_ISSUE_OUTSTANDING:'Planning issue requires attention',APPROVED_WITH_CONDITIONS:'Planning approved with conditions',APPROVED_PRE_START_ACTIONS_OUTSTANDING:'Planning approved — actions required before work starts',APPROVED_BASELINE_VARIED_OR_AMENDED:'Planning approval updated'};
 
 function stage2Summary(id){
-let p=getP(id);
+if(!requireUser())return;let p=getP(id);if(!p)return route('dashboard');
 if(typeof buildStage2Findings==='function')buildStage2Findings(p);
 // Evidence Intelligence Batch 3 — deliberately restrained, additive-only:
 // this card shows ONLY each finding's customer_facing_summary (never
@@ -2436,6 +2839,8 @@ if(typeof buildStage2Findings==='function')buildStage2Findings(p);
 // nothing at all when no evidence-derived findings exist yet, so a project
 // with no uploaded evidence sees no change at all.
 let stage2Findings=(p.stage2Findings?Object.values(p.stage2Findings):[]);
+// 12 Dec 2026: read the saved regs results before the background checks below (they clear them when the design is not confirmed).
+const guidanceCard=stage2GuidanceMarkup(p);
 // Stage 2 background checks on the confirmed Building Design (background-checks.js).
 let backgroundChecksCard=typeof pcBackgroundChecksRender==='function'?pcBackgroundChecksRender(p):'';
 let evidenceObservationsCard=stage2Findings.length?`<div class="card" style="margin-top:18px"><h3>Evidence-based observations</h3><p class="meta">Based on the documents you have uploaded so far. This is separate from, and does not replace, the deeper risks above or a full technical review.</p><div class="risk-list">${stage2Findings.map(f=>`<div class="risk">${esc(f.customer_facing_summary)}</div>`).join('')}</div></div>`:'';
@@ -2473,24 +2878,98 @@ return'Planning application reference identified — public documents require re
 }
 let planningSourceLine=planningSourceCustomerLine(p.planningPortalSource);
 let planningCard=planningSummary?`<div class="card" style="margin-top:18px"><h3>Planning</h3><p><span class="pill">${esc(PLANNING_LIFECYCLE_CUSTOMER_LABEL[planningSummary.status]||'Planning under review')}</span></p><p>${esc(planningSummary.position_text)}</p>${planningSourceLine?`<p class="meta">${esc(planningSourceLine)}</p>`:''}${planningSummary.observations.length?`<div class="meta" style="margin-top:8px"><b>What Project Check found:</b></div><div class="risk-list">${planningSummary.observations.map(x=>`<div class="risk">${esc(x)}</div>`).join('')}</div>`:''}${planningSummary.attention.length?`<div class="meta" style="margin-top:8px"><b>What needs attention:</b></div><div class="action-list">${planningSummary.attention.map(x=>`<div class="action-item">${esc(x)}</div>`).join('')}</div>`:''}${planningProgressionSectionHtml(planningSummary.progression)}</div>`:'';
-app.innerHTML=`<div class="container"><img class="report-logo" src="assets/project-check-logo.png" alt="Project Check — Know before you build."><div class="pagehead"><div><div class="eyebrow">Stage 2 complete</div><h1>Deeper Project Check</h1><p class="meta">${esc(p.name)} · ${esc(p.address)}</p></div><button class="btn secondary" onclick="route('project','${esc(id)}')">Project workspace</button></div>
-<div class="card"><h3>Industrial building reference visual</h3><p class="meta">Illustrative reference image of a modern industrial/warehouse-style building, shown for general context only — this is not a depiction of your specific proposed building. Your project-specific preliminary plan and elevations are reviewed in the doors &amp; drawing step below.</p><img class="report-building" src="assets/project-check-building-reports.png" alt="Illustrative modern industrial building, shown for general reference only"></div>
-<div class="grid2"><div class="card"><h3>Deeper risks</h3><div class="risk-list">${p.risks2.map(x=>`<div class="risk">${esc(x)}</div>`).join('')}</div></div><div class="card"><h3>Recommended actions</h3><div class="action-list">${p.actions2.map(x=>`<div class="action-item">${esc(x)}</div>`).join('')}</div></div></div>
+// 12 Dec 2026: guidance per risk, site boundaries, documents and evidence and the project team (Stage 2 only).
+const questionsCard=p.stage2Complete
+  ?`<div class="grid2"><div class="card"><h3>Deeper risks</h3><div class="risk-list">${p.risks2.map(x=>`<div class="risk">${esc(x)}</div>`).join('')}</div></div><div class="card"><h3>Recommended actions</h3><div class="action-list">${p.actions2.map(x=>`<div class="action-item">${esc(x)}</div>`).join('')}</div></div></div><div class="actions"><button class="btn green" onclick="route('stage2Report','${esc(id)}')">Open your Stage 2 report</button><button class="btn secondary" onclick="downloadReport('${esc(id)}','s2')">Download Stage 2 PDF</button><button class="btn secondary" onclick="moveStage2('${esc(id)}',0)">Review your Stage 2 answers</button></div>`
+  :`<div class="card"><h3>Your Stage 2 questions</h3><p>A few deeper questions about the ground, surveys, planning, Building Control, fire and the existing building. Your answers add to the guidance below.</p><div class="actions"><button class="btn green" onclick="route('stage2','${esc(id)}')">Answer the Stage 2 questions</button></div></div>`;
+app.innerHTML=`<div class="container"><img class="report-logo" src="assets/project-check-logo.png" alt="Project Check — Know before you build."><div class="pagehead"><div><div class="eyebrow">${p.stage2Complete?'Stage 2 complete':'Stage 2 · Move forward'}</div><h1>Deeper Project Check</h1><p class="meta">${esc(p.name)} · ${esc(p.address)}</p></div><button class="btn secondary" onclick="route('project','${esc(id)}')">Project workspace</button></div>
+<div class="card"><h3>Example image – not your building</h3><p class="meta">An example of a modern industrial building, shown for general context only. It is not a picture of your building. Your own preliminary plan and elevations are in the doors &amp; drawing step below.</p><img class="report-building" src="assets/project-check-building-reports.png" alt="Illustrative modern industrial building, shown for general reference only"></div>
+${questionsCard}
+${guidanceCard}
+${stage2BoundariesMarkup(p)}
+${stage2DocumentsMarkup(p)}
 ${evidenceObservationsCard}
 ${backgroundChecksCard}
 ${planningCard}
-<div class="card" style="margin-top:18px"><span class="pill blue">Drawing review</span><h2>Review & position doors</h2><p>Check the preliminary plan and elevations, then reposition, add or remove roller and personnel doors before finalising this stage.</p><div class="actions"><button class="btn green" onclick="route('doors','${esc(id)}')">Review doors & drawing</button></div></div>
-<div class="card" style="margin-top:18px"><span class="pill warn">Next step</span><h2>Compare suppliers before you commit</h2><p>If you already have quotations, add them to this project and compare inclusions, exclusions, lead time and price. If you do not, Project Check can record a request for <b>three quotations from three suitable suppliers</b>.</p><div class="actions"><button class="btn" onclick="downloadReport('${esc(id)}','s2')">Download Stage 2 PDF</button><button class="btn green" onclick="route('quotes','${esc(id)}')">Supplier quotations</button></div></div></div>`
+<div class="card" style="margin-top:18px"><span class="pill blue">Drawing review</span><h2>Review & position doors</h2><p>Check the preliminary plan and elevations, then reposition, add or remove roller and personnel doors before finalising this stage.</p><div class="actions"><button class="btn green" onclick="route('buildingLayout','${esc(id)}')">Review doors & drawing</button></div></div>
+${stage2ProjectTeamMarkup(p)}
+<div class="card" style="margin-top:18px"><span class="pill warn">Next step</span><h2>Compare suppliers before you commit</h2><p>If you already have quotations, add them to this project and compare inclusions, exclusions, lead time and price. If you do not, Project Check can record a request for <b>three quotations from three suitable suppliers</b>.</p><div class="actions"><button class="btn" onclick="route('stage2Report','${esc(id)}')">Stage 2 report</button><button class="btn" onclick="downloadReport('${esc(id)}','s2')">Download Stage 2 PDF</button><button class="btn green" onclick="route('quotes','${esc(id)}')">Supplier quotations</button></div></div></div>`;
+wireStage2WindSnow(p);wireStage2Trades(p)
+}
+
+// ---- Stage 2 report (12 Dec 2026): screen route stage2Report and the Stage 2 PDF share these lines -----------------------------
+// For each risk: its name, the Stage 2 solution text, the client's Stage 2 answers and the documents uploaded by name; then the
+// project team in order with the CDM duties alongside. No fees, prices or names.
+const STAGE2_REPORT_ANSWERS={
+  planningNeedInfo:['planning','planningPermissionType','planningConstraints','planningDetail'],decisionNotice:['planning','planningPermissionType','planningConstraints','planningDetail'],temporaryOrFull:['planning','planningPermissionType'],
+  fireBoundary:['fireStrategy','sprinklers','regsExistingArea','regsExistingHeight'],fireExits:['occupancy','racking','mezzanine','regsServices','hazardous','regsStored'],energy:[],
+  buildingControlRoute:['buildingControl','supplierQuotes'],slabBase:['beneathSurface','slabThickness','slabThicknessDetail','reinforcement','groundTesting','surfaceCondition','topo'],drainage:['drainInfo','serviceInfo']
+};
+const STAGE2_REPORT_DOCS={
+  planningNeedInfo:['planningDecisionNotice','planningDecision','planningDrawings'],decisionNotice:['planningDecisionNotice','planningDecision','planningDrawings'],temporaryOrFull:['planningDecisionNotice','planningDecision'],
+  fireBoundary:['buildingQuote','sitePhotos'],fireExits:['buildingQuote'],energy:['buildingQuote'],buildingControlRoute:['buildingControl'],slabBase:['civils','sitePhotos'],drainage:['serviceDrawings'],windSnow:['windSnowFigures'],cdm:['serviceDrawings']
+};
+function stage2ReportAnswerLines(p,keys){
+  const asked=stage2QuestionsFor(p),out=[];
+  keys.forEach(key=>{
+    const q=asked.find(item=>item[0]===key);if(!q)return;
+    const value=String(stage2Value(p,key)||'').trim();
+    out.push({kind:'bullet',text:`${q[1]} ${value||'Not answered yet'}`})
+  });
+  return out
+}
+function stage2ReportDocLines(p,tags){
+  const names=(p.evidence||[]).filter(entry=>entry&&entry.stage!=='Quotation'&&tags.includes(entry.uploadFor)).map(entry=>entry.name||'Project document');
+  return names.length?[{kind:'label',text:'Documents you uploaded'},...names.map(name=>({kind:'bullet',text:name}))]:[{kind:'text',label:'Documents you uploaded',text:'None added yet.'}]
+}
+function stage2ReportLines(p){
+  const lines=[],tagged=new Set();
+  const section=(title,body)=>{lines.push({kind:'heading',text:title});body.forEach(line=>lines.push(line))};
+  const save=tags=>tags.forEach(tag=>tagged.add(tag));
+  stage2SolutionSections(p).forEach(sec=>{
+    const key=Object.keys(S2C_SOLUTIONS).find(k=>S2C_SOLUTIONS[k].title===sec.title),answers=stage2ReportAnswerLines(p,STAGE2_REPORT_ANSWERS[key]||[]),tags=STAGE2_REPORT_DOCS[key]||[];
+    save(tags);
+    section(sec.title,[...sec.lines,...(answers.length?[{kind:'label',text:'Your Stage 2 answers'},...answers]:[]),...stage2ReportDocLines(p,tags)])
+  });
+  save(STAGE2_REPORT_DOCS.windSnow);
+  section(S2C_WIND_SNOW.heading,[...stage2WindSnowLines(p),...stage2ReportDocLines(p,STAGE2_REPORT_DOCS.windSnow)]);
+  const {team}=stage2ProjectTeam(p),cdm=projectIsNorthernIreland(p)?S2C_CDM_NI:S2C_CDM_GB,trades=Array.isArray(p.stage2&&p.stage2.siteTrades)?p.stage2.siteTrades:[];
+  save(STAGE2_REPORT_DOCS.cdm);
+  section(cdm.heading,[...stage2CdmLines(p),{kind:'text',label:'Who else will work on site',text:trades.length?trades.join(', '):'Not answered yet.'},...stage2ReportDocLines(p,STAGE2_REPORT_DOCS.cdm)]);
+  const others=(p.evidence||[]).filter(entry=>entry&&entry.stage!=='Quotation'&&!tagged.has(entry.uploadFor)).map(entry=>entry.name||'Project document');
+  section('Other documents you uploaded',others.length?others.map(name=>({kind:'bullet',text:name})):[{kind:'text',label:'',text:'None.'}]);
+  if(p.stage2Complete&&Array.isArray(p.risks2)&&p.risks2.length)section('What your answers show',p.risks2.map(text=>({kind:'bullet',text})));
+  section('Your project team, in order',[...team.map(([who,what])=>({kind:'bullet',text:`${who}: ${what}`})),{kind:'text',label:'Alongside',text:`${cdm.heading}, shown above, applies throughout.`}]);
+  lines.push({kind:'note',text:'Guidance only, not professional advice.'});
+  return lines
+}
+function stage2ReportMarkup(p){
+  let html='',body=[];
+  const flush=()=>{if(body.length){html+=s2cLinesHtml(body,esc);body=[]}};
+  stage2ReportLines(p).forEach(line=>{
+    if(line.kind==='heading'){flush();html+=`${html?'</section>':''}<section class="card stage2-report-group" style="margin-top:18px"><h3>${esc(line.text)}</h3>`}
+    else if(line.kind==='note'){flush();html+=`</section><p class="meta stage2-guidance-only">${esc(line.text)}</p>`}
+    else body.push(line)
+  });
+  return html
+}
+function stage2Report(id){
+if(!requireUser())return;let p=getP(id);if(!p)return route('dashboard');
+document.body.dataset.page='stage2Report';
+app.innerHTML=`<div class="container stage2-report"><div class="pagehead"><div class="workspace-identity"><img class="workspace-logo" src="assets/project-check-logo.png" alt="Project Check — Know before you build."><div><div class="eyebrow">${p.stage2Complete?'Stage 2 complete':'Stage 2 · so far'}</div><h1>Project Check — Stage 2 Report</h1><p class="meta">${esc(p.name)} · ${esc(p.address||'')}</p></div></div><button class="btn secondary" onclick="route('stage2Summary','${esc(id)}')">Back to Stage 2</button></div>
+<p class="meta stage2-guidance-only">Guidance only, not professional advice.</p>
+${stage2ReportMarkup(p)}
+<div class="actions" style="margin-top:18px"><button class="btn green" onclick="downloadReport('${esc(id)}','s2')">Download Stage 2 PDF</button><button class="btn secondary" onclick="route('stage2Summary','${esc(id)}')">Back to Stage 2</button></div></div>`
 }
 
 function quotes(id){
-if(!requireUser())return;let p=getP(id);if(!p)return;if(!p.stage2Complete)return alert('Complete Stage 2 first.');
+if(!requireUser())return;let p=getP(id);if(!p)return;
 // Stage 2 background checks (boundary distance, indicative fire exits, other
 // flags) for a confirmed Building Design. See background-checks.js.
 const fireExitCard=typeof pcBackgroundChecksRender==='function'?pcBackgroundChecksRender(p):'';
-app.innerHTML=`<div class="container"><div class="pagehead"><div><div class="eyebrow">Supplier comparison</div><h1>Quotations</h1><p class="meta">${esc(p.name)}</p></div><button class="btn secondary" onclick="route('project','${esc(id)}')">Project workspace</button></div>
+app.innerHTML=`<div class="container"><div class="pagehead"><div><div class="eyebrow">Supplier comparison</div><h1>Supplier quotations</h1><p class="meta">${esc(p.name)}</p></div><div class="actions"><button class="btn secondary" onclick="route('stage2Summary','${esc(id)}')">Back to Stage 2</button><button class="btn secondary" onclick="route('project','${esc(id)}')">Project workspace</button></div></div>
 <div class="grid2"><div class="card"><h3>Add a quotation you already have</h3><div class="field"><label>Supplier</label><input id="qsupplier" placeholder="Supplier name"></div><div class="grid2"><div class="field"><label>Quoted price (£)</label><input id="qprice" type="number" step="1"></div><div class="field"><label>Lead time</label><input id="qlead" placeholder="e.g. 12 weeks"></div></div><div class="field"><label>What is included / excluded?</label><textarea id="qscope" placeholder="Main scope, exclusions, assumptions, optional items"></textarea></div><div class="field"><label>Quotation file</label><input id="qfile" type="file"></div><button class="btn green" onclick="addQuote('${esc(id)}')">Add quotation</button></div>
-<div class="card"><span class="pill">Three suppliers</span><h3>Request three suitable quotations</h3><p>Record a request for three quotations from three different suitable building suppliers. This prototype records the request; production will route the project through the supplier-matching workflow.</p>${p.supplierRequest?`<div class="banner green"><b>Request recorded</b><div class="meta">${new Date(p.supplierRequest.at).toLocaleString()}</div></div>`:`<button class="btn green" onclick="requestThreeSuppliers('${esc(id)}')">Request 3 quotations</button>`}</div></div>
+<div class="card"><span class="pill">Three suppliers</span><h3>Request three suitable quotations</h3><p>Ask for three quotations from three different suitable building suppliers.</p>${p.supplierRequest?`<div class="banner green"><b>We have your request</b><div class="meta">We will be in touch about supplier quotations. ${new Date(p.supplierRequest.at).toLocaleString()}</div></div>`:`<button class="btn green" onclick="requestThreeSuppliers('${esc(id)}')">Request 3 quotations</button>`}</div></div>
 ${fireExitCard}
 <div class="card" style="margin-top:18px"><h3>Quotation comparison</h3>${p.quotes.length?`<table><thead><tr><th>Supplier</th><th>Price</th><th>Lead time</th><th>Scope / exclusions</th><th>File</th></tr></thead><tbody>${p.quotes.map(q=>`<tr><td>${esc(q.supplier)}</td><td>${q.price?`£${Number(q.price).toLocaleString()}`:'—'}</td><td>${esc(q.lead||'—')}</td><td>${esc(q.scope||'—')}</td><td>${esc(q.file||'—')}</td></tr>`).join('')}</tbody></table>`:`<p class="meta">No quotations recorded yet.</p>`}</div></div>`
 }
@@ -2584,7 +3063,7 @@ let p=getP(id);if(!p)return;
 const geom=p.geometry,issues=validateGeometry(geom),sel=geom.doors.find(d=>d.id===doorReviewSelected)||null,svg=buildingDrawingSVG(p);
 app.innerHTML=`<div class="container"><div class="pagehead"><div><div class="eyebrow">Stage 2 · Doors & drawing review</div><h1>${esc(p.name)}</h1><p class="meta">Generate → review → adjust → confirm → regenerate.</p></div><button class="btn secondary" onclick="route('project','${esc(id)}')">Save & exit</button></div>
 ${justConfirmed?'<div class="banner green"><b>Confirmed.</b><div class="meta">Door positions are saved. Every plan and elevation view now reflects this project geometry.</div></div>':''}
-<div class="card"><div class="svg-wrap">${svg||'<p class="meta">Add width, length and clear height in Stage 1 to generate a drawing.</p>'}</div></div>
+<div class="card"><div class="svg-wrap">${svg||'<p class="meta">Add width, length and eaves height in Stage 1 to generate a drawing.</p>'}</div></div>
 <div class="card" style="margin-top:16px"><h3>Basic geometry check</h3><p class="meta">Basic geometric check only — not a structural, fire or Building Regulations check.</p><div id="geomIssues">${renderGeomIssues(issues)}</div></div>
 <div class="card" style="margin-top:16px"><h3>Doors</h3><div class="actions" style="margin-bottom:12px"><button class="btn secondary" onclick="addDoor('${esc(id)}','roller')">+ Add roller door</button><button class="btn secondary" onclick="addDoor('${esc(id)}','personnel')">+ Add personnel door</button></div>
 <div class="door-list">${geom.doors.map(d=>`<div class="door-list-row ${d.id===doorReviewSelected?'selected':''}" onclick="selectDoor('${esc(id)}','${d.id}')"><div><strong>${esc(doorLabel(d))}</strong><div class="meta" id="doorMeta-${d.id}">${esc(wallName(d.wall))} wall · ${d.offset} m from left-hand corner · ${d.width} m wide${d.type==='roller'?` × ${d.height} m high (${esc(d.access||'access not set')})`:''}</div></div><button class="btn secondary small" onclick="event.stopPropagation();removeDoor('${esc(id)}','${d.id}')">Remove</button></div>`).join('')||'<p class="meta">No doors recorded yet.</p>'}</div></div>
@@ -2643,8 +3122,8 @@ async function downloadReport(id,stage){
 let p=getP(id),k=stage==='s1'?'s1':'s2';
 if(!p)return;
 {
-  if(stage!=='s1'||!p.stage1Complete||!p.stage1SummaryConfirmed||stage1SteelReportGaps(p).length)return;
-  runStage1Risks(p);
+  if(stage==='s1'){if(!p.stage1Complete||!p.stage1SummaryConfirmed||stage1SteelReportGaps(p).length)return;runStage1Risks(p)}
+  else if(!p.stage1Complete)return;
 }
 
 if(!window.jspdf||!window.jspdf.jsPDF)return alert('PDF generator did not load. Check the internet connection and try again.');
@@ -2660,9 +3139,11 @@ if(PC_LOGO_DATA_URL){doc.addImage(PC_LOGO_DATA_URL,'PNG',left,y,22,22);y+=26}
 else{add('PROJECT CHECK',20,true,8);add('Know before you build',11,true,7)}
 doc.setDrawColor(210);doc.line(left,y,192,y);y+=8;
 add(`Project: ${p.name}`,12,true,7);
-add(`Customer: ${p.facts.name||p.customerName||(accountRecord()||state.user||{}).name||'Not supplied'}${p.facts.role?(' — '+p.facts.role):''}`,10,false,6);
+if(stage==='s1')add(`Customer: ${p.facts.name||p.customerName||(accountRecord()||state.user||{}).name||'Not supplied'}${p.facts.role?(' — '+p.facts.role):''}`,10,false,6);
 add(`Site: ${p.address||'Not confirmed'}`,10,false,6);
 add(`Report: ${stage==='s1'?'Stage 1 Free Report':'Stage 2 Deeper Project Check'}`,10,false,6);
+if(stage==='s1')add(`Status: ${stage1ReportStatus(p).replace(' · Free report','')}`,10,false,6);
+add('Guidance only, not professional advice.',9,false,6);
 add(`Generated: ${new Date().toLocaleString()}`,9,false,8);
 // Illustrative industrial-building reference image — general context only, never a
 // depiction of the customer's actual proposed building. Omitted (never substituted)
@@ -2678,83 +3159,12 @@ doc.addImage(PC_BUILDING_REPORT_DATA_URL,'PNG',left,y,refW,refH);y+=refH+8
 const RETIRED_ANSWER_KEYS=['regsFireAccessElevations','regsFireAccessWidth'];
 const excludeKeys=['buildingPosition','buildingFootprint','siteBoundary','rollerDoors','buildingPositionStatus','siteBoundaryStatus','addressConfirmedOnly',...RETIRED_ANSWER_KEYS];
 if(stage==='s1'){
-heading('CUSTOMER ENTERED');
-{
-  const facts=projectFacts(p),envelope=stage1SteelEnvelope(facts);
-  const customerFacts={
-    'Building use':stage1KnownValue(p,'use'), 'Building type':facts.buildingType||'Free-standing building',
-    'Length × width':`${facts.length} m × ${facts.width} m`, 'Required clear height':`${facts.height} m`,
-    'Roof pitch':`${facts.roofPitch}°`, 'Temperature conditions':projectTemperatureSummary(facts),
-    'Existing surface':projectExistingBase(facts), 'Reuse intention':projectReuseIntention(facts),
-    'Visible level':facts.level, 'Known drains or services':facts.services,
-    'Drawings, surveys or site information':projectSiteEvidenceAvailability(facts),
-    'Vehicle doors':facts.rollerCount,
-    'Personnel doors':stage1PersonnelDoorsText(p), 'Close boundaries or obstructions':facts.closeBoundary, 'Programme':facts.programme
-  };
-  Object.entries(customerFacts).forEach(([name,value])=>add(`${name}: ${value||'Not supplied'}`,9,false,5));
-  const openings=stage1RollerOpeningComparison(p);
-  openings.requested.forEach((door,index)=>add(`Requested door ${index+1}: ${stage1RollerOpeningDetails(door)}`,9,false,5));
-  subhead('Saved drawing roller doors');
-  add(openings.drawn?`Count: ${openings.drawn.length}`:'Drawing not recorded',9,false,5);
-  openings.drawn?.forEach((door,index)=>add(`${door.ref||`Drawing door ${index+1}`}: ${stage1RollerOpeningDetails(door)}`,9,false,5));
-  heading('CALCULATED');
-  const ridge=projectRidgeHeight(p);
-  if(ridge!==null)add(`Indicative ridge height: ${ridge.toFixed(2)} m`,9,false,5);
-  heading('NEEDS CHECKING');
-  openings.needsReview.forEach(note=>add(note,9,false,5));
-  add(`${envelope.label}: ${envelope.text}`,9,false,5);
-  stage1SteelSiteObservations(facts).forEach(item=>add(item,9,false,5));
-  heading(STAGE1_BASE_FOUNDATIONS_HEADING.toUpperCase());
-  STAGE1_BASE_FOUNDATIONS_NOTES.forEach(item=>add(`• ${item}`,9,false,5.6));
-  if(stage1AdjacentJunctionApplies(p)){
-    heading(STAGE1_ADJACENT_JUNCTION_HEADING.toUpperCase());
-    STAGE1_ADJACENT_JUNCTION_NOTES.forEach(item=>add(`• ${item}`,9,false,5.6));
-  }
-}
-add(`Building position: ${p.facts.buildingPositionStatus==='confirmed'?`confirmed on map (${p.facts.buildingFootprint?.width} m × ${p.facts.buildingFootprint?.length} m, rotation ${p.facts.buildingFootprint?.angle}°)`:'not yet confirmed on a map — typed address only'}`,9,false,6);
-add(`Site boundary: ${p.facts.siteBoundaryStatus==='confirmed'?'confirmed on map':'not yet confirmed on a map'}`,9,false,6);
-add(`Evidence supplied: ${p.evidence.length} file reference(s).`,9,false,6);
-
-// Discipline-segregated observations (2026-08-27 — mirrors stage1Summary()'s
-// on-screen structure; see stage1DisciplineBlock() and runStage1Risks() above).
-// Same p.risks1 data, same trigger conditions — presentation grouping only.
-const printDiscipline=(discipline,t,emptyNote)=>{
-let items=(p.risks1||[]).filter(r=>r.discipline===discipline);
-if(!items.length&&!emptyNote)return; // matches stage1DisciplineBlock()'s HTML behaviour: nothing to show, print nothing
-subhead(t);
-if(items.length)items.forEach(r=>add(`• ${r.text}`,9,false,5.6));
-else add(emptyNote,9,false,5.6)
-};
-{
-  const found=stage1RegsFindings(p);
-  if(found){
-    heading('POTENTIAL ISSUES IDENTIFIED');
-    found.problems.forEach(item=>{add(`• ${item.text}`,9,true,5.6);if(item.why)add(item.why,9,false,5.6)});
-    if(found.support.length){subhead('Get professional support');found.support.forEach(text=>add(`• ${text}`,9,false,5.6))}
-    if(found.needInfo.length){subhead('Need info');add("We can't check these yet. Missing:",9,false,5.6);found.needInfo.forEach(text=>add(`• ${text}`,9,false,5.6))}
-    if(found.allClear)add('No potential issues found from the information given.',9,false,5.6)
-  }
-}
-heading('PERMITTED DEVELOPMENT');
-add(stage1PermittedDevelopment(p).text,9,false,5.6);
-
-heading('CIVILS & SITE OBSERVATIONS — AT STAGE 1 LEVEL');
-printDiscipline('civils','Preliminary civils-adjacent flags','No civils-adjacent flag was identified from the answers supplied.');
-
-heading('ENGINEERING & COMPLIANCE — PRELIMINARY FLAGS');
-add('Project Check identifies matters that may need coordination — it does not provide structural, fire or Building Regulations approval.',8,false,5);
-printDiscipline('engineering','Preliminary engineering/compliance flags','No engineering/compliance flag was identified from the answers supplied.');
-
-heading('OTHER PRELIMINARY FLAGS');
-printDiscipline('site','Site/map confirmation','');
-printDiscipline('general','General/programme','');
-
-heading('ASSUMPTIONS / INFORMATION NOT YET ESTABLISHED');
-let missing=[...stage1MissingInfo(p),...stage1RegsMissingInfo(p)];
-if(missing.length)missing.forEach(m=>add(`• ${m}`,9,false,5.6));else add('No outstanding information gaps were identified from the answers supplied.',9,false,6);
-
+// 12 Dec 2026: the same lines as the report page (stage1ReportLines): sizes, risk names by group, then the DECIDE text.
+const reportLines=stage1ReportLines(p),decideAt=reportLines.findIndex(line=>line.kind==='heading'&&line.text==='What next');
+const printLine=line=>{if(line.kind==='heading')heading(line.text.toUpperCase());else add(line.kind==='risk'?`• ${line.text}`:line.text,9,line.kind==='decide',5.6)};
+reportLines.slice(0,decideAt).forEach(printLine);
 let pdfProject={...p,facts:{...p.facts,structure:stage1KnownValue(p,"structure"),use:stage1KnownValue(p,"use")}};
-let svg=buildingDrawingSVG(pdfProject);
+let svg=buildingDrawingSVG(pdfProject,{stage1:true});
 if(svg){
 try{
 let img=await svgToPngDataUrl(svg,1000,533);
@@ -2765,15 +3175,16 @@ if(y+imgH>270){doc.addPage();y=18}
 doc.addImage(img,'PNG',left,y,imgW,imgH);y+=imgH+6
 }catch(e){}
 }
+reportLines.slice(decideAt).forEach(printLine);
 }else{
-heading('PROJECT FACTS');
-Object.entries(p.facts).forEach(([key,val])=>{if(excludeKeys.includes(key)||val===''||val==null||(key==='heated'&&p.facts.temperatureCondition))return;let shown=Array.isArray(val)?val.join(', '):val;add(`${label(key)}: ${shown}`,9,false,5)});
-if(p.facts.rollerDoors?.length){subhead('Roller doors:');p.facts.rollerDoors.forEach((d,i)=>add(`Door ${i+1}: ${d.width} m wide × ${d.height} m high — ${d.access}`,9,false,5))}
-if(p.facts.buildingFootprint)add(`Building footprint: ${p.facts.buildingFootprint.width} m × ${p.facts.buildingFootprint.length} m, rotation ${p.facts.buildingFootprint.angle}°`,9,false,6);
-heading('STAGE 2 EVIDENCE / STATUS');Object.entries(p.stage2).filter(([key])=>!RETIRED_ANSWER_KEYS.includes(key)).forEach(([key,val])=>add(`${label(key)}: ${val}`,9,false,5));
-heading('DEEPER RISKS');p.risks2.forEach(r=>add(`• ${r}`,9,false,6));
-heading('RECOMMENDED ACTIONS');p.actions2.forEach(a=>add(`• ${a}`,9,false,6));
-heading('SUPPLIER POSITION');add(`${p.quotes.length} supplier quotation(s) currently recorded.`,9,false,5);add(p.supplierRequest?'A request for three suitable supplier quotations has been recorded.':'No three-supplier quotation request is currently recorded.',9,false,6)
+// 12 Dec 2026: the same lines as the Stage 2 report page (stage2ReportLines).
+stage2ReportLines(p).forEach(line=>{
+  if(line.kind==='heading')heading(line.text.toUpperCase());
+  else if(line.kind==='label')subhead(line.text);
+  else if(line.kind==='bullet')add(`• ${line.text}`,9,false,5);
+  else if(line.kind==='note')add(line.text,9,true,6);
+  else add(line.label?`${line.label}: ${line.text}`:line.text,9,false,5)
+})
 }
 heading('IMPORTANT');add('This is a preliminary Project Check assessment based on the information supplied. It is not structural design, statutory approval, a survey or a substitute for project-specific professional design. Figures and illustrations are indicative and subject to verification.',8,false,5);
 p.history.push({at:now(),text:`${stage==='s1'?'Stage 1':'Stage 2'} PDF report downloaded`});save();
@@ -2786,7 +3197,7 @@ doc.save(`Project-Check-${p.name.replace(/\W+/g,'-')}-${stage==='s1'?'Stage-1':'
 // hgvRoute: same pattern, no longer an active question (removed 2026-08-26,
 // see stage1Questions above) — kept mapped here purely so a legacy project's
 // PDF facts dump still renders "Site access width" instead of the raw key.
-function label(k){return ({name:'Your name',role:'Role',structure:'Structure type',address:'Site',use:'Intended use',buildingUse:'Building use',buildingType:'Building type',heated:'Heated',temperatureCondition:'Temperature conditions',requiredTemperatureC:'Required internal temperature (°C)',ambientProtectionNeeded:'Frost/condensation/temperature-change protection (legacy)',intendsToReuseExistingBase:'Intention to reuse existing surface',adjacentExistingBuilding:'Link to or near an existing building',siteEvidenceAvailability:'Drawings, surveys or site information',width:'Width',length:'Length',height:'Clear height',clearSpan:'Clear span',base:'Existing surface',level:'Level',services:'Services/drains',closeBoundary:'Boundaries/nearby buildings',hgvRoute:'Site access width',rollerCount:'Roller doors',personnelDoors:'Personnel doors',programme:'Programme',beneathSurface:'Below visible surface',slabThickness:'Slab thickness known',slabThicknessDetail:'Slab thickness detail',reinforcement:'Slab reinforcement known',groundTesting:'Ground/slab investigation',surfaceCondition:'Footprint condition',topo:'Topographical survey',drainInfo:'Drainage information',serviceInfo:'Underground services',planning:'Planning position',planningConstraints:'Planning constraints',planningDetail:'Planning details',buildingControl:'Building Regulations / Building Control',fireStrategy:'Fire strategy',sprinklers:'Sprinklers',occupancy:'Expected occupancy',racking:'Racking',mezzanine:'Mezzanine',crane:'Crane/suspended loads',hazardous:'Hazardous/unusual processes',wetProcess:'Wet process',ev:'EV charging',supplierQuotes:'Existing quotations'})[k]||k}
+function label(k){return ({name:'Your name',role:'Role',structure:'Structure type',address:'Site',use:'Intended use',buildingUse:'Building use',buildingType:'Building type',heated:'Heated',temperatureCondition:'Temperature conditions',requiredTemperatureC:'Required internal temperature (°C)',ambientProtectionNeeded:'Frost/condensation/temperature-change protection (legacy)',intendsToReuseExistingBase:'Intention to reuse existing surface',adjacentExistingBuilding:'Link to or near an existing building',siteEvidenceAvailability:'Drawings, surveys or site information',width:'Width',length:'Length',height:'Eaves height',clearSpan:'Clear span',base:'Existing surface',level:'Level',services:'Services/drains',closeBoundary:'Boundaries/nearby buildings',hgvRoute:'Site access width',rollerCount:'Roller doors',personnelDoors:'Personnel doors',programme:'Programme',beneathSurface:'Below visible surface',slabThickness:'Slab thickness known',slabThicknessDetail:'Slab thickness detail',reinforcement:'Slab reinforcement known',groundTesting:'Ground/slab investigation',surfaceCondition:'Footprint condition',topo:'Topographical survey',drainInfo:'Drainage information',serviceInfo:'Underground services',planning:'Planning position',planningConstraints:'Planning constraints',planningDetail:'Planning details',buildingControl:'Building Regulations / Building Control',fireStrategy:'Fire strategy',sprinklers:'Sprinklers',occupancy:'Expected occupancy',racking:'Racking',mezzanine:'Mezzanine',crane:'Crane/suspended loads',hazardous:'Hazardous/unusual processes',wetProcess:'Wet process',ev:'EV charging',supplierQuotes:'Existing quotations',buildingDuration:'How long the building is needed',peopleOver60:'More than 60 people inside',mezzanineUse:'Mezzanine use',siteInUseDuringBuild:'Business working on site during the build',alreadyHave:'Already have',regsStored:'What will be stored',regsServices:'Heating, toilets, offices or services',regsExistingArea:'Existing building floor area (m²)',regsExistingHeight:'Existing building height (m)'})[k]||k}
 
 // esc() (HTML-entity encoding) protects the HTML-parsing context that every
 // route-render function inserts `id` into via onclick="...('${esc(id)}')" —
@@ -2821,7 +3232,7 @@ function label(k){return ({name:'Your name',role:'Role',structure:'Structure typ
 // — unrecognised routes fall through to `default` exactly like the old
 // `||home` fallback did.
 function contactPage(){
-app.innerHTML=`<div class="container"><div class="pagehead"><div><div class="eyebrow">Contact</div><h1>Free 10 minute consultation</h1></div></div><div class="card"><p class="contact-notice" role="note">Enquiries are not switched on yet. Nothing has been sent.</p><form class="contact-form profile-form" id="contactForm" novalidate>
+const form=`<form class="contact-form profile-form" id="contactForm" novalidate>
 <div class="field"><label for="contactName">Name</label><input id="contactName" name="name" autocomplete="name" required></div>
 <div class="field"><label for="contactEmail">Email</label><input id="contactEmail" name="email" type="email" autocomplete="email" required></div>
 <div class="field"><label for="contactPhone">Phone</label><input id="contactPhone" name="phone" type="tel" autocomplete="tel"></div>
@@ -2829,25 +3240,92 @@ app.innerHTML=`<div class="container"><div class="pagehead"><div><div class="eye
 <div class="field"><label for="contactMessage">Message</label><textarea id="contactMessage" name="message" rows="5"></textarea></div>
 <button type="submit" class="btn green">Send</button>
 <p class="contact-status" id="contactStatus" role="status" aria-live="polite"></p>
-</form></div></div>`;
-document.querySelector('#contactForm').addEventListener('submit',e=>{
+</form>`;
+app.innerHTML=`<div class="container"><div class="pagehead"><div><div class="eyebrow">Contact</div><h1>${CONTACT_ENQUIRIES_ON?'Free 10 minute consultation':'Contact'}</h1></div></div><div class="card"><p class="contact-notice" role="note">${CONTACT_ENQUIRIES_ON?'':CONTACT_CLOSED_NOTE}</p>${CONTACT_ENQUIRIES_ON?form:''}</div></div>`;
+const contactForm=document.querySelector('#contactForm');
+if(contactForm)contactForm.addEventListener('submit',e=>{
  e.preventDefault();
  const status=document.querySelector('#contactStatus');
  if(!contactName.value.trim()||!contactEmail.value.trim()){status.textContent='Enter your name and email.';return}
- status.textContent='Enquiries are not switched on yet. Nothing has been sent.'
+ status.textContent=CONTACT_CLOSED_NOTE
 })}
+// Pricing (12 Dec 2026): two items only. The monthly price is not decided, so no figure is shown. Prices exclude VAT.
+function pricingPage(){
+const startAction=state.user?"route('dashboard')":"authModal('create')";
+app.innerHTML=`<div class="container pricing-page"><div class="pagehead"><div><div class="eyebrow">Pricing</div><h1>Pricing: free check and monthly plan</h1><p class="meta">All prices exclude VAT.</p></div></div>
+<div class="pricing-grid"><section class="card pricing-card" aria-labelledby="priceFreeH"><span class="pill">Stage 1</span><h2 id="priceFreeH">Free check – £0</h2><p>See the likely risks with your prefabricated building project before you buy.</p><div class="actions"><button type="button" class="btn green" onclick="${startAction}">Start your free check</button></div></section>
+<section class="card pricing-card" aria-labelledby="pricePlanH"><span class="pill blue">Stage 2</span><h2 id="pricePlanH">Monthly plan</h2><p>Starts at Stage 2 and runs for the life of your project. Includes the document checks.</p><p class="pricing-amount">Price to be confirmed</p></section></div>
+<div class="pricing-notes"><p class="meta">All prices exclude VAT.</p><p class="meta">Councils, and any professionals you appoint, charge their own fees.</p></div></div>`}
 // Unknown routes: plain Page not found view with a link home (and no index signal for search engines, see setRobotsMeta).
 function notFoundPage(){
 app.innerHTML=`<div class="container"><div class="card notfound-view"><h1>Page not found</h1><p>We could not find that page.</p><button type="button" class="btn green" data-route="home">Go to the home page</button></div></div>`}
 // Search engines: only the public pages may be indexed. Every other route (questions, reports, quotes, sign-in, drafts, unknown) gets noindex.
 // The app uses hash routes, so robots.txt cannot block them; this meta is set each time a route shows.
-const INDEXABLE_ROUTES=new Set(['home','contact']);
+const INDEXABLE_ROUTES=new Set(['home','pricing']);
+// Per-route title and meta description (SEO file, 12 Dec 2026). Set each time a route shows; only home and pricing are indexed.
+const SITE_TITLE_SUFFIX=' | Project Check';
+const ROUTE_META={
+home:['Prefabricated and industrial building risks','Independent advice on the risks of your prefabricated or industrial building. Spot planning, hidden costs and site problems before you pick a quote.'],
+pricing:['Pricing: free check and monthly plan','Project Check pricing: start with a free check of your prefabricated or industrial building project, or choose a monthly plan. Prices exclude VAT.'],
+contact:['Contact','Contact Project Check about your prefabricated or industrial building project and the risks to check first.'],
+signin:['Sign in','Sign in to Project Check to open your projects and carry on your prefabricated or industrial building risk check.'],
+create:['Create account','Create a Project Check account to start your free Stage 1 check of your prefabricated or industrial building project.'],
+dashboard:['My Projects','Your Project Check projects: open a saved project, check its progress and carry on your building risk check.'],
+createProject:['Create project','Start a new Project Check project by adding your building use, building type and proposed site address.'],
+stage1Workspace:['Project overview','Your Project Check project overview: review your saved building details, add drawings and carry on your Stage 1 check.'],
+project:['Project workspace','Your Project Check project workspace: saved project details, documents and progress through your building risk check.'],
+projectSettings:['Edit project details','Edit the saved details of your Project Check project, including building use, type, size and site address.'],
+projectDocuments:['Project documents','Upload drawings and supporting documents for your Project Check project and keep them together in one place.'],
+yourProject:['Your project','Answer a few plain questions about your building and site for your free Stage 1 Project Check. Choose Not sure if you do not know.'],
+siteLayout:['Site Layout','Position your building on your site and draw your site boundary for your Stage 1 Project Check.'],
+buildingLayout:['Building Design','Building Design for your Project Check project: check the building layout and doors for your site.'],
+stage1Confirm:['Project Summary','Check your answers and building sizes before your free Stage 1 Project Check report is prepared.'],
+stage1:['Stage 1 questions','Stage 1 of your Project Check: answer questions about your building and site so the risks can be named.'],
+stage1Summary:['Stage 1 Free Report','Your free Stage 1 Project Check report, naming the risks, missing information and items that need professional support for your building project.'],
+stage2:['Stage 2 guidance','Stage 2 of your Project Check: guidance on your building project, available once Stage 1 is complete.'],
+stage2Summary:['Stage 2 summary','Your Stage 2 Project Check summary, bringing your project guidance together once Stage 1 is complete.'],
+stage2Report:['Stage 2 report','Your Stage 2 Project Check report: each risk with what to do about it, your answers, your documents and your project team.'],
+quotationSummary:['Stage 2 design summary','Your Stage 2 design summary for your Project Check project, used when comparing quotations.'],
+doors:['Doors and drawing review','Review the preliminary drawing for your Project Check project and reposition, add or remove doors.'],
+quotes:['Quotations','Add supplier quotations to your Project Check project and compare price, lead time and what is included.'],
+profile:['Profile overview','Your Project Check profile: view your registration and company details.'],
+profileEdit:['Edit profile','Update your Project Check profile and company details.'],
+terms:['Business Terms & Conditions (draft)','The draft business terms and conditions for using Project Check.'],
+privacy:['Privacy Policy','How Project Check handles your personal information.']
+};
+const NOT_FOUND_META=['Page not found','Page not found.'];
+const SITE_ORIGIN='https://project-check-app.vercel.app';
+const HOME_FAQ=[
+["Can a prefabricated building go on my existing yard?","Prefabricated steel and aluminium buildings, extensions and canopies bolt to the surface, so they can often sit on a suitable existing base, such as a yard, lorry park or loading bay. That only works if the base suits the building."],
+["What are the hidden costs of a prefabricated building?","You get a supplier quote and you're told to buy. Months later, the extra work turns up. Hidden costs can include your planning, your base, your fire risks, power, water and drains, your design and your duties as the client. Project Check shows which of these apply to your site."],
+["How much can hidden costs add to a prefabricated building project?","In our experience, these can add up to 30% to the combined cost of the building and its base, and hold a project up for six months."],
+["How quickly can a prefabricated building go up?","Prefabricated buildings can often go up in weeks rather than months. Getting the site ready is often what takes longer."],
+["Do temporary or prefabricated buildings need planning permission?","Temporary and semi-permanent buildings still usually need planning permission and a yearly maintenance check."],
+["What does the free Stage 1 check show?","Describe your project and site. Project Check shows the problems, the missing information and the items that need professional support."]
+];
+function faqJsonLd(){return JSON.stringify({"@context":"https://schema.org","@type":"FAQPage",mainEntity:HOME_FAQ.map(([q,a])=>({"@type":"Question",name:q,acceptedAnswer:{"@type":"Answer",text:a}}))})}
+function setRouteMeta(route,known){
+const m=known?(ROUTE_META[route]||NOT_FOUND_META):NOT_FOUND_META;
+const title=m[0]+SITE_TITLE_SUFFIX;
+document.title=title;
+const put=(selector,make,value)=>{let tag=document.querySelector(selector);if(!tag){tag=document.createElement('meta');make(tag);document.head.appendChild(tag)}tag.content=value};
+put('meta[name="description"]',t=>{t.name='description'},m[1]);
+put('meta[property="og:title"]',t=>{t.setAttribute('property','og:title')},title);
+put('meta[property="og:description"]',t=>{t.setAttribute('property','og:description')},m[1]);
+const canonical=document.querySelector('link[rel="canonical"]');
+if(canonical&&known&&INDEXABLE_ROUTES.has(route))canonical.href=SITE_ORIGIN+(route==='pricing'?'/pricing':'/');
+let faq=document.querySelector('#faqJsonLd');
+if(route==='home'&&known){if(!faq){faq=document.createElement('script');faq.type='application/ld+json';faq.id='faqJsonLd';document.head.appendChild(faq)}faq.textContent=faqJsonLd()}
+else if(faq)faq.remove()}
 function setRobotsMeta(route,known){
 let tag=document.querySelector('meta[name="robots"]');
 if(INDEXABLE_ROUTES.has(route)&&known){if(tag)tag.remove();return}
 if(!tag){tag=document.createElement('meta');tag.name='robots';document.head.appendChild(tag)}
 tag.content='noindex, nofollow'}
-function render(){syncAuth();let [r,id]=(location.hash.slice(1)||'home').split('/');if(id&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))id=undefined;
+function render(){
+// A deep link such as /pricing or /stage2Summary/<id> opens the same page as the hash route (the host serves the app for these paths).
+if(!location.hash&&location.pathname&&location.pathname!=='/'){const deep=location.pathname.replace(/^\/+|\/+$/g,'');if(deep&&/^[A-Za-z0-9]+(\/[0-9a-f-]{36})?$/.test(deep)){try{history.replaceState(null,'','/#'+deep)}catch(e){}location.hash='#'+deep}}
+syncAuth();let [r,id]=(location.hash.slice(1)||'home').split('/');if(id&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))id=undefined;
 // Pricing Back/Home Navigation Fix (2026-08-30) continued: exposes the
 // current route on <body> so the mobile Home-nav-button exemption below
 // (styles.css) can be scoped to ONLY the public pages that share this
@@ -2860,9 +3338,14 @@ function render(){syncAuth();let [r,id]=(location.hash.slice(1)||'home').split('
 // visible only where it was actually requested.
 document.body.dataset.page=r;
 if(SITE_SHELL_ROUTES.has(r))document.body.dataset.reviewShell='true';else delete document.body.dataset.reviewShell;
-if(['stage2','stage2Summary','quotes','doors'].includes(r)){
+if(['stage2','stage2Summary','stage2Report','quotes','doors'].includes(r)){
   const p=id&&getP(id);
-  if(p)return route('stage1Workspace',id);
+  // 12 Dec 2026: the Stage 2 summary, questions and quotations open once Stage 1 is complete. Doors stay in Building Design.
+  if(p&&!(p.stage1Complete&&r!=='doors'))return route('stage1Workspace',id);
+}
+if(STAGE1_BOUNDARY_GATED_ROUTES.includes(r)&&id&&state.user){
+  const p=getP(id);
+  if(stage1BoundaryGateBlocks(p)){siteLayoutGateMessage=STAGE1_BOUNDARY_REQUIRED_MESSAGE;return route('siteLayout',id)}
 }
 let notFound=false;
 switch(r){
@@ -2880,20 +3363,23 @@ case 'stage1Confirm':stage1Confirm(id);break;
 case 'siteLayout':siteLayout(id);break;
 case 'buildingLayout':buildingLayout(id);break;
 case 'stage1':stage1(id);break;
+case 'yourProject':yourProject(id);break;
 case 'stage1Summary':stage1Summary(id);break;
 case 'stage2':stage2(id);break;
 case 'stage2Summary':stage2Summary(id);break;
+case 'stage2Report':stage2Report(id);break;
 case 'quotes':quotes(id);break;
 case 'quotationSummary':quotationSummary(id);break;
 case 'doors':doorReview(id);break;
-case 'evidenceLedger':evidenceLedgerPage(id);break;
+case 'evidenceLedger':if(state.user&&state.user.isCeo)evidenceLedgerPage(id);else{notFound=true;notFoundPage()}break;
 case 'terms':termsPage();break;
 case 'privacy':privacyPage();break;
 case 'contact':contactPage();break;
+case 'pricing':pricingPage();break;
 case 'home':home(id);break;
 default:notFound=true;notFoundPage()
 }
-setRobotsMeta(r,!notFound);
+setRobotsMeta(r,!notFound);setRouteMeta(r,!notFound);
 const sharedFooter=document.querySelector('.sitefooter');
 if(sharedFooter)sharedFooter.hidden=!!app.querySelector('.home-footer');
 document.querySelectorAll(':is(.home-footer nav,.sitefooter-primary) button:is([data-route="signin"],[data-route="dashboard"])').forEach(button=>{button.dataset.route=state.user?'dashboard':'signin';button.textContent=state.user?'My Projects':'Sign in'});

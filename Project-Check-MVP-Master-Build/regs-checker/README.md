@@ -42,7 +42,7 @@ New result value `note` = the rule applies but is not a problem (exemption flag,
 
 ### Fact keys the rules read (questions NOT yet added to the form - app.js is outside regs-checker, needs the owner's go)
 
-`regsExistingArea` (m2) and `regsExistingHeight` (m) for `PLAN_PD`; `regsDetached`, `regsSleeping` (Yes/No), `regsTempDays`; `regsAltitude` (m), `regsExposure`, `regsSolar` (Yes/No), project `postcode`; `regsBoundaryDist` {A,B,C,D} (fallback when no boundaries are drawn); `regsRooflights`, `regsFireWall`, `regsServices` (Yes/No - the heating/toilets/offices/services question does NOT exist yet), `regsVehiclesWet` (Yes/No). Missing = `need info`. Use the existing `regsQuestionSelect` / field styles so the form works on phone and laptop.
+`regsExistingArea` (m2) and `regsExistingHeight` (m) for `PLAN_PD`; `regsDetached`, `regsSleeping` (Yes/No), `regsTempDays`; `regsAltitude` (m), `regsExposure`, `regsSolar` (Yes/No), project `postcode`; `regsRooflights`, `regsFireWall`, `regsServices` (Yes/No - the heating/toilets/offices/services question does NOT exist yet), `regsVehiclesWet` (Yes/No). Missing = `need info`. Use the existing `regsQuestionSelect` / field styles so the form works on phone and laptop.
 
 ### Sources and UNKNOWNs
 
@@ -53,7 +53,7 @@ New result value `note` = the rule applies but is not a problem (exemption flag,
 
 ### Building Design answers (2026-11-25)
 
-The Building Design page now asks (card "Building Regulations and planning"): `regsStored`, `regsServices` (Yes / No / Not sure), and, only for a building that links to or extends an existing one, `regsExistingArea` (m2) and `regsExistingHeight` (m). The cladding fire rating, fire engine access elevations, narrowest road width and Building Control date questions were removed; `B_BOUNDARY` and `B_BOUNDARY_FIRERATED_QUOTE` use boundary distance only ("A fire-rated wall may be needed on elevation X \u2013 the building supplier to confirm.").
+12 Dec 2026: these are asked in the Stage 2 questions (no longer in Building Design): `regsStored`, `regsServices` (Yes / No / Not sure), and, only when the Stage 1 "link to or sit close to an existing building" answer is Yes, `regsExistingArea` (m2) and `regsExistingHeight` (m). Until `regsStored` is answered the Stage 1 `hazardous` answer stands in (Yes = flammable, No = general). `buildingDuration` "28 days or less" gives `tempDays` 28. Boundary distances come only from the drawn site boundary. The cladding fire rating, fire engine access elevations, narrowest road width and Building Control date questions were removed; `B_BOUNDARY` and `B_BOUNDARY_FIRERATED_QUOTE` use boundary distance only ("A fire-rated wall may be needed on elevation X \u2013 the building supplier to confirm.").
 
 ### Permitted development (2026-11-25)
 
