@@ -836,7 +836,26 @@ test('Live fix: phone drawing stacks in one column, wide drawing and PDF path un
   assert.strictEqual(ctx.buildingDrawingForScreen(p, { stage1: true }), wide);
   assert(!/buildingDrawingForScreen/.test(read('app.js').split('async function downloadReport')[1] || ''), 'PDF path does not use the screen helper');
   assert(/\.svg-wrap svg\[data-narrow\]\{min-width:0/.test(read('styles.css')), 'narrow svg not forced to 640px');
-  assert(/app\.js\?v=jr-20261214b/.test(read('index.html')) && /drawing\.js\?v=jr-20261214b/.test(read('index.html')));
+  assert(/app\.js\?v=jr-20261214b/.test(read('index.html')) && /drawing\.js\?v=jr-20261214c/.test(read('index.html')));
+});
+
+test('Live fix: phone drawing captions clear the next panel/title block and labels are phone-sized', () => {
+  const ctx = loadApp();
+  const p = baseProject();
+  p.geometry = ctx.buildGeometry(p);
+  const narrow = ctx.buildingDrawingSVG(p, { stage1: true, narrow: true });
+  const wide = ctx.buildingDrawingSVG(p, { stage1: true });
+  const tb = narrow.match(/<rect x="8" y="([\d.]+)" width="254"/);
+  assert(tb, 'title block found');
+  const caps = [...narrow.matchAll(/<text x="[\d.]+" y="([\d.]+)" font-size="([\d.]+)" text-anchor="middle" fill="[^"]+"( font-weight="700")?>(PLAN|ELEVATION [A-D][^<]*|[^<]*(?:Rotation|Facing)[^<]*)</g)];
+  assert(caps.length >= 10, 'plan + 4 elevations each have title and sub caption');
+  const top = Number(tb[1]);
+  caps.forEach(c => assert(Number(c[1]) + 4 < top || Number(c[1]) < top - 4, 'caption above title block'));
+  const lastCap = Math.max(...caps.map(c => Number(c[1])));
+  assert(lastCap + 4 <= top, 'last caption (elevation D) ends above the title block, got ' + lastCap + ' vs ' + top);
+  caps.forEach(c => assert(Number(c[2]) >= 8.5, 'caption font >= 8.5 viewBox units'));
+  [...narrow.matchAll(/data-report-opening[^>]*><[\s\S]*?<text [^>]*font-size="([\d.]+)"/g)].forEach(m => assert(Number(m[1]) >= 9, 'opening label font >= 9'));
+  assert(/viewBox="0 0 900 480"/.test(wide) && !/font-size="9" text-anchor="start"/.test(wide), 'wide unchanged');
 });
 
 test('Live fix: Building Design opening finder counts the indicative fire exits that are drawn', () => {

@@ -142,6 +142,8 @@ function pcTitleBlock(p, tbX, tbY, tbW, tbH, narrow) {
 }
 
 // ---- Shared grid layout (3 columns x 2 rows) used by both renderers ----
+// Phone layout only: label/caption sizes (viewBox units; viewBox is 270 wide, so x1.3-1.44 on a 360-390px screen) and caption block height under each panel.
+const PC_NARROW = { W: 270, label: 9, capTitle: 9.5, capSub: 8.5, capBlock: 36 };
 const PC_GRID = { row1Y: 64, row2Y: 264, maxH: 148, maxW: 230, cols: [44, 300, 560] };
 
 // opts.stage1: the Stage 1 report and PDF. Names risks only, so no roof frame or steel grid figures are drawn.
@@ -244,7 +246,7 @@ function pcPlanOpeningLine(d, geom, x, y, pw, ph) {
   if (d.wall === 'left') return { x1: x + pw - off / len * pw, y1: y, x2: x + pw - (off + ow) / len * pw, y2: y, nx: 0, ny: 1 };
   return { x1: x + off / len * pw, y1: y + ph, x2: x + (off + ow) / len * pw, y2: y + ph, nx: 0, ny: -1 };
 }
-function pcPlanOpening(d, geom, x, y, pw, ph, lane) {
+function pcPlanOpening(d, geom, x, y, pw, ph, lane, narrow) {
   const g = pcPlanOpeningLine(d, geom, x, y, pw, ph), k = pcOpeningKind(d);
   const { x1, y1, x2, y2, nx, ny } = g, f = n => n.toFixed(1);
   let sym = '';
@@ -258,21 +260,30 @@ function pcPlanOpening(d, geom, x, y, pw, ph, lane) {
     sym = `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="#ffffff" stroke-width="2"/><line x1="${f(x1)}" y1="${f(y1)}" x2="${f(ex)}" y2="${f(ey)}" stroke="${colour}" stroke-width="1"/><path d="M ${f(x2)} ${f(y2)} Q ${f(x1)} ${f(y1)} ${f(ex)} ${f(ey)}" fill="none" stroke="${colour}" stroke-width=".6" stroke-dasharray="1.5,1"/>`;
   }
   // Label outside the wall, staggered into lanes so close openings stay legible.
-  const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2, step = 6 * (lane || 0);
+  const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2, step = (narrow ? 11 : 6) * (lane || 0), hstep = narrow ? 20 * (lane || 0) : step * 2;
   let lx = cx, ly = cy, anchor = 'middle';
   if (d.wall === 'left') ly = y1 - 4 - step;
-  else if (d.wall === 'right') ly = y1 + 8 + step;
-  else if (d.wall === 'back') { lx = x1 - 4 - step * 2; anchor = 'end'; ly = cy + 2; }
-  else { lx = x1 + 4 + step * 2; anchor = 'start'; ly = cy + 2; }
+  else if (d.wall === 'right') ly = y1 + (narrow ? 12 : 8) + step;
+  else if (d.wall === 'back') { lx = x1 - 4 - hstep; anchor = 'end'; ly = cy + (narrow ? 3 : 2); }
+  else { lx = x1 + 4 + hstep; anchor = 'start'; ly = cy + (narrow ? 3 : 2); }
   const fill = k === 'fire' ? PC_GREEN : PC_INK;
-  return `<g data-report-opening="${pcEscXml(d.ref || '')}" data-wall="${pcEscXml(d.wall)}">${sym}<text x="${f(lx)}" y="${f(ly)}" font-size="4.6" text-anchor="${anchor}" fill="${fill}">${pcEscXml(pcPlanRef(d))}</text></g>`;
+  let fs = 4.6;
+  if (narrow) {
+    // Phone: bigger label, kept inside the drawing width.
+    fs = PC_NARROW.label;
+    const tw = fs * 0.62 * String(pcPlanRef(d)).length;
+    if (anchor === 'start') lx = Math.min(lx, PC_NARROW.W - 3 - tw);
+    else if (anchor === 'end') lx = Math.max(lx, 3 + tw);
+    else lx = Math.min(Math.max(lx, 3 + tw / 2), PC_NARROW.W - 3 - tw / 2);
+  }
+  return `<g data-report-opening="${pcEscXml(d.ref || '')}" data-wall="${pcEscXml(d.wall)}">${sym}<text x="${f(lx)}" y="${f(ly)}" font-size="${fs}" text-anchor="${anchor}" fill="${fill}">${pcEscXml(pcPlanRef(d))}</text></g>`;
 }
-function pcPlanLanes(openings, geom, x, y, pw, ph) {
+function pcPlanLanes(openings, geom, x, y, pw, ph, narrow) {
   const lanes = {};
   ['front', 'back', 'left', 'right'].forEach(wall => {
     const across = wall === 'left' || wall === 'right';
     const items = openings.filter(d => d.wall === wall).map(d => { const g = pcPlanOpeningLine(d, geom, x, y, pw, ph); return { d, pos: across ? (g.x1 + g.x2) / 2 : (g.y1 + g.y2) / 2 }; }).sort((a, b) => a.pos - b.pos);
-    const last = [-Infinity, -Infinity, -Infinity], gap = across ? 14 : 7;
+    const last = [-Infinity, -Infinity, -Infinity], gap = narrow ? (across ? 22 : 12) : (across ? 14 : 7);
     items.forEach(it => { let lane = last.findIndex(v => it.pos - v >= gap); if (lane < 0) lane = last.indexOf(Math.min(...last)); lanes[it.d.ref + '|' + it.d.wall + '|' + it.d.offset] = lane; last[lane] = it.pos; });
   });
   return lanes;
@@ -293,28 +304,29 @@ function pcPlanRoofItem(item, geom, x, y, pw, ph, kind) {
 function pcDesignPlanPanel(p, geom, fireExits, slotX, slotY, maxW, maxH, opts) {
   opts = opts || {};
   const L = Number(geom.length), W = Number(geom.width);
-  const scale = Math.min((maxW - 24) / L, (maxH - 26) / W);
+  const nw = !!opts.narrow;
+  const scale = nw ? Math.min((maxW - 80) / L, (maxH - 44) / W) : Math.min((maxW - 24) / L, (maxH - 26) / W);
   const pw = L * scale, ph = W * scale;
-  const x = slotX + (maxW - pw) / 2 + 6, y = slotY + (maxH - ph) / 2 + 4, f = n => n.toFixed(1);
+  const x = slotX + (maxW - pw) / 2 + (nw ? 0 : 6), y = slotY + (maxH - ph) / 2 + 4, f = n => n.toFixed(1);
   let frames = '';
   const lengthBay = pcBayInfo(p, geom, 'right');
   for (let i = 1; i < lengthBay.count && !opts.stage1; i++) { const xx = x + pw * i / lengthBay.count; frames += `<line x1="${f(xx)}" y1="${f(y)}" x2="${f(xx)}" y2="${f(y + ph)}" stroke="${PC_GREEN}" stroke-width=".6" stroke-dasharray="2,1.5"/>`; }
   const openings = geom.doors.concat(fireExits);
-  const lanes = pcPlanLanes(openings, geom, x, y, pw, ph);
+  const lanes = pcPlanLanes(openings, geom, x, y, pw, ph, nw);
   const order = { window: 0, personnel: 1, double: 1, fire: 1, roller: 2 };
-  const openingSvg = openings.slice().sort((a, b) => (order[pcOpeningKind(a)] || 0) - (order[pcOpeningKind(b)] || 0)).map(d => pcPlanOpening(d, geom, x, y, pw, ph, lanes[d.ref + '|' + d.wall + '|' + d.offset] || 0)).join('');
+  const openingSvg = openings.slice().sort((a, b) => (order[pcOpeningKind(a)] || 0) - (order[pcOpeningKind(b)] || 0)).map(d => pcPlanOpening(d, geom, x, y, pw, ph, lanes[d.ref + '|' + d.wall + '|' + d.offset] || 0, nw)).join('');
   const solar = geom.solarArrays.map(a => pcPlanRoofItem(a, geom, x, y, pw, ph, 'solar')).join('');
   const skylights = geom.skylights.map(s => pcPlanRoofItem(s, geom, x, y, pw, ph, 'skylight')).join('');
   // North arrow and building orientation, as on the Building Design plan.
-  const nx = x + pw + 12, ny = y + 6, angle = pcFootprintAngle(p);
+  const nx = nw ? x + pw - 9 : x + pw + 12, ny = nw ? y + 9 : y + 6, angle = pcFootprintAngle(p);
   const north = `<g><circle cx="${nx}" cy="${ny}" r="6" fill="#ffffff" stroke="${PC_DIM}" stroke-width=".6"/><text x="${nx}" y="${ny - 1}" font-size="4.6" font-weight="700" text-anchor="middle" fill="${PC_GREEN}">N</text><text x="${nx}" y="${ny + 4}" font-size="4.6" text-anchor="middle" fill="${PC_INK}">↑</text></g>`;
   const cx = x + pw / 2, cy = y + ph / 2;
   const axis = `<g transform="rotate(${Math.round(angle)} ${f(cx)} ${f(cy)})"><line x1="${f(cx)}" y1="${f(cy - 6)}" x2="${f(cx)}" y2="${f(cy + 8)}" stroke="${PC_GREEN}" stroke-width=".9"/><path d="M${f(cx)} ${f(cy - 10)} l-2.5 5 h5 z" fill="${PC_GREEN}"/></g>`;
   const svg = `<rect x="${f(x)}" y="${f(y)}" width="${f(pw)}" height="${f(ph)}" fill="#ffffff" stroke="${PC_INK}" stroke-width="1.4"/>${frames}${solar}${skylights}${openingSvg}${axis}${north}
-    ${pcDimLine(x, y - 17, x + pw, y - 17)}<text x="${f(x + pw / 2)}" y="${f(y - 20)}" font-size="6.5" text-anchor="middle" fill="${PC_DIM}">${L} m length</text>
-    ${pcDimLine(x - 18, y, x - 18, y + ph)}<text x="${f(x - 21)}" y="${f(y + ph / 2)}" font-size="6.5" text-anchor="middle" fill="${PC_DIM}" transform="rotate(-90 ${f(x - 21)} ${f(y + ph / 2)})">${W} m width</text>
-    <text x="${slotX + maxW / 2}" y="${slotY + maxH + 24}" font-size="9" text-anchor="middle" fill="${PC_INK}" font-weight="700">PLAN</text>
-    <text x="${slotX + maxW / 2}" y="${slotY + maxH + 33}" font-size="6" text-anchor="middle" fill="${PC_DIM}">${opts.stage1 ? '' : 'Roof frames ' + lengthBay.count + ' × ' + lengthBay.spacing.toFixed(2) + ' m · '}Rotation ${Math.round(angle)}°</text>`;
+    ${pcDimLine(x, y - (nw ? 28 : 17), x + pw, y - (nw ? 28 : 17))}<text x="${f(x + pw / 2)}" y="${f(y - (nw ? 31 : 20))}" font-size="${nw ? 8 : 6.5}" text-anchor="middle" fill="${PC_DIM}">${L} m length</text>
+    ${pcDimLine(x - (nw ? 32 : 18), y, x - (nw ? 32 : 18), y + ph)}<text x="${f(x - (nw ? 35 : 21))}" y="${f(y + ph / 2)}" font-size="${nw ? 8 : 6.5}" text-anchor="middle" fill="${PC_DIM}" transform="rotate(-90 ${f(x - (nw ? 35 : 21))} ${f(y + ph / 2)})">${W} m width</text>
+    <text x="${slotX + maxW / 2}" y="${slotY + maxH + (nw ? 14 : 24)}" font-size="${nw ? PC_NARROW.capTitle : 9}" text-anchor="middle" fill="${PC_INK}" font-weight="700">PLAN</text>
+    <text x="${slotX + maxW / 2}" y="${slotY + maxH + (nw ? 25 : 33)}" font-size="${nw ? PC_NARROW.capSub : 6}" text-anchor="middle" fill="${PC_DIM}">${opts.stage1 ? '' : 'Roof frames ' + lengthBay.count + ' × ' + lengthBay.spacing.toFixed(2) + ' m · '}Rotation ${Math.round(angle)}°</text>`;
   return svg;
 }
 
@@ -330,7 +342,7 @@ function pcLeafDoor(x, y, w, h, opts) {
   if (opts.fire) out += `<line x1="${f(x + w * .08)}" y1="${f(y + h * .47)}" x2="${f(x + w * .92)}" y2="${f(y + h * .47)}" stroke="${PC_GREEN}" stroke-width="1"/>`;
   return out;
 }
-function pcElevationOpening(d, geom, x0, x1, yFloor, yEave, len) {
+function pcElevationOpening(d, geom, x0, x1, yFloor, yEave, len, lab) {
   const eave = Number(geom.eaveHeight) || 1, sx = (x1 - x0) / len, sy = (yFloor - yEave) / eave, f = n => n.toFixed(1);
   const k = pcOpeningKind(d);
   const w = Math.max(2, (Number(d.width) || 0) * sx), h = Math.max(3, (Number(d.height) || 0) * sy);
@@ -341,7 +353,18 @@ function pcElevationOpening(d, geom, x0, x1, yFloor, yEave, len) {
   else if (k === 'roller') { body = `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="#e3f1e6" stroke="${PC_GREEN}" stroke-width=".9"/>`; for (let i = 1; i <= 6; i++) body += `<line x1="${f(x + 1)}" y1="${f(y + i * h / 7)}" x2="${f(x + w - 1)}" y2="${f(y + i * h / 7)}" stroke="${PC_GREEN}" stroke-width=".35"/>`; }
   else body = pcLeafDoor(x, y, w, h, { double: k === 'double', fire: k === 'fire' });
   const label = k === 'fire' ? String(d.ref || 'FE') : String(d.ref || pcPlanRef(d));
-  return `<g data-report-opening="${pcEscXml(d.ref || '')}" data-wall="${pcEscXml(d.wall)}">${body}<text x="${f(x + w / 2)}" y="${f(Math.max(yEave - 2, y - 2))}" font-size="4.6" text-anchor="middle" fill="${k === 'fire' ? PC_GREEN : PC_INK}">${pcEscXml(label)}</text></g>`;
+  let lx = x + w / 2, ly = Math.max(yEave - 2, y - 2), fs = 4.6;
+  if (lab) {
+    // Phone: bigger label; stagger upwards when it would touch a neighbouring label; stay inside the drawing width.
+    fs = PC_NARROW.label;
+    const tw = fs * 0.62 * label.length;
+    lx = Math.min(Math.max(lx, 3 + tw / 2), PC_NARROW.W - 3 - tw / 2);
+    let row = 0;
+    while (lab.placed.some(q => q.row === row && Math.abs(q.x - lx) < (q.tw + tw) / 2 + 2)) row++;
+    lab.placed.push({ x: lx, tw, row });
+    ly -= row * (fs + 1);
+  }
+  return `<g data-report-opening="${pcEscXml(d.ref || '')}" data-wall="${pcEscXml(d.wall)}">${body}<text x="${f(lx)}" y="${f(ly)}" font-size="${fs}" text-anchor="middle" fill="${k === 'fire' ? PC_GREEN : PC_INK}">${pcEscXml(label)}</text></g>`;
 }
 function pcDesignElevationPanel(p, geom, view, fireExits, slotX, slotY, maxW, maxH, opts) {
   opts = opts || {};
@@ -362,16 +385,17 @@ function pcDesignElevationPanel(p, geom, view, fireExits, slotX, slotY, maxW, ma
     if (!edge) bays += `<line x1="${f(x)}" y1="${f(yEave)}" x2="${f(x)}" y2="${f(yFloor)}" stroke="${c.adjusted ? PC_GREEN : '#d0d5dd'}" stroke-width="${c.adjusted ? .8 : .5}"/>`;
     if (i < cols.length - 1) { const nx = x0 + dw * cols[i + 1].metres / len; bays += `<text x="${f((x + nx) / 2)}" y="${f(yFloor + 12)}" font-size="3.8" text-anchor="middle" fill="${PC_DIM}">B${i + 1} ${(cols[i + 1].metres - c.metres).toFixed(1)} m</text>`; }
   });
-  const openings = geom.doors.filter(d => d.wall === wall).map(d => pcElevationOpening(d, geom, x0, x1, yFloor, yEave, len)).join('')
-    + fireExits.filter(d => d.wall === wall).map(d => pcElevationOpening(d, geom, x0, x1, yFloor, yEave, len)).join('');
+  const lab = opts.narrow ? { placed: [] } : null;
+  const openings = geom.doors.filter(d => d.wall === wall).map(d => pcElevationOpening(d, geom, x0, x1, yFloor, yEave, len, lab)).join('')
+    + fireExits.filter(d => d.wall === wall).map(d => pcElevationOpening(d, geom, x0, x1, yFloor, yEave, len, lab)).join('');
   const svg = `<g data-report-view="${view.key}" data-wall="${wall}">
     <rect x="${f(x0)}" y="${f(yEave)}" width="${f(dw)}" height="${f(yFloor - yEave)}" fill="#ffffff" stroke="${PC_INK}" stroke-width="1.3"/>${roof}${bays}${openings}
     ${pcGroundLine(x0 - 6, x1 + 6, yFloor)}
     ${pcDimLine(x0, ridgeY - 9, x1, ridgeY - 9)}<text x="${f((x0 + x1) / 2)}" y="${f(ridgeY - 12)}" font-size="6" text-anchor="middle" fill="${PC_DIM}">${len.toFixed(1)} m overall ${gable ? 'width' : 'length'}</text>
     <text x="${f((x0 + x1) / 2)}" y="${f(ridgeY - 2)}" font-size="4.4" font-weight="700" text-anchor="middle" fill="${PC_GREEN}">INDICATIVE RIDGE ${Number(geom.ridgeHeight || ridge).toFixed(2)} m</text>
     ${pcDimLine(x0 - 9, yEave, x0 - 9, yFloor)}<text x="${f(x0 - 13)}" y="${f((yEave + yFloor) / 2)}" font-size="5.5" text-anchor="middle" fill="${PC_DIM}" transform="rotate(-90 ${f(x0 - 13)} ${f((yEave + yFloor) / 2)})">${eave.toFixed(1)} m clear</text>
-    <text x="${slotX + maxW / 2}" y="${slotY + maxH + 24}" font-size="8" text-anchor="middle" fill="${PC_INK}" font-weight="700">${pcEscXml(view.title)}</text>
-    <text x="${slotX + maxW / 2}" y="${slotY + maxH + 33}" font-size="6" text-anchor="middle" fill="${PC_DIM}">${pcEscXml(pcWallBearing(p, wall))}</text></g>`;
+    <text x="${slotX + maxW / 2}" y="${slotY + maxH + (opts.narrow ? 14 : 24)}" font-size="${opts.narrow ? PC_NARROW.capTitle : 8}" text-anchor="middle" fill="${PC_INK}" font-weight="700">${pcEscXml(view.title)}</text>
+    <text x="${slotX + maxW / 2}" y="${slotY + maxH + (opts.narrow ? 25 : 33)}" font-size="${opts.narrow ? PC_NARROW.capSub : 6}" text-anchor="middle" fill="${PC_DIM}">${pcEscXml(pcWallBearing(p, wall))}</text></g>`;
   return svg;
 }
 
@@ -429,11 +453,13 @@ function renderStandardDrawingSVG(p, geom, opts) {
 // Phone layout (opts.narrow, set only for the on-screen drawing at narrow widths; never for the PDF):
 // the same panels stacked in one column, then the title block and key, so nothing needs sideways scrolling.
 function renderStandardDrawingNarrowSVG(p, geom, opts, fireExits, defs, h) {
-  const g = PC_GRID, W = 270, gap = 8, x = (W - g.maxW) / 2;
-  let y = 52;
-  const plan = pcDesignPlanPanel(p, geom, fireExits, x, y, g.maxW, g.maxH, opts);
-  y += g.maxH + gap;
-  const elevations = PC_DESIGN_VIEWS.map(v => { const out = pcDesignElevationPanel(p, geom, v, fireExits, x, y, g.maxW, g.maxH, opts); y += g.maxH + gap; return out; }).join('');
+  const g = PC_GRID, W = PC_NARROW.W, x = (W - g.maxW) / 2, nopts = { ...opts, narrow: true };
+  // Each panel's pitch includes its caption block, so the next panel / title block always starts below the caption.
+  const pitch = g.maxH + PC_NARROW.capBlock;
+  let y = 56;
+  const plan = pcDesignPlanPanel(p, geom, fireExits, 4, y, W - 8, g.maxH, nopts);
+  y += pitch;
+  const elevations = PC_DESIGN_VIEWS.map(v => { const out = pcDesignElevationPanel(p, geom, v, fireExits, x, y, g.maxW, g.maxH, nopts); y += pitch; return out; }).join('');
   const tbW = W - 16, tbX = 8, tbY = y, tbH = g.maxH;
   const titleBlock = pcTitleBlock(p, tbX, tbY, tbW, tbH, true) + pcDesignLegend(geom, tbX + 14, tbY + 108, opts, fireExits.length > 0);
   const wrap = (t, n) => { const lines = []; let cur = ''; t.split(' ').forEach(w => { if ((cur + ' ' + w).trim().length > n) { lines.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); }); if (cur) lines.push(cur); return lines; };
