@@ -5,7 +5,7 @@ Anonymised record. UNKNOWN means not shown in the documents.
 | Item | Fact |
 |---|---|
 | Building | Insulated IPE steel, demountable. |
-| Size | 17.25 × 54 m, 6 m eaves, 7.62 m ridge, 931.5 m². Snow 0.40 kN/m², wind 24 m/s. |
+| Size | 17.25 × 54 m, 6 m eaves, 7.62 m ridge, 931.5 m². Snow and wind loads: site-specific values redacted (wind in the 21–25 m/s band). |
 | Doors | 3 roller doors (3 × 5 m, 6 × 5 m and 4.9 × 5 m) and 3 push-bar fire escape doors. A separate fire-exit floor plan was drawn. |
 | Cladding, U-values, heating, foundations, boundary | UNKNOWN. Drawings only, no quote. |
 | Planning and Building Control | UNKNOWN. Wales has different permitted-development and Building Regulations guidance. |

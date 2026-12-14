@@ -282,32 +282,32 @@ This is an automated GitHub-state record, not a full transcript. It was generate
 ## 19 Nov 2026 – handover from Grok to Claude (recorded 20 Nov 2026 by Claude)
 
 - Repo move: app code moved from ProjectCheck-Raffers/Project-Check-MVP-Master-Build (now the private archive) to ProjectCheck-Raffers/project-check-app. Vercel project project-check-app now builds from this repo. Review link: https://project-check-app-git-review-project-check.vercel.app
-- PR #2 merged by Grok on Stuart's instruction (cb3ef08): CLAUDE.md standing rules (including the "tweak" and "creative" rules), this append-only index, and the nightly continuity workflow (00:05 London, no AI).
+- PR #2 merged by Grok on the owner's instruction (cb3ef08): CLAUDE.md standing rules (including the "tweak" and "creative" rules), this append-only index, and the nightly continuity workflow (00:05 London, no AI).
 - Old repo: nightly continuity workflow disabled; old PR #95 (deletes that workflow file) and old PR #94 (move internal docs out of the publicly served app folder) still open, not merged.
 - PR #1 (review -> approved), fire-exit toggle in the Add an opening panel plus a compact bottom bar, took about 2.5 hours to go wrong. Grok changed things that weren't asked for: in f1729c6 it moved the checkbox below Delete opening, and Delete opening stretched into a large red pill or circle because the ⓘ text shared its grid row.
 - PR #1 fix: 2d7c454 on review (from Claude's patch). Checkbox under Casement window and above Delete opening; Delete opening keeps its original size (align-self:start); ⓘ text beside Delete on laptop and phone (below it only at 390px or narrower, where the panel has one column). Merged into approved on 20 Nov 2026 at 17:07 London (corrected 25 Nov 2026).
 - Target design: Figma https://www.figma.com/design/3GrNpyBjviaCaSpuqHdr6d?node-id=2-2 (node 1:2 = ⓘ closed, node 2:2 = ⓘ open).
-- Still open for Stuart's yes: possible iPhone Safari issue (checkbox text disappearing when ticked) now that the panel redraws on tick; gitleaks allowlist for the publishable Supabase key in platform-config.js (Quick check fails without it).
+- Still open for the owner's yes: possible iPhone Safari issue (checkbox text disappearing when ticked) now that the panel redraws on tick; gitleaks allowlist for the publishable Supabase key in platform-config.js (Quick check fails without it).
 - Access: Claude GitHub App now has access to project-check-app (added 20 Nov 2026).
 
 ---
 
 ## 23 November 2026 – Grok-to-Claude handover: Building Regulations "Potential Issues" checker
 
-Approved by Stuart on 23 Nov 2026 ("go"). Claude: read CLAUDE.md first, then do exactly this.
+Approved by the owner on 23 Nov 2026 ("go"). Claude: read CLAUDE.md first, then do exactly this.
 
 TASK: Build the Project Check "Potential Issues" checker (England, industrial/storage steel buildings).
 
 REPO: ProjectCheck-Raffers/project-check-app. App folder: Project-Check-MVP-Master-Build/.
-BRANCH: "review". Open ONE PR into "approved". Do NOT merge – Stuart is the final approver.
-COMMIT AS: git -c user.name=ProjectCheck-Raffers -c user.email=317329518+ProjectCheck-Raffers@users.noreply.github.com
+BRANCH: "review". Open ONE PR into "approved". Do NOT merge – the owner is the final approver.
+COMMIT AS: git -c user.name=ProjectCheck-Raffers -c user.email=<noreply address>
 DO NOT: use, read, import or change anything in brain/ or any stage-1 brain files. Do not change any existing layout, size, wording or behaviour except what is listed here. No Playwright, screenshots or long tests. No secrets or customer details in the repo. Anything else you think is needed: list it in the PR summary, do not do it.
 
 PURPOSE: Stage 1 (free) = the hook. It shows POTENTIAL PROBLEMS only, using the client's own numbers. It must never show solutions, methods, products or costs. Stage 2 (paid) = solutions (not built now). There is no Stage 3.
 
 1. NEW FOLDER Project-Check-MVP-Master-Build/regs-checker/
-   a) rules.json – each rule: id, part (A, B, L...), regsRef, trigger, stage1Problem, stage1WhyItMatters, stage2Solution ("Stuart to write"), approved (false).
-      Starter rules – all approved:false until Stuart signs them off:
+   a) rules.json – each rule: id, part (A, B, L...), regsRef, trigger, stage1Problem, stage1WhyItMatters, stage2Solution ("owner to write"), approved (false).
+      Starter rules – all approved:false until the owner signs them off:
       - B_BOUNDARY: per elevation, distance to boundary under 25 m AND cladding fire rating "unknown" or "not rated" -> "Elevation X is Y m from the boundary – this wall may need to meet fire separation rules." (ADB Vol 2 Section 13). If cladding is rated -> no flag.
       - B_BOUNDARY_1M: any elevation under 1 m from boundary -> "Elevation X is under 1 m from the boundary – strict fire rules apply to this wall." (ADB 13.8)
       - B_HEIGHT_10M: mean roof height ((eaves+ridge)/2) over 10 m -> "Your building height may need a specialist fire assessment." (ADB 13.21)
@@ -317,7 +317,7 @@ PURPOSE: Stage 1 (free) = the hook. It shows POTENTIAL PROBLEMS only, using the 
       - L_ENERGY: ONLY if heated for people working inside (not unheated, not frost protection, not localised heaters) -> "Heated buildings need an energy calculation (SBEM/BRUKL) for Building Control." No fixed U-value rule.
       - L_2027: Building Control application on/after 24 Mar 2027, or start on/after 24 Mar 2028 -> "New 2027 energy rules may apply to your project."
    b) checker.js – pure function runChecks(projectData) returns [{ruleId, result: "ok" | "potential problem" | "need info", measured, stage1Problem, stage1WhyItMatters}]. Only rules with approved:true are shown to clients. If an input is missing, result "need info" – never shown as a problem, never guessed.
-   c) README.md – how Stuart adds, changes or approves a rule by editing rules.json only.
+   c) README.md – how the owner adds, changes or approves a rule by editing rules.json only.
 
 2. RUN: when the user presses "Design confirmed", run runChecks and save to project_data.backgroundChecks.regsChecker. Keep all existing fields. Remove nothing.
 
@@ -327,7 +327,7 @@ PURPOSE: Stage 1 (free) = the hook. It shows POTENTIAL PROBLEMS only, using the 
 
 5. PR SUMMARY: every file changed, every rule added, and anything you think is needed but did not do.
 
-After Claude opens the PR, Grok checks the PR and the review link against this handover before Stuart merges.
+After Claude opens the PR, Grok checks the PR and the review link against this handover before the owner merges.
 
 ### Updated 25 Nov 2026 (Grok) – what changed after this handover
 
@@ -337,12 +337,12 @@ The handover above is kept as written. Since then, in PR #5 (review -> approved,
 - Added B_RIDGE_18M: height measured to mean roof (eaves+ridge)/2 over 18 m (ADB Table 12.1 / Diagram D4) – 787d965.
 - Added B_FIRE_ACCESS_11M (ADB Tables 15.1/15.2) with elevation access and road width questions – 9d7557e.
 
-Findings not yet built (awaiting Stuart's go):
+Findings not yet built (awaiting the owner's go):
 - L_ENERGY "no fixed U-value rule" is out of date: heated buildings must meet limiting U-values. England (AD L 2021, from 15 Jun 2022) and Wales (from 29 Mar 2023): walls 0.26, roof 0.18 W/m2K. Scotland (Section 6, from 1 Feb 2023): walls 0.21, roof 0.16. Standard 60/80 mm PIR (about 0.36/0.27) misses these if heated.
 - Checks are England only; Wales and Scotland limits above are now known.
 - Building use question needed: sports/assembly halls (purpose group 5) use 18 m / 45 m travel and real headcount, not storage figures.
-- Scope of supply tags: THORSPAN supplies the building and fire exits. Lighting, heating, ECB court, fire access roads, foundations, M&E and Building Control applications are the customer's – show "get professional support", not "potential problem".
-- A panel brand (e.g. Balex PIR) is not a fire rating; a building on the same site is not automatically a relevant boundary.
+- Scope of supply tags: The building supplier supplies the building and fire exits. Lighting, heating, ECB court, fire access roads, foundations, M&E and Building Control applications are the customer's – show "get professional support", not "potential problem".
+- A panel brand (e.g. a branded PIR panel) is not a fire rating; a building on the same site is not automatically a relevant boundary.
 - Stage 2 boundary solution text (cheapest first: move the building, fire-rated panels on that elevation only, fewer openings, confirm same-site with Building Control, rated panels all round).
 
 ## Nightly continuity record – 2026-11-26
@@ -424,7 +424,7 @@ Commits on `approved` in the 24 hours before this run:
 
 - `554253e7f2dbd7bc5556ce7cc08820a18670702d` ("Merge pull request #10 from ProjectCheck-Raffers/review", ProjectCheck-Raffers)
 - `df8506aa652e845320d3b55130d95a1504449ecb` ("project_events: store a small change summary (field names only) instead of full before/after snapshots; remove client/site names from code, tests and comments", ProjectCheck-Raffers)
-- `3bc4e2314b0adc4cd16882005a6db3b02390a286` ("L_ENERGY: unheated storage/distribution now 'Part L statement may be needed' (Stuart 26 Nov); help text no longer lists storage; free-text storage treated the same as the dropdown", ProjectCheck-Raffers)
+- `3bc4e2314b0adc4cd16882005a6db3b02390a286` ("L_ENERGY: unheated storage/distribution now 'Part L statement may be needed' (the owner, 26 Nov); help text no longer lists storage; free-text storage treated the same as the dropdown", ProjectCheck-Raffers)
 - `2b740c5d4db29fe94ea7db45084af29ec1fed28e` ("regs-checker: fix live L_ENERGY and boundary rules, plus small items", ProjectCheck-Raffers)
 - `70f02a7cc0c071a86f753c4018ce4b6cca6b626d` ("Merge pull request #9 from ProjectCheck-Raffers/brain-to-regs", ProjectCheck-Raffers)
 - `970993747bbb09abcd39fe467e6c6188efa2204c` ("Merge pull request #8 from ProjectCheck-Raffers/migrate-old-repo", ProjectCheck-Raffers)
@@ -1292,7 +1292,7 @@ This run has no access to private chats, so any Project Check work outside GitHu
 
 Read live: 3 open PR(s); none touched by this record. Check-run results were not read by this run.
 
-PR #16, "Question changes 9 Dec rebuilt on live, Stage 1/2 split (not for merge until Stuart says)", head `question-changes-2026-12-10` (`76c12f01f19c5fd109122beef341b566acd5bc86`), base `review` (`dfadae3306d572134d9bd8ab0ffb57d87371b426`); created 10 December 2026 15:38 Europe/London, last updated 10 December 2026 15:59 Europe/London; open, not draft, unmerged; not touched.
+PR #16, "Question changes 9 Dec rebuilt on live, Stage 1/2 split (not for merge until the owner says)", head `question-changes-2026-12-10` (`76c12f01f19c5fd109122beef341b566acd5bc86`), base `review` (`dfadae3306d572134d9bd8ab0ffb57d87371b426`); created 10 December 2026 15:38 Europe/London, last updated 10 December 2026 15:59 Europe/London; open, not draft, unmerged; not touched.
 
 PR #15, "Question changes agreed 9 Dec 2026", head `question-changes-2026-12-09` (`f7978151c6ca3d81dd276bd0161d6e988bb1a49f`), base `gap-fixes-5dec` (`98ad55813b1da8ed48a14b9c9d5b8b53a78a4e07`); created 9 December 2026 16:44 Europe/London, last updated 9 December 2026 19:03 Europe/London; open, not draft, unmerged; not touched.
 

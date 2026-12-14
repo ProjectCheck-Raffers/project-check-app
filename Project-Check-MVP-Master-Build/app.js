@@ -685,6 +685,7 @@ function logout(){
   state.user=null;state.users=[];state.projects=[];save();syncAuth();route('home');
 }
 function requireUser(){if(!state.user){authModal();return false}return true}
+function isAdminUser(){return state.user?.isCeo===true}
 function myProjects(){return state.projects.filter(p=>p.owner===state.user?.id)}
 function firstProject(){return myProjects()[0]||null}
 function pct(p){if(p.stage2Complete)return 85;if(p.stage1Complete)return 50;return 20}
@@ -1352,7 +1353,7 @@ save();close();route('dashboard')
 // reads p.evidenceRecords/p.evidence only — it never writes a Stage 1
 // answer, Stage 2 finding, Stage 3 action or report.
 function evidenceLedgerPage(id){
-if(!requireUser())return;let p=getP(id);if(!p)return route('dashboard');
+if(!requireUser())return;if(!isAdminUser()){route('dashboard');return}let p=getP(id);if(!p)return route('dashboard');
 if(typeof buildProjectEvidenceLedger==='function')buildProjectEvidenceLedger(p);
 if(typeof buildStage2Findings==='function')buildStage2Findings(p);
 if(typeof buildStage3Actions==='function')buildStage3Actions(p);
@@ -1452,7 +1453,7 @@ app.innerHTML=`<div class="container"><div class="pagehead"><div><div class="eye
 // RETRIEVAL_BLOCKED rather than fabricating a retrieval — see
 // createNullPlanningPortalAdapter() in evidence.js.
 function checkPlanningPortalSource(id){
-if(!requireUser())return;let p=getP(id);if(!p)return;
+if(!requireUser())return;if(!isAdminUser()){route('dashboard');return}let p=getP(id);if(!p)return;
 if(typeof refreshPlanningPortalSource==='function')refreshPlanningPortalSource(p);
 save();
 evidenceLedgerPage(id);
