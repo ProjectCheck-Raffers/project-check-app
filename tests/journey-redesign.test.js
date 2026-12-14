@@ -836,7 +836,7 @@ test('Live fix: phone drawing stacks in one column, wide drawing and PDF path un
   assert.strictEqual(ctx.buildingDrawingForScreen(p, { stage1: true }), wide);
   assert(!/buildingDrawingForScreen/.test(read('app.js').split('async function downloadReport')[1] || ''), 'PDF path does not use the screen helper');
   assert(/\.svg-wrap svg\[data-narrow\]\{min-width:0/.test(read('styles.css')), 'narrow svg not forced to 640px');
-  assert(/app\.js\?v=jr-20261214b/.test(read('index.html')) && /drawing\.js\?v=jr-20261214c/.test(read('index.html')));
+  assert(/app\.js\?v=jr-20261214b/.test(read('index.html')) && /drawing\.js\?v=jr-20261214d/.test(read('index.html')));
 });
 
 test('Live fix: phone drawing captions clear the next panel/title block and labels are phone-sized', () => {
@@ -879,4 +879,21 @@ test('Live fix: refresh waits for the stored session before any protected route 
   assert(/if\(routeWaitsForSession\(r,sessionRestoring\)\)\{app\.replaceChildren\(\);return\}/.test(src), 'render gate');
   assert(/finally\{sessionRestoring=false;syncAuth\(\);render\(\)\}/.test(src), 'render after restore, success or not');
   assert(/persistSession:true,autoRefreshToken:true/.test(read('platform.js')));
+});
+
+test('Live fix: phone title block rows, key/detail text size, plan door labels clear of symbols', () => {
+  const ctx = loadApp();
+  const p = baseProject();
+  p.geometry = ctx.buildGeometry(p);
+  const narrow = ctx.buildingDrawingSVG(p, { stage1: true, narrow: true });
+  const H = Number(narrow.match(/viewBox="0 0 270 (\d+)"/)[1]);
+  const tb = narrow.match(/<rect x="8" y="([\d.]+)" width="254" height="(\d+)"/);
+  assert(tb && Number(tb[2]) >= 170, 'narrow title block is taller');
+  const leg = narrow.match(/data-report-legend[\s\S]*?<\/g>/)[0];
+  [...leg.matchAll(/<text [^>]*font-size="([\d.]+)"/g)].forEach(m => assert(Number(m[1]) >= 8.5, 'key text >= 8.5 units'));
+  const tbTop = Number(tb[1]), keyYs = [...leg.matchAll(/<text x="[\d.]+" y="([\d.]+)"/g)].map(m => Number(m[1]));
+  assert(Math.max(...keyYs) < tbTop + Number(tb[2]), 'key inside title block');
+  assert(H > tbTop + Number(tb[2]), 'svg height covers title block and notes');
+  const wide = ctx.buildingDrawingSVG(p, { stage1: true });
+  assert(/font-size="5.5"/.test(wide), 'wide key unchanged');
 });

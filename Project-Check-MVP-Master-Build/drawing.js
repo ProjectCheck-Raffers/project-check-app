@@ -117,14 +117,14 @@ function pcBanner(subtitle, narrowW) {
 
 // Title block — identical content/position contract for both structure types, always
 // in the row-2, column-3 grid slot so svgToPngDataUrl() never needs to branch.
-function pcTitleBlock(p, tbX, tbY, tbW, tbH, narrow) {
-  const logoSize = narrow ? 52 : 84;
+function pcTitleBlock(p, tbX, tbY, tbW, tbH) {
+  const logoSize = 84;
   const ref = 'PC-' + String(p.id || 'DRAFT').replace(/[^A-Za-z0-9]/g, '').slice(0, 8).toUpperCase();
   const stageLabel = p.stage2Complete ? 'Stage 2' : (p.stage1Complete ? 'Stage 1' : 'Draft');
-  const textX = tbX + logoSize + (narrow ? 14 : 22);
+  const textX = tbX + logoSize + 22;
   // Keep the address inside the title block (long addresses ran past the border).
   const fullAddress = String(p.address || 'Address not confirmed');
-  const addrMax = narrow ? 56 : 76;
+  const addrMax = 76;
   const address = fullAddress.length > addrMax ? fullAddress.slice(0, addrMax - 1).trimEnd() + '…' : fullAddress;
   const logoBlock = PC_LOGO_DATA_URL
     ? pcMonogramSVG(tbX + 8, tbY + (tbH - logoSize) / 2, logoSize)
@@ -139,6 +139,42 @@ function pcTitleBlock(p, tbX, tbY, tbW, tbH, narrow) {
     <text x="${textX}" y="${tbY + 68}" font-size="6.5" fill="${PC_DIM}">Date: ${new Date().toLocaleDateString()}</text>
     <text x="${textX}" y="${tbY + 80}" font-size="6.5" fill="${PC_DIM}">Status: ${stageLabel} — preliminary</text>
     <text x="${textX}" y="${tbY + 94}" font-size="6.5" font-weight="700" fill="#a15c00">Not for construction. Not structurally verified.</text>`;
+}
+
+// Phone title block: logo + project details on top, then the key on its own full-width rows (2 columns), so nothing touches.
+// Text sizes are ~8.7 viewBox units (about 11px on a 390px screen; the viewBox is 270 wide).
+const PC_NARROW_TB = { H: 176, detail: 8.7, name: 10.5 };
+function pcTitleBlockNarrow(p, geom, tbX, tbY, tbW, tbH, opts, hasFireExits) {
+  const logoSize = 44, ref = 'PC-' + String(p.id || 'DRAFT').replace(/[^A-Za-z0-9]/g, '').slice(0, 8).toUpperCase();
+  const stageLabel = p.stage2Complete ? 'Stage 2' : (p.stage1Complete ? 'Stage 1' : 'Draft');
+  const trunc = (t, n) => t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t;
+  const textX = tbX + logoSize + 20, fs = PC_NARROW_TB.detail;
+  const name = trunc(String(p.name || 'Project'), 28), address = trunc(String(p.address || 'Address not confirmed'), 40);
+  const logo = PC_LOGO_DATA_URL ? pcMonogramSVG(tbX + 8, tbY + 14, logoSize) : `<text x="${tbX + 8}" y="${tbY + 38}" font-size="9" font-weight="800" fill="${PC_INK}">PROJECT CHECK</text>`;
+  const line = (i, t) => `<text x="${textX}" y="${tbY + 40 + i * 12.5}" font-size="${fs}" fill="${PC_DIM}">${t}</text>`;
+  const top = `<rect x="${tbX}" y="${tbY}" width="${tbW}" height="${tbH}" fill="none" stroke="${PC_INK}" stroke-width="1"/>
+    <line x1="${textX - 10}" y1="${tbY + 6}" x2="${textX - 10}" y2="${tbY + 90}" stroke="${PC_INK}" stroke-width=".6"/>${logo}
+    <text x="${textX}" y="${tbY + 17}" font-size="${PC_NARROW_TB.name}" font-weight="700" fill="${PC_INK}">${pcEscXml(name)}</text>
+    <text x="${textX}" y="${tbY + 29}" font-size="${fs}" fill="${PC_DIM}">${pcEscXml(address)}</text>
+    ${line(0, 'Drawing: Preliminary plan &amp; elevations')}${line(1, 'Ref: ' + ref)}${line(2, 'Date: ' + new Date().toLocaleDateString())}${line(3, 'Status: ' + stageLabel + ' — preliminary')}
+    <text x="${tbX + 8}" y="${tbY + 106}" font-size="${fs}" font-weight="700" fill="#a15c00">Not for construction. Not structurally verified.</text>
+    <line x1="${tbX + 6}" y1="${tbY + 114}" x2="${tbX + tbW - 6}" y2="${tbY + 114}" stroke="${PC_INK}" stroke-width=".4"/>`;
+  return top + pcDesignLegendNarrow(geom, tbX + 10, tbY + 120, hasFireExits);
+}
+function pcDesignLegendNarrow(geom, x, y, hasFireExits) {
+  const showFire = !!hasFireExits || geom.doors.some(d => d && d.type === 'fireExit'), fs = PC_NARROW_TB.detail, c2 = 124, rh = 14;
+  const panels = geom.solarArrays.reduce((t, a) => t + Math.max(1, Math.floor(Number(a.columns) || 1)) * Math.max(1, Math.floor(Number(a.rows) || 1)), 0);
+  const roofLine = `Roof: ${geom.skylights.length} skylight${geom.skylights.length === 1 ? '' : 's'} · ${geom.solarArrays.length} solar array${geom.solarArrays.length === 1 ? '' : 's'}${panels ? ' (' + panels + ' panels)' : ''}`;
+  const t = (cx, ry, s) => `<text x="${cx + 17}" y="${ry + 7}" font-size="${fs}" fill="${PC_INK}">${s}</text>`;
+  const r1 = y, r2 = y + rh, r3 = y + 2 * rh, x2 = x + c2;
+  return `<g data-report-legend="1">
+    <path d="M${x} ${r1 + 8} L${x} ${r1 - 1} L${x + 9} ${r1 + 8}" fill="none" stroke="${PC_INK}" stroke-width=".9"/>${t(x, r1, 'PD Personnel door')}
+    <line x1="${x2}" y1="${r1 + 2}" x2="${x2 + 13}" y2="${r1 + 2}" stroke="${PC_WINDOW}" stroke-width="1.2"/><line x1="${x2}" y1="${r1 + 6}" x2="${x2 + 13}" y2="${r1 + 6}" stroke="${PC_WINDOW}" stroke-width="1.2"/>${t(x2, r1, 'W Casement window')}
+    <line x1="${x}" y1="${r2 + 4}" x2="${x + 13}" y2="${r2 + 4}" stroke="${PC_INK}" stroke-width="3.2"/>${t(x, r2, 'RD Roller door')}
+    <rect x="${x2}" y="${r2}" width="13" height="8" fill="#e6f4fb" stroke="${PC_SKY}" stroke-width=".8"/>${t(x2, r2, 'Skylight')}
+    <rect x="${x}" y="${r3}" width="13" height="8" fill="${PC_SOLAR}" stroke="#d99a1e" stroke-width=".7"/>${t(x, r3, 'PV Solar array')}
+    ${showFire ? `<path d="M${x2} ${r3 + 8} L${x2} ${r3 - 1} L${x2 + 9} ${r3 + 8}" fill="none" stroke="${PC_GREEN}" stroke-width=".9"/>${t(x2, r3, 'FE Fire exit')}` : ''}
+    <text x="${x}" y="${y + 3 * rh + 8}" font-size="${fs}" fill="${PC_DIM}">${pcEscXml(roofLine)}</text></g>`;
 }
 
 // ---- Shared grid layout (3 columns x 2 rows) used by both renderers ----
@@ -249,23 +285,26 @@ function pcPlanOpeningLine(d, geom, x, y, pw, ph) {
 function pcPlanOpening(d, geom, x, y, pw, ph, lane, narrow) {
   const g = pcPlanOpeningLine(d, geom, x, y, pw, ph), k = pcOpeningKind(d);
   const { x1, y1, x2, y2, nx, ny } = g, f = n => n.toFixed(1);
-  let sym = '';
+  let sym = '', doorLeaf = 0;
   if (k === 'window') {
     sym = `<line x1="${f(x1 + nx * 1.5)}" y1="${f(y1 + ny * 1.5)}" x2="${f(x2 + nx * 1.5)}" y2="${f(y2 + ny * 1.5)}" stroke="${PC_WINDOW}" stroke-width="1"/><line x1="${f(x1 + nx * 3)}" y1="${f(y1 + ny * 3)}" x2="${f(x2 + nx * 3)}" y2="${f(y2 + ny * 3)}" stroke="${PC_WINDOW}" stroke-width="1"/>`;
   } else if (k === 'roller') {
     sym = `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="${PC_INK}" stroke-width="3.2"/>`;
   } else {
     const colour = k === 'fire' ? PC_GREEN : PC_INK, leaf = Math.min(7, Math.max(3, Math.hypot(x2 - x1, y2 - y1)));
+    doorLeaf = leaf;
     const ex = x1 - nx * leaf, ey = y1 - ny * leaf;
     sym = `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="#ffffff" stroke-width="2"/><line x1="${f(x1)}" y1="${f(y1)}" x2="${f(ex)}" y2="${f(ey)}" stroke="${colour}" stroke-width="1"/><path d="M ${f(x2)} ${f(y2)} Q ${f(x1)} ${f(y1)} ${f(ex)} ${f(ey)}" fill="none" stroke="${colour}" stroke-width=".6" stroke-dasharray="1.5,1"/>`;
   }
   // Label outside the wall, staggered into lanes so close openings stay legible.
+  // Phone: door leaves swing outside the wall, so the label starts beyond the leaf and no line crosses the text.
+  const clr = narrow ? doorLeaf : 0;
   const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2, step = (narrow ? 11 : 6) * (lane || 0), hstep = narrow ? 20 * (lane || 0) : step * 2;
   let lx = cx, ly = cy, anchor = 'middle';
-  if (d.wall === 'left') ly = y1 - 4 - step;
-  else if (d.wall === 'right') ly = y1 + (narrow ? 12 : 8) + step;
-  else if (d.wall === 'back') { lx = x1 - 4 - hstep; anchor = 'end'; ly = cy + (narrow ? 3 : 2); }
-  else { lx = x1 + 4 + hstep; anchor = 'start'; ly = cy + (narrow ? 3 : 2); }
+  if (d.wall === 'left') ly = y1 - 4 - clr - step;
+  else if (d.wall === 'right') ly = y1 + (narrow ? 12 : 8) + clr + step;
+  else if (d.wall === 'back') { lx = x1 - 4 - clr - hstep; anchor = 'end'; ly = cy + (narrow ? 3 : 2); }
+  else { lx = x1 + 4 + clr + hstep; anchor = 'start'; ly = cy + (narrow ? 3 : 2); }
   const fill = k === 'fire' ? PC_GREEN : PC_INK;
   let fs = 4.6;
   if (narrow) {
@@ -460,8 +499,8 @@ function renderStandardDrawingNarrowSVG(p, geom, opts, fireExits, defs, h) {
   const plan = pcDesignPlanPanel(p, geom, fireExits, 4, y, W - 8, g.maxH, nopts);
   y += pitch;
   const elevations = PC_DESIGN_VIEWS.map(v => { const out = pcDesignElevationPanel(p, geom, v, fireExits, x, y, g.maxW, g.maxH, nopts); y += pitch; return out; }).join('');
-  const tbW = W - 16, tbX = 8, tbY = y, tbH = g.maxH;
-  const titleBlock = pcTitleBlock(p, tbX, tbY, tbW, tbH, true) + pcDesignLegend(geom, tbX + 14, tbY + 108, opts, fireExits.length > 0);
+  const tbW = W - 16, tbX = 8, tbY = y, tbH = PC_NARROW_TB.H;
+  const titleBlock = pcTitleBlockNarrow(p, geom, tbX, tbY, tbW, tbH, opts, fireExits.length > 0);
   const wrap = (t, n) => { const lines = []; let cur = ''; t.split(' ').forEach(w => { if ((cur + ' ' + w).trim().length > n) { lines.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); }); if (cur) lines.push(cur); return lines; };
   const noteLines = wrap(`FACT: eaves height (${h} m) and openings are from your confirmed Building Design. INFERENCE: roof form and ridge height are a Project Check indicative preliminary assumption only, not a surveyed or engineered eaves/roof design — final roof geometry requires professional design.`, 62);
   const ny = tbY + tbH + 16;
