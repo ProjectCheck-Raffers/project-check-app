@@ -142,8 +142,8 @@ function pcTitleBlock(p, tbX, tbY, tbW, tbH) {
 // ---- Shared grid layout (3 columns x 2 rows) used by both renderers ----
 const PC_GRID = { row1Y: 64, row2Y: 264, maxH: 148, maxW: 230, cols: [44, 300, 560] };
 
-// opts.stage1: the Stage 1 report and PDF. Names risks only, so no indicative fire exits and no roof frame or steel grid figures
-// are drawn; only openings the client added themselves appear.
+// opts.stage1: the Stage 1 report and PDF. Names risks only, so no roof frame or steel grid figures are drawn.
+// Indicative fire exits are drawn in Stage 1 as in Stage 2 (symbols and the FE key only, no extra text or figures).
 function buildingDrawingSVG(p, opts) {
   const geom = buildGeometry(p);
   const w = geom.width, l = geom.length, h = geom.eaveHeight;
@@ -368,8 +368,8 @@ function pcDesignElevationPanel(p, geom, view, fireExits, slotX, slotY, maxW, ma
 }
 
 // Legend + roof summary under the title block text.
-function pcDesignLegend(geom, x, y, opts) {
-  const showFire = !(opts && opts.stage1) || geom.doors.some(d => d && d.type === 'fireExit');
+function pcDesignLegend(geom, x, y, opts, hasFireExits) {
+  const showFire = !!hasFireExits || geom.doors.some(d => d && d.type === 'fireExit');
   const panels = geom.solarArrays.reduce((t, a) => t + Math.max(1, Math.floor(Number(a.columns) || 1)) * Math.max(1, Math.floor(Number(a.rows) || 1)), 0);
   const roofLine = `Roof: ${geom.skylights.length} skylight${geom.skylights.length === 1 ? '' : 's'} · ${geom.solarArrays.length} solar array${geom.solarArrays.length === 1 ? '' : 's'}${panels ? ' (' + panels + ' panels)' : ''}`;
   return `<g data-report-legend="1">
@@ -399,7 +399,7 @@ function renderStandardDrawingSVG(p, geom, opts) {
   // Customer openings plus the project's own confirmed indicative fire exits
   // (same source as Building Design). Read from the project p, never page state,
   // and never stored in geometry.doors. Empty when unconfirmed or unavailable.
-  const fireExits = opts.stage1 ? [] : pcDrawingFireExits(p);
+  const fireExits = pcDrawingFireExits(p);
   const defs = `<defs><marker id="pcArrow" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 Z" fill="${PC_DIM}"/></marker></defs>`;
 
   // Row 1: Plan, A (front), B (right). Row 2: C (back), D (left), title block.
@@ -408,7 +408,7 @@ function renderStandardDrawingSVG(p, geom, opts) {
   const elevations = PC_DESIGN_VIEWS.map((v, i) => pcDesignElevationPanel(p, geom, v, fireExits, slots[i][0], slots[i][1], g.maxW, g.maxH, opts)).join('');
 
   const tbX = g.cols[2], tbY = g.row2Y, tbW = 300, tbH = g.maxH;
-  const titleBlock = pcTitleBlock(p, tbX, tbY, tbW, tbH) + pcDesignLegend(geom, tbX + 106, tbY + 108, opts);
+  const titleBlock = pcTitleBlock(p, tbX, tbY, tbW, tbH) + pcDesignLegend(geom, tbX + 106, tbY + 108, opts, fireExits.length > 0);
 
   const notes = `<text x="44" y="460" font-size="7" fill="${PC_DIM}">FACT: eaves height (${h} m) and openings are from your confirmed Building Design. INFERENCE: roof form and ridge height are a Project Check</text>
     <text x="44" y="471" font-size="7" fill="${PC_DIM}">indicative preliminary assumption only, not a surveyed or engineered eaves/roof design — final roof geometry requires professional design.</text>`;
