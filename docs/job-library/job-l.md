@@ -5,7 +5,7 @@ Anonymised record. Quote stage.
 | Item | Fact |
 |---|---|
 | Building | Insulated steel (IPE columns, lattice roof) for a spray room. One gable built as an intermediate frame so the building can be extended later. |
-| Size | 20 × 50 m, **10 m eaves**, 11.76 m ridge, 10° pitch. Snow 0.47 kN/m², wind 0.88 kN/m². |
+| Size | 20 × 50 m, **10 m eaves**, 11.76 m ridge, 10° pitch. Snow and wind loads: site-specific values redacted. |
 | Cladding | Roof: 80 mm panel quoted at "U 0.31". Walls: 60 mm panel quoted at "U 0.23". **These values look swapped or wrong for the thicknesses, so they need checking.** |
 | Doors and windows | 2 roller doors 6 × 6 m, 5 push-bar fire doors (U 1.4) and 20 windows. |
 | Services | Distribution board, 300 lux high-bay lighting and 1 socket were quoted. |

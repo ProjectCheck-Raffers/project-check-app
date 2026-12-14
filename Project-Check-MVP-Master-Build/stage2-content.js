@@ -142,16 +142,6 @@ var S2C_CDM_SITE_INFO = [
   'Routes for staff and traffic, if the site stays in use during the build.'
 ];
 var S2C_CDM_UPLOAD = 'Site plan with boundaries and access; services drawings or survey; asbestos survey (existing building); ground report; written appointments of principal designer and principal contractor; construction phase plan when you have it. A construction phase plan or notification shows a planned start, not that work has started.';
-var S2C_CDM_NOTIFY = {
-  heading: 'Does this job need to be notified?',
-  lines: [
-    'A job must be notified if the construction work will either last more than 30 working days and have more than 20 people working on site at the same time, or add up to more than 500 person-days (one person working one shift is one person-day) (reg 6). Working days count any day work happens, including weekends.',
-    'You, as the client, notify before work starts. You can ask someone else to send it for you, but it stays your duty.',
-    'Notifying does not add new duties. Your client duties apply whether the job is notifiable or not.',
-    'Most single-supplier builds of this type do not reach it. Bigger groundworks or several firms working at once can.'
-  ],
-  upload: 'A copy of the notification if one was sent.'
-};
 // The tick list: "Apart from the building supplier, who else will work on site?"
 var S2C_SITE_TRADES = ['Groundworks/civils', 'Electrician', 'Plumber/drainage', 'Fire protection', 'Racking installer', 'Mezzanine installer', 'Other', 'None yet', 'Not sure yet'];
 var S2C_TRADE_TEXT = {
@@ -280,12 +270,6 @@ function s2cCdmLines(isNI, trades) {
     if (trades.indexOf('None yet') !== -1) lines.push({ kind: 'text', label: 'None yet', text: S2C_TRADE_NONE });
     if (trades.indexOf('Not sure yet') !== -1) lines.push({ kind: 'text', label: 'Not sure yet', text: S2C_TRADE_UNSURE });
     lines.push({ kind: 'text', label: 'Upload', text: S2C_TRADE_UPLOAD });
-  }
-  if (firms.length >= 2) {
-    lines.push({ kind: 'label', text: S2C_CDM_NOTIFY.heading });
-    S2C_CDM_NOTIFY.lines.forEach(function (item) { lines.push({ kind: 'bullet', text: item }); });
-    lines.push({ kind: 'text', label: 'Where', text: isNI ? 'HSENI in Northern Ireland.' : 'HSE (form F10 on hse.gov.uk).' });
-    lines.push({ kind: 'text', label: 'Upload', text: S2C_CDM_NOTIFY.upload });
   }
   lines.push({ kind: 'text', label: 'Upload', text: S2C_CDM_UPLOAD });
   lines.push({ kind: 'text', label: 'Source', text: cdm.source });

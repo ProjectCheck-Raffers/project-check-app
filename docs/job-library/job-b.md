@@ -6,7 +6,7 @@ Anonymised record. UNKNOWN means not shown in the documents.
 |---|---|
 | Building | Single-storey steel warehouse (IPE columns, trussed/lattice roof), bolt-down, demountable. Stores plastic pellets and plastic waste. |
 | Size | About 35 m × 90 m, 12 m eaves, 15.09 m ridge, 3,150 m², 5 m bays. A separate open canopy of about 12 m × 49 m with 6.5 m eaves links to an existing building through a valley gutter. |
-| Design loads | Snow 30 kg/m², wind 23.6 m/s. |
+| Design loads | Snow and wind design loads: site-specific values redacted (wind in the 21–25 m/s band). |
 | Cladding | Roof: 100 mm mineral-wool panel, U 0.34, 30 min. South wall: 120 mm mineral-wool panel, U 0.40, 60 min. North, east and west walls: 40 mm PIR, **U 0.54**. A later floor-plan revision is titled "60+100 mm" (panel change, details UNKNOWN). |
 | Doors | 2 roller doors, 4.6 m × 5 m. The quote said 8 fire doors with positions to be confirmed. The method statement lists 3 push-bar fire escape doors. |
 | Heating | Not stated. Storage use. |

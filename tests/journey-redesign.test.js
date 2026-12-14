@@ -693,7 +693,7 @@ test('Group D: stage2-content.js is linked before app.js; the text carries no fe
   const html = read('index.html');
   assert(html.indexOf('stage2-content.js?v=') > 0 && html.indexOf('stage2-content.js?v=') < html.indexOf('app.js?v='));
   const ctx = loadApp();
-  const everything = JSON.stringify(ctx.run('[S2C_SOLUTIONS,S2C_CDM_GB,S2C_CDM_NI,S2C_CDM_TODO,S2C_CDM_NOTIFY,S2C_WIND_SNOW,S2C_UPLOAD_PROMPTS,S2C_UPLOAD_NOTE]'));
+  const everything = JSON.stringify(ctx.run('[S2C_SOLUTIONS,S2C_CDM_GB,S2C_CDM_NI,S2C_CDM_TODO,S2C_WIND_SNOW,S2C_UPLOAD_PROMPTS,S2C_UPLOAD_NOTE]'));
   [/£/, /\bfees?\b/i, /Stuart/, /first-time/i, /permitted development/i, /RAMS/].forEach(re => assert(!re.test(everything), String(re)));
   assert(!/\d\s?(m\/s)/.test(everything));
   assert(!/Clear height/i.test(read('app.js') + read('stage2-content.js')), 'Eaves height everywhere');
@@ -724,7 +724,7 @@ test('Group D: solution text per risk on the Stage 2 summary; Planning - Need in
   ['What to do about each risk', 'Fire spread to the boundary', 'get the distance from each wall to the boundary'.replace('get', 'Get'),
     'Energy rules (Part L)', 'Building Control route', 'Your decision notice', 'Temporary or full permission',
     'Time to start, unless your notice says otherwise (the notice wins)', '3 years from the decision.',
-    'More than one contractor means you need a principal designer', 'Share the services drawings.', 'Does this job need to be notified?', 'HSE (form F10 on hse.gov.uk).',
+    'More than one contractor means you need a principal designer', 'Share the services drawings.',
     'Waiting for supplier calculations', 'Upload supplier calculations', 'Calculated to BS EN 1991-1-3 and 1991-1-4 with UK National Annexes. Final design loads confirmed by the building supplier.'
   ].forEach(text => assert(html.includes(text.replace(/'/g, '&#039;')) || html.includes(text), text));
   assert(html.includes('PDFs with selectable text can be read.'));
@@ -736,7 +736,7 @@ test('Group D: solution text per risk on the Stage 2 summary; Planning - Need in
   // Northern Ireland: CDM (NI) 2016 and HSENI only.
   p.postcode = 'BT1 1AA';
   ctx.location.hash = `#stage2Summary/${ID}`; ctx.render();
-  assert(ctx.app.innerHTML.includes('Your health and safety duties (CDM (NI) 2016)') && ctx.app.innerHTML.includes('HSENI in Northern Ireland.') && !ctx.app.innerHTML.includes('form F10'));
+  assert(ctx.app.innerHTML.includes('Your health and safety duties (CDM (NI) 2016)') && !ctx.app.innerHTML.includes('form F10'));
 });
 
 test('Group D: Stage 2 prefill from Stage 1 answers', () => {
