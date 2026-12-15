@@ -27,6 +27,13 @@ let activeBuildingDesignSiteMap=null;
 let activeBuildingDesignSiteResizeObserver=null;
 let activeBuildingDesignSiteMarkers=[];
 
+function buildingDesignSetColour(key,value){
+  const project=buildingDesignCurrent()?.project;
+  if(!project||!['wall','roof'].includes(key))return;
+  project.buildingDesign=project.buildingDesign||{};
+  project.buildingDesign.colours={...(project.buildingDesign.colours||{}),[key]:String(value||'').trim().slice(0,40)};
+  save()
+}
 function buildingDesignClone(value){return JSON.parse(JSON.stringify(value))}
 function buildingDesignRound(value,places=2){
   const power=10**places;
@@ -1408,6 +1415,9 @@ function buildingDesignRenderControls(){
   // Confirmed design: left/right choice for each fire exit beside a roller door.
   const fireSides=buildingDesignFireExitSideControls(state,project);
   if(fireSides)host.insertAdjacentHTML('afterbegin',fireSides);
+  // Optional wall and roof colours, saved at project.buildingDesign.colours (shown in the Stage 2 site plan section only).
+  const colours=(project&&project.buildingDesign&&project.buildingDesign.colours)||{};
+  host.insertAdjacentHTML('beforeend','<section class="bd-colours"><div class="bd-add-label">Wall and roof colours (optional)</div><label>Wall colour<input type="text" maxlength="40" placeholder="e.g. RAL 9002" value="'+esc(colours.wall||'')+'" onchange="buildingDesignSetColour(\'wall\',this.value)"></label><label>Roof colour<input type="text" maxlength="40" placeholder="e.g. RAL 7016" value="'+esc(colours.roof||'')+'" onchange="buildingDesignSetColour(\'roof\',this.value)"></label></section>');
   const finder=host.querySelector('#buildingDesignFindOpening');
   if(finder)finder.onchange=()=>{
     if(!finder.value)return;

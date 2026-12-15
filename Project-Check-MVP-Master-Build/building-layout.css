@@ -331,3 +331,9 @@ body[data-page="buildingLayout"] .sitefooter{display:none}
 .bd-regs-card .field select,.bd-regs-card .field input{width:100%;min-height:44px;box-sizing:border-box}
 .bd-regs-saved{margin:6px 0 0;color:var(--bd-green);font-size:12px;min-height:1em}
 @media(max-width:720px){.bd-regs-card{padding:13px;border-radius:12px}}
+
+.bd-colours{margin-top:14px;display:grid;gap:8px}
+.bd-colours label{display:grid;gap:4px;font-size:14px}
+.bd-colours input{width:100%;box-sizing:border-box;min-height:44px;padding:8px 10px;border:1px solid #b8c4cc;border-radius:8px;font:inherit}
+.s2-siteplan canvas{width:100%;height:auto;display:block;border:1px solid #d5dde3;border-radius:8px;background:#f4f7f5}
+.s2-siteplan .actions{margin-top:12px;flex-wrap:wrap}
