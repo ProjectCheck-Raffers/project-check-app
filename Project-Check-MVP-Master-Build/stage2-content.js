@@ -60,9 +60,9 @@ var S2C_SOLUTIONS = {
   fireBoundary: {
     id: 'fireBoundary', title: 'Fire spread to the boundary',
     meaning: "Walls close to the site boundary can let fire spread to the neighbour's land. The closer the wall, the less of it can be open or unprotected (doors, windows, non-rated cladding), and walls on or very near the boundary have extra rules.",
-    todo: 'Get the distance from each wall to the boundary from a measured or drawn site plan, not an aerial photo. Your designer works out how much of each wall can be unprotected. Where a wall is too close, the usual answers are fire-rated wall panels on that side, fewer openings on that side, or moving the building.',
+    todo: "We use the distance from each wall to the boundary taken from the site layout you confirmed. Your designer uses these distances to work out how much of each wall can be unprotected. Where a wall is too close, the usual answers are fire-rated wall panels on that side, fewer openings on that side, or moving the building.",
     who: 'Building designer or fire engineer, then your building inspector. The building supplier prices any fire-rated panels.',
-    upload: 'Site plan with boundaries and distances; supplier drawings showing doors and openings on each side.',
+    upload: "Supplier drawings showing doors and openings on each side.",
     byNationLabel: 'Source',
     byNation: { 'England': 'Fire spread to neighbouring buildings (Approved Document B), Volume 2, Section 13 (Table 13.1, paragraph 13.8).' }
   },
