@@ -830,6 +830,7 @@ if(typeof extractEvidenceText==='function'){
 let r=await extractEvidenceText(f);
 entry.extractedText=r.text;entry.extractionStatus=r.status;entry.extractionNote=r.note||''
 }
+if(/^Stage 2/.test(String(stage||''))&&typeof stage2ReadUpload==='function')await stage2ReadUpload(f,entry);
 p.evidence.push(entry);if(uKey)p.uploads[uKey]=(p.uploads[uKey]||0)+1
 }
 p.history.push({at:now(),text:`${historyPrefix}: ${files.map(f=>f.name).join(', ')}`});
@@ -1669,6 +1670,64 @@ function stage2SitePlanDownload(kind){
   if(kind==='png')return c.toBlob(b=>b&&stage2SitePlanSave(b,'site-plan.png'),'image/png');
   const bin=atob(c.toDataURL('image/jpeg',.92).split(',')[1]),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
   stage2SitePlanSave(stage2SitePlanPdf(bytes,c.width,c.height),'site-plan.pdf')
+}
+// ---- Stage 2 upload reading (feature flag, off by default) -------------------------------------------------------------------
+// Only runs in Stage 2, only when the platform config says uploadReading is on. Each photo or drawing page is read once at upload
+// time (the file is not kept in the browser) and the result is stored on the upload as entry.reading. Pointers only: a reading never
+// fills an answer and "not seen" is never shown as an all-clear.
+const UPLOAD_READING_MAX_PAGES=50,UPLOAD_READING_BATCH_CHARS=3000000;
+function uploadReadingOn(){return Boolean((window.PROJECT_CHECK_PLATFORM_CONFIG||{}).uploadReading===true)}
+function uploadReadingImage(source,w,h){
+  const scale=Math.min(1,1400/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(source,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.7)
+}
+async function uploadReadingPages(file){
+  const pages=[];
+  if(/^image\/(png|jpe?g)$/i.test(file.type||'')||/\.(png|jpe?g)$/i.test(file.name||'')){
+    const url=URL.createObjectURL(file);
+    try{const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url});pages.push({name:file.name,dataUrl:uploadReadingImage(img,img.naturalWidth,img.naturalHeight)})}
+    finally{URL.revokeObjectURL(url)}
+  }else if(/\.pdf$/i.test(file.name||'')&&window.pdfjsLib){
+    const doc=await window.pdfjsLib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false}).promise;
+    for(let i=1;i<=Math.min(doc.numPages,UPLOAD_READING_MAX_PAGES);i++){
+      const page=await doc.getPage(i),vp=page.getViewport({scale:1.5}),c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+      await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+      pages.push({name:file.name+' (page '+i+')',dataUrl:uploadReadingImage(c,c.width,c.height)})
+    }
+  }
+  return pages
+}
+async function stage2ReadUpload(file,entry){
+  if(!uploadReadingOn()||entry.reading)return;
+  try{
+    const pages=(await uploadReadingPages(file)).slice(0,UPLOAD_READING_MAX_PAGES);
+    if(!pages.length)return;
+    const results=[];let batch=[],size=0;
+    const send=async()=>{
+      if(!batch.length)return;
+      const r=await fetch('/api/upload-reading',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({images:batch,context:{}})});
+      if(!r.ok)throw new Error('reading '+r.status);
+      results.push(...((await r.json()).results||[]));batch=[];size=0
+    };
+    for(const pg of pages){if(batch.length&&(size+pg.dataUrl.length>UPLOAD_READING_BATCH_CHARS||batch.length>=10))await send();batch.push(pg);size+=pg.dataUrl.length}
+    await send();
+    entry.reading={at:now(),pages:results.map(x=>({name:x.name,drainCoverOrManhole:x.drainCoverOrManhole,pylonOrOverheadLine:x.pylonOrOverheadLine,railwayLine:x.railwayLine,trees:x.trees}))}
+  }catch(e){/* reading is optional; a failure leaves the upload without a reading and the items show as Need info */}
+}
+const STAGE2_SPOTTED_ITEMS=[
+  ['drainCoverOrManhole','Drain covers or manholes','Drain cover or manhole spotted - get professional support'],
+  ['pylonOrOverheadLine','Pylons or overhead lines','Overhead line or pylon near your building - get professional support. HSE guidance GS6 says to manage the risk for any work within 10 m of an overhead line, measured at ground level from below the nearest wire. Ask the line owner about safe clearance.'],
+  ['railwayLine','Railway lines','Railway near your site - get professional support'],
+  ['trees','Trees','Trees spotted - get professional support']
+];
+function stage2SpottedMarkup(p){
+  if(!uploadReadingOn())return '';
+  const docs=(p.evidence||[]).filter(e=>e&&e.reading&&Array.isArray(e.reading.pages));
+  const rows=STAGE2_SPOTTED_ITEMS.map(([key,label,advice])=>{
+    const names=docs.filter(e=>e.reading.pages.some(pg=>pg&&pg[key]==='seen')).map(e=>e.name||'Upload');
+    return `<li class="stage2-spotted-item"><b>${esc(label)}:</b> ${names.length?`Spotted in ${names.map(esc).join(', ')}. ${esc(advice)}`:'Need info'}</li>`
+  }).join('');
+  return `<div class="card stage2-spotted" style="margin-top:18px"><h3>What we spotted in your uploads</h3><p class="meta">These are pointers only. Your uploads cross-check your answers and never fill them in, and something not spotted does not mean it is not there.</p><ul class="stage2-spotted-list" style="margin:8px 0 0 18px;padding:0">${rows}</ul></div>`
 }
 function stage2BoundariesMarkup(p){
   const rows=stage2BoundaryRows(p);
@@ -3056,6 +3115,7 @@ ${guidanceCard}
 ${stage2BoundariesMarkup(p)}
 ${stage2SitePlanMarkup(p)}
 ${stage2DocumentsMarkup(p)}
+${stage2SpottedMarkup(p)}
 ${evidenceObservationsCard}
 ${backgroundChecksCard}
 ${planningCard}
