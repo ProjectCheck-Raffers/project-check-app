@@ -1614,3 +1614,93 @@ Carried forward unchanged from the previous nightly record and not re-checked by
 ### Note
 
 This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
+
+## Nightly continuity record – 2026-12-15
+
+### Date and stopping point
+
+15 December 2026, recorded by the GitHub Actions workflow `nightly-continuity.yml` (run 49626733344). The current stopping point visible in the repository is as follows.
+
+Live `approved` HEAD when this run read the branch is `23f66e29b6dab2855fd2ada3b8692db3d2ca9858` ("Merge pull request #20 from ProjectCheck-Raffers/planning-2k-lessons-15dec", 15 December 2026 11:37 Europe/London). The last non-continuity commit on `approved` within the fetched history is `23f66e29b6dab2855fd2ada3b8692db3d2ca9858` ("Merge pull request #20 from ProjectCheck-Raffers/planning-2k-lessons-15dec", 15 December 2026 11:37 Europe/London).
+
+Commits on `approved` in the 24 hours before this run:
+
+- `23f66e29b6dab2855fd2ada3b8692db3d2ca9858` ("Merge pull request #20 from ProjectCheck-Raffers/planning-2k-lessons-15dec", ProjectCheck-Raffers)
+- `24a30d4bec445dd6946145d9b8b72979bd360904` ("Energy: what-to-do follows the client heated answer (Claude Code)", ProjectCheck-Raffers)
+- `80ef1b202007a52fb02abe4aeb1270fbce7262f8` ("Fire boundary: use confirmed site layout distances, no duplicate ask (Claude Code)", ProjectCheck-Raffers)
+- `30ea0bcfd62dec1e74332b1ea0a28a1326a244b5` ("Planning checks: wording fixes (Claude Code)", ProjectCheck-Raffers)
+- `5a8bee5787c3c9f36823f613e36a68930d2d2316` ("Planning lessons: Stage 1 risk names and Stage 2 planning checks (Claude Code)", ProjectCheck-Raffers)
+
+Pull requests closed or merged in the same 24 hours:
+
+- PR #20, "Planning lessons: Stage 1 risk names and Stage 2 planning checks": merged (merge commit `23f66e29b6dab2855fd2ada3b8692db3d2ca9858`) at 2026-12-15T11:37:25Z.
+
+This run has no access to private chats, so any Project Check work outside GitHub cannot be determined from the repository.
+
+### Live-verified approved HEAD
+
+`23f66e29b6dab2855fd2ada3b8692db3d2ca9858` on `approved` ("Merge pull request #20 from ProjectCheck-Raffers/planning-2k-lessons-15dec", 15 December 2026 11:37 Europe/London), read live from GitHub immediately before this entry was written.
+
+### Open PRs
+
+Read live: 1 open PR(s); none touched by this record. Check-run results were not read by this run.
+
+PR #21, "Site layout journey fixes and Stage 2 planning pack site plan (15 Dec)", head `site-layout-journey-15dec` (`11e77f7761629e5e80ac1cf25c008e7666297539`), base `approved` (`23f66e29b6dab2855fd2ada3b8692db3d2ca9858`); created 15 December 2026 13:13 Europe/London, last updated 15 December 2026 13:23 Europe/London; open, not draft, unmerged; not touched.
+
+### Unresolved blockers
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+- None recorded in the previous nightly record.
+
+### Note
+
+This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
