@@ -261,7 +261,7 @@ var S2C_PLANNING_CHECKS = {
   separateTitle: 'Planning permission is not building regulations approval',
   separateText: 'Planning permission is a separate step from building regulations approval. You need both.',
   nationTitle: "Your nation's rules",
-  majorLine: 'Your building looks major-sized for your nation, so the public consultation above applies before you apply.',
+  majorLine: 'Your building looks major-sized for your nation, so the public consultation below applies before you apply.',
   notConfirmed: 'We have not yet confirmed this for ',
   nationFacts: [
     { label: 'Major-size building', byNation: {
@@ -285,7 +285,7 @@ var S2C_PLANNING_CHECKS = {
   ],
   buildingControlNotice: { label: 'Building control notice before work starts', byNation: {
     'England': 'Give a commencement notice at least 2 days before work starts (Building Regulations 2010, regulation 16).',
-    'Wales': 'Give written notice to building control at least 2 working days before work starts (Welsh Government quick guide to the building regulations, and the commencement notice rule from 1 July 2026).',
+    'Wales': 'Give written notice to building control at least 2 working days before work starts (Welsh Government guide to the building regulations, and the commencement notice rule from 1 July 2026).',
     'Scotland': 'Get a building warrant before any work starts.',
     'Northern Ireland': 'Give written notice to building control at least 2 working days before work starts (Building Regulations (Northern Ireland) 2012, regulation 12).'
   } },
