@@ -704,7 +704,7 @@ const PROJECT_ROOF_PITCH_MAX=22;
 const PROJECT_ROOF_PITCH_DEFAULT=10;
 const BUILDING_USE_OPTIONS=["Warehousing and general storage","Distribution and logistics","Manufacturing or factory use","Workshop or vehicle repair","Vehicle or plant wash facility","Timber or materials storage","Food production or chilled storage","Spray room or process enclosure","Indoor sports or leisure use","Other industrial or commercial use"];
 const BUILDING_TYPE_OPTIONS=["Free-standing building","Extension to an existing building","Building linked to existing premises","Loading or dispatch canopy","Covered loading bay","Service-yard canopy","Enclosed workshop or process building","Temporary or demountable building","Other building type"];
-function projectFacts(p){if(!p.facts||typeof p.facts!=="object")p.facts={};if(p.facts.regsNation==="Northern Ireland")delete p.facts.regsNation;return p.facts}
+function projectFacts(p){if(!p.facts||typeof p.facts!=="object")p.facts={};return p.facts}
 function extractProjectPostcode(value){
  const match=String(value||"").toUpperCase().match(/\b([A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2})\b/);
  return match?match[1].replace(/\s+/g," ").replace(/^(.*?)(\d[A-Z]{2})$/,(_,outward,inward)=>outward.trim()+" "+inward):""
@@ -1038,7 +1038,7 @@ function stage1RegsFindings(p){
   const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker;
   if(!saved)return null;
   const results=(saved.results||[]).filter(item=>item.ruleId!=='PLAN_PD');
-  if(saved.nation==='Scotland'||saved.nation==='Wales')return {problems:[],support:[saved.nation+' has different rules. These checks cover England only \u2013 get professional support.'],needInfo:[],allClear:false,supportIds:['NATION'],needInfoIds:[]};
+  if(saved.nation==='Scotland'||saved.nation==='Wales'||saved.nation==='Northern Ireland')return {problems:[],support:[saved.nation+' has different rules. These checks cover England only \u2013 get professional support.'],needInfo:[],allClear:false,supportIds:['NATION'],needInfoIds:[]};
   if(!results.length)return null;
   const withSupport=text=>/professional support/i.test(text)?text:text.replace(/[.\s]*$/,'')+' \u2013 get professional support.';
   const problems=results.filter(item=>item.result==='potential problem'&&item.scope!=='customer').map(item=>({ruleId:item.ruleId,text:item.stage1Problem,why:item.stage1WhyItMatters}));
@@ -1351,15 +1351,21 @@ const STAGE1_RISK_NAMES={
 function stage1RuleScope(ruleId){const rules=(typeof window!=='undefined'&&window.PC_REGS_RULES&&window.PC_REGS_RULES.rules)||[];const rule=rules.find(r=>r.id===ruleId);return rule?rule.scope||'':''}
 // Major-size footprint (m², length x width) at which public consultation applies before applying. England never.
 const PLANNING_MAJOR_FOOTPRINT_M2={'Wales':1000,'Scotland':10000,'Northern Ireland':5000};
+// Major-size site area (m²): Wales 1 ha, Northern Ireland 1 ha, Scotland 2 ha. England has no pre-application consultation requirement.
+const PLANNING_MAJOR_SITE_AREA_M2={'Wales':10000,'Scotland':20000,'Northern Ireland':10000};
+// Site area from the closed site boundary (stored as facts.siteAreaM2, or worked out from facts.relevantBoundaries). Stage 2 only, never shown in Stage 1.
+function projectSiteAreaM2(p){return typeof siteAreaM2FromFacts==='function'?siteAreaM2FromFacts(projectFacts(p)):0}
 function planningProjectNation(p){
   if(projectIsNorthernIreland(p))return 'Northern Ireland';
   const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker;
   return (saved&&saved.nation)||projectFacts(p).regsNation||''
 }
 function stage1PlanningConsultationLikely(p){
-  const limit=PLANNING_MAJOR_FOOTPRINT_M2[planningProjectNation(p)];if(!limit)return false;
+  const nation=planningProjectNation(p),limit=PLANNING_MAJOR_FOOTPRINT_M2[nation];if(!limit)return false;
   const f=projectFacts(p),length=Number(f.length),width=Number(f.width);
-  return stage1HasValue(f.length)&&stage1HasValue(f.width)&&Number.isFinite(length)&&Number.isFinite(width)&&length>0&&width>0&&length*width>=limit
+  if(stage1HasValue(f.length)&&stage1HasValue(f.width)&&Number.isFinite(length)&&Number.isFinite(width)&&length>0&&width>0&&length*width>=limit)return true;
+  const areaLimit=PLANNING_MAJOR_SITE_AREA_M2[nation],area=projectSiteAreaM2(p);
+  return Boolean(areaLimit)&&area>=areaLimit
 }
 function stage1RiskGroups(p){
   const groups={};STAGE1_REPORT_GROUPS.forEach(([key])=>groups[key]=[]);
@@ -1496,7 +1502,7 @@ ${stage2WindSnowMarkup(p)}`
 // Your planning checks (Stage 2 only): text from stage2-content.js, then the existing planning decision notice upload slot.
 function stage2PlanningChecksMarkup(p){
   if(typeof S2C_PLANNING_CHECKS==='undefined'||typeof s2cPlanningChecksLines!=='function')return '';
-  const c=S2C_PLANNING_CHECKS,lines=s2cPlanningChecksLines(planningProjectNation(p),stage1PlanningConsultationLikely(p));
+  const c=S2C_PLANNING_CHECKS,lines=s2cPlanningChecksLines(planningProjectNation(p),stage1PlanningConsultationLikely(p),projectSiteAreaM2(p));
   return `<div class="card stage2-guidance stage2-planning-checks" style="margin-top:18px"><h3>${esc(c.heading)}</h3><p><strong>${esc(c.headline)}</strong></p>${s2cLinesHtml(lines,esc)}<div id="s2PlanningChecksSlot">${stage2UploadSlot(p,'planningDecisionNotice','Planning decision notice','PDF, DOCX, DWG, PNG or JPG')}</div></div>`
 }
 function wireStage2PlanningChecks(p){
@@ -1538,10 +1544,14 @@ function stage2BoundaryRows(p){
   let regs=p.backgroundChecks&&p.backgroundChecks.buildingRegs;
   if(!regs&&bounds.length&&typeof pcBuildingRegsCompute==='function'){try{regs=pcBuildingRegsCompute(p,null)}catch(e){regs=null}}
   const wall=(set,w)=>{const m=set?Number(set[w]):NaN;return set&&set[w]!==null&&set[w]!==undefined&&Number.isFinite(m)?`${m.toFixed(1)} m (from your site map)`:'Not measured'};
+  // One line per wall when the nearest and the facing boundary give the same value; both lines when they differ.
+  const walls=['A','B','C','D'].map(w=>({w,near:wall(regs&&regs.boundaryDistances,w),facing:wall(regs&&regs.facingBoundaryDistances,w)}));
+  const same=walls.filter(x=>x.near===x.facing),diff=walls.filter(x=>x.near!==x.facing);
   return [
     ...bounds.map((line,index)=>[`Boundary ${index+1}`,stage1HasValue(types[index])?String(types[index]):'Drawn on your site map']),
-    ...['A','B','C','D'].map(w=>[`Wall ${w} to the nearest boundary`,wall(regs&&regs.boundaryDistances,w)]),
-    ...['A','B','C','D'].map(w=>[`Wall ${w} to the boundary it faces`,wall(regs&&regs.facingBoundaryDistances,w)])
+    ...same.map(x=>[`Wall ${x.w} to the boundary`,x.near]),
+    ...diff.map(x=>[`Wall ${x.w} to the nearest boundary`,x.near]),
+    ...diff.map(x=>[`Wall ${x.w} to the boundary it faces`,x.facing])
   ]
 }
 function stage2BoundariesMarkup(p){

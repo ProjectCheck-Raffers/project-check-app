@@ -47,7 +47,7 @@
     if (!ridge && eaves && W) ridge = eaves + (W / 2) * Math.tan(pitch * Math.PI / 180);
     var doors = Array.isArray(g.doors) ? g.doors.filter(Boolean) : [];
     return {
-      nation: (f.regsNation === 'England' || f.regsNation === 'Scotland' || f.regsNation === 'Wales') ? f.regsNation : '',
+      nation: (f.regsNation === 'England' || f.regsNation === 'Scotland' || f.regsNation === 'Wales' || f.regsNation === 'Northern Ireland') ? f.regsNation : '',
       // 12 Dec 2026: the Stage 1 "Your project" hazardous answer stands in until the Stage 2 "What will be stored?" answer is given.
       stored: f.regsStored || ({ Yes: 'flammable', No: 'general' })[f.hazardous] || '', heating: temperatureCondition(f),
       existingArea: num(f.regsExistingArea), existingHeight: num(f.regsExistingHeight),
@@ -187,7 +187,7 @@
         var result = status === 'not-pd' ? PROBLEM : status === 'likely-pd' ? OK : NEED;
         return [entry(r, result, { status: status, reasons: reasons, missing: missing })];
       }
-      if (i.nation === 'Scotland' || i.nation === 'Wales') {
+      if (i.nation === 'Scotland' || i.nation === 'Wales' || i.nation === 'Northern Ireland') {
         missing.push(i.nation + ' has different planning rules (Class H is for England) \u2013 get professional support');
         return done('unknown');
       }
