@@ -1349,6 +1349,18 @@ const STAGE1_RISK_NAMES={
   NATION:['regs','Site country']
 };
 function stage1RuleScope(ruleId){const rules=(typeof window!=='undefined'&&window.PC_REGS_RULES&&window.PC_REGS_RULES.rules)||[];const rule=rules.find(r=>r.id===ruleId);return rule?rule.scope||'':''}
+// Major-size footprint (m², length x width) at which public consultation applies before applying. England never.
+const PLANNING_MAJOR_FOOTPRINT_M2={'Wales':1000,'Scotland':10000,'Northern Ireland':5000};
+function planningProjectNation(p){
+  if(projectIsNorthernIreland(p))return 'Northern Ireland';
+  const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker;
+  return (saved&&saved.nation)||projectFacts(p).regsNation||''
+}
+function stage1PlanningConsultationLikely(p){
+  const limit=PLANNING_MAJOR_FOOTPRINT_M2[planningProjectNation(p)];if(!limit)return false;
+  const f=projectFacts(p),length=Number(f.length),width=Number(f.width);
+  return stage1HasValue(f.length)&&stage1HasValue(f.width)&&Number.isFinite(length)&&Number.isFinite(width)&&length>0&&width>0&&length*width>=limit
+}
 function stage1RiskGroups(p){
   const groups={};STAGE1_REPORT_GROUPS.forEach(([key])=>groups[key]=[]);
   const add=(group,name)=>{if(name&&!groups[group].includes(name))groups[group].push(name)};
@@ -1356,7 +1368,10 @@ function stage1RiskGroups(p){
   const f=projectFacts(p),answer=key=>yourProjectValue(p,key);
   // Planning: permitted development status only, never the reasons.
   const pd=stage1PermittedDevelopment(p).status;
-  add('planning',pd==='not-pd'||pd==='likely-pd'?'Planning permission – probably needed':'Planning – Need info');
+  add('planning',pd==='not-pd'||pd==='likely-pd'?'Planning probably needed':'Planning – Need info');
+  add('planning','Your planning timescale');
+  add('planning','Planning conditions before you start');
+  if(stage1PlanningConsultationLikely(p))add('planning','Extra public consultation may be needed before you apply');
   if(answer('buildingDuration')==='Not sure')add('needInfo','How long you need the building');
   // Answer checks and legacy Stage 1 risks (p.risks1).
   (p.risks1||[]).forEach(risk=>{if(!risk.ruleId||risk.ruleId==='NONE'||STAGE1_NOT_RISKS.includes(risk.ruleId))return;const n=named(risk.ruleId,stage1RuleScope(risk.ruleId)==='customer'||risk.ruleId==='LOW_TEMPERATURE');if(n)add(n[0],n[1])});
@@ -1425,6 +1440,15 @@ function stage2SourceText(rule){
 function stage2RuleInfo(ruleId){const rules=(typeof window!=='undefined'&&window.PC_REGS_RULES&&window.PC_REGS_RULES.rules)||[];return rules.find(r=>r.id===ruleId)||{}}
 // Stage 2 solution text per risk (stage2-content.js). Which sections apply comes from the saved regs results, the Stage 1 risks and the Stage 2 answers.
 const STAGE2_SOLUTION_RULES={fireBoundary:['B_BOUNDARY','B_BOUNDARY_1M','B_HEIGHT_10M','A_FRAME_BOUNDARY','B_BOUNDARY_FIRERATED_QUOTE','B_ROOFLIGHTS'],fireExits:['B_EXITS','B_TRAVEL','B_DOORS_QUOTE'],energy:['L_ENERGY','L_2027_HEATED','L_ROOFLIGHT_U_QUOTE'],slabBase:['FOUNDATION_BASE'],drainage:['H_DRAINAGE_QUOTE']};
+// Energy "what to do" follows the client's saved heated answer (Your project page); the stage2-content.js todo stays as the fallback.
+function stage2EnergyTodo(p,fallback){
+  let facts;try{facts=projectFacts(p)}catch(e){return fallback}
+  if(!facts||typeof facts!=='object')return fallback;
+  const condition=projectTemperatureCondition(facts);
+  if(facts.heated==='Yes'||condition==='Ambient working temperature — heated'||condition==='Other temperature requirement')return 'You told us the building will be heated, so ask your supplier to quote an insulated envelope (walls, roof, doors and rooflights) to the energy rules that apply on your Building Control application date.';
+  if(facts.heated==='No'||condition==='Ambient storage — unheated')return 'You told us the building will not be heated, so the roller doors can be non-insulated. If fixed heating or cooling is added later, the energy rules will apply, so tell your supplier now if that might happen.';
+  return 'Need info: tell us on the Your project page whether the building will be heated, and we will show what applies.'
+}
 function stage2SolutionSections(p){
   if(typeof S2C_SOLUTIONS==='undefined')return [];
   const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker,results=(saved&&saved.results)||[],nation=(saved&&saved.nation)||'';
@@ -1441,7 +1465,7 @@ function stage2SolutionSections(p){
   pick.push('buildingControlRoute');
   if(hit('slabBase'))pick.push('slabBase');
   if(hit('drainage')||(s2.drainInfo&&s2.drainInfo!=='Yes — drawings / survey'))pick.push('drainage');
-  return pick.map(key=>({title:S2C_SOLUTIONS[key].title,lines:s2cSolutionLines(S2C_SOLUTIONS[key],nation)}))
+  return pick.map(key=>{const sol=key==='energy'?{...S2C_SOLUTIONS[key],todo:stage2EnergyTodo(p,S2C_SOLUTIONS[key].todo)}:S2C_SOLUTIONS[key];return {title:sol.title,lines:s2cSolutionLines(sol,nation)}})
 }
 function stage2SolutionsMarkup(p){
   const sections=stage2SolutionSections(p);
@@ -1465,8 +1489,20 @@ ${needInfo.length?`<h4>Need info</h4><p>We can't check these yet. Missing:</p><u
 ${!results.length?'<p class="meta">The building regulations checks run when your Building Design is confirmed.</p>':''}
 ${stage2SolutionsMarkup(p)}
 <p class="meta">Guide only – confirm with Building Control.</p></div>
+${stage2PlanningChecksMarkup(p)}
 <div class="stage1-confirmation stage2-guidance-notes" style="display:grid;gap:16px;margin-top:16px">${stage1SteelEnvelopeMarkup(p)}${stage1BaseFoundationsMarkup(p)}${stage1AdjacentJunctionMarkup(p)}${stage1SteelSiteMarkup(p)}</div>
 ${stage2WindSnowMarkup(p)}`
+}
+// Your planning checks (Stage 2 only): text from stage2-content.js, then the existing planning decision notice upload slot.
+function stage2PlanningChecksMarkup(p){
+  if(typeof S2C_PLANNING_CHECKS==='undefined'||typeof s2cPlanningChecksLines!=='function')return '';
+  const c=S2C_PLANNING_CHECKS,lines=s2cPlanningChecksLines(planningProjectNation(p),stage1PlanningConsultationLikely(p));
+  return `<div class="card stage2-guidance stage2-planning-checks" style="margin-top:18px"><h3>${esc(c.heading)}</h3><p><strong>${esc(c.headline)}</strong></p>${s2cLinesHtml(lines,esc)}<div id="s2PlanningChecksSlot">${stage2UploadSlot(p,'planningDecisionNotice','Planning decision notice','PDF, DOCX, DWG, PNG or JPG')}</div></div>`
+}
+function wireStage2PlanningChecks(p){
+  const host=document.querySelector('#s2PlanningChecksSlot');if(!host)return;
+  const draw=()=>{host.innerHTML=stage2UploadSlot(p,'planningDecisionNotice','Planning decision notice','PDF, DOCX, DWG, PNG or JPG');wireStage2UploadSlots(p,host,draw)};
+  wireStage2UploadSlots(p,host,draw)
 }
 // Wind and snow loads (Stage 2 only): the text from stage2-content.js, then one card per uploaded supplier document.
 // No value is invented or filled in: until the supplier's figures are read, every field says so.
@@ -2899,7 +2935,7 @@ ${planningCard}
 <div class="card" style="margin-top:18px"><span class="pill blue">Drawing review</span><h2>Review & position doors</h2><p>Check the preliminary plan and elevations, then reposition, add or remove roller and personnel doors before finalising this stage.</p><div class="actions"><button class="btn green" onclick="route('buildingLayout','${esc(id)}')">Review doors & drawing</button></div></div>
 ${stage2ProjectTeamMarkup(p)}
 <div class="card" style="margin-top:18px"><span class="pill warn">Next step</span><h2>Compare suppliers before you commit</h2><p>If you already have quotations, add them to this project and compare inclusions, exclusions, lead time and price. If you do not, Project Check can record a request for <b>three quotations from three suitable suppliers</b>.</p><div class="actions"><button class="btn" onclick="route('stage2Report','${esc(id)}')">Stage 2 report</button><button class="btn" onclick="downloadReport('${esc(id)}','s2')">Download Stage 2 PDF</button><button class="btn green" onclick="route('quotes','${esc(id)}')">Supplier quotations</button></div></div></div>`;
-wireStage2WindSnow(p);wireStage2Trades(p)
+wireStage2WindSnow(p);wireStage2PlanningChecks(p);wireStage2Trades(p)
 }
 
 // ---- Stage 2 report (12 Dec 2026): screen route stage2Report and the Stage 2 PDF share these lines -----------------------------

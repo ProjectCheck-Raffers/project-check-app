@@ -60,9 +60,9 @@ var S2C_SOLUTIONS = {
   fireBoundary: {
     id: 'fireBoundary', title: 'Fire spread to the boundary',
     meaning: "Walls close to the site boundary can let fire spread to the neighbour's land. The closer the wall, the less of it can be open or unprotected (doors, windows, non-rated cladding), and walls on or very near the boundary have extra rules.",
-    todo: 'Get the distance from each wall to the boundary from a measured or drawn site plan, not an aerial photo. Your designer works out how much of each wall can be unprotected. Where a wall is too close, the usual answers are fire-rated wall panels on that side, fewer openings on that side, or moving the building.',
+    todo: "We use the distance from each wall to the boundary taken from the site layout you confirmed. Your designer uses these distances to work out how much of each wall can be unprotected. Where a wall is too close, the usual answers are fire-rated wall panels on that side, fewer openings on that side, or moving the building.",
     who: 'Building designer or fire engineer, then your building inspector. The building supplier prices any fire-rated panels.',
-    upload: 'Site plan with boundaries and distances; supplier drawings showing doors and openings on each side.',
+    upload: "Supplier drawings showing doors and openings on each side.",
     byNationLabel: 'Source',
     byNation: { 'England': 'Fire spread to neighbouring buildings (Approved Document B), Volume 2, Section 13 (Table 13.1, paragraph 13.8).' }
   },
@@ -98,9 +98,9 @@ var S2C_SOLUTIONS = {
     byNationLabel: 'What to do',
     byNation: {
       'England': 'Choose council Building Control or a registered building control approver. Give a commencement notice at least 2 days before work starts (Building Regulations 2010, regulation 16). A full plans decision is due within 5 weeks unless a longer time is agreed in writing (regulation 14A).',
-      'Wales': 'Use council Building Control.',
+      'Wales': 'Use council Building Control. Give written notice at least 2 working days before work starts (commencement notice rule from 1 July 2026).',
       'Scotland': 'Get a building warrant from the council before work begins. Councils are the only verifiers.',
-      'Northern Ireland': 'Deposit plans with the district council.'
+      'Northern Ireland': 'Deposit plans with the district council. Give written notice at least 2 working days before work starts (Building Regulations (Northern Ireland) 2012, regulation 12).'
     },
     who: 'Building inspector (Building Control); your building designer prepares the drawings and calculations.',
     upload: 'Building Control application, approval or warrant, commencement notice.'
@@ -219,6 +219,111 @@ var S2C_UPLOAD_PROMPTS = {
   regsExistingHeight: 'Upload a drawing or photo showing the existing building next to the new one, with its size and height if known.'
 };
 
+// ---- Your planning checks (Stage 2) ------------------------------------------------------------------------------------------
+// Shown as its own card after "What your risks mean". Never used in Stage 1. No speed is promised or estimated.
+var S2C_PLANNING_CHECKS = {
+  heading: 'Your planning checks',
+  headline: 'Keep every discipline talking before you apply.',
+  intro: 'Planning, building control, drainage, ground and the builders should all work from one fixed design. Before you submit, the planning application should hear from your engineer, building control and the ecologist or lighting designer. Everyone should work from the same latest site layout.',
+  sections: [
+    { title: 'Fix the design first', lines: [
+      'Finalise your building design before you apply: size, doors, windows, roof, colours and finishes, and the site layout. Changes after you apply can mean the council has to ask everyone again.',
+      'Check the openings against the distance to the boundary before you apply. Our fire spread check uses the boundary distances in your site layout. If a distance is missing it shows Need info, so complete your site layout first.',
+      'Check the fee and the type of building on the application form before paying. A wrong category can hold things up.',
+      "Send everything the council asks for in the first submission. The council's decision clock only starts once the application is complete.",
+      'Pick your colours (for example RAL colours) and finishes before you apply, so your planning agent has everything to submit without visiting the site.'
+    ] },
+    { title: 'Drainage', lines: [
+      'Use one drainage layout for both planning and Approved Document H (drainage and waste disposal). Have it drawn before you submit, and check it against your answer on underground services and drainage.',
+      'Ask what your council and drainage authority expect.'
+    ] },
+    { title: 'Surveys, levels and ground', lines: [
+      'Use one survey, plus any ground or coal mining report, to feed the car park and levels, the foundations and the steel column lengths.',
+      'Have your car park and levels designed by a qualified engineer from a proper survey, with the construction details on the plans. Get professional support.',
+      'If your site is in a coal mining area, have the ground report ready and ask early what the Coal Authority will want.'
+    ] },
+    { title: 'Trees, bats and birds', lines: [
+      'Show any trees to be removed on the plans and be ready to plant replacements. The council may ask for more new trees than you take out.',
+      'The council may ask for bat-friendly lighting and bat and bird boxes. Plan for these early. Bat lighting design: get professional support.'
+    ] },
+    { title: 'Conditions before work starts', lines: [
+      'Some conditions must be dealt with before work starts, before lights go in, or before you use the building. Add them to your programme.',
+      'Anything your planning conditions require before work starts, such as tree protection, survey levels and drainage, is part of the site information you give your contractors.',
+      'Do not order or start work on the strength of a friendly email from the council. Plan around the written decision.'
+    ] },
+    { title: 'Keep in touch with the council', lines: [
+      "Watch the council's online file and consultee comments. If nothing is visible once the consultation period has passed, ask.",
+      'Answer officer and consultee questions the same day, and agree sensible conditions instead of redesigning.',
+      'Use a planning agent who knows your council and will chase for you.',
+      'Pre-application advice from the council is optional and not binding.'
+    ] }
+  ],
+  separateTitle: 'Planning permission is not building regulations approval',
+  separateText: 'Planning permission is a separate step from building regulations approval. You need both.',
+  nationTitle: "Your nation's rules",
+  majorLine: 'Your building looks major-sized for your nation, so the public consultation below applies before you apply.',
+  notConfirmed: 'We have not yet confirmed this for ',
+  nationFacts: [
+    { label: 'Major-size building', byNation: {
+      'England': '1,000 m² or more of floor space, or a site of 1 hectare or more.',
+      'Wales': '1,000 m² or more of new floor space, or a site of 1 hectare or more.',
+      'Scotland': '10,000 m² or more of floor space, or a site of 2 hectares or more.',
+      'Northern Ireland': '5,000 m² or more of floor space, or a site of 1 hectare or more.'
+    } },
+    { label: 'Time the council has to decide', note: 'The legal time from a valid application. It can be extended if you agree in writing. This is not a promise of speed.', byNation: {
+      'England': '8 weeks, or 13 weeks for a major building.',
+      'Wales': '8 weeks, even for a major building.',
+      'Scotland': '2 months, or 4 months for a major building.',
+      'Northern Ireland': '8 weeks, or 16 weeks for a major building.'
+    } },
+    { label: 'Public consultation before you apply', byNation: {
+      'England': 'No general requirement for an industrial building. Pre-application advice is optional.',
+      'Wales': 'Required for a major building. Publicise the proposal (a site notice for at least 28 days and written notice to neighbours), consult the community and specialist consultees, and send a consultation report with the application. The application is not valid without the report.',
+      'Scotland': 'Required for a major building. Tell the council first with a proposal of application notice, then wait at least 12 weeks before you apply. Hold at least two public events, place newspaper notices and send a consultation report.',
+      'Northern Ireland': 'Required for a major building. Tell the council first with a proposal of application notice, then wait at least 12 weeks before you apply. Hold at least one public event, set up a website and place a newspaper notice.'
+    } }
+  ],
+  buildingControlNotice: { label: 'Building control notice before work starts', byNation: {
+    'England': 'Give a commencement notice at least 2 days before work starts (Building Regulations 2010, regulation 16).',
+    'Wales': 'Give written notice to building control at least 2 working days before work starts (Welsh Government guide to the building regulations, and the commencement notice rule from 1 July 2026).',
+    'Scotland': 'Get a building warrant before any work starts.',
+    'Northern Ireland': 'Give written notice to building control at least 2 working days before work starts (Building Regulations (Northern Ireland) 2012, regulation 12).'
+  } },
+  uploadTitle: 'Upload your decision notice',
+  uploadText: 'A decision notice upload is the strongest check on your answers. We compare it with what you told us. Uploads only cross-check your answers and never fill them in.'
+};
+
+// One labelled fact for a nation ('' = not known: all four nations are listed, labelled).
+function s2cPlanningFactLines(fact, nation) {
+  var out = [];
+  if (nation) {
+    out.push({ kind: 'text', label: fact.label, text: fact.byNation[nation] || S2C_PLANNING_CHECKS.notConfirmed + nation + '.' });
+  } else {
+    out.push({ kind: 'label', text: fact.label });
+    S2C_NATIONS.forEach(function (n) { out.push({ kind: 'bullet', text: n + ': ' + (fact.byNation[n] || S2C_PLANNING_CHECKS.notConfirmed + n + '.') }); });
+  }
+  if (fact.note) out.push({ kind: 'text', label: '', text: fact.note });
+  return out;
+}
+// Lines for the "Your planning checks" card, after the headline. majorLikely = the Stage 1 consultation helper's answer.
+function s2cPlanningChecksLines(nation, majorLikely) {
+  var c = S2C_PLANNING_CHECKS, lines = [];
+  lines.push({ kind: 'text', label: '', text: c.intro });
+  c.sections.forEach(function (sec) {
+    lines.push({ kind: 'label', text: sec.title });
+    sec.lines.forEach(function (text) { lines.push({ kind: 'bullet', text: text }); });
+  });
+  lines.push({ kind: 'label', text: c.separateTitle });
+  lines.push({ kind: 'text', label: '', text: c.separateText });
+  s2cPlanningFactLines(c.buildingControlNotice, nation).forEach(function (line) { lines.push(line); });
+  lines.push({ kind: 'label', text: c.nationTitle });
+  if (majorLikely && nation && nation !== 'England') lines.push({ kind: 'text', label: '', text: c.majorLine });
+  c.nationFacts.forEach(function (fact) { s2cPlanningFactLines(fact, nation).forEach(function (line) { lines.push(line); }); });
+  lines.push({ kind: 'label', text: c.uploadTitle });
+  lines.push({ kind: 'text', label: '', text: c.uploadText });
+  return lines;
+}
+
 // ---- Rendering helpers (plain text lines: shared by the screen, the report page and the PDF) -------------------------------------
 // Lines of one solution section for a nation ('' = not known: every confirmed nation is listed, labelled).
 // kind: 'label' (bold lead-in), 'text', 'bullet'.
@@ -287,4 +392,4 @@ function s2cLinesHtml(lines, esc) {
   close();
   return html;
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = { S2C_SOLUTIONS: S2C_SOLUTIONS, s2cSolutionLines: s2cSolutionLines, s2cCdmLines: s2cCdmLines, S2C_UPLOAD_PROMPTS: S2C_UPLOAD_PROMPTS };
+if (typeof module !== 'undefined' && module.exports) module.exports = { S2C_SOLUTIONS: S2C_SOLUTIONS, s2cSolutionLines: s2cSolutionLines, s2cCdmLines: s2cCdmLines, S2C_UPLOAD_PROMPTS: S2C_UPLOAD_PROMPTS, S2C_PLANNING_CHECKS: S2C_PLANNING_CHECKS, s2cPlanningChecksLines: s2cPlanningChecksLines };
