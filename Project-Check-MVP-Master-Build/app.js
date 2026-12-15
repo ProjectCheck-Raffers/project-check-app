@@ -1440,6 +1440,15 @@ function stage2SourceText(rule){
 function stage2RuleInfo(ruleId){const rules=(typeof window!=='undefined'&&window.PC_REGS_RULES&&window.PC_REGS_RULES.rules)||[];return rules.find(r=>r.id===ruleId)||{}}
 // Stage 2 solution text per risk (stage2-content.js). Which sections apply comes from the saved regs results, the Stage 1 risks and the Stage 2 answers.
 const STAGE2_SOLUTION_RULES={fireBoundary:['B_BOUNDARY','B_BOUNDARY_1M','B_HEIGHT_10M','A_FRAME_BOUNDARY','B_BOUNDARY_FIRERATED_QUOTE','B_ROOFLIGHTS'],fireExits:['B_EXITS','B_TRAVEL','B_DOORS_QUOTE'],energy:['L_ENERGY','L_2027_HEATED','L_ROOFLIGHT_U_QUOTE'],slabBase:['FOUNDATION_BASE'],drainage:['H_DRAINAGE_QUOTE']};
+// Energy "what to do" follows the client's saved heated answer (Your project page); the stage2-content.js todo stays as the fallback.
+function stage2EnergyTodo(p,fallback){
+  let facts;try{facts=projectFacts(p)}catch(e){return fallback}
+  if(!facts||typeof facts!=='object')return fallback;
+  const condition=projectTemperatureCondition(facts);
+  if(facts.heated==='Yes'||condition==='Ambient working temperature — heated'||condition==='Other temperature requirement')return 'You told us the building will be heated, so ask your supplier to quote an insulated envelope (walls, roof, doors and rooflights) to the energy rules that apply on your Building Control application date.';
+  if(facts.heated==='No'||condition==='Ambient storage — unheated')return 'You told us the building will not be heated, so the roller doors can be non-insulated. If fixed heating or cooling is added later, the energy rules will apply, so tell your supplier now if that might happen.';
+  return 'Need info: tell us on the Your project page whether the building will be heated, and we will show what applies.'
+}
 function stage2SolutionSections(p){
   if(typeof S2C_SOLUTIONS==='undefined')return [];
   const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker,results=(saved&&saved.results)||[],nation=(saved&&saved.nation)||'';
@@ -1456,7 +1465,7 @@ function stage2SolutionSections(p){
   pick.push('buildingControlRoute');
   if(hit('slabBase'))pick.push('slabBase');
   if(hit('drainage')||(s2.drainInfo&&s2.drainInfo!=='Yes — drawings / survey'))pick.push('drainage');
-  return pick.map(key=>({title:S2C_SOLUTIONS[key].title,lines:s2cSolutionLines(S2C_SOLUTIONS[key],nation)}))
+  return pick.map(key=>{const sol=key==='energy'?{...S2C_SOLUTIONS[key],todo:stage2EnergyTodo(p,S2C_SOLUTIONS[key].todo)}:S2C_SOLUTIONS[key];return {title:sol.title,lines:s2cSolutionLines(sol,nation)}})
 }
 function stage2SolutionsMarkup(p){
   const sections=stage2SolutionSections(p);
