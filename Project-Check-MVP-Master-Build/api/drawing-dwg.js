@@ -43,13 +43,14 @@ async function download(url){
 
 // Runs dwg2dxf and the summary inside the sandbox. Returns { summary, errorLines }. Throws on any failure.
 async function convertInSandbox(dwg){
-  const {Sandbox}=require('@vercel/sandbox');
+  const {Sandbox}=await import('@vercel/sandbox'); // ESM dynamic import: require() fails on Node 26 (ESM-only @workflow/serde)
   const binary=fs.readFileSync(path.join(__dirname,'_dwg','dwg2dxf.gz'));
   const summaryScript=fs.readFileSync(path.join(__dirname,'_dwg','dxf-summary.js'));
-  let sandbox=null,step='sandbox create';
+  let sandbox=null,step='sandbox create';const t0=Date.now();let tCreate=0,tConvert=0;
   try{
     // Deny-all from the start: nothing the DWG processing needs is on the network (files go in through the API).
     sandbox=await Sandbox.create({resources:{vcpus:2},timeout:3*60*1000,networkPolicy:'deny-all'});
+    tCreate=Date.now()-t0;const t1=Date.now();
     step='writeFiles';
     await sandbox.writeFiles([
       {path:'/tmp/in.dwg',content:dwg},
@@ -68,6 +69,7 @@ async function convertInSandbox(dwg){
       throw new Error('dwg2dxf exit '+convert.exitCode); // includes timeout (137), kill and memory cap
     }
     const errorLines=errBuf?errBuf.toString('utf8').split(/\r?\n/).filter(l=>/\bERROR\b/.test(l)).length:0;
+    tConvert=Date.now()-t1;const t2=Date.now();
     step='summary';
     const sum=await sandbox.runCommand('bash',['-c','ulimit -c 0; test -s /tmp/out.dxf || exit 91; timeout -s KILL 60 node --max-old-space-size=2048 /tmp/dxf-summary.js /tmp/out.dxf'],{timeoutMs:70000});
     if(sum.exitCode!==0){
@@ -80,6 +82,7 @@ async function convertInSandbox(dwg){
     // Validate the output, not just the exit code.
     if(!summary||!summary.stats||summary.stats.eof!==true)throw new Error('DXF not complete');
     if(!(Number(summary.stats.textCount)+Number(summary.stats.dimensionCount)>0))throw new Error('no text or dimensions');
+    console.log('[reading] dwg summary ok textCount='+summary.stats.textCount+' dimensionCount='+summary.stats.dimensionCount+' layers='+(Array.isArray(summary.layers)?summary.layers.length:0)+' errorLines='+errorLines+' dwgBytes='+dwg.length+' createMs='+tCreate+' convertMs='+tConvert+' summaryMs='+(Date.now()-t2));
     return {summary,errorLines};
   }catch(e){
     if(!e.loggedStep)R.logFail(step,R.errInfo(e));
