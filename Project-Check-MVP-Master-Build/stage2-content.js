@@ -194,7 +194,7 @@ var S2C_WIND_SNOW = {
 };
 
 // ---- Upload prompts (Stage 2 questions) ---------------------------------------------------------------------------------------
-var S2C_UPLOAD_NOTE = "PDFs with selectable text can be read. Drawings saved only as DWG, scanned PDFs and photos are stored but can't be read, so please add a PDF with the dimensions on it as well. If we can't read something, we'll mark it 'need info'. We won't guess.";
+var S2C_UPLOAD_NOTE = "PDFs with selectable text, Word files (.doc, .docx) and RTF files can be read. Drawings saved only as DWG, scanned PDFs and photos are stored but can't be read, so please add a PDF with the dimensions on it as well. If we can't read something, we'll mark it 'need info'. We won't guess.";
 var S2C_UPLOAD_PROMPTS = {
   beneathSurface: 'Upload any drawings or test reports for the existing base or slab, and photos of it.',
   slabThickness: 'Upload any drawings or test reports for the existing base or slab, and photos of it.',
