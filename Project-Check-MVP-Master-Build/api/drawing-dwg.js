@@ -46,30 +46,45 @@ async function convertInSandbox(dwg){
   const {Sandbox}=require('@vercel/sandbox');
   const binary=fs.readFileSync(path.join(__dirname,'_dwg','dwg2dxf.gz'));
   const summaryScript=fs.readFileSync(path.join(__dirname,'_dwg','dxf-summary.js'));
-  let sandbox=null;
+  let sandbox=null,step='sandbox create';
   try{
     // Deny-all from the start: nothing the DWG processing needs is on the network (files go in through the API).
     sandbox=await Sandbox.create({resources:{vcpus:2},timeout:3*60*1000,networkPolicy:'deny-all'});
+    step='writeFiles';
     await sandbox.writeFiles([
       {path:'/tmp/in.dwg',content:dwg},
       {path:'/tmp/dwg2dxf.gz',content:binary},
       {path:'/tmp/dxf-summary.js',content:summaryScript}
     ]);
+    step='dwg2dxf';
     const convert=await sandbox.runCommand('bash',['-c',
       'cd /tmp && gunzip -f dwg2dxf.gz && chmod 755 dwg2dxf || exit 90; '+
       'ulimit -c 0; ulimit -v 1048576; ulimit -t 60; '+
       'timeout -s KILL 30 ./dwg2dxf -y -o /tmp/out.dxf /tmp/in.dwg 2>/tmp/err.txt'
     ],{timeoutMs:60000});
-    if(convert.exitCode!==0)throw new Error('dwg2dxf exit '+convert.exitCode); // includes timeout (137), kill and memory cap
-    const errBuf=await sandbox.readFileToBuffer({path:'/tmp/err.txt'});
+    const errBuf=await sandbox.readFileToBuffer({path:'/tmp/err.txt'}).catch(()=>null);
+    if(convert.exitCode!==0){
+      R.logFail('dwg2dxf','exit='+convert.exitCode+' err.txt='+(errBuf?errBuf.toString('utf8').slice(0,500):'(unreadable)'));
+      throw new Error('dwg2dxf exit '+convert.exitCode); // includes timeout (137), kill and memory cap
+    }
     const errorLines=errBuf?errBuf.toString('utf8').split(/\r?\n/).filter(l=>/\bERROR\b/.test(l)).length:0;
+    step='summary';
     const sum=await sandbox.runCommand('bash',['-c','ulimit -c 0; test -s /tmp/out.dxf || exit 91; timeout -s KILL 60 node --max-old-space-size=2048 /tmp/dxf-summary.js /tmp/out.dxf'],{timeoutMs:70000});
-    if(sum.exitCode!==0)throw new Error('summary exit '+sum.exitCode);
+    if(sum.exitCode!==0){
+      let se='';try{se=String(await sum.stderr()).slice(0,500)}catch(e){se='(unreadable)'}
+      R.logFail('summary','exit='+sum.exitCode+' stderr='+se);
+      throw new Error('summary exit '+sum.exitCode);
+    }
+    step='parse';
     const summary=JSON.parse(await sum.stdout());
     // Validate the output, not just the exit code.
     if(!summary||!summary.stats||summary.stats.eof!==true)throw new Error('DXF not complete');
     if(!(Number(summary.stats.textCount)+Number(summary.stats.dimensionCount)>0))throw new Error('no text or dimensions');
     return {summary,errorLines};
+  }catch(e){
+    if(!e.loggedStep)R.logFail(step,R.errInfo(e));
+    e.loggedStep=true;
+    throw e;
   }finally{
     if(sandbox){try{await sandbox.stop()}catch(e){/* already stopped */}}
   }
@@ -89,18 +104,26 @@ module.exports=async function drawingDwg(request,response){
   const url=body&&checkSignedUrl(body.signedUrl,auth.userId);
   if(!url)return response.status(400).json({error:'A signed link to the stored file is needed'});
   const name=String(body.name||'').slice(0,120);
+  let step='gateway';
   try{
     const token=await R.gatewayToken(request);
-    if(!token)return response.status(200).json(FAILED);
+    if(!token){R.logFail('gateway','no gateway token available (drawing-dwg)');return response.status(200).json(FAILED)}
+    step='download';
     const dwg=await download(url.toString());
+    step='sandbox';
     const {summary,errorLines}=await convertInSandbox(dwg);
+    step='gateway';
     const raw=await R.gatewayChat(token,PROMPT_HEAD+R.SCHEMA_TEXT+R.RULES+'\n\nDATA:\n'+JSON.stringify(summary),90000);
-    let result=R.sanitiseReading(R.parseJson(raw));
+    step='parse';
+    const parsed=R.parseJson(raw);
+    if(!Object.keys(parsed).length)R.logFail('parse','model reply had no JSON object, length='+String(raw||'').length);
+    let result=R.sanitiseReading(parsed);
     result.isDrawing=true;
     if(errorLines>0)R.forceLowConfidence(result);
     R.SITE_KEYS.forEach(k=>{result[k]='unclear'});
     return response.status(200).json({status:'done',name,page:'DWG',result,lowConfidence:errorLines>0});
   }catch(e){
+    if(!e.loggedStep)R.logFail(step,R.errInfo(e));
     return response.status(200).json(FAILED);
   }
 };

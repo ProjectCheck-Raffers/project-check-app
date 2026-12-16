@@ -33,13 +33,18 @@ module.exports=async function uploadReading(request,response){
   if(!image||typeof image.dataUrl!=='string'||!/^data:image\/(png|jpe?g|webp);base64,/i.test(image.dataUrl))return response.status(400).json({error:'Send one PNG, JPG or WebP dataUrl'});
   if(image.dataUrl.length>MAX_DATA_URL)return response.status(413).json({error:'Image too large'});
   const token=await R.gatewayToken(request);
-  if(!token)return response.status(404).end();
+  if(!token){R.logFail('gateway','no gateway token available (upload-reading)');return response.status(404).end()}
   const name=String(image.name||'').slice(0,120),page=Number.isFinite(Number(body&&body.page))?Number(body.page):null;
+  let step='gateway';
   try{
     const raw=await R.gatewayChat(token,[{type:'text',text:PROMPT},{type:'image_url',image_url:{url:image.dataUrl}}],50000);
-    const result=R.sanitiseReading(R.parseJson(raw));
+    step='parse';
+    const parsed=R.parseJson(raw);
+    if(!Object.keys(parsed).length)R.logFail('parse','model reply had no JSON object, length='+String(raw||'').length);
+    const result=R.sanitiseReading(parsed);
     return response.status(200).json({name,page,result,results:[{name,...result}]});
   }catch(e){
+    R.logFail(step,R.errInfo(e));
     return response.status(502).json({name,page,failed:true,error:'Could not read this page'});
   }
 };

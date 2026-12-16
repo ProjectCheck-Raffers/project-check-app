@@ -12,6 +12,12 @@ const DOOR_TYPES=['roller shutter','personnel','fire exit','sectional','other'];
 const CONFIDENCES=['high','medium','low'];
 const MAX_DOORS=20;
 
+// Diagnostic line for Vercel runtime logs. Callers pass only step names, status codes, exit codes and short excerpts, never tokens, keys, signed URLs or file contents.
+function logFail(step,detail){
+  try{console.error('[reading] failed step='+step+(detail?' '+String(detail).replace(/\s+/g,' ').slice(0,900):''))}catch(e){}
+}
+const errInfo=e=>'name='+(e&&e.name||'Error')+' message='+String(e&&e.message||e).slice(0,300);
+
 const featureOn=()=>process.env.PROJECT_CHECK_UPLOAD_READING==='on';
 const modelName=()=>process.env.PROJECT_CHECK_UPLOAD_READING_MODEL||DEFAULT_MODEL;
 
@@ -19,25 +25,30 @@ const modelName=()=>process.env.PROJECT_CHECK_UPLOAD_READING_MODEL||DEFAULT_MODE
 async function verifyUser(request){
   const header=String((request.headers&&(request.headers.authorization||request.headers.Authorization))||'');
   const m=header.match(/^Bearer\s+([A-Za-z0-9._~+\/-]+=*)$/);
-  if(!m)return {ok:false,status:401};
+  if(!m){logFail('auth','missing or malformed bearer header');return {ok:false,status:401}}
   const base=String(process.env.SUPABASE_URL||'').replace(/\/+$/,''),anon=process.env.SUPABASE_PUBLISHABLE_KEY;
-  if(!base||!anon)return {ok:false,status:503};
+  if(!base||!anon){logFail('auth','SUPABASE_URL or SUPABASE_PUBLISHABLE_KEY not set');return {ok:false,status:503}}
   try{
     const res=await fetch(base+'/auth/v1/user',{headers:{apikey:anon,Authorization:'Bearer '+m[1]},signal:AbortSignal.timeout(10000)});
-    if(!res.ok)return {ok:false,status:401};
+    if(!res.ok){logFail('auth','supabase status='+res.status);return {ok:false,status:401}}
     const user=await res.json();
+    if(!(user&&user.id))logFail('auth','supabase returned no user id');
     return user&&user.id?{ok:true,userId:user.id}:{ok:false,status:401};
-  }catch(e){return {ok:false,status:401}}
+  }catch(e){logFail('auth',errInfo(e));return {ok:false,status:401}}
 }
 
 // AI Gateway key if set, otherwise the Vercel OIDC token.
 async function gatewayToken(request){
-  if(process.env.AI_GATEWAY_API_KEY)return process.env.AI_GATEWAY_API_KEY;
+  const used=(source,token)=>{console.error('[reading] gateway auth source='+source);return token};
+  if(process.env.AI_GATEWAY_API_KEY)return used('api-key',process.env.AI_GATEWAY_API_KEY);
   const h=request&&request.headers&&request.headers['x-vercel-oidc-token'];
-  if(h)return String(h);
-  if(process.env.VERCEL_OIDC_TOKEN)return process.env.VERCEL_OIDC_TOKEN;
-  try{const mod=require('@vercel/oidc');if(mod&&typeof mod.getVercelOidcToken==='function')return await mod.getVercelOidcToken()}catch(e){}
-  return '';
+  if(h)return used('oidc-header',String(h));
+  if(process.env.VERCEL_OIDC_TOKEN)return used('oidc-env',process.env.VERCEL_OIDC_TOKEN);
+  try{
+    const mod=require('@vercel/oidc');
+    if(mod&&typeof mod.getVercelOidcToken==='function'){const t=await mod.getVercelOidcToken();if(t)return used('oidc-lib',t)}
+  }catch(e){logFail('gateway','oidc-lib '+errInfo(e))}
+  return used('none','');
 }
 
 // One chat call. content is a string (text only) or an array of parts (text + image). Throws on any gateway failure.
@@ -49,7 +60,10 @@ async function gatewayChat(token,content,timeoutMs){
   };
   let res=await send(true);
   if(!res.ok&&(res.status===400||res.status===422))res=await send(false);
-  if(!res.ok)throw new Error('gateway '+res.status);
+  if(!res.ok){
+    let excerpt='';try{excerpt=(await res.text()).replace(/\s+/g,' ').slice(0,300)}catch(e){}
+    throw new Error('gateway '+res.status+(excerpt?': '+excerpt:''));
+  }
   const json=await res.json();
   return json&&json.choices&&json.choices[0]&&json.choices[0].message?json.choices[0].message.content:'';
 }
@@ -136,4 +150,4 @@ const RULES='Rules: read only what is written or dimensioned on the drawing. Nev
 +'Set isDrawing to false for a photograph, a letter or a page that is not a building drawing. '
 +'drainCoverOrManhole, pylonOrOverheadLine, railwayLine and trees: "seen" only when clearly visible, "not_seen" when you can see the page and it is not there, "unclear" otherwise.';
 
-module.exports={GATEWAY_URL,DEFAULT_MODEL,FACT_KEYS,featureOn,modelName,verifyUser,gatewayToken,gatewayChat,parseJson,sanitiseReading,sanitiseFact,sanitiseDoor,forceLowConfidence,SCHEMA_TEXT,RULES,SITE_KEYS};
+module.exports={GATEWAY_URL,DEFAULT_MODEL,FACT_KEYS,featureOn,modelName,logFail,errInfo,verifyUser,gatewayToken,gatewayChat,parseJson,sanitiseReading,sanitiseFact,sanitiseDoor,forceLowConfidence,SCHEMA_TEXT,RULES,SITE_KEYS};
