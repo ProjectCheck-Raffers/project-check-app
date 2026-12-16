@@ -27,6 +27,13 @@ let activeBuildingDesignSiteMap=null;
 let activeBuildingDesignSiteResizeObserver=null;
 let activeBuildingDesignSiteMarkers=[];
 
+function buildingDesignSetColour(key,value){
+  const project=buildingDesignCurrent()?.project;
+  if(!project||!['wall','roof'].includes(key))return;
+  project.buildingDesign=project.buildingDesign||{};
+  project.buildingDesign.colours={...(project.buildingDesign.colours||{}),[key]:String(value||'').trim().slice(0,40)};
+  save()
+}
 function buildingDesignClone(value){return JSON.parse(JSON.stringify(value))}
 function buildingDesignRound(value,places=2){
   const power=10**places;
@@ -1250,7 +1257,7 @@ function buildingDesignRenderSiteReferenceState(){
   document.querySelectorAll('[data-site-elevation]').forEach(button=>{const active=button.dataset.siteElevation===activeBuildingDesign.view;button.classList.toggle('is-active',active);button.setAttribute('aria-pressed',String(active))});
   activeBuildingDesignSiteMarkers.forEach(({view:markerView,element})=>element.classList.toggle('is-active',markerView===activeBuildingDesign.view))
 }
-function renderConfirmedSitePlan(host,view,center,corners,boundaries,showElevations=false){
+function renderConfirmedSitePlan(host,view,center,corners,boundaries,showElevations=false,entrance=null){
   const longitudeScale=Math.cos(Number(center.lat)*Math.PI/180);
   const zoom=Number(view.zoom)||19,bearing=Number(view.bearing)||0;
   const scale=444000*2**(zoom-19),radians=bearing*Math.PI/180;
@@ -1262,6 +1269,7 @@ function renderConfirmedSitePlan(host,view,center,corners,boundaries,showElevati
   };
   const footprint=corners.map(point);
   const boundaryLines=(boundaries||[]).map(line=>line.map(point).join(' '));
+  const entrancePoint=entrance&&Number.isFinite(Number(entrance.lat))&&Number.isFinite(Number(entrance.lng))?point(entrance):null;
   host.setAttribute('aria-label','Confirmed site plan showing the saved building footprint and boundary'+(showElevations?', with elevations A, B, C and D':''));
   host.innerHTML=`<svg width="100%" height="100%" viewBox="0 0 320 215" aria-hidden="true">
     ${boundaryLines.map(line=>`<polyline points="${line}" fill="none" stroke="#a15c00" stroke-width="3"/>`).join('')}
@@ -1271,6 +1279,7 @@ function renderConfirmedSitePlan(host,view,center,corners,boundaries,showElevati
       const label='ABCD'[index];
       return `<g data-review-site-elevation="${label}"><circle cx="${cx}" cy="${cy}" r="12" fill="#0c263b" stroke="#fff" stroke-width="2"/><text x="${cx}" y="${cy+4}" fill="#fff" text-anchor="middle" font-size="12" font-weight="bold">${label}</text></g>`;
     }).join(''):''}
+    ${entrancePoint?`<g data-review-site-entrance="true"><circle cx="${entrancePoint[0]}" cy="${entrancePoint[1]}" r="6" fill="#0c263b" stroke="#fff" stroke-width="2"/><text x="${entrancePoint[0]}" y="${entrancePoint[1]-10}" text-anchor="middle" fill="#0c263b" font-size="11" font-weight="bold">Entrance</text></g>`:''}
     <text x="286" y="32" transform="rotate(${-bearing} 286 32)" text-anchor="middle" fill="#0c263b" font-size="14" font-weight="bold">↑ N</text>
   </svg>`;
 }
@@ -1326,7 +1335,7 @@ function buildingDesignInitSiteReference(){
       activeBuildingDesignSiteMarkers.push({view:markerView,element})
     });
   }catch(error){
-    renderConfirmedSitePlan(host,view,center,corners,facts.relevantBoundaries,true);
+    renderConfirmedSitePlan(host,view,center,corners,facts.relevantBoundaries,true,facts.siteEntrance);
     document.querySelector('#buildingDesignSiteReferenceDescription').textContent=`Saved site plan. Bearing ${Number(view.bearing)||0}°, zoom ${Number(view.zoom)||19}. Use A, B, C or D to open an elevation.`
   }
   buildingDesignRenderSiteReferenceState()
@@ -1406,6 +1415,9 @@ function buildingDesignRenderControls(){
   // Confirmed design: left/right choice for each fire exit beside a roller door.
   const fireSides=buildingDesignFireExitSideControls(state,project);
   if(fireSides)host.insertAdjacentHTML('afterbegin',fireSides);
+  // Optional wall and roof colours, saved at project.buildingDesign.colours (shown in the Stage 2 site plan section only).
+  const colours=(project&&project.buildingDesign&&project.buildingDesign.colours)||{};
+  host.insertAdjacentHTML('beforeend','<section class="bd-colours"><div class="bd-add-label">Wall and roof colours (optional)</div><label>Wall colour<input type="text" maxlength="40" placeholder="e.g. RAL 9002" value="'+esc(colours.wall||'')+'" onchange="buildingDesignSetColour(\'wall\',this.value)"></label><label>Roof colour<input type="text" maxlength="40" placeholder="e.g. RAL 7016" value="'+esc(colours.roof||'')+'" onchange="buildingDesignSetColour(\'roof\',this.value)"></label></section>');
   const finder=host.querySelector('#buildingDesignFindOpening');
   if(finder)finder.onchange=()=>{
     if(!finder.value)return;

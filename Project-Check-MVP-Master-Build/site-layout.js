@@ -1,10 +1,76 @@
 let activeSiteLayoutMap=null,activeSiteLayoutMarker=null,activeSiteLayoutAngle=0,activeSiteLayoutOrigin=null;
 let activeSiteLayoutBoundaries=[],activeSiteLayoutBoundaryDraft=[],activeSiteLayoutBuildingConfirmed=false,activeSiteLayoutRotateHandle=null;
 let activeSiteLayoutBaseLayer='satellite',activeSiteLayoutProjectId=null;
+let activeSiteLayoutEntrance=null,activeSiteLayoutEntranceMarker=null,activeSiteLayoutPlacingEntrance=false;
 // A new building is placed with its length running east-west (wider than tall), as in the plan drawing. Width is the span.
 const SITE_LAYOUT_DEFAULT_ANGLE=90;
 const SITE_LAYOUT_BOUNDARY_HELP='Draw one line around your whole site boundary. Click each corner, then click the first point to close it.';
 const SITE_LAYOUT_CLOSE_PIXELS=16;
+const SITE_LAYOUT_NOTE_MOUSE='The page scrolls as normal over the map. Click the map, or hold Ctrl (Cmd on a Mac), to zoom with the mouse wheel.';
+const SITE_LAYOUT_NOTE_TOUCH='The page scrolls as normal over the map. Pinch to zoom, drag with two fingers to move the map.';
+function siteLayoutIsTouchDevice(){
+ try{return Boolean(window.matchMedia&&window.matchMedia('(pointer: coarse)').matches)}catch(e){return false}
+}
+// Fit the map to the building, its rotate handle, the boundary (saved or being drawn) and the entrance, so all of it is on screen (phone and laptop).
+function fitSiteLayoutMapToContent(){
+ const p=getP(activeSiteLayoutProjectId),map=activeSiteLayoutMap;
+ if(!p||!map||!activeSiteLayoutMarker)return;
+ const host=document.querySelector('#siteLayoutMap');
+ if(!host||!host.clientWidth||!host.clientHeight)return;
+ const c=activeSiteLayoutMarker.getLngLat(),dims=siteLayoutDims(p);
+ if(!dims.ready)return;
+ const bounds=new maplibregl.LngLatBounds();
+ metresToFootprintCorners({lat:c.lat,lng:c.lng},dims.width,dims.length,activeSiteLayoutAngle).forEach(([lat,lng])=>bounds.extend([lng,lat]));
+ const handle=siteLayoutRotateHandleLngLat();if(handle)bounds.extend(handle);
+ const lines=[...activeSiteLayoutBoundaries,activeSiteLayoutBoundaryDraft];
+ const hasBoundary=lines.some(line=>line.length>=2);
+ lines.forEach(line=>line.forEach(point=>bounds.extend([point.lng,point.lat])));
+ if(activeSiteLayoutEntrance)bounds.extend([activeSiteLayoutEntrance.lng,activeSiteLayoutEntrance.lat]);
+ if(!hasBoundary){
+  // No boundary yet: generous room around the building.
+  const room=Math.max(dims.width,dims.length)*0.9+10,dLat=room/111320,dLng=room/Math.max(1,111320*Math.cos(c.lat*Math.PI/180));
+  bounds.extend([c.lng-dLng,c.lat-dLat]);bounds.extend([c.lng+dLng,c.lat+dLat])
+ }
+ // Extra room at the top for the map controls and north badge.
+ const phone=host.clientWidth<=600,side=phone?36:48;
+ try{map.fitBounds(bounds,{padding:{top:phone?64:56,bottom:phone?56:48,left:side,right:side},maxZoom:19,duration:0,bearing:map.getBearing(),pitch:0})}catch(e){}
+}
+function updateSiteLayoutNorth(){
+ const el=document.querySelector('#siteLayoutNorth');
+ if(el&&activeSiteLayoutMap)el.style.setProperty('--north-turn',(-activeSiteLayoutMap.getBearing())+'deg')
+}
+// Optional site entrance: one draggable marker labelled "Entrance", saved as facts.siteEntrance={lat,lng}.
+function setSiteLayoutEntrance(ll,quiet){
+ if(!activeSiteLayoutMap||!ll)return;
+ activeSiteLayoutEntrance={lat:Number(ll.lat),lng:Number(ll.lng)};
+ if(activeSiteLayoutEntranceMarker)activeSiteLayoutEntranceMarker.setLngLat([ll.lng,ll.lat]);
+ else{
+  const element=document.createElement('div');
+  element.className='site-layout-entrance-marker';element.innerHTML='<span>Entrance</span><i aria-hidden="true"></i>';
+  activeSiteLayoutEntranceMarker=new maplibregl.Marker({element,anchor:'bottom',draggable:true}).setLngLat([ll.lng,ll.lat]).addTo(activeSiteLayoutMap);
+  activeSiteLayoutEntranceMarker.on('dragend',()=>{
+   const at=activeSiteLayoutEntranceMarker.getLngLat();
+   activeSiteLayoutEntrance={lat:at.lat,lng:at.lng};
+   if(siteLayoutStep()==='done')invalidateSiteLayoutHandoff();
+   siteLayoutBoundaryStatus('Entrance moved. Confirm site layout when you are happy with it.')
+  })
+ }
+ if(!quiet)refreshSiteLayoutBoundaryUI()
+}
+function toggleSiteLayoutEntranceMode(){
+ activeSiteLayoutPlacingEntrance=!activeSiteLayoutPlacingEntrance;
+ document.querySelector('#siteLayoutMap')?.classList.toggle('is-placing-entrance',activeSiteLayoutPlacingEntrance);
+ siteLayoutBoundaryStatus(activeSiteLayoutPlacingEntrance?'Tap or click the map where vehicles and people enter the site.':SITE_LAYOUT_BOUNDARY_HELP);
+ refreshSiteLayoutBoundaryUI()
+}
+function removeSiteLayoutEntrance(){
+ if(siteLayoutStep()==='done')invalidateSiteLayoutHandoff();
+ activeSiteLayoutEntrance=null;activeSiteLayoutPlacingEntrance=false;
+ document.querySelector('#siteLayoutMap')?.classList.remove('is-placing-entrance');
+ if(activeSiteLayoutEntranceMarker){activeSiteLayoutEntranceMarker.remove();activeSiteLayoutEntranceMarker=null}
+ siteLayoutBoundaryStatus('Entrance removed.');
+ refreshSiteLayoutBoundaryUI()
+}
 
 function siteLayoutDims(p){
 const width=Number(projectFacts(p).width),length=Number(projectFacts(p).length);
@@ -25,10 +91,10 @@ async function geocodeSitePostcode(postcode){
  return {lat:Number(result.latitude),lng:Number(result.longitude),label:result.postcode||postcode,source:"postcode",country:String(result.country||"")}
 }
 // Nation comes from the postcodes.io country for the site postcode (no question is asked).
-// England, Scotland and Wales only; anything else (including Northern Ireland) clears the stored value.
+// England, Scotland, Wales and Northern Ireland are stored (a BT postcode reads as Northern Ireland, as in planningProjectNation); anything else clears the value and shows as unknown.
 function recordSiteNation(p,country){
  if(!p||!country)return;
- const facts=projectFacts(p),nation=["England","Scotland","Wales"].includes(country)?country:"";
+ const facts=projectFacts(p),nation=["England","Scotland","Wales","Northern Ireland"].includes(country)?country:"";
  const rerun=()=>{if(p.backgroundChecks&&p.backgroundChecks.regsChecker&&typeof runRegsChecker==='function')runRegsChecker(p);};
  if(nation){if(facts.regsNation!==nation){facts.regsNation=nation;rerun();save()}}
  else if(facts.regsNation){delete facts.regsNation;rerun();save()}
@@ -113,7 +179,10 @@ if(main){
 const count=document.querySelector('#siteLayoutBoundaryCount');
 if(count)count.textContent=activeSiteLayoutBoundaries.length?activeSiteLayoutBoundaries.length+' boundar'+(activeSiteLayoutBoundaries.length===1?'y':'ies')+' marked.':'No boundary drawn yet.';
 const finish=document.querySelector('#finishSiteLayoutBoundaryBtn');
-if(finish)finish.disabled=activeSiteLayoutBoundaryDraft.length<2;
+if(finish)finish.disabled=activeSiteLayoutBoundaryDraft.length<3;
+const entranceBtn=document.querySelector('#siteLayoutEntranceBtn'),entranceRemove=document.querySelector('#siteLayoutEntranceRemoveBtn');
+if(entranceBtn){entranceBtn.textContent=activeSiteLayoutPlacingEntrance?'Cancel placing entrance':activeSiteLayoutEntrance?'Move site entrance':'Mark site entrance (optional)';entranceBtn.setAttribute('aria-pressed',String(activeSiteLayoutPlacingEntrance))}
+if(entranceRemove)entranceRemove.hidden=!activeSiteLayoutEntrance;
 const undo=document.querySelector('#undoSiteLayoutBoundaryBtn');
 if(undo)undo.disabled=!activeSiteLayoutBoundaryDraft.length&&!activeSiteLayoutBoundaries.length;
 updateSiteLayoutReadouts()
@@ -310,7 +379,8 @@ try{
  if(placeInitial){
   activeSiteLayoutMap.jumpTo({center:[activeSiteLayoutOrigin.lng,activeSiteLayoutOrigin.lat],zoom:19});
   if(!activeSiteLayoutMarker)placeSiteLayoutBuilding(p,activeSiteLayoutOrigin);
-  siteLayoutStatus('Drag the green handle to move. Drag ↻ to rotate.')
+  siteLayoutStatus('Drag the green handle to move. Drag ↻ to rotate.');
+  fitSiteLayoutMapToContent()
  }
  mapEl?.classList.remove('is-locating');
  updateSiteLayoutReadouts()
@@ -367,7 +437,10 @@ redrawSiteLayoutBoundaries();
 refreshSiteLayoutBoundaryUI()
 }
 function finishSiteLayoutBoundary(){
-if(activeSiteLayoutBoundaryDraft.length<2)return;
+if(activeSiteLayoutBoundaryDraft.length<3){siteLayoutBoundaryStatus('Add at least 3 points to make a closed site boundary.');return}
+// The boundary is a closed shape: the last point joins the first.
+const first=activeSiteLayoutBoundaryDraft[0],last=activeSiteLayoutBoundaryDraft[activeSiteLayoutBoundaryDraft.length-1];
+if(first.lat!==last.lat||first.lng!==last.lng)activeSiteLayoutBoundaryDraft.push({lat:first.lat,lng:first.lng});
 // Keep the page where it is: disabling the focused Done button and changing the status text must not scroll the page.
 const keepX=window.scrollX,keepY=window.scrollY;
 setTimeout(()=>window.scrollTo(keepX,keepY),0);
@@ -385,7 +458,7 @@ const p=getP(id),dims=siteLayoutDims(p);
 if(!p||!dims.ready)return alert('Building length and width are required.');
 if(!activeSiteLayoutBuildingConfirmed||!p.facts.buildingFootprint?.center)return alert('Confirm the building position first.');
 // A finished-enough draft is kept, a stray single point is dropped. Unmarked sides stay need info.
-if(activeSiteLayoutBoundaryDraft.length>=2)finishSiteLayoutBoundary();
+if(activeSiteLayoutBoundaryDraft.length>=3)finishSiteLayoutBoundary();
 else if(activeSiteLayoutBoundaryDraft.length){activeSiteLayoutBoundaryDraft=[];redrawSiteLayoutBoundaries()}
 const count=activeSiteLayoutBoundaries.length;
 if(!count){siteLayoutBoundaryStatus(SITE_LAYOUT_BOUNDARY_REQUIRED);refreshSiteLayoutBoundaryUI();return}
@@ -394,6 +467,10 @@ if(!count){siteLayoutBoundaryStatus(SITE_LAYOUT_BOUNDARY_REQUIRED);refreshSiteLa
 const savedTypes=Array.isArray(p.facts.relevantBoundaryTypes)?p.facts.relevantBoundaryTypes:[];
 p.facts.relevantBoundaries=activeSiteLayoutBoundaries.map(line=>line.map(point=>({lat:point.lat,lng:point.lng})));
 p.facts.relevantBoundaryTypes=activeSiteLayoutBoundaries.map((line,index)=>typeof savedTypes[index]==='string'?savedTypes[index]:'');
+// Site area (m²) from the closed boundary, worked out in the background and kept for Stage 2 only. The optional entrance is saved alongside.
+const areaM2=typeof siteAreaM2FromFacts==='function'?siteAreaM2FromFacts({relevantBoundaries:p.facts.relevantBoundaries}):0;
+if(areaM2>0)p.facts.siteAreaM2=Math.round(areaM2);else delete p.facts.siteAreaM2;
+if(activeSiteLayoutEntrance)p.facts.siteEntrance={lat:activeSiteLayoutEntrance.lat,lng:activeSiteLayoutEntrance.lng};else delete p.facts.siteEntrance;
 p.facts.siteBoundaryStatus='confirmed';
 p.facts.siteLayoutStatus='confirmed';
 p.facts.siteLayoutSiteAddress=String(p.address||'').trim();
@@ -419,7 +496,7 @@ if(!requireUser())return;const p=getP(id);if(!p)return route('dashboard');
 document.body.dataset.page='siteLayout';
 const facts=projectFacts(p),dims=siteLayoutDims(p),saved=facts.buildingFootprint,savedView=facts.siteLayoutMapView;
 if(activeSiteLayoutMap){try{activeSiteLayoutMap.remove()}catch(e){}}
-activeSiteLayoutMap=null;activeSiteLayoutMarker=null;activeSiteLayoutOrigin=null;activeSiteLayoutBoundaryDraft=[];activeSiteLayoutRotateHandle=null;
+activeSiteLayoutMap=null;activeSiteLayoutMarker=null;activeSiteLayoutOrigin=null;activeSiteLayoutBoundaryDraft=[];activeSiteLayoutRotateHandle=null;activeSiteLayoutEntrance=null;activeSiteLayoutEntranceMarker=null;activeSiteLayoutPlacingEntrance=false;
 activeSiteLayoutProjectId=id;
 measureMode=null;measurePoints=[];
 const currentSiteAddress=normaliseSiteAddress(p.address),savedSiteAddress=normaliseSiteAddress(facts.siteLayoutSiteAddress);
@@ -449,7 +526,7 @@ ${projectJourneyNav(p,"siteLayout","yourProject")}
  ${gateMessage?'<div class="site-layout-warning" role="alert">'+esc(gateMessage)+'</div>':''}
  ${changedDimensions?'<div class="site-layout-warning">Dimensions changed. Confirm the position again.</div>':''}
  <p id="siteLayoutAddressStatus" class="site-layout-note" role="status" aria-live="polite">Locating site…</p>
- <p class="site-layout-note">The page scrolls as normal over the map. Click the map, or hold Ctrl (Cmd on a Mac), to zoom with the mouse wheel.</p>
+ <p class="site-layout-note" id="siteLayoutMapNote">${siteLayoutIsTouchDevice()?SITE_LAYOUT_NOTE_TOUCH:SITE_LAYOUT_NOTE_MOUSE}</p>
  <details class="site-layout-map-config">
   <summary>Map options</summary>
   <div class="site-layout-config-grid">
@@ -460,6 +537,7 @@ ${projectJourneyNav(p,"siteLayout","yourProject")}
  </details>
  <div class="site-layout-map-frame">
   <div id="siteLayoutMap" class="mapbox site-layout-map${restoreConfirmedLayout?'':' is-locating'}" aria-label="Site map"></div>
+  <div id="siteLayoutNorth" class="site-layout-north" role="img" aria-label="North arrow: points to true north"><svg viewBox="0 0 24 30" width="22" height="26" aria-hidden="true"><path d="M12 1 20 20 12 16 4 20Z" fill="#c0392b" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg><b>N</b></div>
   <div class="site-layout-map-key" aria-hidden="true"><span><i class="is-building"></i> Building</span><span><i class="is-boundary"></i> Boundary</span></div>
  </div>
  <p id="siteLayoutStatus" class="map-status">${savedMatches?'Saved position loaded.':'Drag the green handle to move. Drag ↻ to rotate.'}</p>
@@ -471,6 +549,7 @@ ${projectJourneyNav(p,"siteLayout","yourProject")}
  <p id="siteLayoutBoundaryCount" class="map-status"></p>
  <p id="siteLayoutBoundaryStatus" class="map-status">${SITE_LAYOUT_BOUNDARY_HELP}</p>
  <div class="site-layout-boundary-controls"><button id="undoSiteLayoutBoundaryBtn" type="button" class="btn secondary" onclick="undoSiteLayoutBoundaryPoint()">Undo</button><button id="finishSiteLayoutBoundaryBtn" type="button" class="btn secondary" onclick="finishSiteLayoutBoundary()">Done</button></div>
+ <div class="site-layout-boundary-controls site-layout-entrance-controls"><button id="siteLayoutEntranceBtn" type="button" class="btn secondary" aria-pressed="false" onclick="toggleSiteLayoutEntranceMode()">Mark site entrance (optional)</button><button id="siteLayoutEntranceRemoveBtn" type="button" class="btn secondary" onclick="removeSiteLayoutEntrance()" hidden>Remove</button></div>
 </section>
 <div class="site-layout-sticky-actions">
  <span id="siteLayoutActionSummary"></span>
@@ -489,12 +568,12 @@ try{
  host.textContent='';
  if(restoreConfirmedLayout&&savedView?.center&&saved.corners?.length===4){
   host.setAttribute('role','img');
-  renderConfirmedSitePlan(host,savedView,savedView.center,saved.corners,activeSiteLayoutBoundaries);
+  renderConfirmedSitePlan(host,savedView,savedView.center,saved.corners,activeSiteLayoutBoundaries,false,facts.siteEntrance);
  }
  document.querySelector('#siteLayoutAddressStatus').textContent='Map unavailable. '+(restoreConfirmedLayout?'Your saved layout is kept.':'A working map is needed to edit.');
   document.querySelector('.site-layout-map-config').inert=true;
  document.querySelector('.site-layout-sticky-actions').hidden=true;
- document.querySelector('.site-layout-boundary-controls').inert=true;
+ document.querySelectorAll('.site-layout-boundary-controls').forEach(el=>{el.inert=true});
  document.querySelector('#siteLayoutBuildingConfirmedState button').disabled=true;
  if(!restoreConfirmedLayout)document.querySelector('#siteLayoutBoundaryStep').hidden=true;
  return
@@ -502,11 +581,24 @@ try{
 activeMeasureMap=activeSiteLayoutMap;
 activeSiteLayoutMap.on('load',()=>{setSiteLayoutBaseLayer(activeSiteLayoutBaseLayer);redrawSiteLayoutBoundaries();updateSiteLayoutReadouts()});
 activeSiteLayoutMap.on('moveend',updateSiteLayoutReadouts);
+activeSiteLayoutMap.on('rotate',updateSiteLayoutNorth);updateSiteLayoutNorth();
 activeSiteLayoutMap.on('zoomend',updateSiteLayoutReadouts);
-if(restoredCenter)placeSiteLayoutBuilding(p,restoredCenter);
+if(restoredCenter){
+ placeSiteLayoutBuilding(p,restoredCenter);
+ // Restored layouts: fit the map to the building, handle, boundary and entrance (also once the map has loaded and has its final size).
+ if(restoreConfirmedLayout&&facts.siteEntrance&&Number.isFinite(Number(facts.siteEntrance.lat))&&Number.isFinite(Number(facts.siteEntrance.lng)))setSiteLayoutEntrance({lat:Number(facts.siteEntrance.lat),lng:Number(facts.siteEntrance.lng)},true);
+ fitSiteLayoutMapToContent();
+ activeSiteLayoutMap.once('load',fitSiteLayoutMapToContent)
+}
 activeSiteLayoutMap.on('click',event=>{
  const point={lat:event.lngLat.lat,lng:event.lngLat.lng};
  if(activeSiteLayoutBuildingConfirmed){
+  if(activeSiteLayoutPlacingEntrance){
+   if(siteLayoutStep()==='done')invalidateSiteLayoutHandoff();
+   setSiteLayoutEntrance(point);activeSiteLayoutPlacingEntrance=false;
+   document.querySelector('#siteLayoutMap')?.classList.remove('is-placing-entrance');
+   siteLayoutBoundaryStatus('Entrance marked. Drag it to move it. Confirm site layout when you are happy with it.');refreshSiteLayoutBoundaryUI();return
+  }
   if(siteLayoutStep()==='done')invalidateSiteLayoutHandoff();
   // Clicking the first point (three or more points drawn) closes the outline: the first point is repeated as the last.
   const first=activeSiteLayoutBoundaryDraft[0];
