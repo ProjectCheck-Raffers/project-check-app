@@ -147,7 +147,7 @@ async function deleteProject(projectId){
 async function uploadProjectDocument(projectId,file){
  if(!enabled)throw new Error("Platform is not configured");
  const {data:{user},error:ue}=await client.auth.getUser();assert(ue);if(!user)throw new Error("Sign in required");
- const contentType=/\.dwg$/i.test(file.name)?"image/vnd.dwg":(file.type||"application/octet-stream");
+ const contentType=/\.dwg$/i.test(file.name)?"image/vnd.dwg":/\.(doc|rtf)$/i.test(file.name)?"application/vnd.openxmlformats-officedocument.wordprocessingml.document":(file.type||"application/octet-stream");
  const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,"_"),path=`${user.id}/${projectId}/${crypto.randomUUID()}-${safe}`;
  let {error}=await client.storage.from("project-documents").upload(path,file,{contentType});assert(error);
  ({error}=await client.from("documents").insert({project_id:projectId,owner_id:user.id,storage_path:path,original_name:file.name,mime_type:contentType,size_bytes:file.size}));assert(error);
