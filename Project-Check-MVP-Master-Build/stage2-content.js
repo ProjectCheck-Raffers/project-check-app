@@ -135,13 +135,13 @@ var S2C_CDM_TODO = [
 ];
 var S2C_CDM_WHO = "If more than one contractor will work on site, appoint a principal designer and a principal contractor in writing (reg 5(1)). If you don't, you hold their duties yourself (reg 5(4)). The principal designer plans and coordinates health and safety during design. The principal contractor plans and coordinates health and safety during the build.";
 var S2C_CDM_SITE_INFO = [
-  'Site boundaries and access.',
+  'Site access routes for deliveries and cranes, if they differ from the entrance marked on your site layout.',
   'Underground services and overhead power lines.',
   'Asbestos survey, if there is an existing building built before 2000.',
   'Ground report.',
   'Routes for staff and traffic, if the site stays in use during the build.'
 ];
-var S2C_CDM_UPLOAD = 'Site plan with boundaries and access; services drawings or survey; asbestos survey (existing building); ground report; written appointments of principal designer and principal contractor; construction phase plan when you have it. A construction phase plan or notification shows a planned start, not that work has started.';
+var S2C_CDM_UPLOAD = 'Services drawings or survey; asbestos survey (existing building); ground report; written appointments of principal designer and principal contractor; construction phase plan when you have it. A construction phase plan or notification shows a planned start, not that work has started.';
 // The tick list: "Apart from the building supplier, who else will work on site?"
 var S2C_SITE_TRADES = ['Groundworks/civils', 'Electrician', 'Plumber/drainage', 'Fire protection', 'Racking installer', 'Mezzanine installer', 'Other', 'None yet', 'Not sure yet'];
 var S2C_TRADE_TEXT = {
@@ -306,7 +306,7 @@ function s2cPlanningFactLines(fact, nation) {
   return out;
 }
 // Lines for the "Your planning checks" card, after the headline. majorLikely = the Stage 1 consultation helper's answer.
-function s2cPlanningChecksLines(nation, majorLikely) {
+function s2cPlanningChecksLines(nation, majorLikely, siteAreaM2) {
   var c = S2C_PLANNING_CHECKS, lines = [];
   lines.push({ kind: 'text', label: '', text: c.intro });
   c.sections.forEach(function (sec) {
@@ -318,6 +318,11 @@ function s2cPlanningChecksLines(nation, majorLikely) {
   s2cPlanningFactLines(c.buildingControlNotice, nation).forEach(function (line) { lines.push(line); });
   lines.push({ kind: 'label', text: c.nationTitle });
   if (majorLikely && nation && nation !== 'England') lines.push({ kind: 'text', label: '', text: c.majorLine });
+  var area = Number(siteAreaM2);
+  if (isFinite(area) && area > 0) {
+    var ha = Math.round(area / 100) / 100;
+    lines.push({ kind: 'text', label: '', text: 'Site area from your site layout: about ' + (ha >= 0.1 ? ha.toLocaleString('en-GB', { maximumFractionDigits: 1 }) + ' ha (' : '') + Math.round(area).toLocaleString('en-GB') + ' m\u00b2' + (ha >= 0.1 ? ')' : '') + '.' });
+  }
   c.nationFacts.forEach(function (fact) { s2cPlanningFactLines(fact, nation).forEach(function (line) { lines.push(line); }); });
   lines.push({ kind: 'label', text: c.uploadTitle });
   lines.push({ kind: 'text', label: '', text: c.uploadText });

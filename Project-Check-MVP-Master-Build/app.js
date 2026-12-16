@@ -704,7 +704,7 @@ const PROJECT_ROOF_PITCH_MAX=22;
 const PROJECT_ROOF_PITCH_DEFAULT=10;
 const BUILDING_USE_OPTIONS=["Warehousing and general storage","Distribution and logistics","Manufacturing or factory use","Workshop or vehicle repair","Vehicle or plant wash facility","Timber or materials storage","Food production or chilled storage","Spray room or process enclosure","Indoor sports or leisure use","Other industrial or commercial use"];
 const BUILDING_TYPE_OPTIONS=["Free-standing building","Extension to an existing building","Building linked to existing premises","Loading or dispatch canopy","Covered loading bay","Service-yard canopy","Enclosed workshop or process building","Temporary or demountable building","Other building type"];
-function projectFacts(p){if(!p.facts||typeof p.facts!=="object")p.facts={};if(p.facts.regsNation==="Northern Ireland")delete p.facts.regsNation;return p.facts}
+function projectFacts(p){if(!p.facts||typeof p.facts!=="object")p.facts={};return p.facts}
 function extractProjectPostcode(value){
  const match=String(value||"").toUpperCase().match(/\b([A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2})\b/);
  return match?match[1].replace(/\s+/g," ").replace(/^(.*?)(\d[A-Z]{2})$/,(_,outward,inward)=>outward.trim()+" "+inward):""
@@ -830,6 +830,7 @@ if(typeof extractEvidenceText==='function'){
 let r=await extractEvidenceText(f);
 entry.extractedText=r.text;entry.extractionStatus=r.status;entry.extractionNote=r.note||''
 }
+if(/^Stage 2/.test(String(stage||''))&&typeof stage2ReadUpload==='function')await stage2ReadUpload(f,entry);
 p.evidence.push(entry);if(uKey)p.uploads[uKey]=(p.uploads[uKey]||0)+1
 }
 p.history.push({at:now(),text:`${historyPrefix}: ${files.map(f=>f.name).join(', ')}`});
@@ -1038,7 +1039,7 @@ function stage1RegsFindings(p){
   const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker;
   if(!saved)return null;
   const results=(saved.results||[]).filter(item=>item.ruleId!=='PLAN_PD');
-  if(saved.nation==='Scotland'||saved.nation==='Wales')return {problems:[],support:[saved.nation+' has different rules. These checks cover England only \u2013 get professional support.'],needInfo:[],allClear:false,supportIds:['NATION'],needInfoIds:[]};
+  if(saved.nation==='Scotland'||saved.nation==='Wales'||saved.nation==='Northern Ireland')return {problems:[],support:[saved.nation+' has different rules. These checks cover England only \u2013 get professional support.'],needInfo:[],allClear:false,supportIds:['NATION'],needInfoIds:[]};
   if(!results.length)return null;
   const withSupport=text=>/professional support/i.test(text)?text:text.replace(/[.\s]*$/,'')+' \u2013 get professional support.';
   const problems=results.filter(item=>item.result==='potential problem'&&item.scope!=='customer').map(item=>({ruleId:item.ruleId,text:item.stage1Problem,why:item.stage1WhyItMatters}));
@@ -1351,15 +1352,21 @@ const STAGE1_RISK_NAMES={
 function stage1RuleScope(ruleId){const rules=(typeof window!=='undefined'&&window.PC_REGS_RULES&&window.PC_REGS_RULES.rules)||[];const rule=rules.find(r=>r.id===ruleId);return rule?rule.scope||'':''}
 // Major-size footprint (m², length x width) at which public consultation applies before applying. England never.
 const PLANNING_MAJOR_FOOTPRINT_M2={'Wales':1000,'Scotland':10000,'Northern Ireland':5000};
+// Major-size site area (m²): Wales 1 ha, Northern Ireland 1 ha, Scotland 2 ha. England has no pre-application consultation requirement.
+const PLANNING_MAJOR_SITE_AREA_M2={'Wales':10000,'Scotland':20000,'Northern Ireland':10000};
+// Site area from the closed site boundary (stored as facts.siteAreaM2, or worked out from facts.relevantBoundaries). Stage 2 only, never shown in Stage 1.
+function projectSiteAreaM2(p){return typeof siteAreaM2FromFacts==='function'?siteAreaM2FromFacts(projectFacts(p)):0}
 function planningProjectNation(p){
   if(projectIsNorthernIreland(p))return 'Northern Ireland';
   const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker;
   return (saved&&saved.nation)||projectFacts(p).regsNation||''
 }
 function stage1PlanningConsultationLikely(p){
-  const limit=PLANNING_MAJOR_FOOTPRINT_M2[planningProjectNation(p)];if(!limit)return false;
+  const nation=planningProjectNation(p),limit=PLANNING_MAJOR_FOOTPRINT_M2[nation];if(!limit)return false;
   const f=projectFacts(p),length=Number(f.length),width=Number(f.width);
-  return stage1HasValue(f.length)&&stage1HasValue(f.width)&&Number.isFinite(length)&&Number.isFinite(width)&&length>0&&width>0&&length*width>=limit
+  if(stage1HasValue(f.length)&&stage1HasValue(f.width)&&Number.isFinite(length)&&Number.isFinite(width)&&length>0&&width>0&&length*width>=limit)return true;
+  const areaLimit=PLANNING_MAJOR_SITE_AREA_M2[nation],area=projectSiteAreaM2(p);
+  return Boolean(areaLimit)&&area>=areaLimit
 }
 function stage1RiskGroups(p){
   const groups={};STAGE1_REPORT_GROUPS.forEach(([key])=>groups[key]=[]);
@@ -1496,7 +1503,7 @@ ${stage2WindSnowMarkup(p)}`
 // Your planning checks (Stage 2 only): text from stage2-content.js, then the existing planning decision notice upload slot.
 function stage2PlanningChecksMarkup(p){
   if(typeof S2C_PLANNING_CHECKS==='undefined'||typeof s2cPlanningChecksLines!=='function')return '';
-  const c=S2C_PLANNING_CHECKS,lines=s2cPlanningChecksLines(planningProjectNation(p),stage1PlanningConsultationLikely(p));
+  const c=S2C_PLANNING_CHECKS,lines=s2cPlanningChecksLines(planningProjectNation(p),stage1PlanningConsultationLikely(p),projectSiteAreaM2(p));
   return `<div class="card stage2-guidance stage2-planning-checks" style="margin-top:18px"><h3>${esc(c.heading)}</h3><p><strong>${esc(c.headline)}</strong></p>${s2cLinesHtml(lines,esc)}<div id="s2PlanningChecksSlot">${stage2UploadSlot(p,'planningDecisionNotice','Planning decision notice','PDF, DOCX, DWG, PNG or JPG')}</div></div>`
 }
 function wireStage2PlanningChecks(p){
@@ -1538,11 +1545,189 @@ function stage2BoundaryRows(p){
   let regs=p.backgroundChecks&&p.backgroundChecks.buildingRegs;
   if(!regs&&bounds.length&&typeof pcBuildingRegsCompute==='function'){try{regs=pcBuildingRegsCompute(p,null)}catch(e){regs=null}}
   const wall=(set,w)=>{const m=set?Number(set[w]):NaN;return set&&set[w]!==null&&set[w]!==undefined&&Number.isFinite(m)?`${m.toFixed(1)} m (from your site map)`:'Not measured'};
+  // One line per wall when the nearest and the facing boundary give the same value; both lines when they differ.
+  const walls=['A','B','C','D'].map(w=>({w,near:wall(regs&&regs.boundaryDistances,w),facing:wall(regs&&regs.facingBoundaryDistances,w)}));
   return [
     ...bounds.map((line,index)=>[`Boundary ${index+1}`,stage1HasValue(types[index])?String(types[index]):'Drawn on your site map']),
-    ...['A','B','C','D'].map(w=>[`Wall ${w} to the nearest boundary`,wall(regs&&regs.boundaryDistances,w)]),
-    ...['A','B','C','D'].map(w=>[`Wall ${w} to the boundary it faces`,wall(regs&&regs.facingBoundaryDistances,w)])
+    ...walls.flatMap(x=>x.near===x.facing?[[`Wall ${x.w} to the boundary`,x.near]]:[[`Wall ${x.w} to the nearest boundary`,x.near],[`Wall ${x.w} to the boundary it faces`,x.facing]])
   ]
+}
+// Site plan for your planning agent (Stage 2 only): one canvas drawn from saved data (footprint, openings, boundary, entrance).
+// Walls A-D follow the footprint corner order used everywhere else: A = corner 1 to 2, B = 2 to 3, C = 3 to 4, D = 4 to 1.
+// Offsets run as in the Building Design plan: A from corner 1, B from corner 3, C from corner 3, D from corner 1.
+const S2_PLAN_WALLS={front:{letter:'A',from:0,to:1},right:{letter:'B',from:2,to:1},back:{letter:'C',from:2,to:3},left:{letter:'D',from:0,to:3}};
+function stage2SitePlanData(p){
+  const f=projectFacts(p),fp=f.buildingFootprint||{},corners=Array.isArray(fp.corners)&&fp.corners.length===4?fp.corners.map(c=>({lat:Number(c.lat),lng:Number(c.lng)})):null;
+  if(!corners||corners.some(c=>!Number.isFinite(c.lat)||!Number.isFinite(c.lng)))return null;
+  const origin={lat:corners.reduce((t,c)=>t+c.lat,0)/4,lng:corners.reduce((t,c)=>t+c.lng,0)/4},mLat=111320,mLng=Math.max(1,111320*Math.cos(origin.lat*Math.PI/180));
+  const local=c=>({x:(Number(c.lng)-origin.lng)*mLng,y:(Number(c.lat)-origin.lat)*mLat}),valid=c=>c&&Number.isFinite(Number(c.lat))&&Number.isFinite(Number(c.lng));
+  let lines=(Array.isArray(f.relevantBoundaries)?f.relevantBoundaries:[]).filter(l=>Array.isArray(l)&&l.length>=2&&l.every(valid));
+  if(typeof pcBgBoundaryLinesClosed==='function'){try{lines=pcBgBoundaryLinesClosed(lines,origin,{x:0,y:0})}catch(e){}}
+  const g=p.geometry||{},lens={front:Number(g.width)||0,back:Number(g.width)||0,left:Number(g.length)||0,right:Number(g.length)||0};
+  const fires=p.buildingDesign&&p.buildingDesign.status==='confirmed'&&p.backgroundChecks&&p.backgroundChecks.fireExits&&Array.isArray(p.backgroundChecks.fireExits.doors)?p.backgroundChecks.fireExits.doors:[];
+  const openings=[...(Array.isArray(g.doors)?g.doors:[]).filter(d=>d&&(d.type==='roller'||d.type==='personnel')).map(d=>({...d,kind:'door'})),...fires.map(d=>({...d,kind:'fire'}))].filter(d=>S2_PLAN_WALLS[d.wall]&&Number(d.width)>0).map(d=>{
+    const w=S2_PLAN_WALLS[d.wall],a=local(corners[w.from]),b=local(corners[w.to]),len=Math.hypot(b.x-a.x,b.y-a.y)||1,at=m=>{const t=Math.min(1,Math.max(0,m/(lens[d.wall]||len)));return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t}};
+    return {ref:String(d.ref||''),kind:d.kind,type:d.type,wall:d.wall,p1:at(Number(d.offset)||0),p2:at((Number(d.offset)||0)+Number(d.width))}
+  });
+  return {corners:corners.map(local),walls:['front','right','back','left'].map(k=>({letter:S2_PLAN_WALLS[k].letter,a:local(corners[S2_PLAN_WALLS[k].from]),b:local(corners[S2_PLAN_WALLS[k].to])})).sort((x,y)=>x.letter<y.letter?-1:1),boundaries:lines.map(l=>l.map(local)),entrance:valid(f.siteEntrance)?local(f.siteEntrance):null,openings,origin}
+}
+function stage2SitePlanColoursText(p){
+  const c=(p.buildingDesign&&p.buildingDesign.colours)||{},wall=String(c.wall||'').trim(),roof=String(c.roof||'').trim();
+  return wall||roof?`Colours: wall ${wall||'not chosen yet'}, roof ${roof||'not chosen yet'}`:'Colours: not chosen yet'
+}
+function stage2SitePlanMarkup(p){
+  const head='<h3>Site plan for your planning agent</h3>';
+  if(!stage2SitePlanData(p))return `<div class="card s2-siteplan" style="margin-top:18px">${head}<p class="meta">Complete your Site Layout to see your site plan here.</p><div class="actions"><button class="btn secondary" onclick="route('siteLayout','${esc(p.id)}')">Open Site Layout</button></div></div>`;
+  return `<div class="card s2-siteplan" style="margin-top:18px">${head}<p class="meta">${esc(stage2SitePlanColoursText(p))}</p><canvas id="s2SitePlanCanvas" width="1200" height="800" role="img" aria-label="Site plan showing the building outline, walls A to D, doors, boundary and site entrance"></canvas><p class="meta" id="s2SitePlanStatus"></p><div class="actions"><button class="btn green" onclick="stage2SitePlanDownload('png')">Download PNG</button><button class="btn secondary" onclick="stage2SitePlanDownload('pdf')">Download PDF</button></div><p style="margin-top:12px">Your planning agent uses this with your building design to prepare the elevations and planning statement.</p><p class="meta" style="font-size:12px">Satellite imagery is for reference only. Your planning agent should confirm the red line boundary on an OS-based location plan.</p></div>`
+}
+function stage2SitePlanTiles(data,W,H,ppm,cx,cy){
+  // Esri World Imagery tiles drawn into the plan; any tile that fails is simply left out.
+  const mLat=111320,mLng=Math.max(1,111320*Math.cos(data.origin.lat*Math.PI/180)),lat0=data.origin.lat+cy/mLat,lng0=data.origin.lng+cx/mLng;
+  let z=1;while(z<19&&256*2**z/(40075016.686*Math.cos(lat0*Math.PI/180))<ppm)z++;
+  const ppmZ=256*2**z/(40075016.686*Math.cos(lat0*Math.PI/180)),k=ppm/ppmZ,n=2**z;
+  const tx=lng=>(lng+180)/360*n,ty=lat=>(1-Math.log(Math.tan(lat*Math.PI/180)+1/Math.cos(lat*Math.PI/180))/Math.PI)/2*n;
+  const west=lng0-(W/2)/ppm/mLng,east=lng0+(W/2)/ppm/mLng,north=lat0+(H/2)/ppm/mLat,south=lat0-(H/2)/ppm/mLat;
+  const x0=Math.floor(tx(west)),x1=Math.floor(tx(east)),y0=Math.floor(ty(north)),y1=Math.floor(ty(south)),jobs=[];
+  if((x1-x0+1)*(y1-y0+1)>36)return Promise.resolve([]);
+  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
+    const lng=x/n*360-180,lat=Math.atan(Math.sinh(Math.PI*(1-2*y/n)))*180/Math.PI;
+    jobs.push(new Promise(resolve=>{
+      const img=new Image(),timer=setTimeout(()=>resolve(null),8000);img.crossOrigin='anonymous';
+      img.onload=()=>{clearTimeout(timer);resolve({img,dx:W/2+(lng-lng0)*mLng*ppm,dy:H/2-(lat-lat0)*mLat*ppm,size:256*k})};
+      img.onerror=()=>{clearTimeout(timer);resolve(null)};
+      img.src=`https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`
+    }))
+  }
+  return Promise.all(jobs).then(list=>list.filter(Boolean))
+}
+function stage2SitePlanDraw(canvas,data,tiles){
+  const ctx=canvas.getContext('2d'),W=canvas.width,H=canvas.height,u=W/36;
+  const pts=[...data.corners,...data.boundaries.flat(),...(data.entrance?[data.entrance]:[])],xs=pts.map(q=>q.x),ys=pts.map(q=>q.y);
+  const spanX=Math.max(40,(Math.max(...xs)-Math.min(...xs))*1.3),spanY=Math.max(40,(Math.max(...ys)-Math.min(...ys))*1.3),cx=(Math.max(...xs)+Math.min(...xs))/2,cy=(Math.max(...ys)+Math.min(...ys))/2;
+  const ppm=Math.min(W/spanX,H/spanY),X=q=>W/2+(q.x-cx)*ppm,Y=q=>H/2-(q.y-cy)*ppm;
+  return {ppm,X,Y,cx,cy,paint(tileList){
+    ctx.fillStyle='#eef2ef';ctx.fillRect(0,0,W,H);
+    (tileList||[]).forEach(t=>ctx.drawImage(t.img,t.dx,t.dy,t.size+.6,t.size+.6));
+    const text=(s,x,y,size,color,align)=>{ctx.font=`bold ${size}px Arial,sans-serif`;ctx.textAlign=align||'center';ctx.textBaseline='middle';ctx.lineJoin='round';ctx.lineWidth=size/4;ctx.strokeStyle='#fff';ctx.strokeText(s,x,y);ctx.fillStyle=color;ctx.fillText(s,x,y)};
+    ctx.lineCap='round';ctx.lineJoin='round';
+    data.boundaries.forEach(line=>{ctx.beginPath();line.forEach((q,i)=>i?ctx.lineTo(X(q),Y(q)):ctx.moveTo(X(q),Y(q)));ctx.strokeStyle='#d9480f';ctx.lineWidth=7;ctx.stroke()});
+    ctx.beginPath();data.corners.forEach((q,i)=>i?ctx.lineTo(X(q),Y(q)):ctx.moveTo(X(q),Y(q)));ctx.closePath();ctx.fillStyle='rgba(7,134,50,.28)';ctx.fill();ctx.strokeStyle='#087532';ctx.lineWidth=7;ctx.stroke();
+    const mid={x:data.corners.reduce((t,q)=>t+X(q),0)/4,y:data.corners.reduce((t,q)=>t+Y(q),0)/4};
+    const outward=(a,b,dist)=>{const mx=(X(a)+X(b))/2,my=(Y(a)+Y(b))/2,dx=mx-mid.x,dy=my-mid.y,l=Math.hypot(dx,dy)||1;return [mx+dx/l*dist,my+dy/l*dist]};
+    data.walls.forEach(w=>{const [x,y]=outward(w.a,w.b,u*1.1);ctx.beginPath();ctx.arc(x,y,u*.62,0,7);ctx.fillStyle='#0c263b';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.stroke();ctx.font=`bold ${u*.8}px Arial,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.fillText(w.letter,x,y+1)});
+    const lane={};
+    data.openings.forEach(o=>{
+      ctx.beginPath();ctx.moveTo(X(o.p1),Y(o.p1));ctx.lineTo(X(o.p2),Y(o.p2));ctx.lineCap='butt';ctx.lineWidth=14;ctx.strokeStyle=o.kind==='fire'?'#c0262d':o.type==='roller'?'#e07b00':'#1f5fbf';ctx.stroke();ctx.lineCap='round';
+      const m={x:(o.p1.x+o.p2.x)/2,y:(o.p1.y+o.p2.y)/2},n=lane[o.wall]=(lane[o.wall]||0)+1,dx=X(m)-mid.x,dy=Y(m)-mid.y,l=Math.hypot(dx,dy)||1,d=u*(.55+(n%2)*.75);
+      text(o.ref,X(m)+dx/l*d*1.6,Y(m)+dy/l*d*1.6,u*.62,o.kind==='fire'?'#c0262d':o.type==='roller'?'#a85a00':'#1f5fbf')
+    });
+    if(data.entrance){const x=X(data.entrance),y=Y(data.entrance);ctx.beginPath();ctx.arc(x,y,u*.4,0,7);ctx.fillStyle='#0c263b';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.stroke();text('Site entrance',x,y-u*.85,u*.6,'#0c263b')}
+    // north arrow (map is drawn north up)
+    const nx=W-u*1.6,ny=u*2.4;ctx.fillStyle='rgba(255,255,255,.88)';ctx.fillRect(nx-u,ny-u*1.7,u*2,u*3.4);ctx.beginPath();ctx.moveTo(nx,ny-u*1.2);ctx.lineTo(nx+u*.5,ny+u*.4);ctx.lineTo(nx,ny+u*.1);ctx.lineTo(nx-u*.5,ny+u*.4);ctx.closePath();ctx.fillStyle='#0c263b';ctx.fill();text('N',nx,ny+u*1.1,u*.7,'#0c263b');
+    // scale bar
+    const steps=[1,2,5,10,20,50,100,200,500],m=steps.filter(s=>s*ppm<=W*.28).pop()||1,bw=m*ppm,bx=u*.8,by=H-u*1.3;
+    ctx.fillStyle='rgba(255,255,255,.88)';ctx.fillRect(bx-u*.4,by-u*1.05,bw+u*.8,u*1.9);ctx.strokeStyle='#0c263b';ctx.lineWidth=5;ctx.lineCap='butt';ctx.beginPath();ctx.moveTo(bx,by-u*.3);ctx.lineTo(bx,by+u*.3);ctx.moveTo(bx,by);ctx.lineTo(bx+bw,by);ctx.moveTo(bx+bw,by-u*.3);ctx.lineTo(bx+bw,by+u*.3);ctx.stroke();
+    ctx.font=`bold ${u*.6}px Arial,sans-serif`;ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillStyle='#0c263b';ctx.fillText(m+' m',bx,by-u*.65);
+    if(tileList&&tileList.length){ctx.font=`${u*.42}px Arial,sans-serif`;ctx.textAlign='right';ctx.fillStyle='#fff';ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=3;ctx.strokeText('Imagery © Esri',W-u*.3,H-u*.4);ctx.fillText('Imagery © Esri',W-u*.3,H-u*.4)}
+  }}
+}
+let stage2SitePlanState=null;
+function wireStage2SitePlan(p){
+  const canvas=document.querySelector('#s2SitePlanCanvas');if(!canvas)return;
+  const data=stage2SitePlanData(p);if(!data)return;
+  const pts=[...data.corners,...data.boundaries.flat(),...(data.entrance?[data.entrance]:[])],xs=pts.map(q=>q.x),ys=pts.map(q=>q.y);
+  const aspect=(Math.max(40,(Math.max(...ys)-Math.min(...ys))*1.3))/(Math.max(40,(Math.max(...xs)-Math.min(...xs))*1.3));
+  canvas.height=Math.round(canvas.width*Math.min(1,Math.max(.6,aspect)));
+  const view=stage2SitePlanDraw(canvas,data),status=document.querySelector('#s2SitePlanStatus');
+  stage2SitePlanState={canvas,view,tiles:[]};view.paint([]);
+  if(status)status.textContent='Loading satellite background…';
+  stage2SitePlanTiles(data,canvas.width,canvas.height,view.ppm,view.cx,view.cy).then(tiles=>{
+    if(!document.body.contains(canvas))return;
+    stage2SitePlanState.tiles=tiles;view.paint(tiles);
+    if(status)status.textContent=tiles.length?'':'Satellite background is not available, so the plan is shown without it.'
+  }).catch(()=>{if(status)status.textContent='Satellite background is not available, so the plan is shown without it.'})
+}
+function stage2SitePlanSave(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+function stage2SitePlanPdf(jpegBytes,pxW,pxH){
+  // Minimal one-page PDF: the JPEG as a DCTDecode image plus a short caption.
+  const land=pxW>=pxH,pw=land?842:595,ph=land?595:842,m=28,capH=34,sc=Math.min((pw-2*m)/pxW,(ph-2*m-capH)/pxH),iw=pxW*sc,ih=pxH*sc,ix=(pw-iw)/2,iy=ph-m-ih;
+  const enc=new TextEncoder(),chunks=[],offsets=[];let len=0;
+  const put=x=>{const b=typeof x==='string'?enc.encode(x):x;chunks.push(b);len+=b.length};
+  const obj=(n,body)=>{offsets[n]=len;put(`${n} 0 obj\n${body}\nendobj\n`)};
+  put('%PDF-1.4\n');
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 4 0 R >> /Font << /F1 6 0 R >> >> /Contents 5 0 R >>`);
+  offsets[4]=len;put(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${pxW} /Height ${pxH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.length} >>\nstream\n`);put(jpegBytes);put('\nendstream\nendobj\n');
+  const cap=['Site plan for your planning agent','Satellite imagery is for reference only. Your planning agent should confirm the red line boundary on an OS-based location plan.'];
+  const esc2=s=>s.replace(/[\\()]/g,'\\$&'),content=`q ${iw.toFixed(2)} 0 0 ${ih.toFixed(2)} ${ix.toFixed(2)} ${iy.toFixed(2)} cm /Im0 Do Q\nBT /F1 11 Tf ${m} ${iy-16} Td (${esc2(cap[0])}) Tj ET\nBT /F1 7 Tf ${m} ${iy-28} Td (${esc2(cap[1])}) Tj ET`;
+  obj(5,`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);obj(6,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+  const xref=len;put(`xref\n0 7\n0000000000 65535 f \n${[1,2,3,4,5,6].map(i=>String(offsets[i]).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  const out=new Uint8Array(len);let at=0;chunks.forEach(c=>{out.set(c,at);at+=c.length});return new Blob([out],{type:'application/pdf'})
+}
+function stage2SitePlanDownload(kind){
+  const st=stage2SitePlanState;if(!st||!document.body.contains(st.canvas))return;
+  const c=st.canvas;
+  if(kind==='png')return c.toBlob(b=>b&&stage2SitePlanSave(b,'site-plan.png'),'image/png');
+  const bin=atob(c.toDataURL('image/jpeg',.92).split(',')[1]),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  stage2SitePlanSave(stage2SitePlanPdf(bytes,c.width,c.height),'site-plan.pdf')
+}
+// ---- Stage 2 upload reading (feature flag, off by default) -------------------------------------------------------------------
+// Only runs in Stage 2, only when the platform config says uploadReading is on. Each photo or drawing page is read once at upload
+// time (the file is not kept in the browser) and the result is stored on the upload as entry.reading. Pointers only: a reading never
+// fills an answer and "not seen" is never shown as an all-clear.
+const UPLOAD_READING_MAX_PAGES=50,UPLOAD_READING_BATCH_CHARS=3000000;
+function uploadReadingOn(){return Boolean((window.PROJECT_CHECK_PLATFORM_CONFIG||{}).uploadReading===true)}
+function uploadReadingImage(source,w,h){
+  const scale=Math.min(1,1400/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(source,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.7)
+}
+async function uploadReadingPages(file){
+  const pages=[];
+  if(/^image\/(png|jpe?g)$/i.test(file.type||'')||/\.(png|jpe?g)$/i.test(file.name||'')){
+    const url=URL.createObjectURL(file);
+    try{const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url});pages.push({name:file.name,dataUrl:uploadReadingImage(img,img.naturalWidth,img.naturalHeight)})}
+    finally{URL.revokeObjectURL(url)}
+  }else if(/\.pdf$/i.test(file.name||'')&&window.pdfjsLib){
+    const doc=await window.pdfjsLib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false}).promise;
+    for(let i=1;i<=Math.min(doc.numPages,UPLOAD_READING_MAX_PAGES);i++){
+      const page=await doc.getPage(i),vp=page.getViewport({scale:1.5}),c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+      await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+      pages.push({name:file.name+' (page '+i+')',dataUrl:uploadReadingImage(c,c.width,c.height)})
+    }
+  }
+  return pages
+}
+async function stage2ReadUpload(file,entry){
+  if(!uploadReadingOn()||entry.reading)return;
+  try{
+    const pages=(await uploadReadingPages(file)).slice(0,UPLOAD_READING_MAX_PAGES);
+    if(!pages.length)return;
+    const results=[];let batch=[],size=0;
+    const send=async()=>{
+      if(!batch.length)return;
+      const r=await fetch('/api/upload-reading',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({images:batch,context:{}})});
+      if(!r.ok)throw new Error('reading '+r.status);
+      results.push(...((await r.json()).results||[]));batch=[];size=0
+    };
+    for(const pg of pages){if(batch.length&&(size+pg.dataUrl.length>UPLOAD_READING_BATCH_CHARS||batch.length>=10))await send();batch.push(pg);size+=pg.dataUrl.length}
+    await send();
+    entry.reading={at:now(),pages:results.map(x=>({name:x.name,drainCoverOrManhole:x.drainCoverOrManhole,pylonOrOverheadLine:x.pylonOrOverheadLine,railwayLine:x.railwayLine,trees:x.trees}))}
+  }catch(e){/* reading is optional; a failure leaves the upload without a reading and the items show as Need info */}
+}
+const STAGE2_SPOTTED_ITEMS=[
+  ['drainCoverOrManhole','Drain covers or manholes','Drain cover or manhole spotted - get professional support'],
+  ['pylonOrOverheadLine','Pylons or overhead lines','Overhead line or pylon near your building - get professional support. HSE guidance GS6 says to manage the risk for any work within 10 m of an overhead line, measured at ground level from below the nearest wire. Ask the line owner about safe clearance.'],
+  ['railwayLine','Railway lines','Railway near your site - get professional support'],
+  ['trees','Trees','Trees spotted - get professional support']
+];
+function stage2SpottedMarkup(p){
+  if(!uploadReadingOn())return '';
+  const docs=(p.evidence||[]).filter(e=>e&&e.reading&&Array.isArray(e.reading.pages));
+  const rows=STAGE2_SPOTTED_ITEMS.map(([key,label,advice])=>{
+    const names=docs.filter(e=>e.reading.pages.some(pg=>pg&&pg[key]==='seen')).map(e=>e.name||'Upload');
+    return `<li class="stage2-spotted-item"><b>${esc(label)}:</b> ${names.length?`Spotted in ${names.map(esc).join(', ')}. ${esc(advice)}`:'Need info'}</li>`
+  }).join('');
+  return `<div class="card stage2-spotted" style="margin-top:18px"><h3>What we spotted in your uploads</h3><p class="meta">These are pointers only. Your uploads cross-check your answers and never fill them in, and something not spotted does not mean it is not there.</p><ul class="stage2-spotted-list" style="margin:8px 0 0 18px;padding:0">${rows}</ul></div>`
 }
 function stage2BoundariesMarkup(p){
   const rows=stage2BoundaryRows(p);
@@ -2928,14 +3113,16 @@ app.innerHTML=`<div class="container"><img class="report-logo" src="assets/proje
 ${questionsCard}
 ${guidanceCard}
 ${stage2BoundariesMarkup(p)}
+${stage2SitePlanMarkup(p)}
 ${stage2DocumentsMarkup(p)}
+${stage2SpottedMarkup(p)}
 ${evidenceObservationsCard}
 ${backgroundChecksCard}
 ${planningCard}
 <div class="card" style="margin-top:18px"><span class="pill blue">Drawing review</span><h2>Review & position doors</h2><p>Check the preliminary plan and elevations, then reposition, add or remove roller and personnel doors before finalising this stage.</p><div class="actions"><button class="btn green" onclick="route('buildingLayout','${esc(id)}')">Review doors & drawing</button></div></div>
 ${stage2ProjectTeamMarkup(p)}
 <div class="card" style="margin-top:18px"><span class="pill warn">Next step</span><h2>Compare suppliers before you commit</h2><p>If you already have quotations, add them to this project and compare inclusions, exclusions, lead time and price. If you do not, Project Check can record a request for <b>three quotations from three suitable suppliers</b>.</p><div class="actions"><button class="btn" onclick="route('stage2Report','${esc(id)}')">Stage 2 report</button><button class="btn" onclick="downloadReport('${esc(id)}','s2')">Download Stage 2 PDF</button><button class="btn green" onclick="route('quotes','${esc(id)}')">Supplier quotations</button></div></div></div>`;
-wireStage2WindSnow(p);wireStage2PlanningChecks(p);wireStage2Trades(p)
+wireStage2WindSnow(p);wireStage2PlanningChecks(p);wireStage2Trades(p);wireStage2SitePlan(p)
 }
 
 // ---- Stage 2 report (12 Dec 2026): screen route stage2Report and the Stage 2 PDF share these lines -----------------------------
