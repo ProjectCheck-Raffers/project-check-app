@@ -1264,9 +1264,9 @@ function yourProjectSelect(id,options,value,extra=''){
 function yourProjectUploadPanel(p,have){
   const prompts=[...have.filter(id=>id!=='none'),'sitePhotos','serviceDrawings'];
   const files=id=>(p.evidence||[]).filter(entry=>entry.uploadFor===id);
-  return `<h2>Upload what you have</h2><p class="meta">PDF, DOCX, DWG, PNG or JPG. ${uploadsLabel(p,'Stage 1')}. Your files are kept with your project and checked in the background.</p>
+  return `<h2>Upload what you have</h2><p class="meta">PDF, DOCX, DOC, RTF, DWG, PNG or JPG. ${uploadsLabel(p,'Stage 1')}. Your files are kept with your project and checked in the background.</p>
 <div class="your-project-upload-list stage1-evidence-list">${prompts.map(id=>`<div class="stage1-evidence-row your-project-upload-row"><div><strong>${esc(YOUR_PROJECT_UPLOADS[id])}</strong>${files(id).length?`<p class="meta">${files(id).length} file${files(id).length===1?'':'s'} added</p>`:''}</div><button type="button" class="btn secondary" data-yp-upload="${id}">Upload</button></div>`).join('')}</div>
-<input id="ypUploadInput" type="file" accept=".pdf,.docx,.dwg,.png,.jpg,.jpeg" hidden><p id="ypUploadStatus" role="status" aria-live="polite"></p>`
+<input id="ypUploadInput" type="file" accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" hidden><p id="ypUploadStatus" role="status" aria-live="polite"></p>`
 }
 function yourProjectMarkup(p){
   const field=item=>{
@@ -1497,11 +1497,11 @@ ${stage2WindSnowMarkup(p)}`
 function stage2PlanningChecksMarkup(p){
   if(typeof S2C_PLANNING_CHECKS==='undefined'||typeof s2cPlanningChecksLines!=='function')return '';
   const c=S2C_PLANNING_CHECKS,lines=s2cPlanningChecksLines(planningProjectNation(p),stage1PlanningConsultationLikely(p));
-  return `<div class="card stage2-guidance stage2-planning-checks" style="margin-top:18px"><h3>${esc(c.heading)}</h3><p><strong>${esc(c.headline)}</strong></p>${s2cLinesHtml(lines,esc)}<div id="s2PlanningChecksSlot">${stage2UploadSlot(p,'planningDecisionNotice','Planning decision notice','PDF, DOCX, DWG, PNG or JPG')}</div></div>`
+  return `<div class="card stage2-guidance stage2-planning-checks" style="margin-top:18px"><h3>${esc(c.heading)}</h3><p><strong>${esc(c.headline)}</strong></p>${s2cLinesHtml(lines,esc)}<div id="s2PlanningChecksSlot">${stage2UploadSlot(p,'planningDecisionNotice','Planning decision notice','PDF, DOCX, DOC, RTF, DWG, PNG or JPG')}</div></div>`
 }
 function wireStage2PlanningChecks(p){
   const host=document.querySelector('#s2PlanningChecksSlot');if(!host)return;
-  const draw=()=>{host.innerHTML=stage2UploadSlot(p,'planningDecisionNotice','Planning decision notice','PDF, DOCX, DWG, PNG or JPG');wireStage2UploadSlots(p,host,draw)};
+  const draw=()=>{host.innerHTML=stage2UploadSlot(p,'planningDecisionNotice','Planning decision notice','PDF, DOCX, DOC, RTF, DWG, PNG or JPG');wireStage2UploadSlots(p,host,draw)};
   wireStage2UploadSlots(p,host,draw)
 }
 // Wind and snow loads (Stage 2 only): the text from stage2-content.js, then one card per uploaded supplier document.
@@ -1525,11 +1525,11 @@ function stage2WindSnowLines(p){
 }
 function stage2WindSnowMarkup(p){
   const c=S2C_WIND_SNOW,wind=typeof buildingDesignWindLoad==='function'?buildingDesignWindLoad(p):null;
-  return `<div class="card stage2-wind-snow" style="margin-top:18px"><h3>${esc(c.heading)}</h3>${!stage2WindSnowDocs(p).length?`<p><span class="pill">${esc(c.emptyStatus)}</span></p>`:''}${s2cLinesHtml(stage2WindSnowLines(p),esc)}<div id="s2WindSnowSlot">${stage2UploadSlot(p,'windSnowFigures',"Your supplier's wind and snow figures",'PDF, DOCX, DWG, PNG or JPG',c.emptyButton)}</div><p id="s2WindSnowStatus" role="status" aria-live="polite" class="meta"></p>${Number.isFinite(wind)&&wind>=.85?`<p class="meta">Steel grid spacing in the fire-exit check: ${esc(c.gridRuleLabel)}.</p>`:''}</div>`
+  return `<div class="card stage2-wind-snow" style="margin-top:18px"><h3>${esc(c.heading)}</h3>${!stage2WindSnowDocs(p).length?`<p><span class="pill">${esc(c.emptyStatus)}</span></p>`:''}${s2cLinesHtml(stage2WindSnowLines(p),esc)}<div id="s2WindSnowSlot">${stage2UploadSlot(p,'windSnowFigures',"Your supplier's wind and snow figures",'PDF, DOCX, DOC, RTF, DWG, PNG or JPG',c.emptyButton)}</div><p id="s2WindSnowStatus" role="status" aria-live="polite" class="meta"></p>${Number.isFinite(wind)&&wind>=.85?`<p class="meta">Steel grid spacing in the fire-exit check: ${esc(c.gridRuleLabel)}.</p>`:''}</div>`
 }
 function wireStage2WindSnow(p){
   const host=document.querySelector('#s2WindSnowSlot');if(!host)return;
-  const draw=()=>{host.innerHTML=stage2UploadSlot(p,'windSnowFigures',"Your supplier's wind and snow figures",'PDF, DOCX, DWG, PNG or JPG',S2C_WIND_SNOW.emptyButton);wireStage2UploadSlots(p,host,draw)};
+  const draw=()=>{host.innerHTML=stage2UploadSlot(p,'windSnowFigures',"Your supplier's wind and snow figures",'PDF, DOCX, DOC, RTF, DWG, PNG or JPG',S2C_WIND_SNOW.emptyButton);wireStage2UploadSlots(p,host,draw)};
   wireStage2UploadSlots(p,host,draw)
 }
 // Site boundaries: the boundary lines drawn in Site Layout and the per-wall distances saved from the map.
@@ -1650,26 +1650,32 @@ Object.assign(p,{name,address,postcode,status,facts:nextFacts,stage1Assessments:
 async function uploadProjectFiles(p,input,refresh,status){
  const stage=p.stage1Complete?p.stage:'Stage 1';
  let files=[...input.files];if(!files.length)return;
+ const evidenceBefore=(p.evidence||[]).length;
  const room=uploadKey(stage)?Math.max(0,UPLOAD_LIMIT-uploadsUsed(p,stage)):files.length;
  if(!room){alert(UPLOAD_LIMIT_MSG);input.value='';return}
  if(files.length>room){alert(UPLOAD_LIMIT_MSG+' Only the first '+room+' file(s) will be uploaded.');files=files.slice(0,room)}
  input.disabled=true;if(status)status.textContent='Uploading documents…';
  try{
   for(const file of files){
-   if(!/\.(pdf|docx|dwg|png|jpe?g)$/i.test(file.name))throw new Error('Choose a PDF, DOCX, DWG, PNG or JPG file.');
+   if(!/\.(pdf|docx|doc|rtf|dwg|png|jpe?g)$/i.test(file.name))throw new Error('Choose a PDF, DOCX, DOC, RTF, DWG, PNG or JPG file.');
    const path=window.ProjectCheckPlatform?.enabled?await ProjectCheckPlatform.uploadProjectDocument(p.id,file):null;
    const before=p.evidence.length;
    await addEvidenceFiles(p,[file],stage,'Project document uploaded');
    if(path&&p.evidence[before]){p.evidence[before].storagePath=path;save()}
   }
  }catch(error){alert(error.message||'Document upload failed. Please try again.')}
- finally{input.disabled=false;refresh()}
+ finally{
+  input.disabled=false;
+  const unreadable=(p.evidence||[]).slice(evidenceBefore).some(entry=>/\.(doc|rtf)$/i.test(entry.name||'')&&entry.extractionStatus==='EXTRACTION_FAILED');
+  refresh();
+  if(unreadable&&status){const live=(status.id&&document.getElementById(status.id))||status;live.textContent='This file is saved with your project, but its text could not be read automatically.'}
+ }
 }
 function projectDocuments(id){
 if(!requireUser())return;const p=getP(id);if(!p)return route('dashboard');const docs=p.evidence||[],returnRoute=projectDocumentsReturnRoute||"stage1Workspace";
 app.innerHTML=`<div class="container customer-area project-management-page">${projectJourneyNav(p,"documents",returnRoute)}<div class="customer-heading"><div><div class="eyebrow">Project Documents</div><h1>${esc(p.name)}</h1><p class="meta">Upload and review the drawings and supporting evidence supplied for this project.</p></div></div>
-<section class="card document-upload-card"><div><h2>Upload documents</h2><p class="meta">PDF, DOCX, DWG, PNG or JPG. Upload anything you have for the proposed building area, including topographical or level surveys, utility surveys, drainage or CCTV information, slab or foundation drawings, ground investigations, or existing site/building surveys. You do not need to classify or interpret it. DWG files can be downloaded and opened in CAD software; online preview is not available.</p></div><label class="btn green" for="projectDocumentFiles">Choose files</label><p class="meta">${uploadsLabel(p,p.stage1Complete?p.stage:'Stage 1')}</p><input id="projectDocumentFiles" type="file" multiple accept=".pdf,.docx,.dwg,.png,.jpg,.jpeg" hidden></section>
-<section class="card management-card"><div class="document-register-heading"><div><h2>Your uploaded documents</h2><p class="meta">${docs.length} document(s) recorded</p></div><label class="field document-filter"><span>Document type</span><select id="documentDiscipline"><option>All disciplines</option><option>Architectural</option><option>Civils</option><option>Structural</option><option>Fire</option><option>Other</option></select></label></div>${docs.length?`<div class="document-table-wrap"><table class="document-register"><thead><tr><th>Document</th><th>Added</th><th>Discipline</th><th>Status</th><th>Actions</th></tr></thead><tbody>${docs.map((e,index)=>`<tr data-discipline="${esc(e.discipline||"Other")}"><td><strong>${esc(e.name)}</strong><small>Revision ${esc(e.revision||"1")}</small></td><td>${new Date(e.at).toLocaleDateString("en-GB")}</td><td><select class="document-discipline" id="documentDisciplineRow${index}" aria-label="Discipline for ${esc(e.name)}">${DOCUMENT_DISCIPLINES.map(d=>`<option ${(e.discipline||"Other")===d?"selected":""}>${d}</option>`).join("")}</select></td><td><span class="pill">${esc(e.documentStatus||"Current")}</span></td><td><div class="document-actions"><button class="btn secondary" type="button" onclick="viewProjectDocument('${p.id}',${index})">${/\.dwg$/i.test(e.name||"")?"Download DWG":"View"}</button><label class="btn secondary" for="replaceDocument${index}">Replace</label><input id="replaceDocument${index}" type="file" accept=".pdf,.docx,.dwg,.png,.jpg,.jpeg" hidden></div></td></tr>`).join('')}</tbody></table><p class="meta document-filter-empty" id="documentFilterEmpty" hidden>No documents in this discipline. Change the filter or set a document's discipline in the list.</p></div>`:`<div class="document-empty"><h3>No documents uploaded yet</h3><p class="meta">Use Choose files above when drawings or supporting information are available.</p></div>`}</section>
+<section class="card document-upload-card"><div><h2>Upload documents</h2><p class="meta">PDF, DOCX, DOC, RTF, DWG, PNG or JPG. Upload anything you have for the proposed building area, including topographical or level surveys, utility surveys, drainage or CCTV information, slab or foundation drawings, ground investigations, or existing site/building surveys. You do not need to classify or interpret it. DWG files can be downloaded and opened in CAD software; online preview is not available.</p></div><label class="btn green" for="projectDocumentFiles">Choose files</label><p class="meta">${uploadsLabel(p,p.stage1Complete?p.stage:'Stage 1')}</p><input id="projectDocumentFiles" type="file" multiple accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" hidden></section>
+<section class="card management-card"><div class="document-register-heading"><div><h2>Your uploaded documents</h2><p class="meta">${docs.length} document(s) recorded</p></div><label class="field document-filter"><span>Document type</span><select id="documentDiscipline"><option>All disciplines</option><option>Architectural</option><option>Civils</option><option>Structural</option><option>Fire</option><option>Other</option></select></label></div>${docs.length?`<div class="document-table-wrap"><table class="document-register"><thead><tr><th>Document</th><th>Added</th><th>Discipline</th><th>Status</th><th>Actions</th></tr></thead><tbody>${docs.map((e,index)=>`<tr data-discipline="${esc(e.discipline||"Other")}"><td><strong>${esc(e.name)}</strong><small>Revision ${esc(e.revision||"1")}</small></td><td>${new Date(e.at).toLocaleDateString("en-GB")}</td><td><select class="document-discipline" id="documentDisciplineRow${index}" aria-label="Discipline for ${esc(e.name)}">${DOCUMENT_DISCIPLINES.map(d=>`<option ${(e.discipline||"Other")===d?"selected":""}>${d}</option>`).join("")}</select></td><td><span class="pill">${esc(e.documentStatus||"Current")}</span></td><td><div class="document-actions"><button class="btn secondary" type="button" onclick="viewProjectDocument('${p.id}',${index})">${/\.dwg$/i.test(e.name||"")?"Download DWG":"View"}</button><label class="btn secondary" for="replaceDocument${index}">Replace</label><input id="replaceDocument${index}" type="file" accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" hidden></div></td></tr>`).join('')}</tbody></table><p class="meta document-filter-empty" id="documentFilterEmpty" hidden>No documents in this discipline. Change the filter or set a document's discipline in the list.</p></div>`:`<div class="document-empty"><h3>No documents uploaded yet</h3><p class="meta">Use Choose files above when drawings or supporting information are available.</p></div>`}</section>
 <div class="actions"><button class="btn secondary" onclick="returnFromProjectDocuments('${p.id}')">${returnRoute==="stage1Confirm"?"Back to Project Summary":"Back to project"}</button></div></div>`;
 const filter=document.querySelector('#documentDiscipline');
 // Documents saved without a discipline (every upload before the per-row selector
@@ -1697,7 +1703,7 @@ docs.forEach((entry,index)=>{
   const file=event.target.files[0];if(!file)return;
   event.target.disabled=true;
   try{
-   if(!/\.(pdf|docx|dwg|png|jpe?g)$/i.test(file.name))throw new Error('Choose a PDF, DOCX, DWG, PNG or JPG file.');
+   if(!/\.(pdf|docx|doc|rtf|dwg|png|jpe?g)$/i.test(file.name))throw new Error('Choose a PDF, DOCX, DOC, RTF, DWG, PNG or JPG file.');
    if(!window.ProjectCheckPlatform?.enabled)throw new Error('Sign in to keep a replacement file.');
    const result=typeof extractEvidenceText==='function'?await extractEvidenceText(file):{text:null,status:'UNSUPPORTED',note:''};
    const path=await ProjectCheckPlatform.uploadProjectDocument(p.id,file);
@@ -2063,7 +2069,7 @@ ${basisItem("Calculated ridge height",ridge===null?"Add width and eaves height":
 ${basisItem("Project documents",`${stage1EvidenceCount(p)} file${stage1EvidenceCount(p)===1?"":"s"}`,"Document register","drawing")}
 </dl></section>
 <section class="stage1-tech-card" aria-labelledby="evidenceReceivedTitle"><div class="stage1-section-heading"><span>02</span><div><h2 id="evidenceReceivedTitle">Your documents</h2><p>Upload drawings or supporting information here. Select View to open a file.</p></div><button class="btn secondary" onclick="route('projectDocuments','${p.id}')">View all documents</button></div>
-<button type="button" class="btn secondary" onclick="document.querySelector('#workspaceDocumentFiles').click()">Upload documents here</button><input id="workspaceDocumentFiles" type="file" multiple accept=".pdf,.docx,.dwg,.png,.jpg,.jpeg" hidden><p id="workspaceUploadStatus" role="status" aria-live="polite"></p><p class="meta">PDF, DOCX, DWG, PNG or JPG. ${uploadsLabel(p,p.stage1Complete?p.stage:'Stage 1')}. DWG files open in CAD software after downloading.</p><div class="stage1-evidence-list">${documents.length?documents.map((document,index)=>`<article class="stage1-evidence-row"><div><strong>${esc(document.name||`Project document ${index+1}`)}</strong>${source("Drawing evidence","drawing")}</div><button class="btn secondary" onclick="viewProjectDocument('${p.id}',${p.evidence.indexOf(document)})">${/\.dwg$/i.test(document.name||"")?"Download DWG":"View"}</button></article>`).join(""):`<div class="stage1-empty-evidence"><p>No Stage 1 drawings have been uploaded yet.</p></div>`}</div></section>
+<button type="button" class="btn secondary" onclick="document.querySelector('#workspaceDocumentFiles').click()">Upload documents here</button><input id="workspaceDocumentFiles" type="file" multiple accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" hidden><p id="workspaceUploadStatus" role="status" aria-live="polite"></p><p class="meta">PDF, DOCX, DOC, RTF, DWG, PNG or JPG. ${uploadsLabel(p,p.stage1Complete?p.stage:'Stage 1')}. DWG files open in CAD software after downloading.</p><div class="stage1-evidence-list">${documents.length?documents.map((document,index)=>`<article class="stage1-evidence-row"><div><strong>${esc(document.name||`Project document ${index+1}`)}</strong>${source("Drawing evidence","drawing")}</div><button class="btn secondary" onclick="viewProjectDocument('${p.id}',${p.evidence.indexOf(document)})">${/\.dwg$/i.test(document.name||"")?"Download DWG":"View"}</button></article>`).join(""):`<div class="stage1-empty-evidence"><p>No Stage 1 drawings have been uploaded yet.</p></div>`}</div></section>
 <section class="stage1-tech-card" aria-labelledby="initialChecksTitle"><div class="stage1-section-heading"><span>03</span><div><h2 id="initialChecksTitle">Initial project checks</h2><p>Early checks based only on the information currently available.</p></div></div>
 <div class="stage1-check-list">
 <article class="stage1-check-row ${basisComplete?"is-ready":"needs-input"}"><span aria-hidden="true"></span><div><strong>Project details ${basisComplete?"ready":"need information"}</strong><p>${basisComplete?"Use, type, location and dimensions are carried forward without re-entry.":"Use the Edit buttons above to add your missing details."}</p></div></article>
@@ -2782,11 +2788,11 @@ function wireStage2Unknown(){
 const STAGE2_PLANNING_KEYS=['planning','planningPermissionType'];
 function stage2UploadSlot(p,tag,title,note,buttonText){
   const files=(p.evidence||[]).filter(entry=>entry.uploadFor===tag);
-  return `<div class="stage1-evidence-row your-project-upload-row stage2-upload-slot" data-s2-slot="${tag}"><div><strong>${esc(title)}</strong>${note?`<p class="meta">${esc(note)}</p>`:''}<p class="meta">${files.length?`${files.length} file${files.length===1?'':'s'} added`:'Nothing added yet'}. ${uploadsLabel(p,p.stage)}</p><p class="meta stage2-upload-note">${esc(S2C_UPLOAD_NOTE)}</p></div><button type="button" class="btn secondary" data-s2-upload="${tag}">${esc(buttonText||'Upload')}</button></div><input type="file" accept=".pdf,.docx,.dwg,.png,.jpg,.jpeg" hidden data-s2-input="${tag}">`
+  return `<div class="stage1-evidence-row your-project-upload-row stage2-upload-slot" data-s2-slot="${tag}"><div><strong>${esc(title)}</strong>${note?`<p class="meta">${esc(note)}</p>`:''}<p class="meta">${files.length?`${files.length} file${files.length===1?'':'s'} added`:'Nothing added yet'}. ${uploadsLabel(p,p.stage)}</p><p class="meta stage2-upload-note">${esc(S2C_UPLOAD_NOTE)}</p></div><button type="button" class="btn secondary" data-s2-upload="${tag}">${esc(buttonText||'Upload')}</button></div><input type="file" accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" hidden data-s2-input="${tag}">`
 }
 function stage2ExtraPanel(p,q){
   if(!STAGE2_PLANNING_KEYS.includes(q[0]))return '';
-  return `<div class="banner stage2-planning-notice"><div id="s2PlanningSlot">${stage2UploadSlot(p,'planningDecisionNotice','Planning decision notice','PDF, DOCX, DWG, PNG or JPG')}</div><p id="s2PlanningStatus" role="status" aria-live="polite" class="meta"></p></div>`
+  return `<div class="banner stage2-planning-notice"><div id="s2PlanningSlot">${stage2UploadSlot(p,'planningDecisionNotice','Planning decision notice','PDF, DOCX, DOC, RTF, DWG, PNG or JPG')}</div><p id="s2PlanningStatus" role="status" aria-live="polite" class="meta"></p></div>`
 }
 // Wires every upload slot inside root: tags the new files and re-draws the slot.
 function wireStage2UploadSlots(p,root,redraw){
@@ -2799,7 +2805,7 @@ function wireStage2UploadSlots(p,root,redraw){
 }
 function wireStage2ExtraPanel(p,id){
   const host=document.querySelector('#s2PlanningSlot');if(!host)return;
-  const draw=()=>{host.innerHTML=stage2UploadSlot(p,'planningDecisionNotice','Planning decision notice','PDF, DOCX, DWG, PNG or JPG');wireStage2UploadSlots(p,host,draw)};
+  const draw=()=>{host.innerHTML=stage2UploadSlot(p,'planningDecisionNotice','Planning decision notice','PDF, DOCX, DOC, RTF, DWG, PNG or JPG');wireStage2UploadSlots(p,host,draw)};
   wireStage2UploadSlots(p,host,draw)
 }
 function stage2(id){
