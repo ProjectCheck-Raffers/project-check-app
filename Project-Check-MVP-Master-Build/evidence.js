@@ -2770,6 +2770,375 @@ async function extractTextFromDocx(file) {
 // into EXTRACTION_FAILED so a malformed upload cannot crash the customer
 // journey — the file itself is still retained by the caller regardless of
 // what this returns.
+// ---------------------------------------------------------------------------
+// Legacy Word (.doc) and Rich Text (.rtf) readers — pure browser JavaScript
+// (Uint8Array/DataView only: no libraries, no network, no Node APIs). Text
+// from these files only feeds the background evidence ledger; it never fills
+// in client answers. Every path is wrapped so nothing here can throw out of
+// extractEvidenceText().
+// ---------------------------------------------------------------------------
+
+const LEGACY_WORD_UNREADABLE_NOTE = 'This file is saved with your project, but its text could not be read automatically.';
+
+function isDocFile(file) {
+  if (!file) return false;
+  if (file.type === 'application/msword') return true;
+  return /\.doc$/i.test(file.name || '');
+}
+function isRtfFile(file) {
+  if (!file) return false;
+  if (file.type === 'application/rtf' || file.type === 'text/rtf') return true;
+  return /\.rtf$/i.test(file.name || '');
+}
+
+// Windows-1252 0x80–0x9F -> Unicode (the rest of 0x00–0xFF maps straight through).
+const CP1252_HIGH = [0x20AC, 0x81, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x8D, 0x017D, 0x8F,
+  0x90, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x9D, 0x017E, 0x0178];
+
+function decodeCp1252Bytes(bytes, start, end) {
+  let out = '';
+  const parts = [];
+  for (let i = start; i < end; i++) {
+    const b = bytes[i];
+    out += String.fromCharCode(b >= 0x80 && b < 0xA0 ? CP1252_HIGH[b - 0x80] : b);
+    if (out.length > 8192) { parts.push(out); out = ''; }
+  }
+  parts.push(out);
+  return parts.join('');
+}
+
+// Turns raw Word text (control characters still in) into plain text.
+function cleanWordControlText(raw) {
+  const out = [];
+  const stack = []; // open fields: { inResult: bool }
+  const visible = () => { for (let i = 0; i < stack.length; i++) if (!stack[i].inResult) return false; return true; };
+  for (let i = 0; i < raw.length; i++) {
+    const code = raw.charCodeAt(i);
+    if (code === 0x13) { stack.push({ inResult: false }); continue; }       // field begin
+    if (code === 0x14) { if (stack.length) stack[stack.length - 1].inResult = true; continue; } // field separator
+    if (code === 0x15) { stack.pop(); continue; }                           // field end
+    if (!visible()) continue;
+    if (code === 0x0D || code === 0x0B || code === 0x0C) out.push('\n');   // paragraph / line / page break
+    else if (code === 0x07) out.push('\t');                                 // cell / row mark
+    else if (code === 0x09) out.push('\t');
+    else if (code === 0x1E) out.push('-');                                  // non-breaking hyphen
+    else if (code === 0xA0) out.push(' ');
+    else if (code < 0x20 || code === 0x7F || code === 0xFFFC || code === 0xFFFE || code === 0xFFFF || (code >= 0xD800 && code < 0xE000 && !isValidSurrogateAt(raw, i))) continue; // anchors, control chars, stray surrogates
+    else out.push(raw.charAt(i));
+  }
+  return out.join('').replace(/[ \t]+\n/g, '\n').replace(/\t+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+function isValidSurrogateAt(s, i) {
+  const c = s.charCodeAt(i);
+  if (c >= 0xD800 && c < 0xDC00) { const n = s.charCodeAt(i + 1); return n >= 0xDC00 && n < 0xE000; }
+  if (c >= 0xDC00 && c < 0xE000) { const p = s.charCodeAt(i - 1); return p >= 0xD800 && p < 0xDC00; }
+  return false;
+}
+
+// --- OLE Compound File (CFB) container --------------------------------------
+function readCfbStreams(bytes, wanted) {
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const sig = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+  if (bytes.length < 512) throw new Error('too small');
+  for (let i = 0; i < 8; i++) if (bytes[i] !== sig[i]) throw new Error('not a compound file');
+  const secSize = 1 << dv.getUint16(30, true);
+  const miniSize = 1 << dv.getUint16(32, true);
+  if (secSize < 512 || secSize > 65536 || miniSize < 8 || miniSize > secSize) throw new Error('bad sector size');
+  const numFat = dv.getUint32(44, true);
+  const dirStart = dv.getInt32(48, true);
+  const miniCutoff = dv.getUint32(56, true);
+  const miniFatStart = dv.getInt32(60, true);
+  const difatStart = dv.getInt32(68, true);
+  const numDifat = dv.getUint32(72, true);
+  const secOffset = (id) => (id + 1) * secSize;
+  const secOk = (id) => id >= 0 && secOffset(id) < bytes.length;
+  const perSec = secSize / 4;
+
+  // DIFAT -> list of FAT sector ids
+  const fatSecs = [];
+  for (let i = 0; i < 109 && fatSecs.length < numFat; i++) { const id = dv.getInt32(76 + i * 4, true); if (id >= 0) fatSecs.push(id); }
+  let difat = difatStart;
+  for (let n = 0; n < numDifat && difat >= 0 && secOk(difat) && fatSecs.length < numFat; n++) {
+    const base = secOffset(difat);
+    for (let i = 0; i < perSec - 1 && fatSecs.length < numFat; i++) {
+      if (base + i * 4 + 4 > bytes.length) break;
+      const id = dv.getInt32(base + i * 4, true); if (id >= 0) fatSecs.push(id);
+    }
+    difat = base + secSize - 4 <= bytes.length ? dv.getInt32(base + secSize - 4, true) : -1;
+  }
+  const fat = [];
+  for (const id of fatSecs) {
+    if (!secOk(id)) continue;
+    const base = secOffset(id);
+    for (let i = 0; i < perSec; i++) fat.push(base + i * 4 + 4 <= bytes.length ? dv.getInt32(base + i * 4, true) : -1);
+  }
+  const chain = (start, table) => {
+    const ids = []; let id = start;
+    while (id >= 0 && id < table.length && ids.length <= table.length) { ids.push(id); id = table[id]; }
+    return ids;
+  };
+  const readChain = (start, size) => {
+    const ids = chain(start, fat);
+    const out = new Uint8Array(ids.length * secSize);
+    let n = 0;
+    for (const id of ids) {
+      const off = secOffset(id);
+      if (off >= bytes.length) break;
+      const piece = bytes.subarray(off, Math.min(off + secSize, bytes.length));
+      out.set(piece, n * secSize); n++;
+    }
+    return size == null ? out : out.subarray(0, Math.min(size, out.length));
+  };
+
+  // directory
+  const dir = readChain(dirStart);
+  const entries = [];
+  for (let o = 0; o + 128 <= dir.length; o += 128) {
+    const dd = new DataView(dir.buffer, dir.byteOffset + o, 128);
+    const nameLen = Math.max(0, Math.min(64, dd.getUint16(64, true)) - 2);
+    let name = '';
+    for (let i = 0; i < nameLen; i += 2) name += String.fromCharCode(dd.getUint16(i, true));
+    entries.push({ name, type: dd.getUint8(66), start: dd.getInt32(116, true), size: dd.getUint32(120, true) });
+  }
+  const root = entries.find(e => e.type === 5);
+  if (!root) throw new Error('no root entry');
+
+  // mini FAT + mini stream
+  let miniFat = null, miniStream = null;
+  const ensureMini = () => {
+    if (miniFat) return;
+    const mf = readChain(miniFatStart);
+    miniFat = [];
+    const mdv = new DataView(mf.buffer, mf.byteOffset, mf.byteLength);
+    for (let i = 0; i + 4 <= mf.length; i += 4) miniFat.push(mdv.getInt32(i, true));
+    miniStream = readChain(root.start, root.size);
+  };
+  const readStream = (e) => {
+    if (e.size < miniCutoff) {
+      ensureMini();
+      const ids = chain(e.start, miniFat);
+      const out = new Uint8Array(ids.length * miniSize);
+      let n = 0;
+      for (const id of ids) {
+        const off = id * miniSize;
+        if (off >= miniStream.length) break;
+        out.set(miniStream.subarray(off, Math.min(off + miniSize, miniStream.length)), n * miniSize); n++;
+      }
+      return out.subarray(0, Math.min(e.size, out.length));
+    }
+    return readChain(e.start, e.size);
+  };
+  const result = {};
+  for (const name of wanted) {
+    const e = entries.find(x => x.type === 2 && x.name === name);
+    if (e) result[name] = readStream(e);
+  }
+  return result;
+}
+
+// --- Word binary (.doc) text ------------------------------------------------
+function wordDocBytesToText(bytes) {
+  const streams = readCfbStreams(bytes, ['WordDocument', '0Table', '1Table']);
+  const wd = streams.WordDocument;
+  if (!wd || wd.length < 0x200) throw new Error('no WordDocument stream');
+  const dv = new DataView(wd.buffer, wd.byteOffset, wd.byteLength);
+  if (dv.getUint16(0, true) !== 0xA5EC) throw new Error('not a Word document');
+  const nFib = dv.getUint16(2, true);
+  const flags = dv.getUint16(0x0A, true);
+  if (flags & 0x0100) throw new Error('encrypted');
+
+  let raw;
+  if (nFib < 0x00C1) {
+    // Word 6/95: one contiguous run of 8-bit text.
+    const fcMin = dv.getInt32(0x18, true), ccp = dv.getInt32(0x34, true);
+    if (fcMin < 0 || ccp <= 0 || fcMin >= wd.length) throw new Error('bad old-format text range');
+    raw = decodeCp1252Bytes(wd, fcMin, Math.min(wd.length, fcMin + ccp));
+  } else {
+    const table = (flags & 0x0200) ? streams['1Table'] : streams['0Table'];
+    if (!table) throw new Error('no table stream');
+    const csw = dv.getUint16(32, true);
+    const cslwOff = 34 + csw * 2;
+    const cslw = dv.getUint16(cslwOff, true);
+    const rgLw = cslwOff + 2;
+    if (cslw < 4) throw new Error('short FIB');
+    const ccpText = dv.getInt32(rgLw + 3 * 4, true);
+    const fcLcbOff = rgLw + cslw * 4 + 2;
+    const clxOff = fcLcbOff + 33 * 8;
+    const fcClx = dv.getUint32(clxOff, true), lcbClx = dv.getUint32(clxOff + 4, true);
+    if (ccpText <= 0 || !lcbClx || fcClx + lcbClx > table.length) throw new Error('bad CLX');
+    const tdv = new DataView(table.buffer, table.byteOffset, table.byteLength);
+    let p = fcClx; const end = fcClx + lcbClx;
+    while (p < end && table[p] === 0x01) p += 3 + tdv.getUint16(p + 1, true); // skip Prc entries
+    if (p >= end || table[p] !== 0x02) throw new Error('no piece table');
+    const plcLen = tdv.getUint32(p + 1, true);
+    const plc = p + 5;
+    const n = Math.floor((plcLen - 4) / 12);
+    if (n < 1 || plc + plcLen > table.length) throw new Error('bad piece table');
+    const parts = [];
+    for (let i = 0; i < n; i++) {
+      const cpStart = tdv.getInt32(plc + i * 4, true);
+      let cpEnd = tdv.getInt32(plc + (i + 1) * 4, true);
+      if (cpStart >= ccpText) break;
+      if (cpEnd > ccpText) cpEnd = ccpText;
+      const len = cpEnd - cpStart;
+      if (len <= 0) continue;
+      let fc = tdv.getUint32(plc + (n + 1) * 4 + i * 8 + 2, true);
+      if (fc & 0x40000000) { // compressed (cp1252)
+        const off = (fc & 0x3FFFFFFF) >>> 1;
+        if (off >= wd.length) continue;
+        parts.push(decodeCp1252Bytes(wd, off, Math.min(wd.length, off + len)));
+      } else {
+        const off = fc;
+        if (off >= wd.length) continue;
+        const stop = Math.min(wd.length, off + len * 2);
+        let s = '';
+        for (let o = off; o + 1 < stop; o += 2) {
+          s += String.fromCharCode(wd[o] | (wd[o + 1] << 8));
+          if (s.length > 8192) { parts.push(s); s = ''; }
+        }
+        parts.push(s);
+      }
+    }
+    raw = parts.join('');
+  }
+  return cleanWordControlText(raw);
+}
+
+// --- RTF text ---------------------------------------------------------------
+const RTF_SKIP_DESTINATIONS = new Set(['fonttbl', 'colortbl', 'stylesheet', 'info', 'pict', 'object', 'themedata', 'datastore', 'listtable', 'listoverridetable',
+  'rsidtbl', 'generator', 'latentstyles', 'colorschememapping', 'filetbl', 'revtbl', 'xmlnstbl', 'wgrffmtfilter', 'mmathpr', 'pgdsctbl', 'template',
+  'private', 'blipuid', 'header', 'headerl', 'headerr', 'headerf', 'footer', 'footerl', 'footerr', 'footerf', 'fldinst', 'bkmkstart', 'bkmkend',
+  'stylerestrictions', 'listtext', 'pntxta', 'pntxtb', 'nonshppict', 'shppict', 'shpinst', 'falt', 'panose', 'fname', 'xe', 'tc', 'txe', 'rxe', 'datafield']);
+const RTF_SYMBOLS = { emdash: '—', endash: '–', emspace: ' ', enspace: ' ', qmspace: ' ', bullet: '•', lquote: '‘', rquote: '’',
+  ldblquote: '“', rdblquote: '”', tab: '\t', line: '\n', par: '\n', sect: '\n', page: '\n', cell: '\t', nestcell: '\t', row: '\n', nestrow: '\n', zwbo: '', zwnbo: '' };
+
+function rtfBytesToText(bytes) {
+  // Work on a latin1 string; \'hh escapes carry the real non-ASCII bytes.
+  let src = '';
+  { const parts = []; for (let i = 0; i < bytes.length; i += 32768) parts.push(String.fromCharCode.apply(null, bytes.subarray(i, i + 32768))); src = parts.join(''); }
+  const out = [];
+  let outLen = 0;
+  const push = (s) => { if (s) { out.push(s); outLen += s.length; } };
+  let codepage = 1252, decoder = null, decoderCp = 0;
+  const decodeBytes = (arr) => {
+    if (codepage === 1252 || codepage === 0) return decodeCp1252Bytes(arr, 0, arr.length);
+    try {
+      if (!decoder || decoderCp !== codepage) { decoder = new TextDecoder(codepage === 65001 ? 'utf-8' : (codepage === 10000 ? 'macintosh' : 'windows-' + codepage)); decoderCp = codepage; }
+      return decoder.decode(Uint8Array.from(arr));
+    } catch (e) { return decodeCp1252Bytes(arr, 0, arr.length); }
+  };
+  let pending = [];
+  const flush = () => { if (pending.length) { push(decodeBytes(pending)); pending = []; } };
+
+  let stack = []; // saved states
+  let skip = false;           // inside a skipped group
+  let uc = 1, skipChars = 0;  // \ucN and fallback characters still to ignore
+  let atGroupStart = false;   // the next control word is the group's first
+  const len = src.length;
+  let i = 0;
+  while (i < len) {
+    const ch = src.charCodeAt(i);
+    if (skip) {
+      // Fast scan to the next brace/backslash while skipping.
+      if (ch !== 123 && ch !== 125 && ch !== 92) { i++; continue; }
+    }
+    if (ch === 123) { // {
+      flush(); stack.push({ skip, uc }); atGroupStart = true; i++; continue;
+    }
+    if (ch === 125) { // }
+      flush(); const s = stack.pop(); if (s) { skip = s.skip; uc = s.uc; } skipChars = 0; atGroupStart = false; i++; continue;
+    }
+    if (ch === 92) { // backslash
+      i++;
+      if (i >= len) break;
+      const c = src.charAt(i);
+      if (!/[A-Za-z]/.test(c)) {
+        i++;
+        if (c === "'") {
+          const hex = src.substr(i, 2); i += 2;
+          if (skip) { atGroupStart = false; continue; }
+          if (skipChars > 0) { skipChars--; atGroupStart = false; continue; }
+          const v = parseInt(hex, 16); if (!isNaN(v)) pending.push(v);
+        } else if (c === '*') { if (atGroupStart) skip = true; continue; }
+        else {
+          flush(); atGroupStart = false;
+          if (skip) continue;
+          if (skipChars > 0) { skipChars--; continue; }
+          if (c === '\\' || c === '{' || c === '}') push(c);
+          else if (c === '~') push(' ');
+          else if (c === '_') push('-');
+          else if (c === '\n' || c === '\r') push('\n');
+        }
+        continue;
+      }
+      // control word
+      let j = i; while (j < len && /[A-Za-z]/.test(src.charAt(j))) j++;
+      const word = src.slice(i, j);
+      let k = j, neg = false;
+      if (src.charAt(k) === '-') { neg = true; k++; }
+      let ds = k; while (k < len && src.charCodeAt(k) >= 48 && src.charCodeAt(k) <= 57) k++;
+      const hasNum = k > ds; let num = hasNum ? parseInt(src.slice(ds, k), 10) : 0; if (neg) num = -num;
+      i = k; if (src.charAt(i) === ' ') i++;
+      const first = atGroupStart; atGroupStart = false;
+      if (skip) { if (word === 'bin' && num > 0) i += num; continue; }
+      if (first && RTF_SKIP_DESTINATIONS.has(word.toLowerCase())) { skip = true; continue; }
+      if (word === 'bin') { if (num > 0) i += num; continue; }
+      if (word === 'ansicpg' && hasNum) { codepage = num; continue; }
+      if (word === 'uc' && hasNum) { uc = num; continue; }
+      if (word === 'u' && hasNum) {
+        flush();
+        if (skipChars > 0) { skipChars--; continue; }
+        push(String.fromCharCode(num < 0 ? num + 65536 : num)); skipChars = uc; continue;
+      }
+      if (skipChars > 0 && word !== 'u') { /* control words do not consume fallback characters */ }
+      if (Object.prototype.hasOwnProperty.call(RTF_SYMBOLS, word)) { flush(); push(RTF_SYMBOLS[word]); }
+      if (outLen > MAX_EXTRACTED_CHARS * 2) break;
+      continue;
+    }
+    // ordinary character
+    atGroupStart = false;
+    if (ch === 10 || ch === 13) { i++; continue; } // bare line breaks carry no meaning in RTF
+    flush();
+    if (skipChars > 0) { skipChars--; i++; continue; }
+    // gather a run of plain characters
+    let j = i + 1;
+    while (j < len) { const cc = src.charCodeAt(j); if (cc === 123 || cc === 125 || cc === 92 || cc === 10 || cc === 13) break; j++; }
+    let run = src.slice(i, j); i = j;
+    push(run);
+    if (outLen > MAX_EXTRACTED_CHARS * 2) break;
+  }
+  flush();
+  return out.join('').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+function legacyWordResult(text) {
+  if (!text || !text.replace(/\s+/g, '').length) return { text: null, status: EXTRACTION_STATUS.EXTRACTION_FAILED, note: LEGACY_WORD_UNREADABLE_NOTE };
+  let truncated = false;
+  if (text.length > MAX_EXTRACTED_CHARS) { text = text.slice(0, MAX_EXTRACTED_CHARS); truncated = true; }
+  return { text, status: truncated ? EXTRACTION_STATUS.PARTIAL : EXTRACTION_STATUS.EXTRACTED, note: truncated ? `Extracted text was truncated at the ${(MAX_EXTRACTED_CHARS / 1024 / 1024).toFixed(1)} MB processing limit — recorded, not silent.` : 'Text extracted from the document body.' };
+}
+
+// Reads a .doc or .rtf by sniffing the real content (a .doc may really be a
+// renamed .docx or .rtf). Never throws.
+async function extractTextFromLegacyWord(file) {
+  const failed = { text: null, status: EXTRACTION_STATUS.EXTRACTION_FAILED, note: LEGACY_WORD_UNREADABLE_NOTE };
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (bytes.length > 3 && bytes[0] === 0x50 && bytes[1] === 0x4B) {
+      const r = await extractTextFromDocx(file);
+      return r && r.text ? r : failed;
+    }
+    let p = 0;
+    if (bytes.length > 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) p = 3;
+    const isRtfMagic = bytes[p] === 0x7B && bytes[p + 1] === 0x5C && bytes[p + 2] === 0x72 && bytes[p + 3] === 0x74 && bytes[p + 4] === 0x66;
+    if (isRtfMagic) return legacyWordResult(rtfBytesToText(bytes));
+    if (bytes.length > 8 && bytes[0] === 0xD0 && bytes[1] === 0xCF && bytes[2] === 0x11 && bytes[3] === 0xE0) return legacyWordResult(wordDocBytesToText(bytes));
+    return failed;
+  } catch (e) {
+    return failed;
+  }
+}
+
 async function extractEvidenceText(file) {
   if (!file) return { text: null, status: EXTRACTION_STATUS.UNSUPPORTED, note: 'No file supplied.' };
   if (/\.dwg$/i.test(file.name || '')) return { text: null, status: EXTRACTION_STATUS.UNSUPPORTED, note: 'DWG drawing retained as an original CAD file. Online preview and automatic text extraction are not available; download to open in CAD software.' };
@@ -2777,6 +3146,7 @@ async function extractEvidenceText(file) {
     return { text: null, status: EXTRACTION_STATUS.EXTRACTION_FAILED, note: `File is ${(file.size / 1024 / 1024).toFixed(1)} MB, over this prototype's ${(MAX_FILE_BYTES / 1024 / 1024).toFixed(0)} MB processing limit — not processed.` };
   }
   try {
+    if (isDocFile(file) || isRtfFile(file)) return await extractTextFromLegacyWord(file);
     if (isTextReadableFile(file)) return { text: await file.text(), status: EXTRACTION_STATUS.EXTRACTED, note: 'Plain-text file read directly.' };
     if (isPdfFile(file)) return await extractTextFromPdf(file);
     if (isDocxFile(file)) return await extractTextFromDocx(file);
