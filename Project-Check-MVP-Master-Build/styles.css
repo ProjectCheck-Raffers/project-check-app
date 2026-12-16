@@ -1684,3 +1684,23 @@ body[data-page="home"] .menu-button span{width:25px;height:3px;border-radius:2px
   .r5-band p{font-size:19px;max-width:760px}
   .r5-band .r5-btn{width:auto}
 }
+
+/* From your drawings: what was read from an upload, beside the client's own answers. */
+.drawing-reading{margin-top:16px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--soft)}
+.drawing-reading h3{margin:0 0 4px}
+.drawing-reading-file{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.drawing-reading-name{margin:0;overflow-wrap:anywhere}
+.drawing-reading-ids{margin:2px 0 8px;overflow-wrap:anywhere}
+.drawing-reading-status{margin:6px 0 0}
+.drawing-reading-table{width:100%;border-collapse:collapse;margin-top:8px;background:var(--white)}
+.drawing-reading-table th,.drawing-reading-table td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.drawing-reading-doors{margin:0;padding-left:18px}
+@media (max-width:700px){
+  .drawing-reading{padding:12px}
+  .drawing-reading-table,.drawing-reading-table tbody,.drawing-reading-table tr,.drawing-reading-table td{display:block;width:100%}
+  .drawing-reading-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .drawing-reading-table tr{margin-bottom:10px;border:1px solid var(--line);border-radius:12px;padding:6px 10px}
+  .drawing-reading-table td{display:flex;justify-content:space-between;gap:12px;border-bottom:0;padding:5px 0;text-align:right}
+  .drawing-reading-table td::before{content:attr(data-label);flex:none;font-weight:600;color:var(--muted);text-align:left}
+  .drawing-reading-doors{text-align:left}
+}

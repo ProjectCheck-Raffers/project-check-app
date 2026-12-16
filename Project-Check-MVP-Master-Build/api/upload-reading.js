@@ -1,65 +1,45 @@
 /*
- * Stage 2 upload reading (photos and drawing pages). OFF by default.
+ * Upload reading: one photo or one drawing page per request, read by an AI vision model. OFF by default.
  *
- * Env vars needed (Vercel project settings):
+ * Env vars (Vercel project settings):
  *   PROJECT_CHECK_UPLOAD_READING=on          turns the feature on (anything else: this route returns 404)
- *   AI_GATEWAY_API_KEY                       Vercel AI Gateway key (never sent to the browser or logged)
- *   PROJECT_CHECK_UPLOAD_READING_MODEL       optional; defaults to 'openai/gpt-4o-mini' (any vision-capable gateway model)
+ *   AI_GATEWAY_API_KEY                       optional; if not set the Vercel OIDC token is used (never sent to the browser or logged)
+ *   PROJECT_CHECK_UPLOAD_READING_MODEL       optional; defaults to 'google/gemini-2.5-flash' (any vision-capable gateway model)
+ *   SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY   used to check the signed-in user's token
  *
- * Limit: 50 images (one per photo or drawing page) per call; more than 50 is rejected with 400.
- * Request:  POST JSON { images:[{name, dataUrl}], context:{...} }
- * Response: { results:[{name, drainCoverOrManhole, pylonOrOverheadLine, railwayLine, trees, notes}] }
- * Each value is 'seen' | 'not_seen' | 'unclear'. Results are pointers only, never an all-clear.
+ * Request:  POST JSON { name, dataUrl, page? }   header Authorization: Bearer <Supabase access token>
+ *           (the older { images:[{name,dataUrl}] } form is accepted for exactly one image)
+ * Response: { name, page, result:{ isDrawing, facts, doors, titleBlock, revision, elevationsShown, notes,
+ *             drainCoverOrManhole, pylonOrOverheadLine, railwayLine, trees }, results:[result] }
+ * One AI call per page returns the drawing facts AND the site features. Readings only cross-check the client's answers.
  */
-const MAX_IMAGES=50;
-const MAX_BODY_CHARS=40*1024*1024;
-const GATEWAY_URL='https://ai-gateway.vercel.sh/v1/chat/completions';
-const DEFAULT_MODEL='openai/gpt-4o-mini';
-const KEYS=['drainCoverOrManhole','pylonOrOverheadLine','railwayLine','trees'];
-const VALUES=['seen','not_seen','unclear'];
-const PROMPT='You look at one site photo or one drawing page. Reply with strict JSON only, no other text: {"drainCoverOrManhole":"seen|not_seen|unclear","pylonOrOverheadLine":"seen|not_seen|unclear","railwayLine":"seen|not_seen|unclear","trees":"seen|not_seen|unclear","notes":"one short plain sentence"}. Use "seen" only when clearly visible, "not_seen" when you can see the image and it is not there, "unclear" otherwise.';
-
-function clean(raw){
-  let data={};
-  try{const m=String(raw||'').match(/\{[\s\S]*\}/);data=m?JSON.parse(m[0]):{}}catch(e){data={}}
-  const out={};
-  KEYS.forEach(k=>{out[k]=VALUES.includes(data[k])?data[k]:'unclear'});
-  out.notes=typeof data.notes==='string'?data.notes.slice(0,200):'';
-  return out;
-}
-async function readOne(image,model,key){
-  const res=await fetch(GATEWAY_URL,{
-    method:'POST',
-    headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},
-    body:JSON.stringify({model,temperature:0,messages:[{role:'user',content:[{type:'text',text:PROMPT},{type:'image_url',image_url:{url:image.dataUrl}}]}]})
-  });
-  if(!res.ok)throw new Error('gateway '+res.status);
-  const json=await res.json();
-  return clean(json&&json.choices&&json.choices[0]&&json.choices[0].message&&json.choices[0].message.content);
-}
+const R=require('./_reading');
+const MAX_DATA_URL=3.5*1024*1024;
+const PROMPT='You look at one site photo or one page of a building drawing. '+R.SCHEMA_TEXT+R.RULES;
 
 module.exports=async function uploadReading(request,response){
   response.setHeader('Cache-Control','private, no-store');
-  const key=process.env.AI_GATEWAY_API_KEY;
-  if(process.env.PROJECT_CHECK_UPLOAD_READING!=='on'||!key)return response.status(404).end();
+  if(!R.featureOn())return response.status(404).end();
   if(request.method!=='POST')return response.status(405).end();
+  const auth=await R.verifyUser(request);
+  if(!auth.ok)return response.status(auth.status).json({error:auth.status===401?'Sign in required':'Not available'});
   let body=request.body;
   if(typeof body==='string'){try{body=JSON.parse(body)}catch(e){body=null}}
-  const images=body&&Array.isArray(body.images)?body.images:null;
-  if(!images||!images.length)return response.status(400).json({error:'No images'});
-  if(images.length>MAX_IMAGES)return response.status(400).json({error:'Too many images (max '+MAX_IMAGES+')'});
-  let size=0;
-  for(const im of images){
-    if(!im||typeof im.dataUrl!=='string'||!/^data:image\/(png|jpe?g|webp);base64,/i.test(im.dataUrl))return response.status(400).json({error:'Each image needs a PNG, JPG or WebP dataUrl'});
-    size+=im.dataUrl.length;
+  let image=body&&typeof body==='object'?body:null;
+  if(image&&Array.isArray(image.images)){
+    if(image.images.length!==1)return response.status(400).json({error:'Send one image per request'});
+    image=image.images[0];
   }
-  if(size>MAX_BODY_CHARS)return response.status(413).json({error:'Images too large'});
-  const model=process.env.PROJECT_CHECK_UPLOAD_READING_MODEL||DEFAULT_MODEL;
-  const results=[];
-  for(const im of images){
-    const name=String(im.name||'').slice(0,120);
-    try{results.push({name,...await readOne(im,model,key)})}
-    catch(e){results.push({name,drainCoverOrManhole:'unclear',pylonOrOverheadLine:'unclear',railwayLine:'unclear',trees:'unclear',notes:'',failed:true})}
+  if(!image||typeof image.dataUrl!=='string'||!/^data:image\/(png|jpe?g|webp);base64,/i.test(image.dataUrl))return response.status(400).json({error:'Send one PNG, JPG or WebP dataUrl'});
+  if(image.dataUrl.length>MAX_DATA_URL)return response.status(413).json({error:'Image too large'});
+  const token=await R.gatewayToken(request);
+  if(!token)return response.status(404).end();
+  const name=String(image.name||'').slice(0,120),page=Number.isFinite(Number(body&&body.page))?Number(body.page):null;
+  try{
+    const raw=await R.gatewayChat(token,[{type:'text',text:PROMPT},{type:'image_url',image_url:{url:image.dataUrl}}],50000);
+    const result=R.sanitiseReading(R.parseJson(raw));
+    return response.status(200).json({name,page,result,results:[{name,...result}]});
+  }catch(e){
+    return response.status(502).json({name,page,failed:true,error:'Could not read this page'});
   }
-  return response.status(200).json({results});
 };

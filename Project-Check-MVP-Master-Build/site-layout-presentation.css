@@ -2303,3 +2303,11 @@ html:has(body[data-page="siteLayout"]){scroll-padding-bottom:140px}
  .site-layout-map{min-height:420px}
  .site-layout-north{bottom:42px;right:8px;padding:4px 6px 3px}
 }
+
+/* Phone: the sticky project card must not sit over the map's zoom (+/-) buttons on Site Layout. The card scrolls with the page here and the map keeps clear of the sticky top bar. Laptop is unchanged. */
+@media (max-width:600px){
+ body[data-page="siteLayout"] .project-journey-nav{position:static;top:auto}
+ body[data-page="siteLayout"] .site-layout-map-card{scroll-margin-top:84px}
+ body[data-page="siteLayout"] .site-layout-map .maplibregl-ctrl-top-right{top:8px;right:4px;z-index:6}
+ body[data-page="siteLayout"] .site-layout-map .maplibregl-ctrl-group button{width:44px;height:44px}
+}
