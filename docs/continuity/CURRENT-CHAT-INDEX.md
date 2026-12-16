@@ -1704,3 +1704,91 @@ Carried forward unchanged from the previous nightly record and not re-checked by
 ### Note
 
 This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
+
+## Nightly continuity record – 2026-12-16
+
+### Date and stopping point
+
+16 December 2026, recorded by the GitHub Actions workflow `nightly-continuity.yml` (run 49787967928). The current stopping point visible in the repository is as follows.
+
+Live `approved` HEAD when this run read the branch is `6a7c62f8f8f5ab87457b99ce86d6cf29a775bd73` ("docs(continuity): nightly continuity record – 2026-12-15 [skip ci]", 15 December 2026 19:24 Europe/London). The last non-continuity commit on `approved` within the fetched history is `23f66e29b6dab2855fd2ada3b8692db3d2ca9858` ("Merge pull request #20 from ProjectCheck-Raffers/planning-2k-lessons-15dec", 15 December 2026 11:37 Europe/London).
+
+Commits on `approved` in the 24 hours before this run:
+
+- `6a7c62f8f8f5ab87457b99ce86d6cf29a775bd73` ("docs(continuity): nightly continuity record – 2026-12-15 [skip ci]", github-actions[bot])
+
+Pull requests closed or merged in the same 24 hours:
+
+- None.
+
+This run has no access to private chats, so any Project Check work outside GitHub cannot be determined from the repository.
+
+### Live-verified approved HEAD
+
+`6a7c62f8f8f5ab87457b99ce86d6cf29a775bd73` on `approved` ("docs(continuity): nightly continuity record – 2026-12-15 [skip ci]", 15 December 2026 19:24 Europe/London), read live from GitHub immediately before this entry was written.
+
+### Open PRs
+
+Read live: 1 open PR(s); none touched by this record. Check-run results were not read by this run.
+
+PR #21, "Site layout journey fixes and Stage 2 planning pack site plan (15 Dec)", head `site-layout-journey-15dec` (`11e77f7761629e5e80ac1cf25c008e7666297539`), base `approved` (`23f66e29b6dab2855fd2ada3b8692db3d2ca9858`); created 15 December 2026 13:13 Europe/London, last updated 15 December 2026 13:23 Europe/London; open, not draft, unmerged; not touched.
+
+### Unresolved blockers
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+- None recorded in the previous nightly record.
+
+### Note
+
+This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
