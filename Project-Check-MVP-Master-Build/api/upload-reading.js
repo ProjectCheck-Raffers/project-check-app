@@ -3,8 +3,9 @@
  *
  * Env vars (Vercel project settings):
  *   PROJECT_CHECK_UPLOAD_READING=on          turns the feature on (anything else: this route returns 404)
- *   AI_GATEWAY_API_KEY                       optional; if not set the Vercel OIDC token is used (never sent to the browser or logged)
- *   PROJECT_CHECK_UPLOAD_READING_MODEL       optional; defaults to 'google/gemini-2.5-flash' (any vision-capable gateway model)
+ *   GEMINI_API_KEY                           optional; direct Google Gemini API, takes priority over the AI Gateway (sent in a header, never logged)
+ *   AI_GATEWAY_API_KEY                       optional; used when GEMINI_API_KEY is not set; if neither is set the Vercel OIDC token is used
+ *   PROJECT_CHECK_UPLOAD_READING_MODEL       optional; defaults to gemini-2.5-flash (a leading 'google/' is accepted; any vision-capable model)
  *   SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY   used to check the signed-in user's token
  *
  * Request:  POST JSON { name, dataUrl, page? }   header Authorization: Bearer <Supabase access token>
@@ -14,6 +15,7 @@
  * One AI call per page returns the drawing facts AND the site features. Readings only cross-check the client's answers.
  */
 const R=require('./_reading');
+const rateCheck=R.makeRateLimiter(60,60000); // per IP per instance; one request per drawing page
 const MAX_DATA_URL=3.5*1024*1024;
 const PROMPT='You look at one site photo or one page of a building drawing. '+R.SCHEMA_TEXT+R.RULES;
 
@@ -44,9 +46,11 @@ async function chatWithRetry(token,content){
 module.exports=async function uploadReading(request,response){
   response.setHeader('Cache-Control','private, no-store');
   if(!R.featureOn())return response.status(404).end();
-  if(request.method!=='POST')return response.status(405).end();
+  if(request.method!=='POST')return R.sendError(response,405,'Method not allowed. Use POST.',{Allow:'POST'});
   const auth=await R.verifyUser(request);
-  if(!auth.ok)return response.status(auth.status).json({error:auth.status===401?'Sign in required':'Not available'});
+  if(!auth.ok)return R.sendError(response,auth.status,auth.status===401?'Sign in required':'Not available');
+  const wait=rateCheck(request);
+  if(wait)return R.sendError(response,429,'Too many requests. Please try again shortly.',{'Retry-After':String(wait)});
   let body=request.body;
   if(typeof body==='string'){try{body=JSON.parse(body)}catch(e){body=null}}
   let image=body&&typeof body==='object'?body:null;

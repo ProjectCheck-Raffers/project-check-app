@@ -2,10 +2,15 @@
  * Shared helpers for the drawing-reading functions (api/upload-reading.js, api/drawing-dwg.js).
  * The leading underscore keeps Vercel from exposing this file as a route.
  *
+ * Provider: GEMINI_API_KEY set -> direct Google Gemini API (takes priority); otherwise the Vercel AI Gateway
+ * (AI_GATEWAY_API_KEY, else Vercel OIDC). Unset GEMINI_API_KEY to switch back; no code change is needed.
+ *
  * Nothing here logs tokens or keys. Readings only cross-check the client's own answers; nothing here fills one in.
  */
 const GATEWAY_URL='https://ai-gateway.vercel.sh/v1/chat/completions';
 const DEFAULT_MODEL='google/gemini-2.5-flash';
+const GEMINI_BASE='https://generativelanguage.googleapis.com/v1beta/models/';
+const GEMINI_DEFAULT_MODEL='gemini-2.5-flash';
 const FACT_KEYS=['buildingWidth','buildingLength','eavesHeight','ridgeHeight','roofPitch'];
 const FACT_RANGES={buildingWidth:[1,500,'m'],buildingLength:[1,500,'m'],eavesHeight:[1,60,'m'],ridgeHeight:[1,60,'m'],roofPitch:[0,60,'deg']};
 const DOOR_TYPES=['roller shutter','personnel','fire exit','sectional','other'];
@@ -37,9 +42,19 @@ async function verifyUser(request){
   }catch(e){logFail('auth',errInfo(e));return {ok:false,status:401}}
 }
 
-// AI Gateway key if set, otherwise the Vercel OIDC token.
+const geminiKey=()=>String(process.env.GEMINI_API_KEY||'').trim();
+// 'gemini-direct' when GEMINI_API_KEY is set (takes priority), else 'gateway'.
+const readingProvider=()=>geminiKey()?'gemini-direct':'gateway';
+const geminiModel=()=>{
+  const m=String(process.env.PROJECT_CHECK_UPLOAD_READING_MODEL||'').trim().replace(/^google\//i,'');
+  return m||GEMINI_DEFAULT_MODEL;
+};
+
+// GEMINI_API_KEY (direct Google Gemini API) first; otherwise the AI Gateway key, otherwise the Vercel OIDC token.
+// With Gemini direct no OIDC token is needed: a non-secret marker is returned and gatewayChat reads the key itself.
 async function gatewayToken(request){
-  const used=(source,token)=>{console.error('[reading] gateway auth source='+source);return token};
+  if(geminiKey()){console.error('[reading] provider=gemini-direct');return 'gemini-direct'}
+  const used=(source,token)=>{console.error('[reading] provider=gateway auth source='+source);return token};
   if(process.env.AI_GATEWAY_API_KEY)return used('api-key',process.env.AI_GATEWAY_API_KEY);
   const h=request&&request.headers&&request.headers['x-vercel-oidc-token'];
   if(h)return used('oidc-header',String(h));
@@ -51,8 +66,52 @@ async function gatewayToken(request){
   return used('none','');
 }
 
-// One chat call. content is a string (text only) or an array of parts (text + image). Throws on any gateway failure.
+// OpenAI-style content (string, or parts of {type:'text'} / {type:'image_url'}) -> Gemini parts. Unknown parts are ignored.
+function toGeminiParts(content){
+  const list=Array.isArray(content)?content:[{type:'text',text:String(content==null?'':content)}];
+  const parts=[];
+  list.forEach(p=>{
+    if(typeof p==='string'){if(p)parts.push({text:p});return}
+    if(!p||typeof p!=='object')return;
+    if(p.type==='text'&&typeof p.text==='string'){parts.push({text:p.text});return}
+    if(p.type==='image_url'){
+      const url=String(p.image_url&&typeof p.image_url==='object'?p.image_url.url:p.image_url||'');
+      const m=url.match(/^data:([^;,]+);base64,(.*)$/is);
+      if(m)parts.push({inlineData:{mimeType:m[1],data:m[2]}});
+      else if(/^https?:\/\//i.test(url))parts.push({text:'Image URL (not attached): '+url.slice(0,300)});
+    }
+  });
+  return parts;
+}
+function redactKey(text){
+  let t=String(text||'');const k=geminiKey();
+  if(k)t=t.split(k).join('[redacted]');
+  return t.replace(/AIza[0-9A-Za-z_-]{20,}/g,'[redacted]');
+}
+async function geminiChat(content,timeoutMs){
+  const started=Date.now(),total=timeoutMs||50000,key=geminiKey();
+  const url=GEMINI_BASE+encodeURIComponent(geminiModel())+':generateContent';
+  const send=async withJson=>{
+    const generationConfig={temperature:0};
+    if(withJson)generationConfig.responseMimeType='application/json';
+    return fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{role:'user',parts:toGeminiParts(content)}],generationConfig}),signal:AbortSignal.timeout(Math.max(1000,total-(Date.now()-started)))});
+  };
+  let res=await send(true);
+  if(!res.ok&&(res.status===400||res.status===422))res=await send(false);
+  if(!res.ok){
+    let excerpt='';try{excerpt=redactKey((await res.text()).replace(/\s+/g,' ')).slice(0,300)}catch(e){}
+    const err=new Error('gemini '+res.status+(excerpt?': '+excerpt:''));
+    err.status=res.status;
+    throw err;
+  }
+  const json=await res.json();
+  const cparts=json&&json.candidates&&json.candidates[0]&&json.candidates[0].content&&json.candidates[0].content.parts;
+  return Array.isArray(cparts)?cparts.map(x=>x&&typeof x.text==='string'?x.text:'').join(''):'';
+}
+
+// One chat call. content is a string (text only) or an array of parts (text + image). Throws on any provider failure.
 async function gatewayChat(token,content,timeoutMs){
+  if(geminiKey())return geminiChat(content,timeoutMs);
   const started=Date.now(),total=timeoutMs||50000;
   const send=async withJson=>{
     const body={model:modelName(),temperature:0,messages:[{role:'user',content}]};
@@ -69,6 +128,39 @@ async function gatewayChat(token,content,timeoutMs){
   }
   const json=await res.json();
   return json&&json.choices&&json.choices[0]&&json.choices[0].message?json.choices[0].message.content:'';
+}
+
+// Per-IP in-memory rate limit (per serverless instance), same style as api/site-constraints.js.
+// Drawing reading sends one request per page, so the limit is generous. Call after auth so anonymous floods hit 401 first.
+function makeRateLimiter(limit,windowMs){
+  const hits=new Map(),MAX_KEYS=5000;
+  const ipOf=req=>{
+    const h=(req&&req.headers)||{},xff=h['x-forwarded-for'];
+    const first=String(Array.isArray(xff)?xff[0]:xff||'').split(',')[0].trim();
+    if(first)return first.slice(0,64);
+    const real=String(Array.isArray(h['x-real-ip'])?h['x-real-ip'][0]:h['x-real-ip']||'').trim();
+    if(real)return real.slice(0,64);
+    return String((req&&req.socket&&req.socket.remoteAddress)||'unknown').slice(0,64);
+  };
+  // Returns 0 when allowed, else seconds to wait.
+  return function check(req,now){
+    now=now||Date.now();
+    if(hits.size>=MAX_KEYS){
+      for(const [k,v] of hits)if(v.reset<=now)hits.delete(k);
+      while(hits.size>=MAX_KEYS)hits.delete(hits.keys().next().value);
+    }
+    const ip=ipOf(req);let e=hits.get(ip);
+    if(!e||e.reset<=now){e={count:0,reset:now+windowMs};hits.set(ip,e)}
+    e.count++;
+    return e.count>limit?Math.max(1,Math.ceil((e.reset-now)/1000)):0;
+  };
+}
+// Clean JSON error (no detail beyond the message).
+function sendError(res,status,message,headers){
+  res.setHeader('Content-Type','application/json; charset=utf-8');
+  res.setHeader('Cache-Control','private, no-store');
+  Object.keys(headers||{}).forEach(k=>res.setHeader(k,headers[k]));
+  return res.status(status).send(JSON.stringify({error:message}));
 }
 
 function parseJson(raw){
@@ -153,4 +245,4 @@ const RULES='Rules: read only what is written or dimensioned on the drawing. Nev
 +'Set isDrawing to false for a photograph, a letter or a page that is not a building drawing. '
 +'drainCoverOrManhole, pylonOrOverheadLine, railwayLine and trees: "seen" only when clearly visible, "not_seen" when you can see the page and it is not there, "unclear" otherwise.';
 
-module.exports={GATEWAY_URL,DEFAULT_MODEL,FACT_KEYS,featureOn,modelName,logFail,errInfo,verifyUser,gatewayToken,gatewayChat,parseJson,sanitiseReading,sanitiseFact,sanitiseDoor,forceLowConfidence,SCHEMA_TEXT,RULES,SITE_KEYS};
+module.exports={GATEWAY_URL,DEFAULT_MODEL,FACT_KEYS,featureOn,modelName,logFail,errInfo,verifyUser,gatewayToken,gatewayChat,readingProvider,toGeminiParts,makeRateLimiter,sendError,parseJson,sanitiseReading,sanitiseFact,sanitiseDoor,forceLowConfidence,SCHEMA_TEXT,RULES,SITE_KEYS};

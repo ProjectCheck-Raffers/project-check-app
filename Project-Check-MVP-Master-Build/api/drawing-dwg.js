@@ -11,10 +11,14 @@
  * Response: { status:'done', name, page:'DWG', result:{ isDrawing, facts, doors, titleBlock, revision, elevationsShown, notes }, lowConfidence }
  *           or { status:'failed' } on any problem (the file stays saved; it opens in CAD software).
  * Readings only cross-check the client's own answers and never fill them in.
+ *
+ * Env vars: PROJECT_CHECK_UPLOAD_READING=on, GEMINI_API_KEY (direct Google Gemini API, takes priority), AI_GATEWAY_API_KEY
+ * (used when GEMINI_API_KEY is not set, else Vercel OIDC), PROJECT_CHECK_UPLOAD_READING_MODEL, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY.
  */
 const fs=require('fs');
 const path=require('path');
 const R=require('./_reading');
+const rateCheck=R.makeRateLimiter(60,60000); // per IP per instance
 
 const MAX_DWG_BYTES=40*1024*1024;
 const BUCKET_PATH='/storage/v1/object/sign/project-documents/';
@@ -99,9 +103,11 @@ const PROMPT_HEAD='This is text and dimension data extracted from a CAD drawing 
 module.exports=async function drawingDwg(request,response){
   response.setHeader('Cache-Control','private, no-store');
   if(!R.featureOn())return response.status(404).end();
-  if(request.method!=='POST')return response.status(405).end();
+  if(request.method!=='POST')return R.sendError(response,405,'Method not allowed. Use POST.',{Allow:'POST'});
   const auth=await R.verifyUser(request);
-  if(!auth.ok)return response.status(auth.status).json({error:auth.status===401?'Sign in required':'Not available'});
+  if(!auth.ok)return R.sendError(response,auth.status,auth.status===401?'Sign in required':'Not available');
+  const wait=rateCheck(request);
+  if(wait)return R.sendError(response,429,'Too many requests. Please try again shortly.',{'Retry-After':String(wait)});
   let body=request.body;
   if(typeof body==='string'){try{body=JSON.parse(body)}catch(e){body=null}}
   const url=body&&checkSignedUrl(body.signedUrl,auth.userId);
