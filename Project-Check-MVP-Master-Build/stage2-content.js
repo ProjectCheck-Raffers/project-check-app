@@ -13,7 +13,7 @@ var S2C_SOLUTIONS = {
     todo: 'Answer the missing questions below, or upload the documents listed. A planning consultant can confirm whether permission is needed and, if so, prepare and submit the application.',
     who: "A planning consultant or agent, and your local council's planning team (many offer pre-application advice).",
     upload: "Any past decision notice for the site, approved drawings, and any pre-application advice you've had.",
-    note: 'In England, Wales, Scotland and Northern Ireland, your local council decides. The rules are close for a single-storey industrial building, but the forms and time limits differ (see Your decision notice).'
+    note: 'In England, Wales, Scotland and Northern Ireland, your local council decides. The rules are close for a single-storey industrial building, but the forms differ (see Your decision notice).'
   },
   decisionNotice: {
     id: 'decisionNotice', title: 'Your decision notice',
@@ -37,7 +37,7 @@ var S2C_SOLUTIONS = {
   },
   temporaryOrFull: {
     id: 'temporaryOrFull', title: 'Temporary or full permission',
-    meaning: 'For an industrial building, the choice is a temporary permission (for a set number of years) or full permission if it needs to stay longer. The "28 days" rule is for marquee-type structures only, not for an industrial building.',
+    meaning: 'For an industrial building, the choice is a temporary permission (for a set number of years) or full permission if it needs to stay longer. The "28 days" rule is for marquees and tents (marquee-type structures) only. It never means an industrial building needs no planning permission.',
     todo: [
       'If you need the building for a fixed period, ask for temporary permission. When it ends, you must remove the building or apply again.',
       "If you might need it longer, apply for full permission from the start. Renewing a temporary permission is a new decision and isn't guaranteed.",
@@ -80,7 +80,7 @@ var S2C_SOLUTIONS = {
   },
   energy: {
     id: 'energy', title: 'Energy rules (Part L)',
-    meaning: 'If the building has fixed heating or cooling for the space, the walls, roof, floor, doors and rooflights must meet insulation limits. Some low-energy workshops and short-term buildings are exempt. Which edition applies depends on when the Building Control application (Scotland: warrant) goes in, not when you order.',
+    meaning: 'If the building has fixed heating or cooling for the space, the walls, roof, floor, doors and rooflights must meet insulation limits. Buildings that are not heated or cooled (low or no energy use) are exempt (England: Building Regulations 2010, regulation 21(2)(b)). Which edition applies depends on when the Building Control application (Scotland: warrant) goes in, not when you order.',
     todo: 'Decide early whether the building will be heated or cooled. If yes, ask the supplier to quote an insulated envelope to the rules that apply on your application date. If it is not heated, roller doors can be non-insulated.',
     who: 'Building supplier and building designer; heating design is your own (get professional support).',
     upload: 'Supplier quote stating the panel and door specification; your expected Building Control application date.',
@@ -98,9 +98,9 @@ var S2C_SOLUTIONS = {
     byNationLabel: 'What to do',
     byNation: {
       'England': 'Choose council Building Control or a registered building control approver. Give a commencement notice at least 2 days before work starts (Building Regulations 2010, regulation 16). A full plans decision is due within 5 weeks unless a longer time is agreed in writing (regulation 14A).',
-      'Wales': 'Use council Building Control. Give written notice at least 2 working days before work starts (commencement notice rule from 1 July 2026).',
-      'Scotland': 'Get a building warrant from the council before work begins. Councils are the only verifiers.',
-      'Northern Ireland': 'Deposit plans with the district council. Give written notice at least 2 working days before work starts (Building Regulations (Northern Ireland) 2012, regulation 12).'
+      'Wales': 'Building Regulations 2010 as applied in Wales, with the Welsh Approved Documents. Use your local authority or a registered building control approver. Give written notice at least 2 working days before work starts (commencement notice rule from 1 July 2026).',
+      'Scotland': "Get a building warrant from the council's building standards service before work starts (Building (Scotland) Act 2003 and the Scottish building standards). Councils are the only verifiers.",
+      'Northern Ireland': 'Building Regulations (Northern Ireland) 2012. Deposit plans with the council building control service (there are no approved inspectors in Northern Ireland). Give written notice at least 2 working days before work starts (regulation 12).'
     },
     who: 'Building inspector (Building Control); your building designer prepares the drawings and calculations.',
     upload: 'Building Control application, approval or warrant, commencement notice.'
@@ -117,12 +117,12 @@ var S2C_SOLUTIONS = {
 
 // ---- CDM (client duties) -----------------------------------------------------------------------------------------------------
 var S2C_CDM_GB = {
-  heading: 'Your health and safety duties (CDM 2015)',
-  source: 'HSE L153 and CDM 2015 (Great Britain).',
+  heading: 'Your health and safety duties (CDM 2015 (HSE))',
+  source: 'HSE L153 and CDM 2015 (England, Wales and Scotland).',
   meaning: 'As the client you have legal health and safety duties for this build. They apply to commercial buildings across the UK.'
 };
 var S2C_CDM_NI = {
-  heading: 'Your health and safety duties (CDM (NI) 2016)',
+  heading: 'Your health and safety duties (CDM (NI) 2016 (HSENI))',
   source: 'CDM (NI) 2016 and HSENI (Northern Ireland).',
   meaning: 'In Northern Ireland the same client duties apply under the Construction (Design and Management) Regulations (Northern Ireland) 2016. HSENI enforces them.'
 };
@@ -130,10 +130,14 @@ var S2C_CDM_TODO = [
   'Allow enough time and money for the job to be done safely (reg 4).',
   'Give your designers and contractors the site information early (reg 4(4)). See the list below.',
   'Make sure toilets, washing and rest facilities are in place before work starts (reg 4).',
-  'Check there is a construction phase plan before work starts (reg 4, reg 12).',
-  'Keep the health and safety file at the end, and hand it on if you sell the building (reg 4, reg 12).'
+  'Make sure the principal contractor (or the contractor, on a single-contractor job) draws up a construction phase plan before the construction phase starts (reg 4, reg 12).',
+  'On jobs with more than one contractor, the principal designer prepares the health and safety file. You keep it and pass it on if the building is sold (reg 4, reg 12).'
 ];
 var S2C_CDM_WHO = "If more than one contractor will work on site, appoint a principal designer and a principal contractor in writing (reg 5(1)). If you don't, you hold their duties yourself (reg 5(4)). The principal designer plans and coordinates health and safety during design. The principal contractor plans and coordinates health and safety during the build.";
+var S2C_CDM_OVERHEAD = {
+  GB: "If there are overhead power lines on or near the site, contact the line owner (the network operator) before work starts and plan the work so cranes, lorries, tippers and access platforms cannot reach the lines. HSE guidance GS6 'Avoiding danger from overhead power lines' sets out what to do.",
+  NI: "If there are overhead power lines on or near the site, contact the line owner (the network operator) before work starts and plan the work so cranes, lorries, tippers and access platforms cannot reach the lines. HSENI cites the same guidance, GS6 'Avoiding danger from overhead power lines'."
+};
 var S2C_CDM_SITE_INFO = [
   'Site boundaries and access.',
   'Underground services and overhead power lines.',
@@ -230,7 +234,7 @@ var S2C_PLANNING_CHECKS = {
       'Finalise your building design before you apply: size, doors, windows, roof, colours and finishes, and the site layout. Changes after you apply can mean the council has to ask everyone again.',
       'Check the openings against the distance to the boundary before you apply. Our fire spread check uses the boundary distances in your site layout. If a distance is missing it shows Need info, so complete your site layout first.',
       'Check the fee and the type of building on the application form before paying. A wrong category can hold things up.',
-      "Send everything the council asks for in the first submission. The council's decision clock only starts once the application is complete.",
+      "Send everything the council asks for in the first submission, so the application is complete and valid.",
       'Pick your colours (for example RAL colours) and finishes before you apply, so your planning agent has everything to submit without visiting the site.'
     ] },
     { title: 'Drainage', lines: [
@@ -270,12 +274,6 @@ var S2C_PLANNING_CHECKS = {
       'Scotland': '10,000 m² or more of floor space, or a site of 2 hectares or more.',
       'Northern Ireland': '5,000 m² or more of floor space, or a site of 1 hectare or more.'
     } },
-    { label: 'Time the council has to decide', note: 'The legal time from a valid application. It can be extended if you agree in writing. This is not a promise of speed.', byNation: {
-      'England': '8 weeks, or 13 weeks for a major building.',
-      'Wales': '8 weeks, even for a major building.',
-      'Scotland': '2 months, or 4 months for a major building.',
-      'Northern Ireland': '8 weeks, or 16 weeks for a major building.'
-    } },
     { label: 'Public consultation before you apply', byNation: {
       'England': 'No general requirement for an industrial building. Pre-application advice is optional.',
       'Wales': 'Required for a major building. Publicise the proposal (a site notice for at least 28 days and written notice to neighbours), consult the community and specialist consultees, and send a consultation report with the application. The application is not valid without the report.',
@@ -285,9 +283,9 @@ var S2C_PLANNING_CHECKS = {
   ],
   buildingControlNotice: { label: 'Building control notice before work starts', byNation: {
     'England': 'Give a commencement notice at least 2 days before work starts (Building Regulations 2010, regulation 16).',
-    'Wales': 'Give written notice to building control at least 2 working days before work starts (Welsh Government guide to the building regulations, and the commencement notice rule from 1 July 2026).',
-    'Scotland': 'Get a building warrant before any work starts.',
-    'Northern Ireland': 'Give written notice to building control at least 2 working days before work starts (Building Regulations (Northern Ireland) 2012, regulation 12).'
+    'Wales': 'Give written notice to your local authority or registered building control approver at least 2 working days before work starts (Welsh Government guide to the building regulations, and the commencement notice rule from 1 July 2026).',
+    'Scotland': "Get a building warrant from the council's building standards service before any work starts (Building (Scotland) Act 2003).",
+    'Northern Ireland': 'Give written notice to council building control at least 2 working days before work starts (Building Regulations (Northern Ireland) 2012, regulation 12).'
   } },
   uploadTitle: 'Upload your decision notice',
   uploadText: 'A decision notice upload is the strongest check on your answers. We compare it with what you told us. Uploads only cross-check your answers and never fill them in.'
@@ -366,6 +364,7 @@ function s2cCdmLines(isNI, trades) {
   lines.push({ kind: 'text', label: 'Who to bring in', text: S2C_CDM_WHO });
   lines.push({ kind: 'label', text: 'Site information to gather (reg 4(4), Sch 3)' });
   S2C_CDM_SITE_INFO.forEach(function (item) { lines.push({ kind: 'bullet', text: item }); });
+  lines.push({ kind: 'text', label: 'Overhead power lines', text: isNI ? S2C_CDM_OVERHEAD.NI : S2C_CDM_OVERHEAD.GB });
   trades = Array.isArray(trades) ? trades : [];
   var firms = trades.filter(function (name) { return name !== 'None yet' && name !== 'Not sure yet'; });
   if (trades.length) {

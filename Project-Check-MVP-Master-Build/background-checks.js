@@ -9,7 +9,7 @@
 //    segment-to-segment distance from the saved footprint corners to the user-drawn
 //    boundary lines, in a local equirectangular projection around the footprint
 //    centroid. Skipped / no boundary lines -> null, nothing shown.
-//    Flags: < 1 m high, < 3 m amber.
+//    Flag: < 1 m high.
 // 2) Indicative fire exits (industrial only) — founder's "32 m rule": one exit
 //    every 32 m around the perimeter (closed loop, ceil(perimeter / 32) exits),
 //    each snapped into a bay beside a steel column (0.4 m from the column
@@ -617,11 +617,8 @@ function pcBackgroundChecksFor(p) {
 //   boundaryDistances {A,B,C,D} | null, boundaryContact {A:'corner'|'wall'|null,…},
 //   travel { spacing, perimeter, maxRun, flags[] },
 //   fireExits (confirmed design only) | null,
-//   clearSpace { clearance, note, exits[], flags[] }
 // }
 var PC_BG_REGS_VERSION = 'bregs-20261126';
-var PC_BG_CLEAR_SPACE_M = 1.8;
-var PC_BG_CLEAR_SPACE_NOTE = 'Keep 1.8 m clear outside each exit.';
 function pcBuildingRegsDims(p) {
   const g = (p && p.geometry) || {}, f = (p && p.facts) || {};
   return { W: Number(g.width) || Number(f.width) || 0, L: Number(g.length) || Number(f.length) || 0, doors: Array.isArray(g.doors) ? g.doors.filter(Boolean) : [] };
@@ -688,22 +685,6 @@ function pcBuildingRegsTravel(W, L, doors, fireExits) {
   });
   return { spacing, perimeter: P, maxRun: Math.round(maxRun * 10) / 10, countsFireExits: Boolean(fireExits && fireExits.length), flags };
 }
-// 1.8 m clear space outside each exit (indicative fire exits + customer personnel/double doors),
-// measured from the door opening to the nearest marked boundary.
-function pcBuildingRegsClearSpace(site, distances, doors, fireExits) {
-  const exits = [];
-  const add = (d, kind) => {
-    const letter = PC_BG_WALL_LETTER[d.wall];
-    if (!letter) return;
-    let distance = null;
-    if (site) { const a = site.along(letter, Number(d.offset) || 0), b = site.along(letter, (Number(d.offset) || 0) + (Number(d.width) || 0)); const v = site.dist(a, b); distance = Number.isFinite(v) ? Math.round(v * 100) / 100 : null; }
-    exits.push({ ref: String(d.ref || ''), kind, elevation: letter, wallDistance: distances ? distances[letter] : null, distance, ok: distance == null ? null : distance >= PC_BG_CLEAR_SPACE_M });
-  };
-  (fireExits || []).forEach(d => add(d, 'fireExit'));
-  doors.filter(d => d.type === 'personnel').forEach(d => add(d, d.subtype === 'double' ? 'double' : 'personnel'));
-  const flags = exits.filter(x => x.ok === false).map(x => ({ kind: 'clear-space', level: x.distance < 1 ? 'high' : 'amber', ref: x.ref, elevation: x.elevation, distance: x.distance, text: x.ref + ' (Elevation ' + x.elevation + '): boundary approx. ' + x.distance.toFixed(1) + ' m from the exit — under the 1.8 m clear space.' }));
-  return { clearance: PC_BG_CLEAR_SPACE_M, note: PC_BG_CLEAR_SPACE_NOTE, measured: Boolean(site), exits, flags };
-}
 function pcBuildingRegsCompute(p, fireExits) {
   const { W, L, doors } = pcBuildingRegsDims(p), site = pcBuildingRegsSite(p), b = pcBuildingRegsBoundary(site);
   // Distances are to the boundary on each wall's outward side; 'contact' still says where the nearest point lies.
@@ -720,8 +701,7 @@ function pcBuildingRegsCompute(p, fireExits) {
     // Per wall, to the boundary that wall faces (null = no facing boundary marked). Read by the regs checker.
     facingBoundaryDistances: pcBgFacingBoundaryDistances(p),
     travel: W > 0 && L > 0 ? pcBuildingRegsTravel(W, L, doors, null) : null,
-    fireExits: fe ? { count: fe.length, maxPerimeterGap: fireExits.maxPerimeterGap, doors: fe, personnelDoorsAsFireExits: Boolean(fireExits.personnelDoorsAsFireExits) } : null,
-    clearSpace: pcBuildingRegsClearSpace(site, b.distances, doors, fe)
+    fireExits: fe ? { count: fe.length, maxPerimeterGap: fireExits.maxPerimeterGap, doors: fe, personnelDoorsAsFireExits: Boolean(fireExits.personnelDoorsAsFireExits) } : null
   };
 }
 // Entry point for the save/confirm hooks. Confirmed design: full refresh (fire
@@ -791,7 +771,7 @@ function pcFireExitPlanSVG(p, fire) {
 
 function pcBgBoundaryFlags(distances) {
   if (!distances) return [];
-  return Object.keys(distances).filter(k => distances[k] != null && distances[k] < 3).map(k => ({ kind: 'boundary', level: distances[k] < 1 ? 'high' : 'amber', elevation: k, distance: distances[k] }));
+  return Object.keys(distances).filter(k => distances[k] != null && distances[k] < 1).map(k => ({ kind: 'boundary', level: 'high', elevation: k, distance: distances[k] }));
 }
 
 // Card for the Stage 2 / quotation / design summary. Returns '' when the design
@@ -807,7 +787,7 @@ function pcBackgroundChecksMarkup(p, options) {
   // 1) Boundary
   if (bg.boundaryDistances) {
     html += '<h4>Distance to boundary</h4><ul class="pc-bg-boundary">' + Object.keys(bg.boundaryDistances).map(k => '<li>Elevation ' + e(k) + ': ' + (bg.boundaryDistances[k] == null ? 'not measured' : 'approx. ' + e(bg.boundaryDistances[k].toFixed(1)) + ' m to the nearest marked boundary') + '</li>').join('') + '</ul>';
-    html += boundaryFlags.map(f => flag(f.level, '<b>' + e(PC_BG_BOUNDARY_NOTE) + '</b> Elevation ' + e(f.elevation) + ' is approx. ' + e(f.distance.toFixed(1)) + ' m from the boundary' + (f.level === 'high' ? ' (under 1 m).' : ' (under 3 m).'))).join('');
+    html += boundaryFlags.map(f => flag(f.level, '<b>' + e(PC_BG_BOUNDARY_NOTE) + '</b> Elevation ' + e(f.elevation) + ' is approx. ' + e(f.distance.toFixed(1)) + ' m from the boundary (under 1 m).')).join('');
   }
   // 2) Fire exits
   const fire = bg.fireExits;
@@ -822,12 +802,6 @@ function pcBackgroundChecksMarkup(p, options) {
       html += flag('amber', e(fire.reason || 'No indicative fire exits could be placed.'));
     }
     html += '<p class="meta">Customer personnel doors, double doors and roller doors are not counted as fire exits.</p>';
-  }
-  // Clear space outside exits (building-regs calculation)
-  const regs = bg.buildingRegs;
-  if (regs && regs.clearSpace) {
-    html += '<h4 id="quotationClearSpace">Clear space outside exits</h4><p class="pc-bg-clear-note">' + e(PC_BG_CLEAR_SPACE_NOTE) + (regs.clearSpace.measured ? '' : ' No boundary has been marked, so this has not been measured.') + '</p>';
-    html += (regs.clearSpace.flags || []).map(f => flag(f.level, e(f.text))).join('');
   }
   // 3) Other flags
   if ((bg.otherFlags || []).length) html += '<h4>Other flags</h4>' + bg.otherFlags.map(f => flag(f.level || 'amber', e(f.text))).join('');

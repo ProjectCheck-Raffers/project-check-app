@@ -222,7 +222,7 @@ test('Stage 1 report page: risk names grouped, no figures, sources or explanatio
   const html = stripSvg(ctx.app.innerHTML);
   GROUPS.forEach(title => assert(html.includes(`<h3>${title}</h3>`), title));
   assert.strictEqual((html.match(/Fire spread to the boundary/g) || []).length, 1);
-  assert(html.includes('Planning permission – probably needed'));
+  assert(html.includes('Planning – probably needed'));
   assert(html.includes('Energy rules – Get professional support'));
   assert(html.includes('Flammable or hazardous materials inside'));
   assert(html.includes('Your duties as the client') && !html.includes('CDM 2015'));
@@ -244,7 +244,7 @@ test('Stage 1 PDF: same names and group headings, no figures, sources or explana
   assert(body.length > 0, 'PDF body printed');
   GROUPS.forEach(title => assert(body.includes(title.toUpperCase()), title));
   assert.strictEqual((body.match(/Fire spread to the boundary/g) || []).length, 1);
-  assert(body.includes('Planning permission – probably needed'));
+  assert(body.includes('Planning – probably needed'));
   assert(body.includes('Stage 2 shows what each risk means for your project, what to do about it and who can help.'));
   FORBIDDEN_STAGE1().forEach(re => assert(!re.test(body), String(re)));
   [/£/, /BASE AND FOUNDATIONS/, /NEEDS CHECKING/, /ASSUMPTIONS/, /Requested door/].forEach(re => assert(!re.test(body), String(re)));
@@ -258,7 +258,7 @@ test('Stage 2 summary: guidance, Site boundaries, Documents and evidence, Your p
   const html = ctx.app.innerHTML;
   ['Site boundaries', 'Documents and evidence', 'Your project team', 'What your risks mean'].forEach(text => assert(html.includes(text), text));
   assert(html.includes('3.7 m (from your site map)') && html.includes('Boundary 1') && html.includes('Road'));
-  assert(html.includes('example-plan.pdf') && html.includes('EXTRACTED') && html.includes('22 x 31'));
+  assert(html.includes('example-plan.pdf') && !html.includes('EXTRACTED') && html.includes('22 x 31'));
   assert(html.includes("within the 5 m limit"), "PD: " + (html.match(/stage1-pd-[^<]*/) || [""])[0]);
   const teamHtml = html.slice(html.indexOf('stage2-team-list'));
   const team = ['Planning consultant', 'Structural engineer', 'Building inspector (Building Control)', 'Civils contractor', 'Building supplier'].map(t => teamHtml.indexOf(t));
@@ -780,7 +780,7 @@ test('Group E: Stage 2 report page lists each risk with solution text, answers a
   ctx.location.hash = `#stage2Report/${ID}`; ctx.render();
   const html = ctx.app.innerHTML;
   ['Project Check — Stage 2 Report', 'Fire spread to the boundary', 'Walls close to the site boundary can let fire spread', 'Your Stage 2 answers', 'Your decision notice',
-    'decision-notice.pdf', 'supplier-calcs.pdf', 'misc-photo.jpg', 'Other documents you uploaded', 'Wind and snow loads', 'Your health and safety duties (CDM 2015)', 'Guidance only, not professional advice.',
+    'decision-notice.pdf', 'supplier-calcs.pdf', 'misc-photo.jpg', 'Other documents you uploaded', 'Wind and snow loads', 'Your health and safety duties (CDM 2015 (HSE))', 'Guidance only, not professional advice.',
     'Download Stage 2 PDF'].forEach(text => assert(html.includes(text), text));
   assert(/What is the planning position\? Approved/.test(html), 'client answer shown');
   const team = html.indexOf('Your project team, in order');
@@ -836,7 +836,7 @@ test('Live fix: phone drawing stacks in one column, wide drawing and PDF path un
   assert.strictEqual(ctx.buildingDrawingForScreen(p, { stage1: true }), wide);
   assert(!/buildingDrawingForScreen/.test(read('app.js').split('async function downloadReport')[1] || ''), 'PDF path does not use the screen helper');
   assert(/\.svg-wrap svg\[data-narrow\]\{min-width:0/.test(read('styles.css')), 'narrow svg not forced to 640px');
-  assert(/app\.js\?v=jr-20261214e/.test(read('index.html')) && /drawing\.js\?v=jr-20261214e/.test(read('index.html')));
+  assert(/app\.js\?v=audit-20261217a/.test(read('index.html')) && /drawing\.js\?v=audit-20261217a/.test(read('index.html')));
 });
 
 test('Live fix: phone drawing captions clear the next panel/title block and labels are phone-sized', () => {

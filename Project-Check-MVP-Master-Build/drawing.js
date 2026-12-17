@@ -183,7 +183,7 @@ const PC_NARROW = { W: 270, label: 9, capTitle: 9.5, capSub: 8.5, capBlock: 36 }
 const PC_GRID = { row1Y: 64, row2Y: 264, maxH: 148, maxW: 230, cols: [44, 300, 560] };
 
 // opts.stage1: the Stage 1 report and PDF. Names risks only, so no roof frame or steel grid figures are drawn.
-// Indicative fire exits are drawn in Stage 1 as in Stage 2 (symbols and the FE key only, no extra text or figures).
+// Indicative fire exits (FE1, FE2 ...) are Stage 2 only: they are never drawn when opts.stage1 is set.
 // On-screen drawings: stacked phone layout at narrow widths. Not used for the PDF.
 function pcIsNarrowScreen() {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 640px)').matches;
@@ -454,7 +454,8 @@ function pcDesignLegend(geom, x, y, opts, hasFireExits) {
 }
 
 // Indicative fire exits for project p, mapped as buildingDesignAutoFireDoors does.
-function pcDrawingFireExits(p) {
+function pcDrawingFireExits(p, opts) {
+  if (opts && opts.stage1) return [];
   if (!p || typeof pcBackgroundChecksFor !== 'function') return [];
   if (typeof pcFireExitDesignConfirmed === 'function' && !pcFireExitDesignConfirmed(p)) return [];
   let checks = null;
@@ -470,7 +471,7 @@ function renderStandardDrawingSVG(p, geom, opts) {
   // Customer openings plus the project's own confirmed indicative fire exits
   // (same source as Building Design). Read from the project p, never page state,
   // and never stored in geometry.doors. Empty when unconfirmed or unavailable.
-  const fireExits = pcDrawingFireExits(p);
+  const fireExits = pcDrawingFireExits(p, opts);
   const defs = `<defs><marker id="pcArrow" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 Z" fill="${PC_DIM}"/></marker></defs>`;
 
   if (opts.narrow) return renderStandardDrawingNarrowSVG(p, geom, opts, fireExits, defs, h);

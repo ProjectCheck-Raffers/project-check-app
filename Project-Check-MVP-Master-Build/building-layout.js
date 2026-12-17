@@ -1014,17 +1014,8 @@ function buildingDesignLeafDoorSvg(x,y,w,h,opts={}){
 // wind figures and no roller-door comparison. Fire exits show only if the client added them. Stage 2 (Review doors & drawing) shows them.
 function buildingDesignStage1Only(project){return Boolean(project)&&!project.stage1Complete}
 function buildingDesignAutoFireDoors(){
-  const state=activeBuildingDesign;
-  // Fire doors draw only on a confirmed (locked) design — never while unlocked
-  // for editing, and never from a preview or cached checks.
-  if(!state||!state.locked||state.editingConfirmed||typeof pcBackgroundChecksFor!=='function')return [];
-  const p=getP(state.projectId);
-  if(!p||buildingDesignStage1Only(p)||!(typeof pcFireExitDesignConfirmed!=='function'||pcFireExitDesignConfirmed(p)))return [];
-  const before=p.backgroundChecks?p.backgroundChecks.sourceFingerprint:null;
-  let checks=null;
-  try{checks=pcBackgroundChecksFor(p)}catch(error){return []}
-  if((checks?checks.sourceFingerprint:null)!==before)save();
-  return ((checks&&checks.fireExits&&checks.fireExits.doors)||[]).map(door=>({...door,type:'fireExit',height:Number(door.height)||2.1}));
+  // Indicative fire exits (FE1, FE2 ...) are Stage 2 only. Building Design is a Stage 1 page, so none are drawn or listed here.
+  return [];
 }
 function buildingDesignSvgFireDoor(door,geometry,x0,x1,yFloor,yEave,wallLength){
   const width=Math.max(10,(Number(door.width)||0)/wallLength*(x1-x0));

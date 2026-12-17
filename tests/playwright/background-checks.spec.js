@@ -193,13 +193,7 @@ test('confirmed industrial design: checks stored separately, fire doors on confi
   expect(regs.boundaryDistances).toEqual(bg.boundaryDistances);
   expect(regs.fireExits.count).toBe(bg.fireExits.doors.length);
   expect(regs.travel.spacing).toBe(32);
-  expect(regs.clearSpace.clearance).toBe(1.8);
-  expect(regs.clearSpace.note).toBe('Keep 1.8 m clear outside each exit.');
-  // Boundary 0.6 m east of the middle 40 m of Elevation B: exits there are inside the 1.8 m clear space.
-  const onB = regs.clearSpace.exits.filter(x => x.elevation === 'B');
-  expect(onB.some(x => x.ok === false && x.distance < 0.8)).toBe(true);
-  for (const x of regs.clearSpace.exits) expect(x.ok).toBe(x.distance >= 1.8);
-  expect(regs.clearSpace.flags).toHaveLength(regs.clearSpace.exits.filter(x => x.ok === false).length);
+  expect(regs.clearSpace).toBeUndefined();
 
   await page.goto(`/#quotationSummary/${PROJECT_ID}`);
   await expect(page.getByRole('heading', { name: 'Stage 2 design summary', exact: true })).toBeVisible();
@@ -410,9 +404,6 @@ test('building-regs calculation: runs after saves, travel flag at 32 m, no fire 
   expect(regs.computedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   expect(regs.boundaryDistances.A).toBeGreaterThan(1.8);
   expect(regs.boundaryDistances.B).toBeLessThan(0.8);
-  const pd = regs.clearSpace.exits.find(x => x.kind === 'personnel' && x.elevation === 'B');
-  expect(typeof pd.distance).toBe('number');
-  expect(pd.ok).toBe(pd.distance >= 1.8);
   expect(p.backgroundChecks.fireExits).toBeUndefined();
   // Re-run from the Site Layout / Map save hook updates the fingerprint when the boundary moves.
   const before = regs.inputsFingerprint;
