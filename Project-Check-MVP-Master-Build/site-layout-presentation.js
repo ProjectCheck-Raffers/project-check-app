@@ -85,7 +85,7 @@
     if (!card || card.querySelector('.dc-stage-badge')) return;
     const badge = document.createElement('div');
     badge.className = 'dc-stage-badge';
-    badge.textContent = stage === 1 ? 'CHECK · STAGE 1 FREE' : 'UNDERSTAND · Stage 2 · monthly plan (price TBC)';
+    badge.textContent = stage === 1 ? 'CHECK · STAGE 1 FREE' : 'UNDERSTAND · Stage 2 · £150 a month ex VAT, no contract';
     const questionContent = card.querySelector('.q-content');
     const heading = (questionContent && questionContent.querySelector('h2')) || card.querySelector('h2');
     if (heading) heading.before(badge);
