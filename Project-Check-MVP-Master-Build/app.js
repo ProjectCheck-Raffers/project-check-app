@@ -1190,7 +1190,7 @@ const YOUR_PROJECT_BASE_OPTIONS=[['Concrete slab','Concrete slab'],['Tarmac / as
 // Surface answers saved by the old Project Details question load onto the same choices (nothing is lost).
 const YOUR_PROJECT_BASE_LEGACY={'Concrete slab or concrete hardstanding':'Concrete slab','Tarmac or asphalt':'Tarmac / asphalt','Hardcore or stone':'Hardcore / stone','Soil or grass':'Soil / grass','Mixed surfaces':'Mixed','Existing building':'Existing building / structure'};
 const YOUR_PROJECT_ITEMS=[
-  {key:'buildingDuration',label:'How long do you need the building?',options:[['28 days or less','28 days or less'],['Up to 1 year','Up to 1 year'],['Longer than 1 year','Longer than 1 year'],['Permanent','Permanent'],['Not sure','Not sure']]},
+  {key:'buildingDuration',label:'How long do you need the building?',options:[['28 days or less','28 days or less (marquees and tents only)'],['Up to 1 year','Up to 1 year'],['Longer than 1 year','Longer than 1 year'],['Permanent','Permanent'],['Not sure','Not sure']]},
   {key:'hazardous',label:'Will anything flammable or hazardous be stored or used inside?'},
   {key:'peopleOver60',label:'Will a lot of people be inside at the busiest time?'},
   {key:'heated',label:'Will the building be heated?'},
@@ -1335,6 +1335,8 @@ const STAGE1_BOUNDARY_FIRE_RULES=['B_BOUNDARY','B_BOUNDARY_1M'];
 const STAGE1_GET_SUPPORT='Get professional support';
 // Findings that are not risks, so they are never listed on the Stage 1 report or PDF.
 const STAGE1_NOT_RISKS=['BR_SCHED2_EXEMPT'];
+// Energy rules are only a risk when the client said the building will be heated.
+const STAGE1_ENERGY_RULES=['L_ENERGY','L_2027_HEATED','L_ROOFLIGHT_U_QUOTE'];
 const STAGE1_DECIDE_TEXT='Stage 2 shows what each risk means for your project, what to do about it and who can help.';
 // ruleId -> [group, short name]. Customer-scope items add "Get professional support".
 const STAGE1_RISK_NAMES={
@@ -1366,15 +1368,14 @@ function stage1RiskGroups(p){
   const add=(group,name)=>{if(name&&!groups[group].includes(name))groups[group].push(name)};
   const named=(ruleId,customer)=>{const n=STAGE1_RISK_NAMES[ruleId];if(!n)return null;return [n[0],customer?`${n[1]} – ${STAGE1_GET_SUPPORT}`:n[1]]};
   const f=projectFacts(p),answer=key=>yourProjectValue(p,key);
-  // Planning: permitted development status only, never the reasons.
-  const pd=stage1PermittedDevelopment(p).status;
-  add('planning',pd==='not-pd'||pd==='likely-pd'?'Planning probably needed':'Planning – Need info');
+  // Planning: Stage 1 never says no planning is needed, so every status reads the same.
+  add('planning','Planning – probably needed');
   add('planning','Your planning timescale');
   add('planning','Planning conditions before you start');
   if(stage1PlanningConsultationLikely(p))add('planning','Extra public consultation may be needed before you apply');
   if(answer('buildingDuration')==='Not sure')add('needInfo','How long you need the building');
   // Answer checks and legacy Stage 1 risks (p.risks1).
-  (p.risks1||[]).forEach(risk=>{if(!risk.ruleId||risk.ruleId==='NONE'||STAGE1_NOT_RISKS.includes(risk.ruleId))return;const n=named(risk.ruleId,stage1RuleScope(risk.ruleId)==='customer'||risk.ruleId==='LOW_TEMPERATURE');if(n)add(n[0],n[1])});
+  (p.risks1||[]).forEach(risk=>{if(!risk.ruleId||risk.ruleId==='NONE'||STAGE1_NOT_RISKS.includes(risk.ruleId))return;if(STAGE1_ENERGY_RULES.includes(risk.ruleId)&&answer('heated')!=='Yes')return;const n=named(risk.ruleId,stage1RuleScope(risk.ruleId)==='customer'||risk.ruleId==='LOW_TEMPERATURE');if(n)add(n[0],n[1])});
   // Regs checker findings.
   const found=stage1RegsFindings(p);
   if(found){
@@ -1399,6 +1400,7 @@ function stage1RiskGroups(p){
   if(yes('services'))add('hs','Working near services or power lines');
   if(yes('siteInUseDuringBuild'))add('hs','Keeping your site safe while you keep working');else if(unsure('siteInUseDuringBuild'))add('needInfo','Whether your business keeps working on site');
   stage1NotMatchingAreas(p).forEach(area=>add('notMatching',area));
+  if(stage1UploadsUnreadable(p))add('notMatching',STAGE1_UNREADABLE_LINE);
   return groups
 }
 // "Stage 1 complete" only when nothing is still needed; otherwise "Stage 1 – still needed".
@@ -1449,9 +1451,13 @@ function stage2EnergyTodo(p,fallback){
   if(facts.heated==='No'||condition==='Ambient storage — unheated')return 'You told us the building will not be heated, so the roller doors can be non-insulated. If fixed heating or cooling is added later, the energy rules will apply, so tell your supplier now if that might happen.';
   return 'Need info: tell us on the Your project page whether the building will be heated, and we will show what applies.'
 }
+// Unheated buildings are exempt from the energy rules (Building Regulations 2010 reg 21(2)(b)), so no energy item is shown.
+function stage2EnergyUnheated(p){
+  try{const facts=projectFacts(p);return !!facts&&typeof facts==='object'&&(facts.heated==='No'||projectTemperatureCondition(facts)==='Ambient storage — unheated')}catch(e){return false}
+}
 function stage2SolutionSections(p){
   if(typeof S2C_SOLUTIONS==='undefined')return [];
-  const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker,results=(saved&&saved.results)||[],nation=(saved&&saved.nation)||'';
+  const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker,results=(saved&&saved.results)||[],nation=planningProjectNation(p);
   const ids=new Set([...results.filter(item=>item.result!=='ok').map(item=>item.ruleId),...(p.risks1||[]).map(item=>item&&item.ruleId)]);
   const hit=key=>STAGE2_SOLUTION_RULES[key].some(id=>ids.has(id));
   const s2=p.stage2||{},planned=!!(p.evidence||[]).find(entry=>entry.uploadFor==='planningDecisionNotice'),duration=yourProjectValue(p,'buildingDuration');
@@ -1461,7 +1467,7 @@ function stage2SolutionSections(p){
   if(['Temporary','Not sure'].includes(s2.planningPermissionType)||['28 days or less','Up to 1 year'].includes(duration))pick.push('temporaryOrFull');
   if(hit('fireBoundary'))pick.push('fireBoundary');
   if(hit('fireExits'))pick.push('fireExits');
-  if(hit('energy'))pick.push('energy');
+  if(hit('energy')&&!stage2EnergyUnheated(p))pick.push('energy');
   pick.push('buildingControlRoute');
   if(hit('slabBase'))pick.push('slabBase');
   if(hit('drainage')||(s2.drainInfo&&s2.drainInfo!=='Yes — drawings / survey'))pick.push('drainage');
@@ -1552,7 +1558,7 @@ function stage2BoundariesMarkup(p){
 function stage2DocumentsMarkup(p){
   const docs=(p.evidence||[]).filter(entry=>entry&&entry.stage!=='Quotation'),records=Array.isArray(p.evidenceRecords)?p.evidenceRecords:[],notices=stage1ConfirmationEvidenceNotices(p);
   const readings=doc=>records.filter(r=>r&&r.source_file===doc.name&&stage1HasValue(r.extracted_value)).slice(0,8);
-  const doc=d=>`<article class="confirmation-document"><div><strong>${esc(d.name||'Project document')}</strong><p class="meta">${esc(d.uploadFor&&YOUR_PROJECT_UPLOADS[d.uploadFor]?YOUR_PROJECT_UPLOADS[d.uploadFor]+' · ':'')}${esc(d.documentType||d.discipline||'Project document')} · ${esc(d.documentStatus||d.extractionStatus||'Recorded')}${d.extractionNote?` · ${esc(d.extractionNote)}`:''}</p>${readings(d).length?`<ul class="stage2-readings">${readings(d).map(r=>`<li>${esc(String(r.subject||'').replace(/_/g,' '))}: ${esc(r.extracted_value)}${r.source_page_or_section?` <span class="meta">(${esc(r.source_page_or_section)})</span>`:''}</li>`).join('')}</ul>`:''}</div><button class="btn secondary journey-edit" onclick="viewProjectDocument('${p.id}',${p.evidence.indexOf(d)})">${/\.dwg$/i.test(d.name||'')?'Download DWG':'View'}</button></article>`;
+  const doc=d=>`<article class="confirmation-document"><div><strong>${esc(d.name||'Project document')}</strong><p class="meta">${esc(d.uploadFor&&YOUR_PROJECT_UPLOADS[d.uploadFor]?YOUR_PROJECT_UPLOADS[d.uploadFor]+' · ':'')}${esc(String(d.documentType||d.discipline||'Project document').replace(/_/g,' '))} · ${esc(clientDocStatusText(d))}</p>${readings(d).length?`<ul class="stage2-readings">${readings(d).map(r=>`<li>${esc(String(r.subject||'').replace(/_/g,' '))}: ${esc(r.extracted_value)}${r.source_page_or_section?` <span class="meta">(${esc(r.source_page_or_section)})</span>`:''}</li>`).join('')}</ul>`:''}</div><button class="btn secondary journey-edit" onclick="viewProjectDocument('${p.id}',${p.evidence.indexOf(d)})">${/\.dwg$/i.test(d.name||'')?'Download DWG':'View'}</button></article>`;
   const notice=n=>`<article class="confirmation-evidence-notice"><strong>${esc(n.label)}</strong><p>${n.type==='conflict'?`Not matching: your documents say something different from your answer`:'Your documents suggest'}${n.value?`: <b>${esc(n.value)}</b>`:''}</p><p class="meta">Source: ${esc(n.source)}${n.where?` · ${esc(n.where)}`:''}</p></article>`;
   return `<div class="card stage1-confirmation stage2-documents" style="margin-top:18px"><h3>Documents and evidence</h3><p class="meta">${docs.length} document${docs.length===1?'':'s'} uploaded. What we read from them is shown under each one; your own answers are kept separately.</p>
 <div class="confirmation-document-list">${docs.length?docs.map(doc).join(''):'<p class="meta">No documents uploaded yet.</p>'}</div>
@@ -1563,23 +1569,30 @@ ${notices.length?`<div class="confirmation-evidence-notices"><h4>Evidence needin
 function projectIsNorthernIreland(p){return /^BT\d/i.test(String(p.postcode||extractProjectPostcode(p.address)||'').trim())}
 const STAGE2_SITE_TRADES=typeof S2C_SITE_TRADES!=='undefined'?S2C_SITE_TRADES:[];
 const STAGE2_TRADE_EXCLUSIVE=['None yet','Not sure yet'];
+function stage2BuildingControlTeamEntry(nation){
+  if(nation==='Scotland')return ['Building standards (council)',"Checks the design against the Scottish building standards. Get a building warrant from the council's building standards service before work starts, and before you order the building."];
+  if(nation==='Northern Ireland')return ['Building control (council)','Checks the design against the Building Regulations (Northern Ireland) 2012. Plans go to the council building control service. Get approval before you order the building.'];
+  if(nation==='Wales')return ['Building control (local authority or registered approver)','Checks the design against the Building Regulations 2010 as applied in Wales and the Welsh Approved Documents. Get approval before you order the building.'];
+  return ['Building inspector (Building Control)','Checks the design against the building regulations. Get Building Control approval before you order the building.']
+}
 function stage2ProjectTeam(p){
   const answer=key=>yourProjectValue(p,key),engineerLikely=answer('mezzanine')==='Yes'||answer('adjacentExisting')==='Yes'||(p.risks1||[]).some(r=>r.ruleId==='FOUNDATION_BASE');
   return {
     team:[
       ['Planning consultant','Confirms whether you need planning permission and, if you do, prepares and submits the application. Project Check can introduce you to a planning consultant.'],
       [engineerLikely?'Structural engineer':'Structural engineer (if needed)',`Designs the base and foundations from the building supplier's reaction loads${answer('mezzanine')==='Yes'?', and checks the mezzanine or upper floor':''}. Project Check can introduce you to a structural engineer.`],
-      ['Building inspector (Building Control)','Checks the design against the building regulations. Get Building Control approval before you order the building. Project Check can introduce you to a building inspector.'],
+      stage2BuildingControlTeamEntry(planningProjectNation(p)),
       ['Civils contractor','Builds the base, drainage and any service connections to the engineer\'s design. Project Check can introduce you to a civils contractor.'],
       ['Building supplier','Designs, supplies and erects the building once planning and Building Control are in place. Use Supplier quotations below to compare like for like.']
     ],
-    cdmName:projectIsNorthernIreland(p)?'Construction (Design and Management) Regulations (Northern Ireland) 2016':'Construction (Design and Management) Regulations 2015 (CDM 2015)',
+    cdmName:projectIsNorthernIreland(p)?'Construction (Design and Management) Regulations (Northern Ireland) 2016 – CDM (NI) 2016 (HSENI)':'Construction (Design and Management) Regulations 2015 – CDM 2015 (HSE)',
     cdmBody:projectIsNorthernIreland(p)?'the Health and Safety Executive for Northern Ireland (HSENI)':'the Health and Safety Executive (HSE)',
     cdm:[
       'Make sure the project is planned and managed so the work is done safely.',
       'If more than one contractor will work on site, appoint a principal designer and a principal contractor in writing.',
       'Give your designers and contractors the information you hold about the site, such as drawings and service records.',
-      'Make sure a construction phase plan is in place before the work starts, and that welfare facilities are provided.',
+      'Make sure the principal contractor (or the contractor, on a single-contractor job) draws up a construction phase plan before the construction phase starts, and that welfare facilities are provided.',
+      'On jobs with more than one contractor, the principal designer prepares the health and safety file. You keep it and pass it on if the building is sold.',
       ...(answer('siteInUseDuringBuild')==='Yes'?['Your business keeps working during the build: agree how the work area is kept separate from your staff, visitors and vehicles.']:[]),
       ...(answer('services')==='Yes'?['Underground services or power lines are near: share what you know before any digging or lifting starts.']:[])
     ]
@@ -2138,12 +2151,26 @@ return notices
 }
 // Project Summary (12 Dec 2026): answers and sizes only. No document list, readings, evidence detail or boundary figures
 // (those are on the Stage 2 summary). Documents that disagree with an answer show one line per area.
+// Uploads that could not be read must never read as an all-clear (Stage 1 report "Not matching" group).
+const STAGE1_UNREADABLE_LINE='Uploaded drawing could not be read – need info';
+const CLIENT_DOC_UNREADABLE_TEXT="We couldn't read this file. Please add a PDF with the dimensions on it.";
+function projectUploadedDocs(p){return (p.evidence||[]).filter(entry=>entry&&entry.stage!=='Quotation'&&entry.stage!=='Planning Portal'&&entry.uploadFor!=='sitePhotos')}
+function projectDocReadable(entry,p){return ['EXTRACTED','PARTIAL','PORTAL_RETRIEVED'].includes(entry.extractionStatus)||String(entry.extractedText||'').trim().length>0||(!!p&&(p.evidenceRecords||[]).some(r=>r&&r.source_file===entry.name))}
+function stage1UploadsUnreadable(p){const docs=projectUploadedDocs(p);return docs.length>0&&!docs.some(entry=>projectDocReadable(entry,p))}
+// Plain words for a document's reading status on client pages (the raw codes stay on the admin ledger only).
+function clientDocStatusText(d){
+  if(!d)return 'Recorded';
+  if(['OCR_REQUIRED','UNSUPPORTED','EXTRACTION_FAILED'].includes(d.extractionStatus)||!projectDocReadable(d))return CLIENT_DOC_UNREADABLE_TEXT;
+  if(d.extractionStatus==='PARTIAL')return 'Partly read';
+  if(d.extractionStatus==='EXTRACTED')return 'Read';
+  return d.documentStatus||'Recorded'
+}
 const STAGE1_NOT_MATCHING_LINE='Not matching – we will go through this in Stage 2.';
 function stage1NotMatchingAreas(p){return [...new Set(stage1ConfirmationEvidenceNotices(p).filter(notice=>notice.type==="conflict").map(notice=>notice.area||notice.label))]}
 function stage1ConfirmMarkup(p){
 const facts=projectFacts(p),account=accountRecord()||state.user||{},ridge=projectRidgeHeight(p);
 const notSure=yourProjectAnswerRows(p).filter(([,value])=>value==='Not sure').map(([label])=>`${label} – you answered Not sure`);
-const outstanding=[...new Set([...stage1SteelReportGaps(p),...stage1RegsMissingInfo(p),...notSure])],notMatching=stage1NotMatchingAreas(p);
+const outstanding=[...new Set([...stage1SteelReportGaps(p),...stage1RegsMissingInfo(p),...notSure,...(stage1UploadsUnreadable(p)?[STAGE1_UNREADABLE_LINE]:[])])],notMatching=stage1NotMatchingAreas(p);
 const changeLink=(label,onclick)=>`<button type="button" class="btn secondary journey-edit" onclick="${onclick}" aria-label="Change ${esc(label)}">Change</button>`;
 const tag=(label,type="customer")=>`<span class="stage1-source stage1-source--${type}"><span aria-hidden="true"></span>${esc(label)}</span>`;
 const missing='<span class="confirmation-missing">Still required</span>';
@@ -2711,8 +2738,8 @@ function stage2QuestionsFor(p){
   const f=projectFacts(p),nearExisting=projectAdjacentBuildingNeedsJunction(f),services=yourProjectValue(p,'services'),hazardous=yourProjectValue(p,'hazardous');
   return stage2Questions.filter(q=>{
     if(['regsExistingArea','regsExistingHeight'].includes(q[0]))return nearExisting;
-    // Services information is asked only when Stage 1 said there are services near (Yes) or was not sure.
-    if(q[0]==='serviceInfo')return services==='Yes'||services==='Not sure'||!services;
+    // The services question is answered in Stage 1 (Your project), so it is never asked again here; only Not sure or blank is asked.
+    if(q[0]==='serviceInfo')return services==='Not sure'||!services;
     // What will be stored comes from the Stage 1 flammable / hazardous answer; asked only when that was Not sure (or unanswered).
     if(q[0]==='regsStored')return !(hazardous==='Yes'||hazardous==='No');
     return true
@@ -2840,7 +2867,7 @@ if(['No','Not sure'].includes(s.reinforcement)&&f.base==='Concrete')risks.push('
 if(s.surfaceCondition!=='No obvious issues reported'&&s.surfaceCondition!=='Not assessed'&&s.surfaceCondition!==STAGE2_UNKNOWN)risks.push(`Footprint condition requires review: ${s.surfaceCondition}.`);
 if(s.topo!=='Yes')risks.push('Reliable level/topographical evidence is not yet confirmed.');
 if(s.drainInfo!=='Yes — drawings / survey')risks.push('Drainage information is incomplete or unverified.');
-if(s.serviceInfo!=='Yes — survey / verified drawings')risks.push('Underground-service information is incomplete or unverified.');
+if(yourProjectValue(p,'services')!=='No'&&s.serviceInfo!=='Yes — survey / verified drawings')risks.push('Underground-service information is incomplete or unverified.');
 if(['Not started','Not sure'].includes(s.planning))risks.push('Planning position is not yet sufficiently established for firm programme assumptions.');
 if(['Not started','Not sure'].includes(s.buildingControl))risks.push('Building Regulations / Building Control position is not yet sufficiently established.');
 if(s.fireStrategy!=='Yes')risks.push('Project-specific fire design information is not yet confirmed.');
@@ -2853,7 +2880,7 @@ if(!risks.length)risks.push('No major Stage 2 issue was triggered by the answers
 actions.push('Compare supplier quotations on a like-for-like basis before selecting a provider.');
 if(s.groundTesting==='No'||s.groundTesting==='Not sure')actions.push('Obtain appropriate ground/slab evidence before final foundation design.');
 if(s.topo!=='Yes')actions.push('Obtain reliable level/topographical information.');
-if(s.serviceInfo!=='Yes — survey / verified drawings')actions.push('Verify underground services before excavation/foundation work.');
+if(yourProjectValue(p,'services')!=='No'&&s.serviceInfo!=='Yes — survey / verified drawings')actions.push('Verify underground services before excavation/foundation work.');
 if(s.drainInfo!=='Yes — drawings / survey')actions.push('Verify drainage routes and any conflicts with the proposed footprint.');
 if(['Not started','Not sure'].includes(s.planning))actions.push('Establish the planning route and programme before treating supplier lead times as the whole project programme.');
 if(['Not started','Not sure'].includes(s.buildingControl))actions.push('Establish the Building Control route and required design submissions.');
@@ -2934,7 +2961,7 @@ ${backgroundChecksCard}
 ${planningCard}
 <div class="card" style="margin-top:18px"><span class="pill blue">Drawing review</span><h2>Review & position doors</h2><p>Check the preliminary plan and elevations, then reposition, add or remove roller and personnel doors before finalising this stage.</p><div class="actions"><button class="btn green" onclick="route('buildingLayout','${esc(id)}')">Review doors & drawing</button></div></div>
 ${stage2ProjectTeamMarkup(p)}
-<div class="card" style="margin-top:18px"><span class="pill warn">Next step</span><h2>Compare suppliers before you commit</h2><p>If you already have quotations, add them to this project and compare inclusions, exclusions, lead time and price. If you do not, Project Check can record a request for <b>three quotations from three suitable suppliers</b>.</p><div class="actions"><button class="btn" onclick="route('stage2Report','${esc(id)}')">Stage 2 report</button><button class="btn" onclick="downloadReport('${esc(id)}','s2')">Download Stage 2 PDF</button><button class="btn green" onclick="route('quotes','${esc(id)}')">Supplier quotations</button></div></div></div>`;
+<div class="card" style="margin-top:18px"><span class="pill warn">Next step</span><h2>Compare suppliers before you commit</h2><p>If you already have quotations, add them to this project and compare inclusions, exclusions, lead time and price. If you do not, Project Check can record a request for <b>three quotations from three suitable suppliers</b>.</p><p class="meta quote-building-only">${QUOTE_BUILDING_ONLY_NOTE}</p><div class="actions"><button class="btn" onclick="route('stage2Report','${esc(id)}')">Stage 2 report</button><button class="btn" onclick="downloadReport('${esc(id)}','s2')">Download Stage 2 PDF</button><button class="btn green" onclick="route('quotes','${esc(id)}')">Supplier quotations</button></div></div></div>`;
 wireStage2WindSnow(p);wireStage2PlanningChecks(p);wireStage2Trades(p)
 }
 
@@ -3003,6 +3030,7 @@ ${stage2ReportMarkup(p)}
 <div class="actions" style="margin-top:18px"><button class="btn green" onclick="downloadReport('${esc(id)}','s2')">Download Stage 2 PDF</button><button class="btn secondary" onclick="route('stage2Summary','${esc(id)}')">Back to Stage 2</button></div></div>`
 }
 
+const QUOTE_BUILDING_ONLY_NOTE='Quotes are for the building only (the frame, cladding, doors and erection). They do not include the base, groundworks or civils, or the other costs that in our experience add around 30% on top. Requesting quotes is free.';
 function quotes(id){
 if(!requireUser())return;let p=getP(id);if(!p)return;
 // Stage 2 background checks (boundary distance, indicative fire exits, other
@@ -3010,7 +3038,7 @@ if(!requireUser())return;let p=getP(id);if(!p)return;
 const fireExitCard=typeof pcBackgroundChecksRender==='function'?pcBackgroundChecksRender(p):'';
 app.innerHTML=`<div class="container"><div class="pagehead"><div><div class="eyebrow">Supplier comparison</div><h1>Supplier quotations</h1><p class="meta">${esc(p.name)}</p></div><div class="actions"><button class="btn secondary" onclick="route('stage2Summary','${esc(id)}')">Back to Stage 2</button><button class="btn secondary" onclick="route('project','${esc(id)}')">Project workspace</button></div></div>
 <div class="grid2"><div class="card"><h3>Add a quotation you already have</h3><div class="field"><label>Supplier</label><input id="qsupplier" placeholder="Supplier name"></div><div class="grid2"><div class="field"><label>Quoted price (£)</label><input id="qprice" type="number" step="1"></div><div class="field"><label>Lead time</label><input id="qlead" placeholder="e.g. 12 weeks"></div></div><div class="field"><label>What is included / excluded?</label><textarea id="qscope" placeholder="Main scope, exclusions, assumptions, optional items"></textarea></div><div class="field"><label>Quotation file</label><input id="qfile" type="file"></div><button class="btn green" onclick="addQuote('${esc(id)}')">Add quotation</button></div>
-<div class="card"><span class="pill">Three suppliers</span><h3>Request three suitable quotations</h3><p>Ask for three quotations from three different suitable building suppliers.</p>${p.supplierRequest?`<div class="banner green"><b>We have your request</b><div class="meta">We will be in touch about supplier quotations. ${new Date(p.supplierRequest.at).toLocaleString("en-GB")}</div></div>`:`<button class="btn green" onclick="requestThreeSuppliers('${esc(id)}')">Request 3 quotations</button>`}</div></div>
+<div class="card"><span class="pill">Three suppliers</span><h3>Request three suitable quotations</h3><p>Ask for three quotations from three different suitable building suppliers.</p><p class="meta quote-building-only">${QUOTE_BUILDING_ONLY_NOTE}</p>${p.supplierRequest?`<div class="banner green"><b>We have your request</b><div class="meta">We will be in touch about supplier quotations. ${new Date(p.supplierRequest.at).toLocaleString("en-GB")}</div></div>`:`<button class="btn green" onclick="requestThreeSuppliers('${esc(id)}')">Request 3 quotations</button>`}</div></div>
 ${fireExitCard}
 <div class="card" style="margin-top:18px"><h3>Quotation comparison</h3>${p.quotes.length?`<table><thead><tr><th>Supplier</th><th>Price</th><th>Lead time</th><th>Scope / exclusions</th><th>File</th></tr></thead><tbody>${p.quotes.map(q=>`<tr><td>${esc(q.supplier)}</td><td>${q.price?`£${Number(q.price).toLocaleString()}`:'—'}</td><td>${esc(q.lead||'—')}</td><td>${esc(q.scope||'—')}</td><td>${esc(q.file||'—')}</td></tr>`).join('')}</tbody></table>`:`<p class="meta">No quotations recorded yet.</p>`}</div></div>`
 }
@@ -3028,7 +3056,7 @@ const card=typeof pcBackgroundChecksRender==='function'?pcBackgroundChecksRender
 const body=!confirmed
   ?`<div class="card"><h3>Building Design not confirmed</h3><p>The Stage 2 design summary is available once the Building Design has been confirmed.</p><button class="btn green" onclick="route('buildingLayout','${esc(id)}')">Open Building Design</button></div>`
   :card;
-app.innerHTML=`<div class="container quotation-summary"><div class="pagehead"><div><div class="eyebrow">Stage 2 · Quotation design summary</div><h1>Stage 2 design summary</h1><p class="meta">${esc(p.name)} · ${esc(p.address||'')}</p></div><button class="btn secondary" onclick="route('stage1Workspace','${esc(id)}')">Project overview</button></div>${body}</div>`;
+app.innerHTML=`<div class="container quotation-summary"><div class="pagehead"><div><div class="eyebrow">Stage 2 · Quotation design summary</div><h1>Stage 2 design summary</h1><p class="meta">${esc(p.name)} · ${esc(p.address||'')}</p></div><button class="btn secondary" onclick="route('stage1Workspace','${esc(id)}')">Project overview</button></div><p class="meta quote-building-only">${QUOTE_BUILDING_ONLY_NOTE}</p>${body}</div>`;
 }
 function addQuote(id){let p=getP(id),supplier=document.querySelector('#qsupplier').value.trim(),price=document.querySelector('#qprice').value.trim(),lead=document.querySelector('#qlead').value.trim(),scope=document.querySelector('#qscope').value.trim(),file=document.querySelector('#qfile').files[0];if(!supplier)return alert('Enter the supplier name.');p.quotes.push({id:crypto.randomUUID(),supplier,price,lead,scope,file:file?.name||'',at:now()});if(file)p.evidence.push({name:file.name,size:file.size,type:file.type,at:now(),stage:'Quotation'});p.history.push({at:now(),text:`Supplier quotation added: ${supplier}`});save();quotes(id)}
 function requestThreeSuppliers(id){let p=getP(id);p.supplierRequest={at:now(),count:3,status:'Requested'};p.history.push({at:now(),text:'Requested three quotations from three suitable suppliers'});save();quotes(id)}
