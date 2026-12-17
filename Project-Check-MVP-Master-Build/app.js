@@ -3543,9 +3543,9 @@ if(contactForm)contactForm.addEventListener('submit',e=>{
 // Pricing (12 Dec 2026): two items only. The monthly price is not decided, so no figure is shown. Prices exclude VAT.
 function pricingPage(){
 const startAction=state.user?"route('dashboard')":"authModal('create')";
-app.innerHTML=`<div class="container pricing-page"><div class="pagehead"><div><div class="eyebrow">Pricing</div><h1>Pricing: free check and monthly plan</h1><p class="meta">All prices exclude VAT.</p></div></div>
-<div class="pricing-grid"><section class="card pricing-card" aria-labelledby="priceFreeH"><span class="pill">Stage 1</span><h2 id="priceFreeH">Free check – £0</h2><p>See the likely risks with your prefabricated building project before you buy.</p><div class="actions"><button type="button" class="btn green" onclick="${startAction}">Start your free check</button></div></section>
-<section class="card pricing-card" aria-labelledby="pricePlanH"><span class="pill blue">Stage 2</span><h2 id="pricePlanH">Monthly plan</h2><p>Starts at Stage 2 and runs for the life of your project. Includes the document checks.</p><p class="pricing-amount">Price to be confirmed</p></section></div>
+app.innerHTML=`<div class="container pricing-page"><div class="pagehead"><div><div class="eyebrow">Pricing</div><h1>Pricing</h1><p class="meta">All prices exclude VAT.</p></div></div>
+<div class="pricing-grid"><section class="card pricing-card" aria-labelledby="priceFreeH"><span class="pill">Stage 1</span><h2 id="priceFreeH">Stage 1 free check £0</h2><p>See the likely problems with your prefabricated building project before you buy. Includes free budget quotes for the building only, subject to planning and Stage 2.</p><div class="actions"><button type="button" class="btn green" onclick="${startAction}">Start your free check</button></div></section>
+<section class="card pricing-card" aria-labelledby="pricePlanH"><span class="pill blue">Stage 2</span><h2 id="pricePlanH">Stage 2 monthly plan</h2><p class="pricing-amount"><strong>£150 a month, no contract</strong> <span class="meta">ex VAT</span></p><ul><li>Full solutions and guidance for each risk raised in Stage 1</li><li>Site constraints and nearby planning checks</li><li>Document and drawing checks</li><li>Planning conditions checks</li><li>Wind and snow loads</li><li>Like-for-like supplier quote checks and re-quotes at no extra charge</li><li>The Stage 2 call</li><li>One free freeze per project, up to 6 months, read-only</li></ul><p>Starts at Stage 2 and runs for the life of your project. One project per account.</p></section></div>
 <div class="pricing-notes"><p class="meta">All prices exclude VAT.</p><p class="meta">Councils, and any professionals you appoint, charge their own fees.</p></div></div>`}
 // Unknown routes: plain Page not found view with a link home (and no index signal for search engines, see setRobotsMeta).
 function notFoundPage(){
@@ -3557,7 +3557,7 @@ const INDEXABLE_ROUTES=new Set(['home','pricing']);
 const SITE_TITLE_SUFFIX=' | Project Check';
 const ROUTE_META={
 home:['Prefabricated and industrial building risks','Independent advice on the risks of your prefabricated or industrial building. Spot planning, hidden costs and site problems before you pick a quote.'],
-pricing:['Pricing: free check and monthly plan','Project Check pricing: start with a free check of your prefabricated or industrial building project, or choose a monthly plan. Prices exclude VAT.'],
+pricing:['Pricing: free check, then £150 a month ex VAT','Project Check pricing: start with a free check of your prefabricated or industrial building project, then move to the Stage 2 monthly plan at £150 a month ex VAT, no contract.'],
 contact:['Contact','Contact Project Check about your prefabricated or industrial building project and the risks to check first.'],
 signin:['Sign in','Sign in to Project Check to open your projects and carry on your prefabricated or industrial building risk check.'],
 create:['Create account','Create a Project Check account to start your free Stage 1 check of your prefabricated or industrial building project.'],
