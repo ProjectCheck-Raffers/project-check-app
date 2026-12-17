@@ -162,20 +162,14 @@
     },
     L_ENERGY: function (r, i) {
       // ADL Vol 2: the test is fixed heating or cooling (2021 para 0.11 / 2026 para 0.12, and 2.27-2.29 / 2.26-2.28).
-      // Reads the Stage 1 heated / temperature answer, the Building Design services answer and the building use.
-      // - heated, other temperature (heating or cooling) or services Yes = note (energy calculation may be needed)
-      // - unheated, services No, and a use inside the exemption (industrial, workshop, agricultural) = ok
-      // - unheated, services No, any other use (e.g. storage, distribution, sports or leisure) = check line, never an all-clear
-      // - anything unknown (heated answer, services answer or use) = need info, never ok
+      // Building Regulations 2010 reg 21(2)(b): buildings with low or no energy use are exempt.
+      // - unheated (client answer) = ok, always. Never a Part L / energy statement, whatever the use or services answer.
+      // - heated or other temperature (heating or cooling) = note (energy calculation may be needed)
+      // - heated answer unknown = need info, never ok
       var m = { heating: i.heating, services: i.services, use: i.use };
-      if (i.services === 'Yes' || i.heating === HEATED || i.heating === OTHER_TEMP) return [entry(r, NOTE, m)];
-      var missing = [];
-      if (i.heating !== UNHEATED) missing.push(r.needInfoHeating);
-      if (i.services !== 'No') missing.push(r.needInfo);
-      if (!String(i.use).trim()) missing.push(r.needInfoUse);
-      if (missing.length) { var e = entry(r, NEED, m); e.needInfo = missing.filter(Boolean).join('; '); return [e]; }
-      var use = String(i.use), exempt = USE_EXEMPT.indexOf(use) !== -1 || (USE_OPTIONS.indexOf(use) === -1 && USE_EXEMPT_TEXT.test(use) && !USE_NOT_EXEMPT_TEXT.test(use));
-      return [entry(r, exempt ? OK : PROBLEM, m, { use: use })];
+      if (i.heating === UNHEATED) return [entry(r, OK, m)];
+      if (i.heating === HEATED || i.heating === OTHER_TEMP) return [entry(r, NOTE, m)];
+      var e = entry(r, NEED, m); e.needInfo = r.needInfoHeating || r.needInfo; return [e];
     },
 
     // ---- Added rules (approved:false unless rules.json says otherwise). Fact keys are documented in README.md. ----
