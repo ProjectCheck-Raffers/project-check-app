@@ -1373,6 +1373,7 @@ function stage1RiskGroups(p){
   add('planning','Your planning timescale');
   add('planning','Planning conditions before you start');
   if(stage1PlanningConsultationLikely(p))add('planning','Extra public consultation may be needed before you apply');
+  {const siteChecks=stage1SiteCheckNames(p);siteChecks.flagged.forEach(name=>add('planning',name));if(siteChecks.history)add('planning',SITE_CHECKS_HISTORY_LINE);if(siteChecks.needInfo)add('needInfo',SITE_CHECKS_NEED_INFO_LINE)}
   if(answer('buildingDuration')==='Not sure')add('needInfo','How long you need the building');
   // Answer checks and legacy Stage 1 risks (p.risks1).
   (p.risks1||[]).forEach(risk=>{if(!risk.ruleId||risk.ruleId==='NONE'||STAGE1_NOT_RISKS.includes(risk.ruleId))return;if(STAGE1_ENERGY_RULES.includes(risk.ruleId)&&answer('heated')!=='Yes')return;const n=named(risk.ruleId,stage1RuleScope(risk.ruleId)==='customer'||risk.ruleId==='LOW_TEMPERATURE');if(n)add(n[0],n[1])});
@@ -1404,7 +1405,7 @@ function stage1RiskGroups(p){
   return groups
 }
 // "Stage 1 complete" only when nothing is still needed; otherwise "Stage 1 – still needed".
-function stage1ReportStatus(p){const groups=stage1RiskGroups(p);return groups.needInfo.length||groups.notMatching.length?'Stage 1 – still needed · Free report':'Stage 1 complete · Free report'}
+function stage1ReportStatus(p){const groups=stage1RiskGroups(p);return groups.needInfo.filter(name=>name!==SITE_CHECKS_NEED_INFO_LINE).length||groups.notMatching.length?'Stage 1 – still needed · Free report':'Stage 1 complete · Free report'}
 // The Stage 1 report as lines, shared by the report page and the PDF so they say exactly the same.
 function stage1ReportLines(p){
   const f=projectFacts(p),ridge=projectRidgeHeight(p),lines=[];
@@ -2671,6 +2672,7 @@ let p=getP(id);if(!p)return route('dashboard');
   syncAuth();
 }
 document.body.dataset.page='stage1-shell';
+ensureSiteChecks(p);
 // 12 Dec 2026: risk names only, grouped (stage1ReportMarkup), then the preliminary illustration and the DECIDE block.
 // No figures, distances, sources, explanations, solutions, envelope/site observations, foundation advice or door comparisons.
 const drawing=buildingDrawingForScreen({...p,facts:{...p.facts,structure:stage1KnownValue(p,"structure"),use:stage1KnownValue(p,"use")}},{stage1:true});
@@ -2906,6 +2908,7 @@ if(typeof buildStage2Findings==='function')buildStage2Findings(p);
 // (still driven only by the existing, unchanged runStage2Risks()). Shows
 // nothing at all when no evidence-derived findings exist yet, so a project
 // with no uploaded evidence sees no change at all.
+ensureSiteChecks(p);
 let stage2Findings=(p.stage2Findings?Object.values(p.stage2Findings):[]);
 // 12 Dec 2026: read the saved regs results before the background checks below (they clear them when the design is not confirmed).
 const guidanceCard=stage2GuidanceMarkup(p);
@@ -2959,11 +2962,170 @@ ${stage2DocumentsMarkup(p)}
 ${evidenceObservationsCard}
 ${backgroundChecksCard}
 ${planningCard}
+${stage2SiteChecksAllMarkup(p)}
 <div class="card" style="margin-top:18px"><span class="pill blue">Drawing review</span><h2>Review & position doors</h2><p>Check the preliminary plan and elevations, then reposition, add or remove roller and personnel doors before finalising this stage.</p><div class="actions"><button class="btn green" onclick="route('buildingLayout','${esc(id)}')">Review doors & drawing</button></div></div>
 ${stage2ProjectTeamMarkup(p)}
 <div class="card" style="margin-top:18px"><span class="pill warn">Next step</span><h2>Compare suppliers before you commit</h2><p>If you already have quotations, add them to this project and compare inclusions, exclusions, lead time and price. If you do not, Project Check can record a request for <b>three quotations from three suitable suppliers</b>.</p><p class="meta quote-building-only">${QUOTE_BUILDING_ONLY_NOTE}</p><div class="actions"><button class="btn" onclick="route('stage2Report','${esc(id)}')">Stage 2 report</button><button class="btn" onclick="downloadReport('${esc(id)}','s2')">Download Stage 2 PDF</button><button class="btn green" onclick="route('quotes','${esc(id)}')">Supplier quotations</button></div></div></div>`;
 wireStage2WindSnow(p);wireStage2PlanningChecks(p);wireStage2Trades(p)
 }
+
+// ---- Official public data checks (17 Dec 2026) ----------------------------------------------------------------------
+// /api/site-constraints and /api/nearby-planning run server-side against free official feeds. Results are stored on the
+// project (p.siteConstraints, p.nearbyPlanning) with the postcode they were run for. Stage 1 shows risk NAMES only
+// (stage1SiteCheckNames); Stage 2 shows the detail (stage2SiteChecksMarkup, stage2NearbyPlanningMarkup, stage2ConditionsMarkup).
+const SITE_CHECKS_NEED_INFO_LINE='Site constraints – need info';
+const SITE_CHECKS_HISTORY_LINE='Nearby planning history';
+// Fixed plain names per finding id, so no feed text ever reaches Stage 1.
+const SITE_CHECKS_STAGE1_NAMES={conservation_area:'Conservation area',listed_building:'Listed buildings nearby',scheduled_monument:'Scheduled monument nearby',flood_zone:'Flood zone',green_belt:'Green Belt',article_4:'Article 4 direction',aonb:'Area of Outstanding Natural Beauty',tree_preservation:'Tree Preservation Order area',brownfield:'Brownfield land'};
+const SITE_CHECKS_RETRY_MS=10*60*1000,SITE_CHECKS_MAX_AGE_MS=7*24*60*60*1000;
+const siteChecksInFlight={},siteChecksMessage={};
+function siteChecksPostcode(p){
+  const fromLayout=typeof siteLayoutPostcode==='function'?siteLayoutPostcode(p):'';
+  return fromLayout||extractProjectPostcode(p.address)||String(p.postcode||'').trim().toUpperCase()
+}
+function siteChecksOutOfDate(entry,postcode){
+  if(!entry||entry.postcode!==postcode)return true;
+  const age=Date.now()-Number(entry.fetchedAt||0);
+  return entry.failed?age>SITE_CHECKS_RETRY_MS:age>SITE_CHECKS_MAX_AGE_MS
+}
+async function siteChecksFetch(url){
+  const response=await fetch(url,{headers:{Accept:'application/json'}});
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  const data=await response.json();
+  if(!data||typeof data!=='object'||data.error)throw new Error('Unreadable response');
+  return data
+}
+// Starts the checks when they are missing, the postcode changed, or force is set. Never blocks the page and never loops:
+// one request pair per project at a time, and the page is redrawn once when it finishes.
+function ensureSiteChecks(p,opts){
+  if(!p||typeof fetch!=='function')return;
+  const force=!!(opts&&opts.force),postcode=siteChecksPostcode(p);
+  if(!postcode||siteChecksInFlight[p.id])return;
+  const f=projectFacts(p),pt=[f.buildingPosition,f.buildingFootprint&&f.buildingFootprint.center].find(c=>c&&Number.isFinite(Number(c.lat))&&Number.isFinite(Number(c.lng)));
+  const pos=pt?Number(pt.lat).toFixed(5)+','+Number(pt.lng).toFixed(5):'';
+  if(!force&&!siteChecksOutOfDate(p.siteConstraints,postcode)&&!siteChecksOutOfDate(p.nearbyPlanning,postcode)&&(p.siteConstraints.pos||'')===pos&&(p.nearbyPlanning.pos||'')===pos)return;
+  siteChecksInFlight[p.id]=true;delete siteChecksMessage[p.id];
+  const query='postcode='+encodeURIComponent(postcode)+(pos?'&lat='+pos.split(',')[0]+'&lng='+pos.split(',')[1]:'');
+  const keep=(field,result)=>{
+    const old=p[field];
+    if(result.status==='fulfilled'){p[field]={postcode,pos,fetchedAt:Date.now(),failed:false,data:result.value};return true}
+    if(old&&old.postcode===postcode&&old.data&&!old.failed){old.pos=pos;return false}
+    p[field]={postcode,pos,fetchedAt:Date.now(),failed:true,data:null};return false
+  };
+  Promise.allSettled([siteChecksFetch('/api/site-constraints?'+query),siteChecksFetch('/api/nearby-planning?'+query)]).then(([sc,np])=>{
+    const okA=keep('siteConstraints',sc),okB=keep('nearbyPlanning',np);
+    if(!okA||!okB)siteChecksMessage[p.id]='Some checks could not be refreshed just now. The last saved results are shown where we have them.';
+    save()
+  }).catch(()=>{}).finally(()=>{
+    delete siteChecksInFlight[p.id];
+    const [route0,id0]=(location.hash.slice(1)||'').split('/');
+    if(id0===p.id&&['stage1Summary','stage2Summary','stage2Report'].includes(route0)){const y=window.scrollY;render();window.scrollTo(0,y)}
+  })
+}
+function refreshSiteChecks(id){const p=getP(id);if(p)ensureSiteChecks(p,{force:true});if(p&&siteChecksInFlight[p.id]){const [r0]=(location.hash.slice(1)||'').split('/');if(r0==='stage2Summary'||r0==='stage2Report'){const y=window.scrollY;render();window.scrollTo(0,y)}}}
+// Stage 1: names only. No figures, distances, counts, places, sources, descriptions or solutions.
+function stage1SiteCheckNames(p){
+  const out={flagged:[],needInfo:false,history:false},postcode=siteChecksPostcode(p);
+  if(!postcode)return out;
+  const sc=p.siteConstraints,np=p.nearbyPlanning;
+  if(sc&&sc.postcode===postcode){
+    if(sc.failed||!sc.data||!Array.isArray(sc.data.findings))out.needInfo=true;
+    else sc.data.findings.forEach(f=>{
+      if(f.status==='flagged'&&SITE_CHECKS_STAGE1_NAMES[f.id]){if(!out.flagged.includes(SITE_CHECKS_STAGE1_NAMES[f.id]))out.flagged.push(SITE_CHECKS_STAGE1_NAMES[f.id])}
+      else if(f.status==='need_info')out.needInfo=true
+    })
+  }
+  if(np&&np.postcode===postcode){
+    if(np.failed||!np.data||np.data.coverageStatus==='need_info')out.needInfo=true;
+    else if(Array.isArray(np.data.items)&&np.data.items.length)out.history=true
+  }
+  return out
+}
+function siteChecksSafeHref(url){return /^https?:\/\//i.test(String(url||''))?String(url):''}
+function siteChecksLink(url,label){const href=siteChecksSafeHref(url);return href?`<a class="site-check-link" href="${esc(href)}" target="_blank" rel="noopener">${esc(label)}</a>`:''}
+function siteChecksDay(value){const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(value||''));return m?siteChecksDate(`${m[1]}-${m[2]}-${m[3]}T12:00:00`):String(value||'')}
+function siteChecksDate(value){
+  const d=new Date(value);
+  return Number.isNaN(d.getTime())?'':d.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})
+}
+function siteChecksNeedInfoBox(text){return `<div class="site-check-notice"><span class="pill blue">Need info</span><p>${esc(text)}</p></div>`}
+function siteChecksRefreshRow(p){
+  const busy=!!siteChecksInFlight[p.id];
+  return `<div class="actions site-check-actions"><button class="btn secondary" onclick="refreshSiteChecks('${esc(p.id)}')" ${busy?'disabled':''}>${busy?'Checking…':'Refresh checks'}</button></div>`
+}
+function stage2SiteChecksMarkup(p){
+  const postcode=siteChecksPostcode(p),entry=p.siteConstraints,busy=!!siteChecksInFlight[p.id];
+  let body='';
+  if(!postcode)body=siteChecksNeedInfoBox('Add the site postcode to your project so we can check the official public data.');
+  else if(!entry||entry.postcode!==postcode)body=busy?'<p class="meta site-check-loading" role="status">Checking official public data…</p>':siteChecksNeedInfoBox('These checks have not run yet. Press Refresh checks.');
+  else if(entry.failed||!entry.data||!Array.isArray(entry.data.findings))body=siteChecksNeedInfoBox('We could not reach the official data services, so site constraints could not be checked. Check with the council.');
+  else{
+    const rank={flagged:0,need_info:1,clear:2},list=entry.data.findings.slice().sort((a,b)=>(rank[a.status]??3)-(rank[b.status]??3));
+    const chip=s=>s==='flagged'?'<span class="pill warn">Flagged</span>':s==='need_info'?'<span class="pill blue">Need info</span>':'<span class="pill">Clear</span>';
+    body=`${busy?'<p class="meta site-check-loading" role="status">Checking official public data…</p>':''}<div class="site-check-list">${list.map(f=>`<article class="site-check-item site-check-${esc(f.status)}"><div class="site-check-head"><h4>${esc(f.name)}</h4>${chip(f.status)}</div><p>${esc(f.detail)}</p><p class="meta">Source: ${esc(f.source||'Official public data')}${siteChecksSafeHref(f.sourceUrl)?' · '+siteChecksLink(f.sourceUrl,'View source'):''}</p></article>`).join('')}</div>`
+  }
+  const checked=entry&&entry.data&&entry.data.checkedAt?siteChecksDate(entry.data.checkedAt):'';
+  return `<div class="card site-checks-card" style="margin-top:18px"><h3>Site constraints from official public data</h3><p class="meta">Public data — verify on site.${checked?' Checked on '+esc(checked)+'.':''}</p>${body}${siteChecksMessage[p.id]?`<p class="meta">${esc(siteChecksMessage[p.id])}</p>`:''}${postcode?siteChecksRefreshRow(p):''}</div>`
+}
+function stage2NearbyPlanningMarkup(p){
+  const postcode=siteChecksPostcode(p),entry=p.nearbyPlanning,busy=!!siteChecksInFlight[p.id];
+  const register='https://www.gov.uk/search-register-planning-decisions';
+  let body='';
+  if(!postcode)body=siteChecksNeedInfoBox('Add the site postcode to your project so we can look for nearby planning applications.');
+  else if(!entry||entry.postcode!==postcode)body=busy?'<p class="meta site-check-loading" role="status">Checking official public data…</p>':siteChecksNeedInfoBox('This check has not run yet. Press Refresh checks.');
+  else if(entry.failed||!entry.data)body=`${siteChecksNeedInfoBox('The public planning data could not be reached, so nearby planning history could not be checked. Check your council planning register directly.')}<p class="meta">${siteChecksLink(register,'Find your council planning register')}</p>`;
+  else{
+    const d=entry.data,items=Array.isArray(d.items)?d.items:[],km=Number(d.searchedKm)||3;
+    const registerLink=`<p class="meta">${siteChecksLink(register,'Find your council planning register')}</p>`;
+    const list=`<p class="meta">Search radius: ${esc(d.radiusKm)} km${d.authority?' · '+esc(d.authority):''}. Nearest first.</p><div class="site-check-list">${items.map(i=>`<article class="site-check-item"><div class="site-check-head"><h4 class="site-check-ref">${esc(i.reference)}</h4><span class="pill neutral">${esc(i.distanceKm)} km away</span></div><p>${esc(i.description)}</p><p class="meta">Decision: ${esc(i.decision||'Not known')}${i.decisionDate?' · '+esc(siteChecksDay(i.decisionDate)):''}${i.authority?' · '+esc(i.authority):''}${i.receivedDate?' · Received '+esc(siteChecksDay(i.receivedDate)):''}</p>${siteChecksSafeHref(i.url)?`<p class="meta">${siteChecksLink(i.url,'View on the council portal')}</p>`:''}</article>`).join('')}</div>`;
+    if(d.coverageStatus==='need_info')body=siteChecksNeedInfoBox(d.coverageNote||'Nearby planning history could not be checked. Check your council planning register directly.')+registerLink+(items.length?list:'');
+    else if(!items.length)body=`<p>No industrial planning applications were found in the public data within ${esc(km)} km. This is not proof that none exist. Check your council planning register to be sure.</p>${registerLink}`;
+    else body=list;
+    if(items.length&&Array.isArray(d.sources)&&d.sources.length)body+=`<p class="meta">Sources: ${esc(d.sources.join('; '))}.</p>`
+  }
+  return `<div class="card site-checks-card" style="margin-top:18px"><h3>Nearby industrial planning applications</h3><p class="meta">Public data — verify on site. Past applications for industrial buildings close to your site, from public council records.</p>${body}</div>`
+}
+// Planning conditions cards (PB-10 format). Only from data that exists: conditions read from an uploaded decision notice
+// (p.planningRequirements), and published conditions of nearby applications (London only). Nothing is invented.
+const SITE_COND_AFFECTS=[[/colour|material|sample|cladding|external (finish|surfaces)|finish/i,'Colour or materials'],[/access|park|turning|footway|sight ?line|highway|vehicle/i,'Parking or access'],[/drain|surface water|flood|sewer/i,'Drainage'],[/coal|mine|mining|ground investigation|contamina|borehole|ground gas/i,'Ground or coal mining'],[/time limit|within (three|five|\d+) years|begun before|temporary|shall be removed/i,'Time limit'],[/approved (plans|drawings)|accordance with the (plans|drawings)|height|size|elevation/i,'Height, size or design'],[/waste|refuse|recycl/i,'Waste'],[/noise|hours|dust|lighting|odour/i,'Noise or working hours'],[/tree|landscap|ecolog|bat|bird/i,'Landscaping or nature']];
+function siteCondAffects(text){const hit=SITE_COND_AFFECTS.filter(([re])=>re.test(text)).map(([,label])=>label);return hit.length?hit.slice(0,2).join('; '):'Need info'}
+function siteCondWho(text){
+  if(/mining remediation|coal authority/i.test(text))return 'Mining Remediation Authority';
+  if(/highway|roads authority|roads department/i.test(text))return 'Roads';
+  if(/environment agency/i.test(text))return 'Environment Agency';
+  if(/network rail/i.test(text))return 'Network Rail';
+  return 'Not named on the notice'
+}
+function siteCondWhen(types){
+  const list=Array.isArray(types)?types:[];
+  return list.includes('PRE_COMMENCEMENT_REQUIREMENT')?'Before work starts':list.includes('PRE_OCCUPATION_REQUIREMENT')?'Before the building is used':''
+}
+function stage2ConditionCard(heading,siteLabel,rows,note){
+  return `<article class="site-check-item site-cond-card"><div class="site-check-head"><h4 class="site-check-ref">${esc(heading)}</h4><span class="pill neutral">${esc(siteLabel)}</span></div>${note?`<p class="meta">${esc(note)}</p>`:''}<ol class="site-cond-list">${rows.map(r=>`<li><p>${esc(r.text)}</p><p class="meta">${r.when?'When: '+esc(r.when)+' · ':''}Affects: ${esc(r.affects)} · Who asked: ${esc(r.who)} · Status: ${esc(r.status)}</p></li>`).join('')}</ol></article>`
+}
+function stage2ConditionsMarkup(p){
+  const evidence=Array.isArray(p.evidence)?p.evidence:[];
+  const notices=evidence.filter(e=>e&&(e.uploadFor==='planningDecisionNotice'||e.uploadFor==='planningDecision'));
+  const reqs=(Array.isArray(p.planningRequirements)?p.planningRequirements:[]).filter(r=>r&&Array.isArray(r.types)&&r.types.includes('PLANNING_CONDITION')&&String(r.requirement_text||'').trim());
+  const files=[...new Set(reqs.map(r=>r.source_file))];
+  const cards=files.map((file,fileIndex)=>{
+    const list=reqs.filter(r=>r.source_file===file),doc=evidence.find(e=>e&&e.name===file),text=String(doc&&doc.extractedText||'');
+    const ref=/(?:application|planning)\s+(?:ref(?:erence)?|no\.?)\s*(?:number)?\s*:?\s*([A-Z0-9][A-Z0-9\/.\-]{4,24})/i.exec(text),dec=/date of decision\s*:?\s*(\d{1,2}\s+[a-z]+\s+\d{4})/i.exec(text);
+    const rows=list.map((r,i)=>({text:String(r.requirement_text).trim(),when:siteCondWhen(r.types),affects:siteCondAffects(r.requirement_text),who:siteCondWho(r.requirement_text),status:'Need info'}));
+    return stage2ConditionCard(`Reference: ${ref?ref[1]:'Need info'}`,'Your site',rows,`Decision notice ${files.length>1?fileIndex+1:'uploaded'}. Decision date: ${dec?dec[1]:'Need info'}. Wording is taken from your notice. Status is Need info because we have no council record of whether each condition was met.`)
+  });
+  const nearby=p.nearbyPlanning&&p.nearbyPlanning.postcode===siteChecksPostcode(p)&&p.nearbyPlanning.data&&Array.isArray(p.nearbyPlanning.data.items)?p.nearbyPlanning.data.items.filter(i=>i&&i.conditionsText).slice(0,5):[];
+  const nearbyCards=nearby.map(i=>stage2ConditionCard(`Reference: ${i.reference}`,`Neighbouring site, ${i.distanceKm} km away`,String(i.conditionsText).split('; ').filter(Boolean).map(t=>({text:t,when:'',affects:siteCondAffects(t),who:'Not named',status:'Need info'})),`${i.description||''} Conditions are shown as the council recorded them. They do not automatically apply to your site, but show what the council has asked for nearby.`));
+  let body='';
+  if(cards.length||nearbyCards.length)body=cards.join('')+nearbyCards.join('');
+  else if(notices.length)body='<p>We have your decision notice, but could not read the conditions from it. Conditions are Need info until a readable copy is uploaded.</p>';
+  else{
+    const answered=(p.stage2&&p.stage2.planning)==='Approved'||(typeof yourProjectHave==='function'&&yourProjectHave(p).includes('planningDecision'));
+    body=answered?`<p>You told us you already have planning permission. Please upload your planning decision notice so we can list its conditions here.</p><div class="actions"><button class="btn secondary" onclick="route('projectDocuments','${esc(p.id)}')">Upload decision notice</button></div>`:'<p>Planning conditions will appear here once a decision notice is uploaded.</p>'
+  }
+  return `<div class="card site-checks-card" style="margin-top:18px"><h3>Planning conditions</h3><p class="meta">General planning guidance based on your documents and public council records. Not planning or legal advice. Check current requirements with your council or a planning consultant.</p><div class="site-check-list">${body}</div></div>`
+}
+function stage2SiteChecksAllMarkup(p){return stage2SiteChecksMarkup(p)+stage2NearbyPlanningMarkup(p)+stage2ConditionsMarkup(p)}
 
 // ---- Stage 2 report (12 Dec 2026): screen route stage2Report and the Stage 2 PDF share these lines -----------------------------
 // For each risk: its name, the Stage 2 solution text, the client's Stage 2 answers and the documents uploaded by name; then the
@@ -3024,9 +3186,11 @@ function stage2ReportMarkup(p){
 function stage2Report(id){
 if(!requireUser())return;let p=getP(id);if(!p)return route('dashboard');
 document.body.dataset.page='stage2Report';
+ensureSiteChecks(p);
 app.innerHTML=`<div class="container stage2-report"><div class="pagehead"><div class="workspace-identity"><img class="workspace-logo" src="assets/project-check-logo.png" alt="Project Check — Know before you build."><div><div class="eyebrow">${p.stage2Complete?'Stage 2 complete':'Stage 2 · so far'}</div><h1>Project Check — Stage 2 Report</h1><p class="meta">${esc(p.name)} · ${esc(p.address||'')}</p></div></div><button class="btn secondary" onclick="route('stage2Summary','${esc(id)}')">Back to Stage 2</button></div>
 <p class="meta stage2-guidance-only">Guidance only, not professional advice.</p>
 ${stage2ReportMarkup(p)}
+${stage2SiteChecksAllMarkup(p)}
 <div class="actions" style="margin-top:18px"><button class="btn green" onclick="downloadReport('${esc(id)}','s2')">Download Stage 2 PDF</button><button class="btn secondary" onclick="route('stage2Summary','${esc(id)}')">Back to Stage 2</button></div></div>`
 }
 
@@ -3468,7 +3632,7 @@ document.querySelectorAll(':is(.home-footer nav,.sitefooter-primary) button:is([
 // question-to-question flow, which calls stage1(id) directly and never
 // goes through render() for its own internal steps.
 window.scrollTo(0,0)}
-window.route=route;window.startStage2=startStage2;window.stage1SummaryDoorSelect=stage1SummaryDoorSelect;window.quotationSummary=quotationSummary;window.authModal=authModal;window.newProject=newProject;window.uploadDrawings=uploadDrawings;window.moveStage1=moveStage1;window.saveStage1=saveStage1;window.confirmStage1Evidence=confirmStage1Evidence;window.correctStage1Evidence=correctStage1Evidence;window.moveStage2=moveStage2;window.saveStage2=saveStage2;window.addQuote=addQuote;window.requestThreeSuppliers=requestThreeSuppliers;window.downloadReport=downloadReport;
+window.route=route;window.refreshSiteChecks=refreshSiteChecks;window.startStage2=startStage2;window.stage1SummaryDoorSelect=stage1SummaryDoorSelect;window.quotationSummary=quotationSummary;window.authModal=authModal;window.newProject=newProject;window.uploadDrawings=uploadDrawings;window.moveStage1=moveStage1;window.saveStage1=saveStage1;window.confirmStage1Evidence=confirmStage1Evidence;window.correctStage1Evidence=correctStage1Evidence;window.moveStage2=moveStage2;window.saveStage2=saveStage2;window.addQuote=addQuote;window.requestThreeSuppliers=requestThreeSuppliers;window.downloadReport=downloadReport;
 window.doorReview=doorReview;window.selectDoor=selectDoor;window.moveDoor=moveDoor;window.changeDoorWall=changeDoorWall;window.addDoor=addDoor;window.removeDoor=removeDoor;window.confirmDoors=confirmDoors;
 async function initializeStage1Review(){
   try {

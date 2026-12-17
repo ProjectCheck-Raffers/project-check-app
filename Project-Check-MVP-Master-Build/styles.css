@@ -1684,3 +1684,28 @@ body[data-page="home"] .menu-button span{width:25px;height:3px;border-radius:2px
   .r5-band p{font-size:19px;max-width:760px}
   .r5-band .r5-btn{width:auto}
 }
+
+/* Official public data checks (17 Dec 2026): site constraints, nearby planning applications, planning conditions.
+   Long references, descriptions and links wrap; nothing scrolls sideways at 390 px. */
+.site-checks-card{overflow:hidden}
+.site-check-list{display:grid;gap:12px;margin-top:12px}
+.site-check-item{border:1px solid var(--line,#dfe6e1);border-radius:12px;padding:12px 14px;background:#fff;min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.site-check-item p{margin:6px 0 0}
+.site-check-item.site-check-flagged{border-left:4px solid #c98a2b}
+.site-check-item.site-check-need_info{border-left:4px solid #5b8bc4}
+.site-check-item.site-check-clear{border-left:4px solid #5aa469}
+.site-check-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px}
+.site-check-head h4{margin:0;font-size:16px;min-width:0;flex:1 1 160px;overflow-wrap:anywhere}
+.site-check-head .pill{flex:0 0 auto}
+.site-check-link{color:inherit;text-decoration:underline;overflow-wrap:anywhere;word-break:break-all}
+.site-check-notice{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:10px 12px;border-radius:10px;background:#eef4fb}
+.site-check-notice p{margin:0;overflow-wrap:anywhere}
+.site-check-loading{margin:8px 0}
+.site-check-actions{margin-top:12px}
+.site-cond-list{margin:10px 0 0;padding-left:20px;display:grid;gap:10px}
+.site-cond-list li{overflow-wrap:anywhere}
+.site-cond-list li p{margin:2px 0 0}
+@media (max-width:480px){
+  .site-check-item{padding:10px 12px}
+  .site-check-actions .btn{width:100%}
+}
