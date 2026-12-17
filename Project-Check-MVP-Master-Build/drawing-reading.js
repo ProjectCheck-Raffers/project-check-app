@@ -16,9 +16,10 @@ const LABELS={buildingWidth:'Building width',buildingLength:'Building length',ea
 const RANK={high:3,medium:2,low:1};
 const DOOR_NAMES={'roller shutter':'Roller shutter','personnel':'Personnel door','fire exit':'Fire exit','sectional':'Sectional door','other':'Door'};
 const MSG_READING='Reading your drawing…';
-const MSG_FAILED='We couldn’t read this file. It is saved with your project.';
+const MSG_FAILED='Drawing could not be read — need info. Please upload a PDF with dimensions.';
 const MSG_FAILED_DWG='It can be downloaded and opened in CAD software.';
-const MSG_NOTHING='We didn’t find building sizes on this file.';
+const MSG_NOTHING='We didn’t find building sizes on this file — need info. Please upload a PDF with dimensions.';
+const MSG_TEXT_UNREAD='This file is saved with your project, but its text could not be read automatically.';
 const MSG_INTRO='We read these figures from your drawings. Your answers are not changed.';
 
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
@@ -107,6 +108,37 @@ function compareDoors(readDoors,answerDoors){
   return a.every((d,i)=>sizesMatch(d[0],b[i][0])&&sizesMatch(d[1],b[i][1]))?'matches':'check';
 }
 
+
+// ---- plain words for a stored file (never internal codes) ---------------------------------------------------------------------
+const isDwgName=n=>/\.dwg$/i.test(n||'');
+function plainTypeName(t){
+  const w=String(t||'').replace(/_/g,' ').trim().toLowerCase();
+  if(!w||w==='other project evidence')return 'Project document';
+  return w.charAt(0).toUpperCase()+w.slice(1);
+}
+// The one line shown under an uploaded file on the Stage 2 summary.
+function plainFileStatus(entry){
+  const e=entry||{},dr=e.drawingReading,ex=e.extractionStatus,name=e.name||'';
+  if(dr&&dr.status==='done')return isDwgName(name)?'Drawing read — the figures are in “From your drawings”.':'Drawing read.';
+  if(dr&&dr.status==='nothing')return MSG_NOTHING;
+  if(isDwgName(name))return MSG_FAILED+' '+MSG_FAILED_DWG;
+  if(dr&&dr.status==='failed')return MSG_FAILED;
+  if(ex==='EXTRACTED'||ex==='PARTIAL'||ex==='READ')return plainTypeName(e.documentType)+' — read.';
+  if(/\.(doc|docx|rtf)$/i.test(name))return MSG_TEXT_UNREAD;
+  if(/\.pdf$/i.test(name)&&(ex==='OCR_REQUIRED'||ex==='EXTRACTION_FAILED'))return MSG_FAILED;
+  return MSG_TEXT_UNREAD;
+}
+// True when an uploaded drawing could not be read, so it was never compared with the client's answers.
+function hasUnreadDrawings(p){
+  return ((p&&p.evidence)||[]).some(e=>{
+    if(!e||e.stage==='Quotation')return false;
+    const dr=e.drawingReading,name=e.name||'';
+    if(dr)return dr.status==='failed'||dr.status==='nothing';
+    if(isDwgName(name))return true;
+    return /\.pdf$/i.test(name)&&(e.extractionStatus==='OCR_REQUIRED'||e.extractionStatus==='EXTRACTION_FAILED');
+  });
+}
+
 // ---- markup -------------------------------------------------------------------------------------------------------------------
 const fmtValue=(v,unit)=>(Math.round(v*100)/100)+(unit==='deg'?'°':' m');
 const sourceText=s=>s.file+(s.page==null?'':s.page==='DWG'?', DWG':', page '+s.page);
@@ -152,7 +184,7 @@ function panelInner(p,tag,active){
   return `<div class="drawing-reading"><h3>From your drawings</h3><p class="meta">${MSG_INTRO}</p>${entries.map(e=>fileMarkup(e,answers,active?active.has(e):false)).join('')}</div>`;
 }
 
-const api={mergePages,buildRecord,clientAnswers,compareFact,compareDoors,panelInner,fileMarkup,lengthsMatch,pitchMatches,MSG:{MSG_READING,MSG_FAILED,MSG_FAILED_DWG,MSG_NOTHING,MSG_INTRO}};
+const api={plainFileStatus,hasUnreadDrawings,mergePages,buildRecord,clientAnswers,compareFact,compareDoors,panelInner,fileMarkup,lengthsMatch,pitchMatches,MSG:{MSG_READING,MSG_FAILED,MSG_FAILED_DWG,MSG_NOTHING,MSG_INTRO,MSG_TEXT_UNREAD}};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 if(typeof window==='undefined')return;
 

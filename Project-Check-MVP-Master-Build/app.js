@@ -789,7 +789,9 @@ function stage1EvidenceCount(p){return (p.evidence||[]).filter(e=>e.stage==='Sta
 const UPLOAD_LIMIT=2;
 const UPLOAD_LIMIT_MSG='The 2-upload limit for this stage has been reached. This does not block progression to the next stage.';
 function uploadKey(stage){return stage==='Stage 1'?'s1':(typeof stage==='string'&&/^Stage (1 complete|2)/.test(stage))?'s2':null}
-function uploadsUsed(p,stage){let k=uploadKey(stage);return k?((p.uploads&&p.uploads[k])||0):0}
+function stage2RecordedCount(p){return (p.evidence||[]).filter(e=>e&&uploadKey(e.stage)==='s2').length}
+// Stage 2: the counter can never be below the Stage 2 files actually recorded for the project.
+function uploadsUsed(p,stage){let k=uploadKey(stage),n=k?((p.uploads&&p.uploads[k])||0):0;return k==='s2'?Math.max(n,stage2RecordedCount(p)):n}
 function uploadsLabel(p,stage){return `Uploads (${Math.min(uploadsUsed(p,stage),UPLOAD_LIMIT)}/${UPLOAD_LIMIT})`}
 // Single shared entry point for adding project evidence — used by the
 // dashboard quick-upload, the project workspace "Project evidence" card and
@@ -1330,6 +1332,7 @@ function yourProject(id){
 // Built from the existing findings (runStage1Risks p.risks1, stage1RegsFindings, stage1PermittedDevelopment) plus the
 // Your project answers. Names only: no figures, distances, sources, explanations or solutions. Stage 2 has the detail.
 const STAGE1_REPORT_GROUPS=[['planning','Your planning risks'],['fire','Your fire risks'],['regs','Your building regulations risks'],['groundworks','Your groundworks risks'],['hs','Your health and safety duties'],['notMatching','Not matching'],['needInfo','Need info']];
+const STAGE1_UNREAD_TEXT='Need info – your uploaded drawings could not be checked against your answers.';
 const STAGE1_BOUNDARY_FAULT_LINE='Fire spread to the boundary';
 const STAGE1_BOUNDARY_FIRE_RULES=['B_BOUNDARY','B_BOUNDARY_1M'];
 const STAGE1_GET_SUPPORT='Get professional support';
@@ -1419,6 +1422,7 @@ function stage1ReportLines(p){
   STAGE1_REPORT_GROUPS.forEach(([key,title])=>{
     lines.push({kind:'heading',text:title});
     if(groups[key].length)groups[key].forEach(name=>lines.push({kind:'risk',text:name}));
+    else if(key==='notMatching'&&window.drawingReading&&drawingReading.hasUnreadDrawings(p))lines.push({kind:'none',text:STAGE1_UNREAD_TEXT});
     else lines.push({kind:'none',text:'None from your answers.'});
   });
   lines.push({kind:'heading',text:'What next'});
@@ -1699,7 +1703,7 @@ function stage2BoundariesMarkup(p){
 function stage2DocumentsMarkup(p){
   const docs=(p.evidence||[]).filter(entry=>entry&&entry.stage!=='Quotation'),records=Array.isArray(p.evidenceRecords)?p.evidenceRecords:[],notices=stage1ConfirmationEvidenceNotices(p);
   const readings=doc=>records.filter(r=>r&&r.source_file===doc.name&&stage1HasValue(r.extracted_value)).slice(0,8);
-  const doc=d=>`<article class="confirmation-document"><div><strong>${esc(d.name||'Project document')}</strong><p class="meta">${esc(d.uploadFor&&YOUR_PROJECT_UPLOADS[d.uploadFor]?YOUR_PROJECT_UPLOADS[d.uploadFor]+' · ':'')}${esc(d.documentType||d.discipline||'Project document')} · ${esc(d.documentStatus||d.extractionStatus||'Recorded')}${d.extractionNote?` · ${esc(d.extractionNote)}`:''}</p>${readings(d).length?`<ul class="stage2-readings">${readings(d).map(r=>`<li>${esc(String(r.subject||'').replace(/_/g,' '))}: ${esc(r.extracted_value)}${r.source_page_or_section?` <span class="meta">(${esc(r.source_page_or_section)})</span>`:''}</li>`).join('')}</ul>`:''}</div><button class="btn secondary journey-edit" onclick="viewProjectDocument('${p.id}',${p.evidence.indexOf(d)})">${/\.dwg$/i.test(d.name||'')?'Download DWG':'View'}</button></article>`;
+  const doc=d=>`<article class="confirmation-document"><div><strong>${esc(d.name||'Project document')}</strong><p class="meta">${esc(d.uploadFor&&YOUR_PROJECT_UPLOADS[d.uploadFor]?YOUR_PROJECT_UPLOADS[d.uploadFor]+' · ':'')}${esc(window.drawingReading?drawingReading.plainFileStatus(d):'Saved with your project.')}</p>${readings(d).length?`<ul class="stage2-readings">${readings(d).map(r=>`<li>${esc(String(r.subject||'').replace(/_/g,' '))}: ${esc(r.extracted_value)}${r.source_page_or_section?` <span class="meta">(${esc(r.source_page_or_section)})</span>`:''}</li>`).join('')}</ul>`:''}</div><button class="btn secondary journey-edit" onclick="viewProjectDocument('${p.id}',${p.evidence.indexOf(d)})">${/\.dwg$/i.test(d.name||'')?'Download DWG':'View'}</button></article>`;
   const notice=n=>`<article class="confirmation-evidence-notice"><strong>${esc(n.label)}</strong><p>${n.type==='conflict'?`Not matching: your documents say something different from your answer`:'Your documents suggest'}${n.value?`: <b>${esc(n.value)}</b>`:''}</p><p class="meta">Source: ${esc(n.source)}${n.where?` · ${esc(n.where)}`:''}</p></article>`;
   return `<div class="card stage1-confirmation stage2-documents" style="margin-top:18px"><h3>Documents and evidence</h3><p class="meta">${docs.length} document${docs.length===1?'':'s'} uploaded. What we read from them is shown under each one; your own answers are kept separately.</p>
 <div class="confirmation-document-list">${docs.length?docs.map(doc).join(''):'<p class="meta">No documents uploaded yet.</p>'}</div>
@@ -2898,17 +2902,48 @@ function stage2Value(p,key){
 // in the existing product — none is introduced here, per instruction.
 // 12 Dec 2026: Stage 2 opens once Stage 1 is complete.
 function startStage2(id){const p=getP(id);route(p&&p.stage1Complete?'stage2Summary':'stage1Workspace',id)}
+function stage2EvidenceListText(p){
+const files=(p.evidence||[]).filter(e=>e&&uploadKey(e.stage)==='s2');
+return files.length?`${files.length} file(s) recorded in Stage 2: ${files.map(e=>esc(e.name)).join(', ')}`:'No files uploaded yet in Stage 2.'
+}
 function stage2EvidencePanelHTML(p){
-return `<div class="actions"><label class="btn secondary" for="s2files" style="display:inline-block">Upload files</label></div><input type="file" id="s2files" multiple style="display:none"><p class="meta">${uploadsLabel(p,p.stage)}</p><p class="meta stage2-upload-note">${esc(S2C_UPLOAD_NOTE)}</p><p class="meta">${p.evidence.length?`${p.evidence.length} file(s) recorded for this project: ${p.evidence.map(e=>esc(e.name)).join(', ')}`:'No files uploaded yet for this project.'}</p>${drawingReadingHost(p)}`
+return `<div class="actions"><label class="btn secondary" for="s2files" style="display:inline-block">Upload files</label></div><input type="file" id="s2files" multiple style="display:none"><p class="meta">${uploadsLabel(p,p.stage)}</p><p class="meta stage2-upload-note">${esc(S2C_UPLOAD_NOTE)}</p><p class="meta" id="s2UploadMsg" role="status" aria-live="polite"></p><p class="meta">${stage2EvidenceListText(p)}</p>${drawingReadingHost(p)}`
 }
 function wireStage2EvidenceUpload(p){
 let inp=document.querySelector('#s2files');if(!inp)return;
 inp.onchange=async()=>{
-const picked=[...inp.files],before=(p.evidence||[]).length;
-await addEvidenceFiles(p,picked,p.stage,'Evidence added (Stage 2)');
-if(window.drawingReading)drawingReading.startMany(p,(p.evidence||[]).slice(before),picked);
+const stage=p.stage;let files=[...inp.files],msg='';
+if(!files.length)return;
+const room=uploadKey(stage)?Math.max(0,UPLOAD_LIMIT-uploadsUsed(p,stage)):files.length;
+if(!room){alert(UPLOAD_LIMIT_MSG);inp.value='';return}
+if(files.length>room){alert(UPLOAD_LIMIT_MSG+' Only the first '+room+' file(s) will be uploaded.');files=files.slice(0,room)}
+inp.disabled=true;
+const say=t=>{const m=document.querySelector('#s2UploadMsg');if(m)m.textContent=t};
+say('Uploading documents…');
+const entries=[],read=[];let unreadable=false,notStored=false,wrongType=false;
+try{
+for(const file of files){
+if(!/\.(pdf|docx|doc|rtf|dwg|png|jpe?g)$/i.test(file.name)){wrongType=true;continue}
+let path=null;
+if(window.ProjectCheckPlatform?.enabled){try{path=await ProjectCheckPlatform.uploadProjectDocument(p.id,file)}catch(e){notStored=true}}
+const before=p.evidence.length;
+await addEvidenceFiles(p,[file],stage,'Evidence added (Stage 2)');
+const entry=p.evidence[before];
+if(!entry)continue;
+if(path){entry.storagePath=path;save()}
+if(/\.(doc|rtf)$/i.test(entry.name||'')&&entry.extractionStatus==='EXTRACTION_FAILED')unreadable=true;
+entries.push(entry);read.push(file)
+}
+}catch(e){notStored=true}
+finally{inp.disabled=false;inp.value=''}
+// Reading starts only now, after each file has its storagePath, so a DWG can be fetched and read.
+if(window.drawingReading&&entries.length)drawingReading.startMany(p,entries,read);
 let st=document.querySelector('#s2evidenceStatus');if(st)st.innerHTML=stage2EvidencePanelHTML(p);
-wireStage2EvidenceUpload(p)
+wireStage2EvidenceUpload(p);
+if(wrongType)msg='Choose a PDF, DOCX, DOC, RTF, DWG, PNG or JPG file.';
+else if(notStored)msg='Your file is recorded, but it could not be stored just now. Please try uploading it again later.';
+else if(unreadable)msg='This file is saved with your project, but its text could not be read automatically.';
+say(msg)
 }
 }
 // Occupancy is still asked; the Stage 1 answer is shown beside it, and "Not matching" when the two disagree.

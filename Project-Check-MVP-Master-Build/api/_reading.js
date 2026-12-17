@@ -53,16 +53,19 @@ async function gatewayToken(request){
 
 // One chat call. content is a string (text only) or an array of parts (text + image). Throws on any gateway failure.
 async function gatewayChat(token,content,timeoutMs){
+  const started=Date.now(),total=timeoutMs||50000;
   const send=async withJson=>{
     const body={model:modelName(),temperature:0,messages:[{role:'user',content}]};
     if(withJson)body.response_format={type:'json_object'};
-    return fetch(GATEWAY_URL,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body),signal:AbortSignal.timeout(timeoutMs||50000)});
+    return fetch(GATEWAY_URL,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body),signal:AbortSignal.timeout(Math.max(1000,total-(Date.now()-started)))});
   };
   let res=await send(true);
   if(!res.ok&&(res.status===400||res.status===422))res=await send(false);
   if(!res.ok){
     let excerpt='';try{excerpt=(await res.text()).replace(/\s+/g,' ').slice(0,300)}catch(e){}
-    throw new Error('gateway '+res.status+(excerpt?': '+excerpt:''));
+    const err=new Error('gateway '+res.status+(excerpt?': '+excerpt:''));
+    err.status=res.status;
+    throw err;
   }
   const json=await res.json();
   return json&&json.choices&&json.choices[0]&&json.choices[0].message?json.choices[0].message.content:'';

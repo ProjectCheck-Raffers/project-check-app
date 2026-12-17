@@ -17,6 +17,30 @@ const R=require('./_reading');
 const MAX_DATA_URL=3.5*1024*1024;
 const PROMPT='You look at one site photo or one page of a building drawing. '+R.SCHEMA_TEXT+R.RULES;
 
+const RETRY_STATUS=[408,429,500,502,503,504];
+const BACKOFF_MS=[800,2000];
+const BUDGET_MS=55000,ATTEMPT_MS=40000,MIN_ATTEMPT_MS=6000;
+// Only temporary failures are retried: those gateway statuses, or no HTTP answer at all (network error, timeout).
+function isTransient(e){
+  if(!e)return false;
+  if(Number.isInteger(e.status))return RETRY_STATUS.includes(e.status);
+  return true;
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function chatWithRetry(token,content){
+  const t0=Date.now();
+  for(let attempt=1;;attempt++){
+    const left=BUDGET_MS-(Date.now()-t0);
+    try{return await R.gatewayChat(token,content,Math.max(1000,Math.min(ATTEMPT_MS,left)))}
+    catch(e){
+      const wait=BACKOFF_MS[attempt-1];
+      if(attempt>BACKOFF_MS.length||!isTransient(e)||BUDGET_MS-(Date.now()-t0)-wait<MIN_ATTEMPT_MS)throw e;
+      R.logFail('gateway-retry','attempt='+attempt+' failed, '+(Number.isInteger(e.status)?'status='+e.status:'no response ('+((e&&e.name)||'error')+')')+', retrying in '+wait+'ms');
+      await sleep(wait);
+    }
+  }
+}
+
 module.exports=async function uploadReading(request,response){
   response.setHeader('Cache-Control','private, no-store');
   if(!R.featureOn())return response.status(404).end();
@@ -37,7 +61,7 @@ module.exports=async function uploadReading(request,response){
   const name=String(image.name||'').slice(0,120),page=Number.isFinite(Number(body&&body.page))?Number(body.page):null;
   let step='gateway';
   try{
-    const raw=await R.gatewayChat(token,[{type:'text',text:PROMPT},{type:'image_url',image_url:{url:image.dataUrl}}],50000);
+    const raw=await chatWithRetry(token,[{type:'text',text:PROMPT},{type:'image_url',image_url:{url:image.dataUrl}}]);
     step='parse';
     const parsed=R.parseJson(raw);
     if(!Object.keys(parsed).length)R.logFail('parse','model reply had no JSON object, length='+String(raw||'').length);
