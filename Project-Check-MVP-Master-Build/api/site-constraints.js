@@ -59,7 +59,7 @@ const PD_AREAS=[
   {dataset:'tree-preservation-zone',id:'tree_preservation',name:'Tree Preservation Order area',verb:'inside a',art:'inside a',noun:'tree preservation zone',patchy:true},
   {dataset:'brownfield-land',id:'brownfield',name:'Brownfield land',verb:'on or next to',art:'on',noun:'site on the council brownfield land register',patchy:true}
 ];
-const PD_SOURCE='planning.data.gov.uk (Department for Levelling Up, Housing and Communities)';
+const PD_SOURCE='planning.data.gov.uk (Ministry of Housing, Communities and Local Government)';
 function pdUrl(dataset){return 'https://www.planning.data.gov.uk/dataset/'+dataset}
 const PATCHY_CLEAR=' Some councils have not published this data yet, so check with the council.';
 
