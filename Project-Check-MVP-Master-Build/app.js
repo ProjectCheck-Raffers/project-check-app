@@ -857,7 +857,7 @@ app.innerHTML=`<div class="container project-page"><div class="pagehead"><div cl
 <div class="card stage1-entry-card" data-stage1-entry><span class="pill">Stage 1 ${p.stage1Complete?"complete":"ready"}</span><h3>Initial Project Check</h3><p>Building, site, use, access and early risk assessment.</p><button class="btn green" onclick="route('stage1Workspace','${p.id}')">${p.stage1Complete?"Review Stage 1":"Open Stage 1 workspace"}</button><p class="field-note">This control opens the Stage 1 workspace.</p></div>
 <div class="card"><span class="pill blue">Stage 2 ${p.stage2Complete?"complete":p.stage1Complete?"available":"locked"}</span><h3>Deeper assessment</h3><p>Ground, slab, surveys, planning, building control, fire and operational evidence.</p><button class="btn ${p.stage1Complete?"green":"secondary"}" ${p.stage1Complete?"":"disabled"} onclick="startStage2('${p.id}')">${p.stage2Complete?"Review Stage 2":"Open Stage 2"}</button></div>
 <div class="card"><span class="pill">Stage 2</span><h3>Doors & drawing</h3><p>Review the preliminary drawing and reposition, add or remove doors.</p><button class="btn ${p.stage1Complete?"green":"secondary"}" ${p.stage1Complete?"":"disabled"} onclick="route('doors','${p.id}')">Review doors & drawing</button></div>
-<div class="card"><span class="pill warn">Suppliers</span><h3>Quotations</h3><p>${p.quotes.length} quotation(s) recorded. ${p.supplierRequest?"Three-supplier request recorded.":"Request three suitable quotations after Stage 2."}</p><button class="btn" ${p.stage2Complete?"":"disabled"} onclick="route('quotes','${p.id}')">Supplier quotations</button></div>
+<div class="card"><span class="pill warn">Suppliers</span><h3>Quotations</h3><p>${p.quotes.length} quotation(s) recorded. ${p.supplierRequest?"Three-supplier request recorded.":"Request three suitable quotations after Stage 2."}</p>${budgetQuoteNoteLine(p)}<button class="btn" ${p.stage2Complete?"":"disabled"} onclick="route('quotes','${p.id}')">Supplier quotations</button></div>
 </div>
 <div class="grid3" style="margin-top:18px">
 <div class="card"><h3>Reports</h3><div class="actions"><button class="btn" ${p.stage1Complete?"":"disabled"} onclick="downloadReport('${p.id}','s1')">Stage 1 PDF</button><button class="btn" ${p.stage2Complete?"":"disabled"} onclick="downloadReport('${p.id}','s2')">Stage 2 PDF</button></div></div>
@@ -1201,7 +1201,7 @@ const YOUR_PROJECT_ITEMS=[
   {key:'siteInUseDuringBuild',label:'Will your business keep working on site during the build?'}
 ];
 const YOUR_PROJECT_HAVE=[['planningDecision','Planning decision'],['planningDrawings','Planning drawings'],['civils','Civils quote or drawings'],['buildingQuote','Building quote or supplier drawings'],['buildingControl','Building Control approval'],['none','None yet']];
-const YOUR_PROJECT_UPLOADS={planningDecisionNotice:'Planning decision notice',windSnowFigures:"Your supplier's wind and snow figures",planningDecision:'Your planning decision',planningDrawings:'Your planning drawings',civils:'Your civils quote or drawings',buildingQuote:'Your building quote or supplier drawings',buildingControl:'Your Building Control approval',sitePhotos:'Site photos',serviceDrawings:'Service drawings (underground services or power lines)'};
+const YOUR_PROJECT_UPLOADS={planningDecisionNotice:'Planning decision notice',windSnowFigures:"Your supplier's wind and snow figures",planningDecision:'Your planning decision',planningDrawings:'Your planning drawings',civils:'Your civils quote or drawings',buildingQuote:'Your building quote or supplier drawings',buildingControl:'Your Building Control approval',sitePlan:'Site plan or existing drawings',sitePhotos:'Site photos',serviceDrawings:'Service drawings (underground services or power lines)'};
 function yourProjectValue(p,key){
   const f=projectFacts(p),adjacent=String(PROJECT_ADJACENT_LEGACY[f.adjacentExistingBuilding]||f.adjacentExistingBuilding||'');
   if(key==='adjacentExisting')return adjacent.startsWith('Yes')?'Yes':adjacent.startsWith('No')?'No':adjacent==='Not sure'?'Not sure':'';
@@ -1261,11 +1261,17 @@ function yourProjectSelect(id,options,value,extra=''){
   const known=options.some(([v])=>v===value),list=value&&!known?[[value,value],...options]:options;
   return `<select id="${id}"${extra}><option value="">Choose…</option>${list.map(([v,text])=>`<option value="${esc(v)}"${v===value?' selected':''}>${esc(text)}</option>`).join('')}</select>`
 }
+// Stage 1 per-slot status: never any readings, values or text from the file. Site photos are not read.
+function yourProjectUploadStatus(p,id,list){
+  if(id==='sitePhotos'||!list.length)return '';
+  const unreadable=list.some(entry=>!projectDocReadable(entry,p));
+  return `<p class="meta your-project-upload-status">${unreadable?esc(CLIENT_DOC_UNREADABLE_TEXT):'Checked – any problems will be named in your Stage 1 report'}</p>`
+}
 function yourProjectUploadPanel(p,have){
-  const prompts=[...have.filter(id=>id!=='none'),'sitePhotos','serviceDrawings'];
+  const prompts=[...have.filter(id=>id!=='none'),'sitePlan','sitePhotos','serviceDrawings'];
   const files=id=>(p.evidence||[]).filter(entry=>entry.uploadFor===id);
   return `<h2>Upload what you have</h2><p class="meta">PDF, DOCX, DWG, PNG or JPG. ${uploadsLabel(p,'Stage 1')}. Your files are kept with your project and checked in the background.</p>
-<div class="your-project-upload-list stage1-evidence-list">${prompts.map(id=>`<div class="stage1-evidence-row your-project-upload-row"><div><strong>${esc(YOUR_PROJECT_UPLOADS[id])}</strong>${files(id).length?`<p class="meta">${files(id).length} file${files(id).length===1?'':'s'} added</p>`:''}</div><button type="button" class="btn secondary" data-yp-upload="${id}">Upload</button></div>`).join('')}</div>
+<div class="your-project-upload-list stage1-evidence-list">${prompts.map(id=>`<div class="stage1-evidence-row your-project-upload-row"><div><strong>${esc(YOUR_PROJECT_UPLOADS[id])}</strong>${files(id).length?`<p class="meta">${files(id).length} file${files(id).length===1?'':'s'} added</p>${yourProjectUploadStatus(p,id,files(id))}`:''}</div><button type="button" class="btn secondary" data-yp-upload="${id}">Upload</button></div>`).join('')}</div>
 <input id="ypUploadInput" type="file" accept=".pdf,.docx,.dwg,.png,.jpg,.jpeg" hidden><p id="ypUploadStatus" role="status" aria-live="polite"></p>`
 }
 function yourProjectMarkup(p){
@@ -1363,6 +1369,12 @@ function stage1PlanningConsultationLikely(p){
   const f=projectFacts(p),length=Number(f.length),width=Number(f.width);
   return stage1HasValue(f.length)&&stage1HasValue(f.width)&&Number.isFinite(length)&&Number.isFinite(width)&&length>0&&width>0&&length*width>=limit
 }
+const STAGE1_CONDITIONS_LINE='Confirmed planning conditions on your permission';
+// Name only: true when an uploaded decision notice produced planning conditions. The conditions stay in Stage 2.
+function stage1HasUploadedConditions(p){
+  const names=new Set((p.evidence||[]).filter(e=>e&&(e.uploadFor==='planningDecisionNotice'||e.uploadFor==='planningDecision')).map(e=>e.name));
+  return (Array.isArray(p.planningRequirements)?p.planningRequirements:[]).some(r=>r&&Array.isArray(r.types)&&r.types.includes('PLANNING_CONDITION')&&String(r.requirement_text||'').trim()&&names.has(r.source_file))
+}
 function stage1RiskGroups(p){
   const groups={};STAGE1_REPORT_GROUPS.forEach(([key])=>groups[key]=[]);
   const add=(group,name)=>{if(name&&!groups[group].includes(name))groups[group].push(name)};
@@ -1400,6 +1412,7 @@ function stage1RiskGroups(p){
   add('hs','Your duties as the client');
   if(yes('services'))add('hs','Working near services or power lines');
   if(yes('siteInUseDuringBuild'))add('hs','Keeping your site safe while you keep working');else if(unsure('siteInUseDuringBuild'))add('needInfo','Whether your business keeps working on site');
+  if(stage1HasUploadedConditions(p))add('planning',STAGE1_CONDITIONS_LINE);
   stage1NotMatchingAreas(p).forEach(area=>add('notMatching',area));
   if(stage1UploadsUnreadable(p))add('notMatching',STAGE1_UNREADABLE_LINE);
   return groups
@@ -1432,6 +1445,51 @@ function stage1ReportMarkup(p){
   }
   return html+(html?'</ul></section>':'')
 }
+
+// ---- Stage 1 free budget quotes (17 Dec 2026) --------------------------------------------------------------------------------
+// Built only from saved project details. Postcode area only; no name, company, project name, address or colours.
+function budgetQuoteDetails(p){
+  const f=projectFacts(p),NA='Not added',has=stage1HasValue,size=v=>has(v)&&Number(v)>0?`${Number(v)} m`:NA;
+  const pitchSaved=has(f.roofPitch)&&Number.isFinite(Number(f.roofPitch)),ridge=pitchSaved?projectRidgeHeight(p):null;
+  const drawn=Array.isArray(p.geometry&&p.geometry.doors)?p.geometry.doors.filter(Boolean):null;
+  let rollers=NA;
+  const rollerList=drawn?drawn.filter(d=>stage1SummaryDoorKind(d)==='roller'):(Array.isArray(f.rollerDoors)?f.rollerDoors.filter(Boolean):[]);
+  if(rollerList.length)rollers=`${rollerList.length}: ${rollerList.map(d=>`${Number(d.width)>0?d.width:'?'} m wide × ${Number(d.height)>0?d.height:'?'} m high`).join('; ')}`;
+  else if(drawn||String(f.rollerCount)==='0')rollers='None';
+  const personnel=drawn?String(drawn.filter(d=>['personnel','double'].includes(stage1SummaryDoorKind(d))).length):NA;
+  const heated=yourProjectValue(p,'heated'),mez=yourProjectValue(p,'mezzanine'),base=yourProjectValue(p,'base');
+  const pc=String(p.postcode||extractProjectPostcode(p.address)||'').toUpperCase().replace(/\s+/g,'').match(/^([A-Z]{1,2}\d[A-Z\d]?)(\d)[A-Z]{2}$/);
+  return {
+    'Length':size(f.length),'Width':size(f.width),'Eaves height':size(f.height),
+    'Roof pitch':pitchSaved?`${Number(f.roofPitch)}°`:NA,
+    'Calculated ridge height':ridge===null?NA:`${ridge.toFixed(2)} m`,
+    'Roller doors':rollers,'Personnel doors':personnel,
+    'Heated or unheated':heated==='Yes'?'Heated':heated==='No'?'Unheated':NA,
+    'On the area now':has(base)?base:NA,
+    'Mezzanine':mez==='Yes'||mez==='No'?mez:NA,
+    'Postcode area':pc?`${pc[1]} ${pc[2]}`:NA
+  }
+}
+function budgetQuoteCardMarkup(p){
+  const sent=p.budgetQuoteRequest,id=esc(p.id);
+  const warn=`<ul class="budget-quote-warnings"><li>Budget quotes are for the building only (frame, cladding, doors and erection). They do not include the base, groundworks or civils.</li><li>In our experience other costs add around 30% on top of the building and groundworks.</li><li>Prices from suppliers are shown ex VAT.</li></ul>`;
+  const head=`<div class="eyebrow">Free</div><h2>Free budget quotes for your building</h2><p>We ask three suitable building suppliers to give you a budget quote for the building you designed. Requesting quotes is free.</p>`;
+  const rows=obj=>`<dl class="budget-quote-list">${Object.entries(obj).map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
+  if(sent)return `<section class="card budget-quote-card" style="margin-top:18px">${head}${warn}<div class="banner green" role="status"><b>We have your request — we will be in touch about your three budget quotes.</b><div class="meta">${esc(new Date(sent.at).toLocaleDateString('en-GB'))}</div></div></section>`;
+  const details=budgetQuoteDetails(p),missing=Object.entries(details).filter(([,v])=>v==='Not added').map(([k])=>k);
+  const projectKeys=['On the area now','Heated or unheated','Mezzanine','Postcode area'];
+  const needProject=missing.some(k=>projectKeys.includes(k)&&k!=='Postcode area'),needDesign=missing.some(k=>!projectKeys.includes(k)),needDetails=missing.includes('Postcode area');
+  const fix=missing.length?`<p class="budget-quote-missing"><b>Add the missing details in your project first</b></p><div class="actions">${needProject?`<button type="button" class="btn secondary" onclick="route('yourProject','${id}')">Open Your project</button>`:''}${needDesign?`<button type="button" class="btn secondary" onclick="route('buildingLayout','${id}')">Open Building Design</button>`:''}${needDetails?`<button type="button" class="btn secondary" onclick="route('projectSettings','${id}')">Open project details</button>`:''}</div>`:'';
+  return `<section class="card budget-quote-card" style="margin-top:18px">${head}<h3>What we send</h3>${rows(details)}<p class="meta">Colours are not included. We do not send your name, company, project name or address.</p>${warn}${fix}<div class="actions"><button type="button" class="btn green" ${missing.length?'disabled':''} onclick="requestBudgetQuotes('${id}')">Request 3 free budget quotes</button></div></section>`
+}
+function requestBudgetQuotes(id){
+  const p=getP(id);if(!p||p.budgetQuoteRequest)return;
+  const details=budgetQuoteDetails(p);if(Object.values(details).includes('Not added'))return;
+  p.budgetQuoteRequest={at:now(),count:3,stage:'Stage 1',status:'Requested',details};
+  p.history.push({at:now(),text:'Requested three free budget quotes (Stage 1)'});
+  save();stage1Summary(id)
+}
+function budgetQuoteNoteLine(p){return p.budgetQuoteRequest?`<p class="meta budget-quote-recorded">Budget quote request from Stage 1 recorded ${esc(new Date(p.budgetQuoteRequest.at).toLocaleDateString('en-GB'))}.</p>`:''}
 
 // ---- Stage 2 summary sections (12 Dec 2026) -------------------------------------------------------------------------
 // Plain-words names for the sources (England only: the code holds no source names for the other nations).
@@ -2681,7 +2739,7 @@ app.innerHTML=`<div class="container stage1-report"><div class="pagehead"><div c
 <p class="meta stage1-guidance-only">Guidance only, not professional advice.</p>
 ${stage1ReportMarkup(p)}
 ${drawing?`<div class="card" style="margin-top:18px"><h3>Preliminary building illustration</h3><p class="meta">Preliminary Stage 1 illustration only, based on the sizes you gave — not a construction or fabrication drawing.</p><div class="svg-wrap">${drawing}</div></div>`:''}
-<section class="card stage1-decide" style="margin-top:18px"><div class="eyebrow">Decide</div><h2>What next</h2><p>${esc(STAGE1_DECIDE_TEXT)}</p><div class="actions"><button class="btn green" onclick="route('stage2Summary','${esc(id)}')">Go to Stage 2</button><button class="btn secondary" onclick="downloadReport('${esc(id)}','s1')">Download Stage 1 PDF</button></div></section></div>`
+<section class="card stage1-decide" style="margin-top:18px"><div class="eyebrow">Decide</div><h2>What next</h2><p>${esc(STAGE1_DECIDE_TEXT)}</p><div class="actions"><button class="btn green" onclick="route('stage2Summary','${esc(id)}')">Go to Stage 2</button><button class="btn secondary" onclick="downloadReport('${esc(id)}','s1')">Download Stage 1 PDF</button></div></section>${budgetQuoteCardMarkup(p)}</div>`
 }
 
 const stage2Questions=[
@@ -3136,8 +3194,8 @@ const STAGE2_REPORT_ANSWERS={
   buildingControlRoute:['buildingControl','supplierQuotes'],slabBase:['beneathSurface','slabThickness','slabThicknessDetail','reinforcement','groundTesting','surfaceCondition','topo'],drainage:['drainInfo','serviceInfo']
 };
 const STAGE2_REPORT_DOCS={
-  planningNeedInfo:['planningDecisionNotice','planningDecision','planningDrawings'],decisionNotice:['planningDecisionNotice','planningDecision','planningDrawings'],temporaryOrFull:['planningDecisionNotice','planningDecision'],
-  fireBoundary:['buildingQuote','sitePhotos'],fireExits:['buildingQuote'],energy:['buildingQuote'],buildingControlRoute:['buildingControl'],slabBase:['civils','sitePhotos'],drainage:['serviceDrawings'],windSnow:['windSnowFigures'],cdm:['serviceDrawings']
+  planningNeedInfo:['planningDecisionNotice','planningDecision','planningDrawings','sitePlan'],decisionNotice:['planningDecisionNotice','planningDecision','planningDrawings','sitePlan'],temporaryOrFull:['planningDecisionNotice','planningDecision'],
+  fireBoundary:['buildingQuote','sitePlan','sitePhotos'],fireExits:['buildingQuote'],energy:['buildingQuote'],buildingControlRoute:['buildingControl'],slabBase:['civils','sitePhotos'],drainage:['serviceDrawings'],windSnow:['windSnowFigures'],cdm:['serviceDrawings']
 };
 function stage2ReportAnswerLines(p,keys){
   const asked=stage2QuestionsFor(p),out=[];
@@ -3202,7 +3260,7 @@ if(!requireUser())return;let p=getP(id);if(!p)return;
 const fireExitCard=typeof pcBackgroundChecksRender==='function'?pcBackgroundChecksRender(p):'';
 app.innerHTML=`<div class="container"><div class="pagehead"><div><div class="eyebrow">Supplier comparison</div><h1>Supplier quotations</h1><p class="meta">${esc(p.name)}</p></div><div class="actions"><button class="btn secondary" onclick="route('stage2Summary','${esc(id)}')">Back to Stage 2</button><button class="btn secondary" onclick="route('project','${esc(id)}')">Project workspace</button></div></div>
 <div class="grid2"><div class="card"><h3>Add a quotation you already have</h3><div class="field"><label>Supplier</label><input id="qsupplier" placeholder="Supplier name"></div><div class="grid2"><div class="field"><label>Quoted price (£)</label><input id="qprice" type="number" step="1"></div><div class="field"><label>Lead time</label><input id="qlead" placeholder="e.g. 12 weeks"></div></div><div class="field"><label>What is included / excluded?</label><textarea id="qscope" placeholder="Main scope, exclusions, assumptions, optional items"></textarea></div><div class="field"><label>Quotation file</label><input id="qfile" type="file"></div><button class="btn green" onclick="addQuote('${esc(id)}')">Add quotation</button></div>
-<div class="card"><span class="pill">Three suppliers</span><h3>Request three suitable quotations</h3><p>Ask for three quotations from three different suitable building suppliers.</p><p class="meta quote-building-only">${QUOTE_BUILDING_ONLY_NOTE}</p>${p.supplierRequest?`<div class="banner green"><b>We have your request</b><div class="meta">We will be in touch about supplier quotations. ${new Date(p.supplierRequest.at).toLocaleString("en-GB")}</div></div>`:`<button class="btn green" onclick="requestThreeSuppliers('${esc(id)}')">Request 3 quotations</button>`}</div></div>
+<div class="card"><span class="pill">Three suppliers</span><h3>Request three suitable quotations</h3><p>Ask for three quotations from three different suitable building suppliers.</p><p class="meta quote-building-only">${QUOTE_BUILDING_ONLY_NOTE}</p>${budgetQuoteNoteLine(p)}${p.supplierRequest?`<div class="banner green"><b>We have your request</b><div class="meta">We will be in touch about supplier quotations. ${new Date(p.supplierRequest.at).toLocaleString("en-GB")}</div></div>`:`<button class="btn green" onclick="requestThreeSuppliers('${esc(id)}')">Request 3 quotations</button>`}</div></div>
 ${fireExitCard}
 <div class="card" style="margin-top:18px"><h3>Quotation comparison</h3>${p.quotes.length?`<table><thead><tr><th>Supplier</th><th>Price</th><th>Lead time</th><th>Scope / exclusions</th><th>File</th></tr></thead><tbody>${p.quotes.map(q=>`<tr><td>${esc(q.supplier)}</td><td>${q.price?`£${Number(q.price).toLocaleString()}`:'—'}</td><td>${esc(q.lead||'—')}</td><td>${esc(q.scope||'—')}</td><td>${esc(q.file||'—')}</td></tr>`).join('')}</tbody></table>`:`<p class="meta">No quotations recorded yet.</p>`}</div></div>`
 }

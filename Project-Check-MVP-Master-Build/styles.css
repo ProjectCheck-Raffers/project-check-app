@@ -1709,3 +1709,16 @@ body[data-page="home"] .menu-button span{width:25px;height:3px;border-radius:2px
   .site-check-item{padding:10px 12px}
   .site-check-actions .btn{width:100%}
 }
+
+/* Step 6 (17 Dec 2026): Stage 1 upload status and free budget quotes. Mobile first, no fixed widths. */
+.your-project-upload-status{margin:4px 0 0;overflow-wrap:anywhere}
+.budget-quote-card{overflow-wrap:anywhere;max-width:100%}
+.budget-quote-list{display:grid;grid-template-columns:1fr;gap:8px;margin:12px 0}
+.budget-quote-list>div{padding:8px 10px;border:1px solid #d7e3dc;border-radius:10px;min-width:0}
+.budget-quote-list dt{font-size:.85rem;color:#4a5a52}
+.budget-quote-list dd{margin:2px 0 0;font-weight:600}
+.budget-quote-warnings{margin:12px 0;padding-left:20px}
+.budget-quote-missing{margin:10px 0 6px}
+.budget-quote-card .actions .btn{max-width:100%;white-space:normal}
+.budget-quote-card .btn[disabled]{opacity:.55;cursor:not-allowed}
+@media(min-width:700px){.budget-quote-list{grid-template-columns:1fr 1fr}}
