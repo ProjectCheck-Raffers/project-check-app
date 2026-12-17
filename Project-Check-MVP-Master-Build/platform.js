@@ -25,7 +25,7 @@ function pendingProfileFor(user){
 }
 function clearPendingProfile(){try{localStorage.removeItem(PENDING_PROFILE_KEY)}catch(e){}}
 
-const isCeoUser=user=>user?.app_metadata?.project_check_role==="ceo";
+const isAdminProfile=profile=>profile?.is_admin===true;
 let lastSnapshot="";
 function assert(error){if(error)throw error}
 function profileFromUser(user,overrides={}){
@@ -98,14 +98,14 @@ async function hydrateState(){
   // short-lived matching pending registration record) over a stale profile
   // row so details from an earlier test/customer can never win by fallback.
   const repaired={...profile,full_name:hasText(registration.full_name)?registration.full_name:profile.full_name,company_name:hasText(registration.company_name)?registration.company_name:profile.company_name,company_address:hasText(registration.company_address)?registration.company_address:(profile.company_address||""),business_email:hasText(registration.business_email)?registration.business_email:profile.business_email,mobile_number:hasText(registration.mobile_number)?registration.mobile_number:profile.mobile_number};
-  if(repaired.full_name!==profile.full_name||repaired.company_name!==profile.company_name||repaired.company_address!==(profile.company_address||"")||repaired.business_email!==profile.business_email||repaired.mobile_number!==profile.mobile_number){repaired.updated_at=new Date().toISOString();const {error:ue}=await client.from("profiles").upsert(repaired);assert(ue);profile=repaired}
+  if(repaired.full_name!==profile.full_name||repaired.company_name!==profile.company_name||repaired.company_address!==(profile.company_address||"")||repaired.business_email!==profile.business_email||repaired.mobile_number!==profile.mobile_number){repaired.updated_at=new Date().toISOString();const {is_admin:_ignoredAdmin,...repairedWrite}=repaired;const {error:ue}=await client.from("profiles").upsert(repairedWrite);assert(ue);profile=repaired}
  }
  if(hasText(profile.full_name)&&hasText(profile.company_name)&&hasText(profile.business_email)&&hasText(profile.mobile_number))clearPendingProfile();
  const {data:rows,error:re}=await client.from("projects").select("project_data").eq("owner_id",user.id).order("created_at",{ascending:true});assert(re);
  const projects=(rows||[]).map(r=>({...r.project_data,owner:user.id}));
  const localUser={id:user.id,email:profile.business_email||user.email,name:profile.full_name||"",company:profile.company_name||"",companyAddress:profile.company_address||"",mobile:profile.mobile_number||""};
  lastSnapshot=JSON.stringify({projects,users:[localUser]});
- return {enabled:true,user:{id:user.id,email:localUser.email,isCeo:isCeoUser(user)},users:[localUser],projects};
+ return {enabled:true,user:{id:user.id,email:localUser.email,isCeo:isAdminProfile(profile)},users:[localUser],projects};
 }
 async function captureState(state){
  if(!enabled)return {enabled:false};

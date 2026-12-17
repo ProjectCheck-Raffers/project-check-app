@@ -282,9 +282,62 @@ function feedsFor(nation,lat,lng){
   ];
 }
 
+// Request guard: GET only, per-IP rate limit (per serverless instance), strict query validation.
+const RATE_LIMIT=30,RATE_WINDOW_MS=60000,RATE_MAX_KEYS=5000,MAX_QUERY_VALUE_LEN=64;
+const rateHits=new Map();
+function clientIp(req){
+  const h=(req.headers||{}),xff=h['x-forwarded-for'];
+  const first=String(Array.isArray(xff)?xff[0]:xff||'').split(',')[0].trim();
+  if(first)return first;
+  const real=String(Array.isArray(h['x-real-ip'])?h['x-real-ip'][0]:h['x-real-ip']||'').trim();
+  if(real)return real;
+  return String((req.socket&&req.socket.remoteAddress)||(req.connection&&req.connection.remoteAddress)||'unknown');
+}
+function rateCheck(req,now){
+  if(rateHits.size>=RATE_MAX_KEYS){
+    for(const [k,v] of rateHits)if(v.reset<=now)rateHits.delete(k);
+    while(rateHits.size>=RATE_MAX_KEYS)rateHits.delete(rateHits.keys().next().value);
+  }
+  const ip=clientIp(req).slice(0,64);
+  let e=rateHits.get(ip);
+  if(!e||e.reset<=now){e={count:0,reset:now+RATE_WINDOW_MS};rateHits.set(ip,e)}
+  e.count++;
+  return e.count>RATE_LIMIT?Math.max(1,Math.ceil((e.reset-now)/1000)):0;
+}
+function guardError(res,status,message,extra){
+  res.setHeader('Content-Type','application/json; charset=utf-8');
+  res.setHeader('Cache-Control','no-store');
+  Object.keys(extra||{}).forEach(k=>res.setHeader(k,extra[k]));
+  res.status(status).send(JSON.stringify({error:message}));
+}
+// Returns true when the request was rejected (response already sent).
+function rejectRequest(req,res){
+  if(req.method!=='GET'){guardError(res,405,'Method not allowed. Use GET.',{Allow:'GET'});return true}
+  const wait=rateCheck(req,Date.now());
+  if(wait){guardError(res,429,'Too many requests. Please try again shortly.',{'Retry-After':String(wait)});return true}
+  return false;
+}
+function badQuery(query){
+  const bad=(m)=>m;
+  for(const key of Object.keys(query)){
+    const v=query[key];
+    if(Array.isArray(v)||(v!==null&&typeof v==='object'))return bad('Invalid query.');
+    if(String(v).length>MAX_QUERY_VALUE_LEN)return bad('Query value too long.');
+  }
+  const present=k=>query[k]!==undefined&&query[k]!=='';
+  if(present('lat')&&!Number.isFinite(Number(query.lat)))return bad('Latitude must be a number.');
+  if(present('lng')&&!Number.isFinite(Number(query.lng)))return bad('Longitude must be a number.');
+  if(present('nation')&&!NATIONS.includes(String(query.nation).trim().toLowerCase()))return bad('Nation must be England, Wales, Scotland or Northern Ireland.');
+  return '';
+}
+const NATIONS=['england','wales','scotland','northern ireland'];
+
 module.exports=async function siteConstraints(req,res){
   try{
+    if(rejectRequest(req,res))return;
     const query=req.query||{};
+    const queryProblem=badQuery(query);
+    if(queryProblem)return sendJson(res,400,{error:queryProblem});
     const postcode=String(query.postcode||'').trim().toUpperCase().slice(0,12);
     let lat=query.lat===undefined||query.lat===''?NaN:Number(query.lat),lng=query.lng===undefined||query.lng===''?NaN:Number(query.lng);
     let nation=normaliseNation(query.nation);
