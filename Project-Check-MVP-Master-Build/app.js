@@ -210,9 +210,9 @@ function openSiteDrawer(){
 syncAuth();
 const drawer=document.querySelector("#siteDrawer"),backdrop=document.querySelector("#drawerBackdrop"),toggle=document.querySelector("#menuBtn");
 drawerReturnFocus=document.activeElement;drawer.inert=false;drawer.setAttribute("aria-hidden","false");backdrop.hidden=false;toggle.setAttribute("aria-expanded","true");document.body.classList.add("drawer-open");
-drawer.querySelector(".drawer-project-journey button:not([hidden]),.drawer-nav button:not([hidden])")?.focus();
+drawer.querySelector(".drawer-project-journey button:not([hidden]),.drawer-nav :is(button,a[data-route]):not([hidden])")?.focus();
 }
-document.addEventListener('click',e=>{let r=e.target.closest('[data-route]');if(r){closeSiteDrawer(false);route(r.dataset.route,r.dataset.id)}});
+document.addEventListener('click',e=>{let r=e.target.closest('[data-route]');if(r){if(r.tagName==='A'){if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault()}closeSiteDrawer(false);route(r.dataset.route,r.dataset.id)}});
 document.querySelector("#menuBtn").onclick=openSiteDrawer;
 document.querySelector("#drawerClose").onclick=()=>closeSiteDrawer();
 document.querySelector("#drawerBackdrop").onclick=()=>closeSiteDrawer();
