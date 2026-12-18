@@ -2966,7 +2966,7 @@ if(typeof buildStage2Findings==='function')buildStage2Findings(p);
 // (still driven only by the existing, unchanged runStage2Risks()). Shows
 // nothing at all when no evidence-derived findings exist yet, so a project
 // with no uploaded evidence sees no change at all.
-ensureSiteChecks(p);
+if(planningPackReady(p))ensureSiteChecks(p);
 let stage2Findings=(p.stage2Findings?Object.values(p.stage2Findings):[]);
 // 12 Dec 2026: read the saved regs results before the background checks below (they clear them when the design is not confirmed).
 const guidanceCard=stage2GuidanceMarkup(p);
@@ -3046,6 +3046,13 @@ function siteChecksOutOfDate(entry,postcode){
   const age=Date.now()-Number(entry.fetchedAt||0);
   return entry.failed?age>SITE_CHECKS_RETRY_MS:age>SITE_CHECKS_MAX_AGE_MS
 }
+// Results saved before the check links and refusals were added: findings without checkLabel, or nearby data without a refusals array.
+function siteChecksSavedIsOld(p){
+  const sc=p.siteConstraints,np=p.nearbyPlanning;
+  if(sc&&!sc.failed&&sc.data&&Array.isArray(sc.data.findings)&&sc.data.findings.some(f=>f&&!Object.prototype.hasOwnProperty.call(f,'checkLabel')))return true;
+  if(np&&!np.failed&&np.data&&!Array.isArray(np.data.refusals))return true;
+  return false
+}
 async function siteChecksFetch(url){
   const response=await fetch(url,{headers:{Accept:'application/json'}});
   if(!response.ok)throw new Error('HTTP '+response.status);
@@ -3061,7 +3068,7 @@ function ensureSiteChecks(p,opts){
   if(!postcode||siteChecksInFlight[p.id])return;
   const f=projectFacts(p),pt=[f.buildingPosition,f.buildingFootprint&&f.buildingFootprint.center].find(c=>c&&Number.isFinite(Number(c.lat))&&Number.isFinite(Number(c.lng)));
   const pos=pt?Number(pt.lat).toFixed(5)+','+Number(pt.lng).toFixed(5):'';
-  if(!force&&!siteChecksOutOfDate(p.siteConstraints,postcode)&&!siteChecksOutOfDate(p.nearbyPlanning,postcode)&&(p.siteConstraints.pos||'')===pos&&(p.nearbyPlanning.pos||'')===pos)return;
+  if(!force&&!siteChecksOutOfDate(p.siteConstraints,postcode)&&!siteChecksOutOfDate(p.nearbyPlanning,postcode)&&!siteChecksSavedIsOld(p)&&(p.siteConstraints.pos||'')===pos&&(p.nearbyPlanning.pos||'')===pos)return;
   siteChecksInFlight[p.id]=true;delete siteChecksMessage[p.id];
   const query='postcode='+encodeURIComponent(postcode)+(pos?'&lat='+pos.split(',')[0]+'&lng='+pos.split(',')[1]:'');
   const keep=(field,result)=>{
@@ -3090,12 +3097,12 @@ function stage1SiteCheckNames(p){
     if(sc.failed||!sc.data||!Array.isArray(sc.data.findings))out.needInfo=true;
     else sc.data.findings.forEach(f=>{
       if(f.status==='flagged'&&SITE_CHECKS_STAGE1_NAMES[f.id]){if(!out.flagged.includes(SITE_CHECKS_STAGE1_NAMES[f.id]))out.flagged.push(SITE_CHECKS_STAGE1_NAMES[f.id])}
-      else if(f.status==='need_info')out.needInfo=true
+      else if(f.status==='need_info'&&f.id!=='coal_mining')out.needInfo=true
     })
   }
   if(np&&np.postcode===postcode){
     if(np.failed||!np.data||np.data.coverageStatus==='need_info')out.needInfo=true;
-    else if(Array.isArray(np.data.items)&&np.data.items.length)out.history=true
+    else if((Array.isArray(np.data.items)&&np.data.items.length)||(Array.isArray(np.data.refusals)&&np.data.refusals.length))out.history=true
   }
   return out
 }
@@ -3111,11 +3118,38 @@ function siteChecksRefreshRow(p){
   const busy=!!siteChecksInFlight[p.id];
   return `<div class="actions site-check-actions"><button class="btn secondary" onclick="refreshSiteChecks('${esc(p.id)}')" ${busy?'disabled':''}>${busy?'Checking…':'Refresh checks'}</button></div>`
 }
+// Stage 2 planning pack gate (18 Dec 2026): Site Layout AND Building Design both confirmed.
+const PLANNING_PACK_WAIT='Finish Site Layout and Building Design to see your planning pack.';
+function planningPackReady(p){const f=projectFacts(p);return !!f&&f.siteLayoutStatus==='confirmed'&&f.buildingDesignStatus==='confirmed'}
+function planningPackWaitMarkup(){return `<div class="card site-checks-card" style="margin-top:18px"><h3>Your planning pack</h3><p>${esc(PLANNING_PACK_WAIT)}</p></div>`}
+const SITE_REGISTER_LINKS={'England':'https://www.gov.uk/search-register-planning-decisions','Wales':'https://www.gov.wales/find-your-local-planning-authority','Scotland':'https://www.eplanning.scot/','Northern Ireland':'https://planningregister.planningsystemni.gov.uk/simple-search'};
+function siteChecksNation(p){
+  const find=e=>e&&e.data&&typeof e.data.nation==='string'&&SITE_REGISTER_LINKS[e.data.nation]?e.data.nation:'';
+  // Only the API answer or a BT postcode identifies a nation. Other prefixes cross borders, so we never guess England.
+  return find(p.nearbyPlanning)||find(p.siteConstraints)||(/^\s*BT/i.test(siteChecksPostcode(p))?'Northern Ireland':'')
+}
+// One link when the nation is known; otherwise one link per nation.
+function siteRegisterLinks(p){
+  const n=siteChecksNation(p);
+  return n?[{label:'Find your council planning register',openLabel:'Open the council planning register',url:SITE_REGISTER_LINKS[n]}]:Object.keys(SITE_REGISTER_LINKS).map(k=>({label:k+' planning register',openLabel:'Open the '+k+' planning register',url:SITE_REGISTER_LINKS[k]}))
+}
+const SITE_MAP_LINKS={'England':[['planning.data.gov.uk map','https://www.planning.data.gov.uk/map/']],'Wales':[['DataMapWales','https://datamap.gov.wales/']],'Scotland':[['Historic Environment Scotland portal','https://portal.historicenvironment.scot/'],['SEPA flood map','https://map.sepa.org.uk/floodmap/map.htm']],'Northern Ireland':[['Flood Maps NI','https://www.infrastructure-ni.gov.uk/topics/flood-maps-ni'],['Historic Environment Map Viewer','https://www.communities-ni.gov.uk/services/historic-environment-map-viewer']]};
+function siteMapLinks(p){const n=siteChecksNation(p);return (n?[n]:Object.keys(SITE_MAP_LINKS)).flatMap(k=>SITE_MAP_LINKS[k].map(([l,u])=>({label:'Check on '+(n?'':k+': ')+l,url:u})))}
+function siteChecksButton(url,label){const href=siteChecksSafeHref(url);return href?`<a class="btn secondary site-check-button" href="${esc(href)}" target="_blank" rel="noopener">${esc(label)}</a>`:''}
+// Need info wording for one finding: the same plain sentence every time, plus a check button only when we hold a verified link.
+function siteCheckNeedInfo(f){
+  const detail=String(f.detail||'').replace(/\s*Check with the council\.?\s*$/i,'').trim();
+  const lead='Need info: we could not check this automatically.';
+  const text=/^need info:/i.test(detail)?detail:(detail&&detail!==lead&&!/^we could not check this automatically\.?$/i.test(detail)?lead+' '+detail:lead);
+  const hasNew=Object.prototype.hasOwnProperty.call(f,'checkLabel');
+  const url=hasNew?f.checkUrl:f.sourceUrl,label=hasNew?f.checkLabel:(f.source?String(f.source):'the official map');
+  return {text,url:siteChecksSafeHref(url)?url:'',label:label?`Check on ${label}`:''}
+}
 function stage2SiteChecksModel(p,pdf){
   const postcode=siteChecksPostcode(p),entry=p.siteConstraints,busy=!pdf&&!!siteChecksInFlight[p.id],parts=[];
   if(!postcode)parts.push({t:'notice',text:'Add the site postcode to your project so we can check the official public data.'});
   else if(!entry||entry.postcode!==postcode){if(busy)parts.push({t:'loading'});else parts.push({t:'notice',text:'These checks have not run yet. Press Refresh checks.'})}
-  else if(entry.failed||!entry.data||!Array.isArray(entry.data.findings))parts.push({t:'notice',text:'We could not reach the official data services, so site constraints could not be checked. Check with the council.'});
+  else if(entry.failed||!entry.data||!Array.isArray(entry.data.findings))parts.push({t:'needinfo1',text:'Need info: we could not check this automatically.',links:siteMapLinks(p)});
   else{
     const rank={flagged:0,need_info:1,clear:2};
     if(busy)parts.push({t:'loading'});
@@ -3127,34 +3161,85 @@ function stage2SiteChecksModel(p,pdf){
 function stage2SiteChecksMarkup(p){
   const m=stage2SiteChecksModel(p),postcode=siteChecksPostcode(p);
   const chip=s=>s==='flagged'?'<span class="pill warn">Flagged</span>':s==='need_info'?'<span class="pill blue">Need info</span>':'<span class="pill">Clear</span>';
-  const body=m.parts.map(part=>part.t==='loading'?'<p class="meta site-check-loading" role="status">Checking official public data…</p>':part.t==='notice'?siteChecksNeedInfoBox(part.text):`<div class="site-check-list">${part.list.map(f=>`<article class="site-check-item site-check-${esc(f.status)}"><div class="site-check-head"><h4>${esc(f.name)}</h4>${chip(f.status)}</div><p>${esc(f.detail)}</p><p class="meta">Source: ${esc(f.source||'Official public data')}${siteChecksSafeHref(f.sourceUrl)?' · '+siteChecksLink(f.sourceUrl,'View source'):''}</p></article>`).join('')}</div>`).join('');
+  const finding=f=>{
+    if(f.status==='need_info'){const n=siteCheckNeedInfo(f);return `<article class="site-check-item site-check-need_info"><div class="site-check-head"><h4>${esc(f.name)}</h4>${chip(f.status)}</div><p>${esc(n.text)}</p>${n.url&&n.label?`<div class="actions site-check-fallback">${siteChecksButton(n.url,n.label)}</div>`:''}</article>`}
+    return `<article class="site-check-item site-check-${esc(f.status)}"><div class="site-check-head"><h4>${esc(f.name)}</h4>${chip(f.status)}</div><p>${esc(f.detail)}</p><p class="meta">Source: ${esc(f.source||'Official public data')}${siteChecksSafeHref(f.sourceUrl)?' · '+siteChecksLink(f.sourceUrl,'View source'):''}</p></article>`
+  };
+  const body=m.parts.map(part=>part.t==='loading'?'<p class="meta site-check-loading" role="status">Checking official public data…</p>':part.t==='notice'?siteChecksNeedInfoBox(part.text):part.t==='needinfo1'?`${siteChecksNeedInfoBox(part.text)}<div class="actions site-check-fallback">${part.links.map(l=>siteChecksButton(l.url,l.label)).join('')}</div>`:`<div class="site-check-list">${part.list.map(finding).join('')}</div>`).join('');
   return `<div class="card site-checks-card" style="margin-top:18px"><h3>${esc(m.title)}</h3><p class="meta">${esc(m.meta)}</p>${body}${siteChecksMessage[p.id]?`<p class="meta">${esc(siteChecksMessage[p.id])}</p>`:''}${postcode?siteChecksRefreshRow(p):''}</div>`
 }
+function siteIsRefusedDecision(d){return /refus|reject/i.test(String(d||''))}
 function stage2NearbyPlanningModel(p,pdf){
   const postcode=siteChecksPostcode(p),entry=p.nearbyPlanning,busy=!pdf&&!!siteChecksInFlight[p.id];
-  const register='https://www.gov.uk/search-register-planning-decisions',parts=[];
+  const register=siteRegisterLinks(p),parts=[];
   if(!postcode)parts.push({t:'notice',text:'Add the site postcode to your project so we can look for nearby planning applications.'});
   else if(!entry||entry.postcode!==postcode){if(busy)parts.push({t:'loading'});else parts.push({t:'notice',text:'This check has not run yet. Press Refresh checks.'})}
-  else if(entry.failed||!entry.data)parts.push({t:'notice',text:'The public planning data could not be reached, so nearby planning history could not be checked. Check your council planning register directly.'},{t:'register',url:register});
+  else if(entry.failed||!entry.data)parts.push({t:'notice',text:'The public planning data could not be reached, so nearby planning history could not be checked. Check your council planning register directly.'},{t:'register',links:register});
   else{
-    const d=entry.data,items=Array.isArray(d.items)?d.items:[],km=Number(d.searchedKm)||3;
+    // Refused applications live in Part 3; older saved results may still hold them in items, so drop them here.
+    const d=entry.data,items=(Array.isArray(d.items)?d.items:[]).filter(i=>i&&!siteIsRefusedDecision(i.decision)),km=Number(d.searchedKm)||3;
     const list={t:'nearby',header:`Search radius: ${d.radiusKm} km${d.authority?' · '+d.authority:''}. Nearest first.`,items};
-    if(d.coverageStatus==='need_info'){parts.push({t:'notice',text:d.coverageNote||'Nearby planning history could not be checked. Check your council planning register directly.'},{t:'register',url:register});if(items.length)parts.push(list)}
-    else if(!items.length)parts.push({t:'text',text:`No industrial planning applications were found in the public data within ${km} km. This is not proof that none exist. Check your council planning register to be sure.`},{t:'register',url:register});
+    if(d.coverageStatus==='need_info'){parts.push({t:'notice',text:d.coverageNote||'Nearby planning history could not be checked. Check your council planning register directly.'},{t:'register',links:register});if(items.length)parts.push(list)}
+    else if(!items.length)parts.push({t:'text',text:`No industrial approvals were found in the public data within ${km} km. This is not proof that none exist. Check your council planning register to be sure.`},{t:'register',links:register});
     else parts.push(list);
     if(items.length&&Array.isArray(d.sources)&&d.sources.length)parts.push({t:'sources',text:`Sources: ${d.sources.join('; ')}.`})
   }
-  return {title:'Nearby industrial planning applications',meta:'Public data — verify on site. Past applications for industrial buildings close to your site, from public council records.',parts}
+  return {title:'Nearby industrial approvals',meta:'Public data — verify on site. Approved, pending or withdrawn applications for industrial buildings close to your site, from public council records.',parts}
+}
+function siteNearbyRows(items){
+  return `<p class="meta">${esc(items.header)}</p><div class="site-check-list">${items.items.map(i=>`<article class="site-check-item"><div class="site-check-head"><h4 class="site-check-ref">${esc(i.reference)}</h4><span class="pill neutral">${esc(i.distanceKm)} km away</span></div><p>${esc(i.description)}</p><p class="meta">Decision: ${esc(i.decision||'Not known')}${i.decisionDate?' · '+esc(siteChecksDay(i.decisionDate)):''}${i.authority?' · '+esc(i.authority):''}${i.receivedDate?' · Received '+esc(siteChecksDay(i.receivedDate)):''}</p>${siteChecksSafeHref(i.url)?`<p class="meta">${siteChecksLink(i.url,'View on the council portal')}</p>`:''}</article>`).join('')}</div>`
 }
 function stage2NearbyPlanningMarkup(p){
   const m=stage2NearbyPlanningModel(p);
-  const body=m.parts.map(part=>part.t==='loading'?'<p class="meta site-check-loading" role="status">Checking official public data…</p>':part.t==='notice'?siteChecksNeedInfoBox(part.text):part.t==='register'?`<p class="meta">${siteChecksLink(part.url,'Find your council planning register')}</p>`:part.t==='text'?`<p>${esc(part.text)}</p>`:part.t==='sources'?`<p class="meta">${esc(part.text)}</p>`:`<p class="meta">${esc(part.header)}</p><div class="site-check-list">${part.items.map(i=>`<article class="site-check-item"><div class="site-check-head"><h4 class="site-check-ref">${esc(i.reference)}</h4><span class="pill neutral">${esc(i.distanceKm)} km away</span></div><p>${esc(i.description)}</p><p class="meta">Decision: ${esc(i.decision||'Not known')}${i.decisionDate?' · '+esc(siteChecksDay(i.decisionDate)):''}${i.authority?' · '+esc(i.authority):''}${i.receivedDate?' · Received '+esc(siteChecksDay(i.receivedDate)):''}</p>${siteChecksSafeHref(i.url)?`<p class="meta">${siteChecksLink(i.url,'View on the council portal')}</p>`:''}</article>`).join('')}</div>`).join('');
+  const body=m.parts.map(part=>part.t==='loading'?'<p class="meta site-check-loading" role="status">Checking official public data…</p>':part.t==='notice'?siteChecksNeedInfoBox(part.text):part.t==='register'?`<p class="meta">${part.links.map(l=>siteChecksLink(l.url,l.label)).join(' · ')}</p>`:part.t==='text'?`<p>${esc(part.text)}</p>`:part.t==='sources'?`<p class="meta">${esc(part.text)}</p>`:siteNearbyRows({header:part.header,items:part.items})).join('');
   return `<div class="card site-checks-card" style="margin-top:18px"><h3>${esc(m.title)}</h3><p class="meta">${esc(m.meta)}</p>${body}</div>`
 }
-// Planning conditions cards (PB-10 format). Only from data that exists: conditions read from an uploaded decision notice
-// (p.planningRequirements), and published conditions of nearby applications (London only). Nothing is invented.
-const SITE_COND_AFFECTS=[[/colour|material|sample|cladding|external (finish|surfaces)|finish/i,'Colour or materials'],[/access|park|turning|footway|sight ?line|highway|vehicle/i,'Parking or access'],[/drain|surface water|flood|sewer/i,'Drainage'],[/coal|mine|mining|ground investigation|contamina|borehole|ground gas/i,'Ground or coal mining'],[/time limit|within (three|five|\d+) years|begun before|temporary|shall be removed/i,'Time limit'],[/approved (plans|drawings)|accordance with the (plans|drawings)|height|size|elevation/i,'Height, size or design'],[/waste|refuse|recycl/i,'Waste'],[/noise|hours|dust|lighting|odour/i,'Noise or working hours'],[/tree|landscap|ecolog|bat|bird/i,'Landscaping or nature']];
-function siteCondAffects(text){const hit=SITE_COND_AFFECTS.filter(([re])=>re.test(text)).map(([,label])=>label);return hit.length?hit.slice(0,2).join('; '):'Need info'}
+// ---- Part 3: nearby council refusals ----
+const SITE_REFUSAL_NOT_READ='Reason: not yet read. Open the council portal to see the decision notice.';
+// Reads a plain refusal reason only from a decision notice the client uploaded that contains the refusal's reference.
+function siteRefusalReason(p,r){
+  if(r&&String(r.reason||'').trim())return {text:String(r.reason).trim(),from:String(r.reasonSource||'').trim()};
+  const ref=String(r&&r.reference||'').trim().toLowerCase();
+  if(ref.length<5)return null;
+  const evidence=(Array.isArray(p.evidence)?p.evidence:[]).filter(e=>e&&(e.uploadFor==='planningDecisionNotice'||e.uploadFor==='planningDecision')&&e.extractedText);
+  for(const e of evidence){
+    const text=String(e.extractedText).replace(/\s+/g,' ');
+    if(!text.toLowerCase().includes(ref))continue;
+    const m=/reasons?\s+for\s+(?:the\s+)?refusal\s*:?\s*(.{20,400})/i.exec(text);
+    if(!m)continue;
+    const cut=m[1].split(/(?<=[.;])\s/)[0].trim();
+    if(cut.length>=20)return {text:cut.slice(0,260),from:'Your uploaded decision notice'}
+  }
+  return null
+}
+function stage2NearbyRefusalsModel(p,pdf){
+  const postcode=siteChecksPostcode(p),entry=p.nearbyPlanning,busy=!pdf&&!!siteChecksInFlight[p.id];
+  const register=siteRegisterLinks(p),parts=[];
+  if(!postcode)parts.push({t:'notice',text:'Add the site postcode to your project so we can look for nearby council refusals.'});
+  else if(!entry||entry.postcode!==postcode){if(busy)parts.push({t:'loading'});else parts.push({t:'notice',text:'This check has not run yet. Press Refresh checks.'})}
+  else if(entry.failed||!entry.data)parts.push({t:'notice',text:'The public planning data could not be reached, so nearby refusals could not be checked. Check your council planning register directly.'},{t:'register',links:register});
+  else{
+    const d=entry.data,refusals=Array.isArray(d.refusals)?d.refusals.filter(Boolean):[],km=Number(d.searchedKm)||3;
+    const rows=refusals.map(r=>{const why=siteRefusalReason(p,r);return {...r,reasonText:why?why.text:'',reasonFrom:why?why.from:''}});
+    if(d.coverageStatus==='need_info'){parts.push({t:'notice',text:d.coverageNote||'Nearby planning history could not be checked. Check your council planning register directly.'},{t:'register',links:register});if(rows.length)parts.push({t:'refusals',rows})}
+    else if(!rows.length)parts.push({t:'text',text:`No industrial refusals were found in the public data within ${km} km. This is not proof that none exist.`},{t:'register',links:register});
+    else parts.push({t:'refusals',rows});
+    if(d.refusalsNote)parts.push({t:'text',text:String(d.refusalsNote)})
+  }
+  return {title:'Nearby council refusals',meta:'Industrial and yard applications the council refused near your site, and why where we could read the notice.',parts}
+}
+function stage2NearbyRefusalsMarkup(p){
+  const m=stage2NearbyRefusalsModel(p);
+  const body=m.parts.map(part=>part.t==='loading'?'<p class="meta site-check-loading" role="status">Checking official public data…</p>':part.t==='notice'?siteChecksNeedInfoBox(part.text):part.t==='register'?`<p class="meta">${part.links.map(l=>siteChecksLink(l.url,l.label)).join(' · ')}</p>`:part.t==='text'?`<p>${esc(part.text)}</p>`:`<div class="site-check-list">${part.rows.map(r=>`<article class="site-check-item site-refusal-card"><div class="site-check-head"><h4 class="site-check-ref">${esc(r.reference)}</h4><span class="pill neutral">${esc(r.distanceKm)} km away</span></div><p>${esc(r.description)}</p><p class="meta">Decision: ${esc(r.decision||'Refused')}${r.decisionDate?' · Decision date: '+esc(siteChecksDay(r.decisionDate)):''}${r.authority?' · '+esc(r.authority):''}</p><p class="site-refusal-reason">${r.reasonText?'Reason: '+esc(r.reasonText)+(r.reasonFrom?' ('+esc(r.reasonFrom)+')':''):esc(SITE_REFUSAL_NOT_READ)}</p>${siteChecksSafeHref(r.url)?`<p class="meta">${siteChecksLink(r.url,'View on the council portal')}</p>`:''}</article>`).join('')}</div>`).join('');
+  return `<div class="card site-checks-card" style="margin-top:18px"><h3>${esc(m.title)}</h3><p class="meta">${esc(m.meta)}</p>${body}</div>`
+}
+// ---- Part 4: likely planning conditions ----
+// Only from data that exists: conditions read from an uploaded decision notice (p.planningRequirements), decision notices read by
+// the team (p.teamReadNotices, only if present), and published conditions of nearby applications (London only). Nothing is invented.
+const SITE_COND_GROUPS=['Materials or colour','Drainage','Noise or working hours','Lighting','Parking or access','Time limit','Ground or coal mining','Landscaping or nature','Other'];
+const SITE_COND_AFFECTS=[[/colour|material|sample|cladding|external (finish|surfaces)|finish/i,'Materials or colour'],[/drain|surface water|flood(?!\s*-?light)|sewer/i,'Drainage'],[/noise|hours of (work|operation|use)|working hours|dust|odour/i,'Noise or working hours'],[/light(ing|s)?\b|floodlight|illuminat|light spill/i,'Lighting'],[/access|park|turning|footway|sight ?line|highway|vehicle/i,'Parking or access'],[/time limit|within (three|five|\d+) years|begun before|temporary|shall be removed/i,'Time limit'],[/coal|mine|mining|ground investigation|contamina|borehole|ground gas/i,'Ground or coal mining'],[/tree|landscap|ecolog|bat|bird/i,'Landscaping or nature'],[/approved (plans|drawings)|accordance with the (plans|drawings)|height|size|elevation|waste|refuse|recycl/i,'Other']];
+function siteCondGroup(text){const hit=SITE_COND_AFFECTS.filter(([re])=>re.test(text)).map(([,label])=>label);return SITE_COND_GROUPS.find(g=>hit.includes(g))||'Other'}
+function siteCondAffects(text){return siteCondGroup(text)}
 function siteCondWho(text){
   if(/mining remediation|coal authority/i.test(text))return 'Mining Remediation Authority';
   if(/highway|roads authority|roads department/i.test(text))return 'Roads';
@@ -3166,50 +3251,71 @@ function siteCondWhen(types){
   const list=Array.isArray(types)?types:[];
   return list.includes('PRE_COMMENCEMENT_REQUIREMENT')?'Before work starts':list.includes('PRE_OCCUPATION_REQUIREMENT')?'Before the building is used':''
 }
-function stage2ConditionCard(heading,siteLabel,rows,note){
-  return `<article class="site-check-item site-cond-card"><div class="site-check-head"><h4 class="site-check-ref">${esc(heading)}</h4><span class="pill neutral">${esc(siteLabel)}</span></div>${note?`<p class="meta">${esc(note)}</p>`:''}<ol class="site-cond-list">${rows.map(r=>`<li><p>${esc(r.text)}</p><p class="meta">${r.when?'When: '+esc(r.when)+' · ':''}Affects: ${esc(r.affects)} · Who asked: ${esc(r.who)} · Status: ${esc(r.status)}</p></li>`).join('')}</ol></article>`
+const SITE_COND_NEARBY_NOTE='These show what the council has asked for nearby. They do not automatically apply to your site.';
+function stage2ConditionCard(row){
+  return `<article class="site-check-item site-cond-card"><p>${esc(row.text)}</p><p class="meta">${row.when?'When: '+esc(row.when)+' · ':''}Affects: ${esc(row.affects)} · Who asked: ${esc(row.who)} · Status: ${esc(row.status)}</p><p class="meta">Source: ${esc(row.sourceLabel)}</p>${row.note?`<p class="meta">${esc(row.note)}</p>`:''}</article>`
 }
 function stage2ConditionsModel(p){
   const evidence=Array.isArray(p.evidence)?p.evidence:[];
   const notices=evidence.filter(e=>e&&(e.uploadFor==='planningDecisionNotice'||e.uploadFor==='planningDecision'));
   const reqs=(Array.isArray(p.planningRequirements)?p.planningRequirements:[]).filter(r=>r&&Array.isArray(r.types)&&r.types.includes('PLANNING_CONDITION')&&String(r.requirement_text||'').trim());
   const files=[...new Set(reqs.map(r=>r.source_file))];
-  const cards=files.map((file,fileIndex)=>{
+  const rows=[];
+  // 1. The client's own uploaded decision notice.
+  files.forEach((file,fileIndex)=>{
     const list=reqs.filter(r=>r.source_file===file),doc=evidence.find(e=>e&&e.name===file),text=String(doc&&doc.extractedText||'');
     const ref=/(?:application|planning)\s+(?:ref(?:erence)?|no\.?)\s*(?:number)?\s*:?\s*([A-Z0-9][A-Z0-9\/.\-]{4,24})/i.exec(text),dec=/date of decision\s*:?\s*(\d{1,2}\s+[a-z]+\s+\d{4})/i.exec(text);
-    const rows=list.map((r,i)=>({text:String(r.requirement_text).trim(),when:siteCondWhen(r.types),affects:siteCondAffects(r.requirement_text),who:siteCondWho(r.requirement_text),status:'Need info'}));
-    return {heading:`Reference: ${ref?ref[1]:'Need info'}`,siteLabel:'Your site',rows,note:`Decision notice ${files.length>1?fileIndex+1:'uploaded'}. Decision date: ${dec?dec[1]:'Need info'}. Wording is taken from your notice. Status is Need info because we have no council record of whether each condition was met.`}
+    const label=`your uploaded decision notice${files.length>1?' '+(fileIndex+1):''} (reference ${ref?ref[1]:'Need info'}, decision date ${dec?dec[1]:'Need info'})`;
+    list.forEach(r=>rows.push({text:String(r.requirement_text).trim(),when:siteCondWhen(r.types),affects:siteCondAffects(r.requirement_text),who:siteCondWho(r.requirement_text),status:'Need info',sourceLabel:label,note:'Wording is taken from your notice. Status is Need info because we have no council record of whether each condition was met.'}))
   });
-  const nearby=p.nearbyPlanning&&p.nearbyPlanning.postcode===siteChecksPostcode(p)&&p.nearbyPlanning.data&&Array.isArray(p.nearbyPlanning.data.items)?p.nearbyPlanning.data.items.filter(i=>i&&i.conditionsText).slice(0,5):[];
-  const nearbyCards=nearby.map(i=>({heading:`Reference: ${i.reference}`,siteLabel:`Neighbouring site, ${i.distanceKm} km away`,rows:String(i.conditionsText).split('; ').filter(Boolean).map(t=>({text:t,when:'',affects:siteCondAffects(t),who:'Not named',status:'Need info'})),note:`${i.description||''} Conditions are shown as the council recorded them. They do not automatically apply to your site, but show what the council has asked for nearby.`}));
+  // 2. Notices read by the team. Only used when such data exists.
+  (Array.isArray(p.teamReadNotices)?p.teamReadNotices:[]).forEach(n=>{
+    (Array.isArray(n&&n.conditions)?n.conditions:[]).filter(t=>String(t||'').trim()).forEach(t=>rows.push({text:String(t).trim(),when:'',affects:siteCondAffects(t),who:siteCondWho(t),status:'Need info',sourceLabel:`decision notice read by our team${n.reference?' (reference '+n.reference+')':''}`,note:SITE_COND_NEARBY_NOTE}))
+  });
+  // 3. London Datahub published conditions of nearby applications.
+  const np=p.nearbyPlanning&&p.nearbyPlanning.postcode===siteChecksPostcode(p)&&p.nearbyPlanning.data?p.nearbyPlanning.data:null;
+  const nearby=np&&Array.isArray(np.items)?np.items.filter(i=>i&&i.conditionsText).slice(0,5):[];
+  nearby.forEach(i=>String(i.conditionsText).split('; ').filter(Boolean).forEach(t=>rows.push({text:t,when:'',affects:siteCondAffects(t),who:'Not named',status:'Need info',sourceLabel:`Planning London Datahub, nearby application ${i.reference}, ${i.distanceKm} km away`,note:SITE_COND_NEARBY_NOTE})));
+  const groups=SITE_COND_GROUPS.map(g=>({label:g,rows:rows.filter(r=>r.affects===g)})).filter(g=>g.rows.length);
   const parts=[];
-  if(cards.length||nearbyCards.length)parts.push({t:'condcards',cards:[...cards,...nearbyCards]});
-  else if(notices.length)parts.push({t:'text',text:'We have your decision notice, but could not read the conditions from it. Conditions are Need info until a readable copy is uploaded.'});
-  else{
-    const answered=(p.stage2&&p.stage2.planning)==='Approved'||(typeof yourProjectHave==='function'&&yourProjectHave(p).includes('planningDecision'));
-    if(answered)parts.push({t:'upload',text:'You told us you already have planning permission. Please upload your planning decision notice so we can list its conditions here.'});
-    else parts.push({t:'text',text:'Planning conditions will appear here once a decision notice is uploaded.'})
-  }
-  return {title:'Planning conditions',meta:'General planning guidance based on your documents and public council records. Not planning or legal advice. Check current requirements with your council or a planning consultant.',parts}
+  if(groups.length)parts.push({t:'condgroups',groups});
+  if(!rows.length&&notices.length)parts.push({t:'text',text:'We have your decision notice, but could not read the conditions from it.'});
+  const nearbyNeedInfo=np&&np.coverageStatus==='need_info';
+  const noEntry=!np;
+  // Uploaded conditions are always shown above. The Need info box appears only with no readable conditions, or when nearby coverage is need_info.
+  if(!rows.some(r=>r.sourceLabel.startsWith('your uploaded')||r.sourceLabel.startsWith('decision notice read'))||nearbyNeedInfo)
+    parts.push({t:'needinfo4',text:groups.length&&nearbyNeedInfo?"Need info: we could not open your council's decision notices, so there may be more conditions than the ones above. Upload any other decision notice you have, or open the council register.":"Need info: we could not open your council's decision notices. Upload any decision notice you have, or open the council register.",links:siteRegisterLinks(p)});
+  return {title:'Likely planning conditions',meta:'General planning guidance based on your documents and public council records. Not planning or legal advice. Check current requirements with your council or a planning consultant.',parts}
 }
 function stage2ConditionsMarkup(p){
   const m=stage2ConditionsModel(p);
-  const body=m.parts.map(part=>part.t==='condcards'?part.cards.map(c=>stage2ConditionCard(c.heading,c.siteLabel,c.rows,c.note)).join(''):part.t==='upload'?`<p>${esc(part.text)}</p><div class="actions"><button class="btn secondary" onclick="route('projectDocuments','${esc(p.id)}')">Upload decision notice</button></div>`:`<p>${esc(part.text)}</p>`).join('');
-  return `<div class="card site-checks-card" style="margin-top:18px"><h3>${esc(m.title)}</h3><p class="meta">${esc(m.meta)}</p><div class="site-check-list">${body}</div></div>`
+  const body=m.parts.map(part=>part.t==='condgroups'?part.groups.map(g=>`<h4 class="site-cond-group">${esc(g.label)}</h4><div class="site-check-list">${g.rows.map(stage2ConditionCard).join('')}</div>`).join(''):part.t==='needinfo4'?`${siteChecksNeedInfoBox(part.text)}<div class="actions site-check-fallback"><button class="btn secondary" onclick="route('projectDocuments','${esc(p.id)}')">Upload decision notice</button>${part.links.map(l=>siteChecksButton(l.url,l.openLabel)).join('')}</div>`:`<p>${esc(part.text)}</p>`).join('');
+  return `<div class="card site-checks-card" style="margin-top:18px"><h3>${esc(m.title)}</h3><p class="meta">${esc(m.meta)}</p>${body}</div>`
 }
-function stage2SiteChecksAllMarkup(p){return stage2SiteChecksMarkup(p)+stage2NearbyPlanningMarkup(p)+stage2ConditionsMarkup(p)}
-// Plain-text lines for the Stage 2 PDF: same models, same wording and order as the three screen cards. No buttons, no network calls.
+function stage2SiteChecksAllMarkup(p){
+  if(!planningPackReady(p))return planningPackWaitMarkup();
+  return stage2SiteChecksMarkup(p)+stage2NearbyPlanningMarkup(p)+stage2NearbyRefusalsMarkup(p)+stage2ConditionsMarkup(p)
+}
+// Plain-text lines for the Stage 2 PDF: same models, same wording and order as the four screen cards. No buttons, no network calls.
 function stage2SiteChecksPdfLines(p){
   const out=[],statusWord={flagged:'Flagged',need_info:'Need info',clear:'Clear'};
   const url=(label,u)=>{const href=siteChecksSafeHref(u);if(href)out.push({kind:'text',text:`${label}:`},{kind:'url',text:href})};
-  [stage2SiteChecksModel(p,true),stage2NearbyPlanningModel(p,true),stage2ConditionsModel(p)].forEach(m=>{
+  if(!planningPackReady(p)){out.push({kind:'heading',text:'Your planning pack'},{kind:'text',text:PLANNING_PACK_WAIT});return out}
+  [stage2SiteChecksModel(p,true),stage2NearbyPlanningModel(p,true),stage2NearbyRefusalsModel(p,true),stage2ConditionsModel(p)].forEach(m=>{
     out.push({kind:'heading',text:m.title},{kind:'text',text:m.meta});
     m.parts.forEach(part=>{
       if(part.t==='notice')out.push({kind:'note',text:`Need info: ${part.text}`});
+      else if(part.t==='needinfo1'){out.push({kind:'note',text:part.text});part.links.forEach(l=>url(l.label,l.url))}
       else if(part.t==='text')out.push({kind:'text',text:part.text});
       else if(part.t==='sources')out.push({kind:'text',text:part.text});
-      else if(part.t==='register')url('Find your council planning register',part.url);
+      else if(part.t==='register')part.links.forEach(l=>url(l.label,l.url));
       else if(part.t==='findings')part.list.forEach(f=>{
+        if(f.status==='need_info'){
+          const n=siteCheckNeedInfo(f);
+          out.push({kind:'label',text:`${f.name} — Need info`},{kind:'text',text:n.text});
+          if(n.url&&n.label)url(n.label,n.url);
+          return
+        }
         out.push({kind:'label',text:`${f.name} — ${statusWord[f.status]||'Need info'}`},{kind:'text',text:f.detail},{kind:'text',text:`Source: ${f.source||'Official public data'}`});
         url('View source',f.sourceUrl)
       });
@@ -3220,12 +3326,18 @@ function stage2SiteChecksPdfLines(p){
           url('View on the council portal',i.url)
         })
       }
-      else if(part.t==='condcards')part.cards.forEach(c=>{
-        out.push({kind:'label',text:`${c.heading} — ${c.siteLabel}`});
-        if(c.note)out.push({kind:'text',text:c.note});
-        c.rows.forEach((r,n)=>out.push({kind:'bullet',text:`${n+1}. ${r.text}`},{kind:'text',text:`${r.when?'When: '+r.when+' · ':''}Affects: ${r.affects} · Who asked: ${r.who} · Status: ${r.status}`}))
+      else if(part.t==='refusals')part.rows.forEach(r=>{
+        out.push({kind:'label',text:`${r.reference} — ${r.distanceKm} km away`},{kind:'text',text:r.description},{kind:'text',text:`Decision: ${r.decision||'Refused'}${r.decisionDate?' · Decision date: '+siteChecksDay(r.decisionDate):''}${r.authority?' · '+r.authority:''}`},{kind:'text',text:r.reasonText?'Reason: '+r.reasonText+(r.reasonFrom?' ('+r.reasonFrom+')':''):SITE_REFUSAL_NOT_READ});
+        url('View on the council portal',r.url)
+      });
+      else if(part.t==='condgroups')part.groups.forEach(g=>{
+        out.push({kind:'label',text:g.label});
+        g.rows.forEach((r,n)=>{
+          out.push({kind:'bullet',text:`${n+1}. ${r.text}`},{kind:'text',text:`${r.when?'When: '+r.when+' · ':''}Affects: ${r.affects} · Who asked: ${r.who} · Status: ${r.status}`},{kind:'text',text:`Source: ${r.sourceLabel}`});
+          if(r.note)out.push({kind:'text',text:r.note})
+        })
       })
-      else if(part.t==='upload')out.push({kind:'text',text:part.text})
+      else if(part.t==='needinfo4'){out.push({kind:'note',text:part.text});part.links.forEach(l=>url(l.openLabel,l.url))}
     })
   });
   return out
@@ -3290,7 +3402,7 @@ function stage2ReportMarkup(p){
 function stage2Report(id){
 if(!requireUser())return;let p=getP(id);if(!p)return route('dashboard');
 document.body.dataset.page='stage2Report';
-ensureSiteChecks(p);
+if(planningPackReady(p))ensureSiteChecks(p);
 app.innerHTML=`<div class="container stage2-report"><div class="pagehead"><div class="workspace-identity"><img class="workspace-logo" src="assets/project-check-logo.png" alt="Project Check — Know before you build."><div><div class="eyebrow">${p.stage2Complete?'Stage 2 complete':'Stage 2 · so far'}</div><h1>Project Check — Stage 2 Report</h1><p class="meta">${esc(p.name)} · ${esc(p.address||'')}</p></div></div><button class="btn secondary" onclick="route('stage2Summary','${esc(id)}')">Back to Stage 2</button></div>
 <p class="meta stage2-guidance-only">Guidance only, not professional advice.</p>
 ${stage2ReportMarkup(p)}
@@ -3522,7 +3634,7 @@ stage2ReportLines(p).forEach(line=>{
   else if(line.kind==='note')add(line.text,9,true,6);
   else add(line.label?`${line.label}: ${line.text}`:line.text,9,false,5)
 });
-// Same three cards as the Stage 2 screen report: site constraints, nearby industrial planning, planning conditions.
+// Same four parts as the Stage 2 screen report: site risks, nearby industrial approvals, nearby council refusals, likely planning conditions.
 stage2SiteChecksPdfLines(p).forEach(line=>{
   if(line.kind==='heading')heading(line.text.toUpperCase());
   else if(line.kind==='label')subhead(line.text);
