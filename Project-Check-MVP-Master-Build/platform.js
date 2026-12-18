@@ -147,9 +147,9 @@ async function deleteProject(projectId){
 async function uploadProjectDocument(projectId,file){
  if(!enabled)throw new Error("Platform is not configured");
  const {data:{user},error:ue}=await client.auth.getUser();assert(ue);if(!user)throw new Error("Sign in required");
- const contentType=/\.dwg$/i.test(file.name)?"image/vnd.dwg":(file.type||"application/octet-stream");
+ const contentType=/\.dwg$/i.test(file.name)?"image/vnd.dwg":/\.(doc|rtf)$/i.test(file.name)?"application/vnd.openxmlformats-officedocument.wordprocessingml.document":(file.type||"application/octet-stream");
  const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,"_"),path=`${user.id}/${projectId}/${crypto.randomUUID()}-${safe}`;
- let {error}=await client.storage.from("project-documents").upload(path,file,{contentType});assert(error);
+ let {error}=await client.storage.from("project-documents").upload(path,/\.(doc|rtf)$/i.test(file.name||"")?file.slice(0,file.size,contentType):file,{contentType});assert(error);
  ({error}=await client.from("documents").insert({project_id:projectId,owner_id:user.id,storage_path:path,original_name:file.name,mime_type:contentType,size_bytes:file.size}));assert(error);
  ({error}=await client.from("project_events").insert({project_id:projectId,actor_id:user.id,event_type:"document.uploaded",payload:{name:file.name,type:contentType,size:file.size}}));assert(error);
  return path;
@@ -172,5 +172,19 @@ async function projectDocumentUrl(projectId,entry){
  const {data,error}=signed;assert(error);
  return data.signedUrl;
 }
-window.ProjectCheckPlatform={projectDocumentUrl,enabled,client,signIn,requestPasswordReset,updatePassword,signUp,signOut,hydrateState,captureState,deleteProject,uploadProjectDocument};
+// Drawing reading: the signed-in user's access token (sent as a Bearer token to /api/upload-reading and /api/drawing-dwg),
+// and a short-lived signed link to a stored file that does not force a download.
+async function accessToken(){
+ if(!enabled)return "";
+ const {data:{session}}=await client.auth.getSession();
+ return session?.access_token||"";
+}
+async function storedFileSignedUrl(path,seconds=120){
+ if(!enabled)throw new Error("Platform is not configured");
+ const {data:{user},error:ue}=await client.auth.getUser();assert(ue);if(!user)throw new Error("Sign in required");
+ if(!path||!String(path).startsWith(user.id+"/"))throw new Error("File does not belong to this account.");
+ const {data,error}=await client.storage.from("project-documents").createSignedUrl(path,seconds);assert(error);
+ return data.signedUrl;
+}
+window.ProjectCheckPlatform={accessToken,storedFileSignedUrl,projectDocumentUrl,enabled,client,signIn,requestPasswordReset,updatePassword,signUp,signOut,hydrateState,captureState,deleteProject,uploadProjectDocument};
 })();

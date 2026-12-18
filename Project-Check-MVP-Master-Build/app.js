@@ -704,7 +704,7 @@ const PROJECT_ROOF_PITCH_MAX=22;
 const PROJECT_ROOF_PITCH_DEFAULT=10;
 const BUILDING_USE_OPTIONS=["Warehousing and general storage","Distribution and logistics","Manufacturing or factory use","Workshop or vehicle repair","Vehicle or plant wash facility","Timber or materials storage","Food production or chilled storage","Spray room or process enclosure","Indoor sports or leisure use","Other industrial or commercial use"];
 const BUILDING_TYPE_OPTIONS=["Free-standing building","Extension to an existing building","Building linked to existing premises","Loading or dispatch canopy","Covered loading bay","Service-yard canopy","Enclosed workshop or process building","Temporary or demountable building","Other building type"];
-function projectFacts(p){if(!p.facts||typeof p.facts!=="object")p.facts={};if(p.facts.regsNation==="Northern Ireland")delete p.facts.regsNation;return p.facts}
+function projectFacts(p){if(!p.facts||typeof p.facts!=="object")p.facts={};return p.facts}
 function extractProjectPostcode(value){
  const match=String(value||"").toUpperCase().match(/\b([A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2})\b/);
  return match?match[1].replace(/\s+/g," ").replace(/^(.*?)(\d[A-Z]{2})$/,(_,outward,inward)=>outward.trim()+" "+inward):""
@@ -789,7 +789,9 @@ function stage1EvidenceCount(p){return (p.evidence||[]).filter(e=>e.stage==='Sta
 const UPLOAD_LIMIT=2;
 const UPLOAD_LIMIT_MSG='The 2-upload limit for this stage has been reached. This does not block progression to the next stage.';
 function uploadKey(stage){return stage==='Stage 1'?'s1':(typeof stage==='string'&&/^Stage (1 complete|2)/.test(stage))?'s2':null}
-function uploadsUsed(p,stage){let k=uploadKey(stage);return k?((p.uploads&&p.uploads[k])||0):0}
+function stage2RecordedCount(p){return (p.evidence||[]).filter(e=>e&&uploadKey(e.stage)==='s2').length}
+// Stage 2: the counter can never be below the Stage 2 files actually recorded for the project.
+function uploadsUsed(p,stage){let k=uploadKey(stage),n=k?((p.uploads&&p.uploads[k])||0):0;return k==='s2'?Math.max(n,stage2RecordedCount(p)):n}
 function uploadsLabel(p,stage){return `Uploads (${Math.min(uploadsUsed(p,stage),UPLOAD_LIMIT)}/${UPLOAD_LIMIT})`}
 // Single shared entry point for adding project evidence — used by the
 // dashboard quick-upload, the project workspace "Project evidence" card and
@@ -1038,7 +1040,7 @@ function stage1RegsFindings(p){
   const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker;
   if(!saved)return null;
   const results=(saved.results||[]).filter(item=>item.ruleId!=='PLAN_PD');
-  if(saved.nation==='Scotland'||saved.nation==='Wales')return {problems:[],support:[saved.nation+' has different rules. These checks cover England only \u2013 get professional support.'],needInfo:[],allClear:false,supportIds:['NATION'],needInfoIds:[]};
+  if(saved.nation==='Scotland'||saved.nation==='Wales'||saved.nation==='Northern Ireland')return {problems:[],support:[saved.nation+' has different rules. These checks cover England only \u2013 get professional support.'],needInfo:[],allClear:false,supportIds:['NATION'],needInfoIds:[]};
   if(!results.length)return null;
   const withSupport=text=>/professional support/i.test(text)?text:text.replace(/[.\s]*$/,'')+' \u2013 get professional support.';
   const problems=results.filter(item=>item.result==='potential problem'&&item.scope!=='customer').map(item=>({ruleId:item.ruleId,text:item.stage1Problem,why:item.stage1WhyItMatters}));
@@ -1270,9 +1272,9 @@ function yourProjectUploadStatus(p,id,list){
 function yourProjectUploadPanel(p,have){
   const prompts=[...have.filter(id=>id!=='none'),'sitePlan','sitePhotos','serviceDrawings'];
   const files=id=>(p.evidence||[]).filter(entry=>entry.uploadFor===id);
-  return `<h2>Upload what you have</h2><p class="meta">PDF, DOCX, DWG, PNG or JPG. ${uploadsLabel(p,'Stage 1')}. Your files are kept with your project and checked in the background.</p>
+  return `<h2>Upload what you have</h2><p class="meta">PDF, DOCX, DOC, RTF, DWG, PNG or JPG. ${uploadsLabel(p,'Stage 1')}. Your files are kept with your project and checked in the background.</p>
 <div class="your-project-upload-list stage1-evidence-list">${prompts.map(id=>`<div class="stage1-evidence-row your-project-upload-row"><div><strong>${esc(YOUR_PROJECT_UPLOADS[id])}</strong>${files(id).length?`<p class="meta">${files(id).length} file${files(id).length===1?'':'s'} added</p>${yourProjectUploadStatus(p,id,files(id))}`:''}</div><button type="button" class="btn secondary" data-yp-upload="${id}">Upload</button></div>`).join('')}</div>
-<input id="ypUploadInput" type="file" accept=".pdf,.docx,.dwg,.png,.jpg,.jpeg" hidden><p id="ypUploadStatus" role="status" aria-live="polite"></p>`
+<input id="ypUploadInput" type="file" accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" hidden><p id="ypUploadStatus" role="status" aria-live="polite"></p>${drawingReadingHost(p)}`
 }
 function yourProjectMarkup(p){
   const field=item=>{
@@ -1336,6 +1338,7 @@ function yourProject(id){
 // Built from the existing findings (runStage1Risks p.risks1, stage1RegsFindings, stage1PermittedDevelopment) plus the
 // Your project answers. Names only: no figures, distances, sources, explanations or solutions. Stage 2 has the detail.
 const STAGE1_REPORT_GROUPS=[['planning','Your planning risks'],['fire','Your fire risks'],['regs','Your building regulations risks'],['groundworks','Your groundworks risks'],['hs','Your health and safety duties'],['notMatching','Not matching'],['needInfo','Need info']];
+const STAGE1_UNREAD_TEXT='Need info – your uploaded drawings could not be checked against your answers.';
 const STAGE1_BOUNDARY_FAULT_LINE='Fire spread to the boundary';
 const STAGE1_BOUNDARY_FIRE_RULES=['B_BOUNDARY','B_BOUNDARY_1M'];
 const STAGE1_GET_SUPPORT='Get professional support';
@@ -1359,15 +1362,21 @@ const STAGE1_RISK_NAMES={
 function stage1RuleScope(ruleId){const rules=(typeof window!=='undefined'&&window.PC_REGS_RULES&&window.PC_REGS_RULES.rules)||[];const rule=rules.find(r=>r.id===ruleId);return rule?rule.scope||'':''}
 // Major-size footprint (m², length x width) at which public consultation applies before applying. England never.
 const PLANNING_MAJOR_FOOTPRINT_M2={'Wales':1000,'Scotland':10000,'Northern Ireland':5000};
+// Major-size site area (m²): Wales 1 ha, Northern Ireland 1 ha, Scotland 2 ha. England has no pre-application consultation requirement.
+const PLANNING_MAJOR_SITE_AREA_M2={'Wales':10000,'Scotland':20000,'Northern Ireland':10000};
+// Site area from the closed site boundary (stored as facts.siteAreaM2, or worked out from facts.relevantBoundaries). Stage 2 only, never shown in Stage 1.
+function projectSiteAreaM2(p){return typeof siteAreaM2FromFacts==='function'?siteAreaM2FromFacts(projectFacts(p)):0}
 function planningProjectNation(p){
   if(projectIsNorthernIreland(p))return 'Northern Ireland';
   const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker;
   return (saved&&saved.nation)||projectFacts(p).regsNation||''
 }
 function stage1PlanningConsultationLikely(p){
-  const limit=PLANNING_MAJOR_FOOTPRINT_M2[planningProjectNation(p)];if(!limit)return false;
+  const nation=planningProjectNation(p),limit=PLANNING_MAJOR_FOOTPRINT_M2[nation];if(!limit)return false;
   const f=projectFacts(p),length=Number(f.length),width=Number(f.width);
-  return stage1HasValue(f.length)&&stage1HasValue(f.width)&&Number.isFinite(length)&&Number.isFinite(width)&&length>0&&width>0&&length*width>=limit
+  if(stage1HasValue(f.length)&&stage1HasValue(f.width)&&Number.isFinite(length)&&Number.isFinite(width)&&length>0&&width>0&&length*width>=limit)return true;
+  const areaLimit=PLANNING_MAJOR_SITE_AREA_M2[nation],area=projectSiteAreaM2(p);
+  return Boolean(areaLimit)&&area>=areaLimit
 }
 const STAGE1_CONDITIONS_LINE='Confirmed planning conditions on your permission';
 // Name only: true when an uploaded decision notice produced planning conditions. The conditions stay in Stage 2.
@@ -1429,6 +1438,7 @@ function stage1ReportLines(p){
   STAGE1_REPORT_GROUPS.forEach(([key,title])=>{
     lines.push({kind:'heading',text:title});
     if(groups[key].length)groups[key].forEach(name=>lines.push({kind:'risk',text:name}));
+    else if(key==='notMatching'&&window.drawingReading&&drawingReading.hasUnreadDrawings(p))lines.push({kind:'none',text:STAGE1_UNREAD_TEXT});
     else lines.push({kind:'none',text:'None from your answers.'});
   });
   lines.push({kind:'heading',text:'What next'});
@@ -1561,12 +1571,12 @@ ${stage2WindSnowMarkup(p)}`
 // Your planning checks (Stage 2 only): text from stage2-content.js, then the existing planning decision notice upload slot.
 function stage2PlanningChecksMarkup(p){
   if(typeof S2C_PLANNING_CHECKS==='undefined'||typeof s2cPlanningChecksLines!=='function')return '';
-  const c=S2C_PLANNING_CHECKS,lines=s2cPlanningChecksLines(planningProjectNation(p),stage1PlanningConsultationLikely(p));
-  return `<div class="card stage2-guidance stage2-planning-checks" style="margin-top:18px"><h3>${esc(c.heading)}</h3><p><strong>${esc(c.headline)}</strong></p>${s2cLinesHtml(lines,esc)}<div id="s2PlanningChecksSlot">${stage2UploadSlot(p,'planningDecisionNotice','Planning decision notice','PDF, DOCX, DWG, PNG or JPG')}</div></div>`
+  const c=S2C_PLANNING_CHECKS,lines=s2cPlanningChecksLines(planningProjectNation(p),stage1PlanningConsultationLikely(p),projectSiteAreaM2(p));
+  return `<div class="card stage2-guidance stage2-planning-checks" style="margin-top:18px"><h3>${esc(c.heading)}</h3><p><strong>${esc(c.headline)}</strong></p>${s2cLinesHtml(lines,esc)}<div id="s2PlanningChecksSlot">${stage2UploadSlot(p,'planningDecisionNotice','Planning decision notice','PDF, DOCX, DOC, RTF, DWG, PNG or JPG')}</div></div>`
 }
 function wireStage2PlanningChecks(p){
   const host=document.querySelector('#s2PlanningChecksSlot');if(!host)return;
-  const draw=()=>{host.innerHTML=stage2UploadSlot(p,'planningDecisionNotice','Planning decision notice','PDF, DOCX, DWG, PNG or JPG');wireStage2UploadSlots(p,host,draw)};
+  const draw=()=>{host.innerHTML=stage2UploadSlot(p,'planningDecisionNotice','Planning decision notice','PDF, DOCX, DOC, RTF, DWG, PNG or JPG');wireStage2UploadSlots(p,host,draw)};
   wireStage2UploadSlots(p,host,draw)
 }
 // Wind and snow loads (Stage 2 only): the text from stage2-content.js, then one card per uploaded supplier document.
@@ -1590,11 +1600,11 @@ function stage2WindSnowLines(p){
 }
 function stage2WindSnowMarkup(p){
   const c=S2C_WIND_SNOW,wind=typeof buildingDesignWindLoad==='function'?buildingDesignWindLoad(p):null;
-  return `<div class="card stage2-wind-snow" style="margin-top:18px"><h3>${esc(c.heading)}</h3>${!stage2WindSnowDocs(p).length?`<p><span class="pill">${esc(c.emptyStatus)}</span></p>`:''}${s2cLinesHtml(stage2WindSnowLines(p),esc)}<div id="s2WindSnowSlot">${stage2UploadSlot(p,'windSnowFigures',"Your supplier's wind and snow figures",'PDF, DOCX, DWG, PNG or JPG',c.emptyButton)}</div><p id="s2WindSnowStatus" role="status" aria-live="polite" class="meta"></p>${Number.isFinite(wind)&&wind>=.85?`<p class="meta">Steel grid spacing in the fire-exit check: ${esc(c.gridRuleLabel)}.</p>`:''}</div>`
+  return `<div class="card stage2-wind-snow" style="margin-top:18px"><h3>${esc(c.heading)}</h3>${!stage2WindSnowDocs(p).length?`<p><span class="pill">${esc(c.emptyStatus)}</span></p>`:''}${s2cLinesHtml(stage2WindSnowLines(p),esc)}<div id="s2WindSnowSlot">${stage2UploadSlot(p,'windSnowFigures',"Your supplier's wind and snow figures",'PDF, DOCX, DOC, RTF, DWG, PNG or JPG',c.emptyButton)}</div><p id="s2WindSnowStatus" role="status" aria-live="polite" class="meta"></p>${drawingReadingHost(p,'windSnowFigures')}${Number.isFinite(wind)&&wind>=.85?`<p class="meta">Steel grid spacing in the fire-exit check: ${esc(c.gridRuleLabel)}.</p>`:''}</div>`
 }
 function wireStage2WindSnow(p){
   const host=document.querySelector('#s2WindSnowSlot');if(!host)return;
-  const draw=()=>{host.innerHTML=stage2UploadSlot(p,'windSnowFigures',"Your supplier's wind and snow figures",'PDF, DOCX, DWG, PNG or JPG',S2C_WIND_SNOW.emptyButton);wireStage2UploadSlots(p,host,draw)};
+  const draw=()=>{host.innerHTML=stage2UploadSlot(p,'windSnowFigures',"Your supplier's wind and snow figures",'PDF, DOCX, DOC, RTF, DWG, PNG or JPG',S2C_WIND_SNOW.emptyButton);wireStage2UploadSlots(p,host,draw)};
   wireStage2UploadSlots(p,host,draw)
 }
 // Site boundaries: the boundary lines drawn in Site Layout and the per-wall distances saved from the map.
@@ -1603,11 +1613,152 @@ function stage2BoundaryRows(p){
   let regs=p.backgroundChecks&&p.backgroundChecks.buildingRegs;
   if(!regs&&bounds.length&&typeof pcBuildingRegsCompute==='function'){try{regs=pcBuildingRegsCompute(p,null)}catch(e){regs=null}}
   const wall=(set,w)=>{const m=set?Number(set[w]):NaN;return set&&set[w]!==null&&set[w]!==undefined&&Number.isFinite(m)?`${m.toFixed(1)} m (from your site map)`:'Not measured'};
+  // One line per wall when the nearest and the facing boundary give the same value; both lines when they differ.
+  const walls=['A','B','C','D'].map(w=>({w,near:wall(regs&&regs.boundaryDistances,w),facing:wall(regs&&regs.facingBoundaryDistances,w)}));
   return [
     ...bounds.map((line,index)=>[`Boundary ${index+1}`,stage1HasValue(types[index])?String(types[index]):'Drawn on your site map']),
-    ...['A','B','C','D'].map(w=>[`Wall ${w} to the nearest boundary`,wall(regs&&regs.boundaryDistances,w)]),
-    ...['A','B','C','D'].map(w=>[`Wall ${w} to the boundary it faces`,wall(regs&&regs.facingBoundaryDistances,w)])
+    ...walls.flatMap(x=>x.near===x.facing?[[`Wall ${x.w} to the boundary`,x.near]]:[[`Wall ${x.w} to the nearest boundary`,x.near],[`Wall ${x.w} to the boundary it faces`,x.facing]])
   ]
+}
+// Site plan for your planning agent (Stage 2 only): one canvas drawn from saved data (footprint, openings, boundary, entrance).
+// Walls A-D follow the footprint corner order used everywhere else: A = corner 1 to 2, B = 2 to 3, C = 3 to 4, D = 4 to 1.
+// Offsets run as in the Building Design plan: A from corner 1, B from corner 3, C from corner 3, D from corner 1.
+const S2_PLAN_WALLS={front:{letter:'A',from:0,to:1},right:{letter:'B',from:2,to:1},back:{letter:'C',from:2,to:3},left:{letter:'D',from:0,to:3}};
+function stage2SitePlanData(p){
+  const f=projectFacts(p),fp=f.buildingFootprint||{},corners=Array.isArray(fp.corners)&&fp.corners.length===4?fp.corners.map(c=>({lat:Number(c.lat),lng:Number(c.lng)})):null;
+  if(!corners||corners.some(c=>!Number.isFinite(c.lat)||!Number.isFinite(c.lng)))return null;
+  const origin={lat:corners.reduce((t,c)=>t+c.lat,0)/4,lng:corners.reduce((t,c)=>t+c.lng,0)/4},mLat=111320,mLng=Math.max(1,111320*Math.cos(origin.lat*Math.PI/180));
+  const local=c=>({x:(Number(c.lng)-origin.lng)*mLng,y:(Number(c.lat)-origin.lat)*mLat}),valid=c=>c&&Number.isFinite(Number(c.lat))&&Number.isFinite(Number(c.lng));
+  let lines=(Array.isArray(f.relevantBoundaries)?f.relevantBoundaries:[]).filter(l=>Array.isArray(l)&&l.length>=2&&l.every(valid));
+  if(typeof pcBgBoundaryLinesClosed==='function'){try{lines=pcBgBoundaryLinesClosed(lines,origin,{x:0,y:0})}catch(e){}}
+  const g=p.geometry||{},lens={front:Number(g.width)||0,back:Number(g.width)||0,left:Number(g.length)||0,right:Number(g.length)||0};
+  const fires=p.buildingDesign&&p.buildingDesign.status==='confirmed'&&p.backgroundChecks&&p.backgroundChecks.fireExits&&Array.isArray(p.backgroundChecks.fireExits.doors)?p.backgroundChecks.fireExits.doors:[];
+  const openings=[...(Array.isArray(g.doors)?g.doors:[]).filter(d=>d&&(d.type==='roller'||d.type==='personnel')).map(d=>({...d,kind:'door'})),...fires.map(d=>({...d,kind:'fire'}))].filter(d=>S2_PLAN_WALLS[d.wall]&&Number(d.width)>0).map(d=>{
+    const w=S2_PLAN_WALLS[d.wall],a=local(corners[w.from]),b=local(corners[w.to]),len=Math.hypot(b.x-a.x,b.y-a.y)||1,at=m=>{const t=Math.min(1,Math.max(0,m/(lens[d.wall]||len)));return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t}};
+    return {ref:String(d.ref||''),kind:d.kind,type:d.type,wall:d.wall,p1:at(Number(d.offset)||0),p2:at((Number(d.offset)||0)+Number(d.width))}
+  });
+  return {corners:corners.map(local),walls:['front','right','back','left'].map(k=>({letter:S2_PLAN_WALLS[k].letter,a:local(corners[S2_PLAN_WALLS[k].from]),b:local(corners[S2_PLAN_WALLS[k].to])})).sort((x,y)=>x.letter<y.letter?-1:1),boundaries:lines.map(l=>l.map(local)),entrance:valid(f.siteEntrance)?local(f.siteEntrance):null,openings,origin}
+}
+function stage2SitePlanColoursText(p){
+  const c=(p.buildingDesign&&p.buildingDesign.colours)||{},wall=String(c.wall||'').trim(),roof=String(c.roof||'').trim();
+  return wall||roof?`Colours: wall ${wall||'not chosen yet'}, roof ${roof||'not chosen yet'}`:'Colours: not chosen yet'
+}
+function stage2SitePlanMarkup(p){
+  const head='<h3>Site plan for your planning agent</h3>';
+  if(!stage2SitePlanData(p))return `<div class="card s2-siteplan" style="margin-top:18px">${head}<p class="meta">Complete your Site Layout to see your site plan here.</p><div class="actions"><button class="btn secondary" onclick="route('siteLayout','${esc(p.id)}')">Open Site Layout</button></div></div>`;
+  return `<div class="card s2-siteplan" style="margin-top:18px">${head}<p class="meta">${esc(stage2SitePlanColoursText(p))}</p><canvas id="s2SitePlanCanvas" width="1200" height="800" role="img" aria-label="Site plan showing the building outline, walls A to D, doors, boundary and site entrance"></canvas><p class="meta" id="s2SitePlanStatus"></p><div class="actions"><button class="btn green" onclick="stage2SitePlanDownload('png')">Download PNG</button><button class="btn secondary" onclick="stage2SitePlanDownload('pdf')">Download PDF</button></div><p style="margin-top:12px">Your planning agent uses this with your building design to prepare the elevations and planning statement.</p><p class="meta" style="font-size:12px">Satellite imagery is for reference only. Your planning agent should confirm the red line boundary on an OS-based location plan.</p></div>`
+}
+function stage2SitePlanTiles(data,W,H,ppm,cx,cy){
+  // Esri World Imagery tiles drawn into the plan; any tile that fails is simply left out.
+  const mLat=111320,mLng=Math.max(1,111320*Math.cos(data.origin.lat*Math.PI/180)),lat0=data.origin.lat+cy/mLat,lng0=data.origin.lng+cx/mLng;
+  let z=1;while(z<19&&256*2**z/(40075016.686*Math.cos(lat0*Math.PI/180))<ppm)z++;
+  const ppmZ=256*2**z/(40075016.686*Math.cos(lat0*Math.PI/180)),k=ppm/ppmZ,n=2**z;
+  const tx=lng=>(lng+180)/360*n,ty=lat=>(1-Math.log(Math.tan(lat*Math.PI/180)+1/Math.cos(lat*Math.PI/180))/Math.PI)/2*n;
+  const west=lng0-(W/2)/ppm/mLng,east=lng0+(W/2)/ppm/mLng,north=lat0+(H/2)/ppm/mLat,south=lat0-(H/2)/ppm/mLat;
+  const x0=Math.floor(tx(west)),x1=Math.floor(tx(east)),y0=Math.floor(ty(north)),y1=Math.floor(ty(south)),jobs=[];
+  if((x1-x0+1)*(y1-y0+1)>36)return Promise.resolve([]);
+  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
+    const lng=x/n*360-180,lat=Math.atan(Math.sinh(Math.PI*(1-2*y/n)))*180/Math.PI;
+    jobs.push(new Promise(resolve=>{
+      const img=new Image(),timer=setTimeout(()=>resolve(null),8000);img.crossOrigin='anonymous';
+      img.onload=()=>{clearTimeout(timer);resolve({img,dx:W/2+(lng-lng0)*mLng*ppm,dy:H/2-(lat-lat0)*mLat*ppm,size:256*k})};
+      img.onerror=()=>{clearTimeout(timer);resolve(null)};
+      img.src=`https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`
+    }))
+  }
+  return Promise.all(jobs).then(list=>list.filter(Boolean))
+}
+function stage2SitePlanDraw(canvas,data,tiles){
+  const ctx=canvas.getContext('2d'),W=canvas.width,H=canvas.height,u=W/36;
+  const pts=[...data.corners,...data.boundaries.flat(),...(data.entrance?[data.entrance]:[])],xs=pts.map(q=>q.x),ys=pts.map(q=>q.y);
+  const spanX=Math.max(40,(Math.max(...xs)-Math.min(...xs))*1.3),spanY=Math.max(40,(Math.max(...ys)-Math.min(...ys))*1.3),cx=(Math.max(...xs)+Math.min(...xs))/2,cy=(Math.max(...ys)+Math.min(...ys))/2;
+  const ppm=Math.min(W/spanX,H/spanY),X=q=>W/2+(q.x-cx)*ppm,Y=q=>H/2-(q.y-cy)*ppm;
+  return {ppm,X,Y,cx,cy,paint(tileList){
+    ctx.fillStyle='#eef2ef';ctx.fillRect(0,0,W,H);
+    (tileList||[]).forEach(t=>ctx.drawImage(t.img,t.dx,t.dy,t.size+.6,t.size+.6));
+    const text=(s,x,y,size,color,align)=>{ctx.font=`bold ${size}px Arial,sans-serif`;ctx.textAlign=align||'center';ctx.textBaseline='middle';ctx.lineJoin='round';ctx.lineWidth=size/4;ctx.strokeStyle='#fff';ctx.strokeText(s,x,y);ctx.fillStyle=color;ctx.fillText(s,x,y)};
+    ctx.lineCap='round';ctx.lineJoin='round';
+    data.boundaries.forEach(line=>{ctx.beginPath();line.forEach((q,i)=>i?ctx.lineTo(X(q),Y(q)):ctx.moveTo(X(q),Y(q)));ctx.strokeStyle='#d9480f';ctx.lineWidth=7;ctx.stroke()});
+    ctx.beginPath();data.corners.forEach((q,i)=>i?ctx.lineTo(X(q),Y(q)):ctx.moveTo(X(q),Y(q)));ctx.closePath();ctx.fillStyle='rgba(7,134,50,.28)';ctx.fill();ctx.strokeStyle='#087532';ctx.lineWidth=7;ctx.stroke();
+    const mid={x:data.corners.reduce((t,q)=>t+X(q),0)/4,y:data.corners.reduce((t,q)=>t+Y(q),0)/4};
+    const outward=(a,b,dist)=>{const mx=(X(a)+X(b))/2,my=(Y(a)+Y(b))/2,dx=mx-mid.x,dy=my-mid.y,l=Math.hypot(dx,dy)||1;return [mx+dx/l*dist,my+dy/l*dist]};
+    data.walls.forEach(w=>{const [x,y]=outward(w.a,w.b,u*1.1);ctx.beginPath();ctx.arc(x,y,u*.62,0,7);ctx.fillStyle='#0c263b';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.stroke();ctx.font=`bold ${u*.8}px Arial,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.fillText(w.letter,x,y+1)});
+    const lane={};
+    data.openings.forEach(o=>{
+      ctx.beginPath();ctx.moveTo(X(o.p1),Y(o.p1));ctx.lineTo(X(o.p2),Y(o.p2));ctx.lineCap='butt';ctx.lineWidth=14;ctx.strokeStyle=o.kind==='fire'?'#c0262d':o.type==='roller'?'#e07b00':'#1f5fbf';ctx.stroke();ctx.lineCap='round';
+      const m={x:(o.p1.x+o.p2.x)/2,y:(o.p1.y+o.p2.y)/2},n=lane[o.wall]=(lane[o.wall]||0)+1,dx=X(m)-mid.x,dy=Y(m)-mid.y,l=Math.hypot(dx,dy)||1,d=u*(.55+(n%2)*.75);
+      text(o.ref,X(m)+dx/l*d*1.6,Y(m)+dy/l*d*1.6,u*.62,o.kind==='fire'?'#c0262d':o.type==='roller'?'#a85a00':'#1f5fbf')
+    });
+    if(data.entrance){const x=X(data.entrance),y=Y(data.entrance);ctx.beginPath();ctx.arc(x,y,u*.4,0,7);ctx.fillStyle='#0c263b';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.stroke();text('Site entrance',x,y-u*.85,u*.6,'#0c263b')}
+    // north arrow (map is drawn north up)
+    const nx=W-u*1.6,ny=u*2.4;ctx.fillStyle='rgba(255,255,255,.88)';ctx.fillRect(nx-u,ny-u*1.7,u*2,u*3.4);ctx.beginPath();ctx.moveTo(nx,ny-u*1.2);ctx.lineTo(nx+u*.5,ny+u*.4);ctx.lineTo(nx,ny+u*.1);ctx.lineTo(nx-u*.5,ny+u*.4);ctx.closePath();ctx.fillStyle='#0c263b';ctx.fill();text('N',nx,ny+u*1.1,u*.7,'#0c263b');
+    // scale bar
+    const steps=[1,2,5,10,20,50,100,200,500],m=steps.filter(s=>s*ppm<=W*.28).pop()||1,bw=m*ppm,bx=u*.8,by=H-u*1.3;
+    ctx.fillStyle='rgba(255,255,255,.88)';ctx.fillRect(bx-u*.4,by-u*1.05,bw+u*.8,u*1.9);ctx.strokeStyle='#0c263b';ctx.lineWidth=5;ctx.lineCap='butt';ctx.beginPath();ctx.moveTo(bx,by-u*.3);ctx.lineTo(bx,by+u*.3);ctx.moveTo(bx,by);ctx.lineTo(bx+bw,by);ctx.moveTo(bx+bw,by-u*.3);ctx.lineTo(bx+bw,by+u*.3);ctx.stroke();
+    ctx.font=`bold ${u*.6}px Arial,sans-serif`;ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillStyle='#0c263b';ctx.fillText(m+' m',bx,by-u*.65);
+    if(tileList&&tileList.length){ctx.font=`${u*.42}px Arial,sans-serif`;ctx.textAlign='right';ctx.fillStyle='#fff';ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=3;ctx.strokeText('Imagery © Esri',W-u*.3,H-u*.4);ctx.fillText('Imagery © Esri',W-u*.3,H-u*.4)}
+  }}
+}
+let stage2SitePlanState=null;
+function wireStage2SitePlan(p){
+  const canvas=document.querySelector('#s2SitePlanCanvas');if(!canvas)return;
+  const data=stage2SitePlanData(p);if(!data)return;
+  const pts=[...data.corners,...data.boundaries.flat(),...(data.entrance?[data.entrance]:[])],xs=pts.map(q=>q.x),ys=pts.map(q=>q.y);
+  const aspect=(Math.max(40,(Math.max(...ys)-Math.min(...ys))*1.3))/(Math.max(40,(Math.max(...xs)-Math.min(...xs))*1.3));
+  canvas.height=Math.round(canvas.width*Math.min(1,Math.max(.6,aspect)));
+  const view=stage2SitePlanDraw(canvas,data),status=document.querySelector('#s2SitePlanStatus');
+  stage2SitePlanState={canvas,view,tiles:[]};view.paint([]);
+  if(status)status.textContent='Loading satellite background…';
+  stage2SitePlanTiles(data,canvas.width,canvas.height,view.ppm,view.cx,view.cy).then(tiles=>{
+    if(!document.body.contains(canvas))return;
+    stage2SitePlanState.tiles=tiles;view.paint(tiles);
+    if(status)status.textContent=tiles.length?'':'Satellite background is not available, so the plan is shown without it.'
+  }).catch(()=>{if(status)status.textContent='Satellite background is not available, so the plan is shown without it.'})
+}
+function stage2SitePlanSave(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+function stage2SitePlanPdf(jpegBytes,pxW,pxH){
+  // Minimal one-page PDF: the JPEG as a DCTDecode image plus a short caption.
+  const land=pxW>=pxH,pw=land?842:595,ph=land?595:842,m=28,capH=34,sc=Math.min((pw-2*m)/pxW,(ph-2*m-capH)/pxH),iw=pxW*sc,ih=pxH*sc,ix=(pw-iw)/2,iy=ph-m-ih;
+  const enc=new TextEncoder(),chunks=[],offsets=[];let len=0;
+  const put=x=>{const b=typeof x==='string'?enc.encode(x):x;chunks.push(b);len+=b.length};
+  const obj=(n,body)=>{offsets[n]=len;put(`${n} 0 obj\n${body}\nendobj\n`)};
+  put('%PDF-1.4\n');
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 4 0 R >> /Font << /F1 6 0 R >> >> /Contents 5 0 R >>`);
+  offsets[4]=len;put(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${pxW} /Height ${pxH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.length} >>\nstream\n`);put(jpegBytes);put('\nendstream\nendobj\n');
+  const cap=['Site plan for your planning agent','Satellite imagery is for reference only. Your planning agent should confirm the red line boundary on an OS-based location plan.'];
+  const esc2=s=>s.replace(/[\\()]/g,'\\$&'),content=`q ${iw.toFixed(2)} 0 0 ${ih.toFixed(2)} ${ix.toFixed(2)} ${iy.toFixed(2)} cm /Im0 Do Q\nBT /F1 11 Tf ${m} ${iy-16} Td (${esc2(cap[0])}) Tj ET\nBT /F1 7 Tf ${m} ${iy-28} Td (${esc2(cap[1])}) Tj ET`;
+  obj(5,`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);obj(6,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+  const xref=len;put(`xref\n0 7\n0000000000 65535 f \n${[1,2,3,4,5,6].map(i=>String(offsets[i]).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  const out=new Uint8Array(len);let at=0;chunks.forEach(c=>{out.set(c,at);at+=c.length});return new Blob([out],{type:'application/pdf'})
+}
+function stage2SitePlanDownload(kind){
+  const st=stage2SitePlanState;if(!st||!document.body.contains(st.canvas))return;
+  const c=st.canvas;
+  if(kind==='png')return c.toBlob(b=>b&&stage2SitePlanSave(b,'site-plan.png'),'image/png');
+  const bin=atob(c.toDataURL('image/jpeg',.92).split(',')[1]),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  stage2SitePlanSave(stage2SitePlanPdf(bytes,c.width,c.height),'site-plan.pdf')
+}
+// ---- Upload reading (feature flag, off by default) ---------------------------------------------------------------------------
+// Reading itself lives in drawing-reading.js: every PDF, PNG, JPG or DWG upload in Stage 1 and Stage 2 is read once and shown in the
+// "From your drawings" panel beside the client's own answers. Pointers only: a reading never fills an answer. The Stage 2 site-feature
+// pointers (drain cover, pylon, railway, trees) come from the same single call and are stored as entry.reading.
+function uploadReadingOn(){return Boolean((window.PROJECT_CHECK_PLATFORM_CONFIG||{}).uploadReading===true)}
+function drawingReadingHost(p,tag){return typeof drawingReadingHostHtml==='function'?drawingReadingHostHtml(p,tag):''}
+const STAGE2_SPOTTED_ITEMS=[
+  ['drainCoverOrManhole','Drain covers or manholes','Drain cover or manhole spotted - get professional support'],
+  ['pylonOrOverheadLine','Pylons or overhead lines','Overhead line or pylon near your building - get professional support. HSE guidance GS6 says to manage the risk for any work within 10 m of an overhead line, measured at ground level from below the nearest wire. Ask the line owner about safe clearance.'],
+  ['railwayLine','Railway lines','Railway near your site - get professional support'],
+  ['trees','Trees','Trees spotted - get professional support']
+];
+function stage2SpottedMarkup(p){
+  if(!uploadReadingOn())return '';
+  const docs=(p.evidence||[]).filter(e=>e&&e.reading&&Array.isArray(e.reading.pages));
+  const rows=STAGE2_SPOTTED_ITEMS.map(([key,label,advice])=>{
+    const names=docs.filter(e=>e.reading.pages.some(pg=>pg&&pg[key]==='seen')).map(e=>e.name||'Upload');
+    return `<li class="stage2-spotted-item"><b>${esc(label)}:</b> ${names.length?`Spotted in ${names.map(esc).join(', ')}. ${esc(advice)}`:'Need info'}</li>`
+  }).join('');
+  return `<div class="card stage2-spotted" style="margin-top:18px"><h3>What we spotted in your uploads</h3><p class="meta">These are pointers only. Your uploads cross-check your answers and never fill them in, and something not spotted does not mean it is not there.</p><ul class="stage2-spotted-list" style="margin:8px 0 0 18px;padding:0">${rows}</ul></div>`
 }
 function stage2BoundariesMarkup(p){
   const rows=stage2BoundaryRows(p);
@@ -1617,7 +1768,7 @@ function stage2BoundariesMarkup(p){
 function stage2DocumentsMarkup(p){
   const docs=(p.evidence||[]).filter(entry=>entry&&entry.stage!=='Quotation'),records=Array.isArray(p.evidenceRecords)?p.evidenceRecords:[],notices=stage1ConfirmationEvidenceNotices(p);
   const readings=doc=>records.filter(r=>r&&r.source_file===doc.name&&stage1HasValue(r.extracted_value)).slice(0,8);
-  const doc=d=>`<article class="confirmation-document"><div><strong>${esc(d.name||'Project document')}</strong><p class="meta">${esc(d.uploadFor&&YOUR_PROJECT_UPLOADS[d.uploadFor]?YOUR_PROJECT_UPLOADS[d.uploadFor]+' · ':'')}${esc(String(d.documentType||d.discipline||'Project document').replace(/_/g,' '))} · ${esc(clientDocStatusText(d))}</p>${readings(d).length?`<ul class="stage2-readings">${readings(d).map(r=>`<li>${esc(String(r.subject||'').replace(/_/g,' '))}: ${esc(r.extracted_value)}${r.source_page_or_section?` <span class="meta">(${esc(r.source_page_or_section)})</span>`:''}</li>`).join('')}</ul>`:''}</div><button class="btn secondary journey-edit" onclick="viewProjectDocument('${p.id}',${p.evidence.indexOf(d)})">${/\.dwg$/i.test(d.name||'')?'Download DWG':'View'}</button></article>`;
+  const doc=d=>`<article class="confirmation-document"><div><strong>${esc(d.name||'Project document')}</strong><p class="meta">${esc(d.uploadFor&&YOUR_PROJECT_UPLOADS[d.uploadFor]?YOUR_PROJECT_UPLOADS[d.uploadFor]+' · ':'')}${esc(window.drawingReading?drawingReading.plainFileStatus(d):'Saved with your project.')}</p>${readings(d).length?`<ul class="stage2-readings">${readings(d).map(r=>`<li>${esc(String(r.subject||'').replace(/_/g,' '))}: ${esc(r.extracted_value)}${r.source_page_or_section?` <span class="meta">(${esc(r.source_page_or_section)})</span>`:''}</li>`).join('')}</ul>`:''}</div><button class="btn secondary journey-edit" onclick="viewProjectDocument('${p.id}',${p.evidence.indexOf(d)})">${/\.dwg$/i.test(d.name||'')?'Download DWG':'View'}</button></article>`;
   const notice=n=>`<article class="confirmation-evidence-notice"><strong>${esc(n.label)}</strong><p>${n.type==='conflict'?`Not matching: your documents say something different from your answer`:'Your documents suggest'}${n.value?`: <b>${esc(n.value)}</b>`:''}</p><p class="meta">Source: ${esc(n.source)}${n.where?` · ${esc(n.where)}`:''}</p></article>`;
   return `<div class="card stage1-confirmation stage2-documents" style="margin-top:18px"><h3>Documents and evidence</h3><p class="meta">${docs.length} document${docs.length===1?'':'s'} uploaded. What we read from them is shown under each one; your own answers are kept separately.</p>
 <div class="confirmation-document-list">${docs.length?docs.map(doc).join(''):'<p class="meta">No documents uploaded yet.</p>'}</div>
@@ -1722,26 +1873,34 @@ Object.assign(p,{name,address,postcode,status,facts:nextFacts,stage1Assessments:
 async function uploadProjectFiles(p,input,refresh,status){
  const stage=p.stage1Complete?p.stage:'Stage 1';
  let files=[...input.files];if(!files.length)return;
+ const evidenceBefore=(p.evidence||[]).length;
  const room=uploadKey(stage)?Math.max(0,UPLOAD_LIMIT-uploadsUsed(p,stage)):files.length;
  if(!room){alert(UPLOAD_LIMIT_MSG);input.value='';return}
  if(files.length>room){alert(UPLOAD_LIMIT_MSG+' Only the first '+room+' file(s) will be uploaded.');files=files.slice(0,room)}
  input.disabled=true;if(status)status.textContent='Uploading documents…';
  try{
   for(const file of files){
-   if(!/\.(pdf|docx|dwg|png|jpe?g)$/i.test(file.name))throw new Error('Choose a PDF, DOCX, DWG, PNG or JPG file.');
+   if(!/\.(pdf|docx|doc|rtf|dwg|png|jpe?g)$/i.test(file.name))throw new Error('Choose a PDF, DOCX, DOC, RTF, DWG, PNG or JPG file.');
    const path=window.ProjectCheckPlatform?.enabled?await ProjectCheckPlatform.uploadProjectDocument(p.id,file):null;
    const before=p.evidence.length;
    await addEvidenceFiles(p,[file],stage,'Project document uploaded');
    if(path&&p.evidence[before]){p.evidence[before].storagePath=path;save()}
+   if(p.evidence[before]&&window.drawingReading)drawingReading.start(p,p.evidence[before],file);
   }
  }catch(error){alert(error.message||'Document upload failed. Please try again.')}
- finally{input.disabled=false;refresh()}
+ finally{
+  input.disabled=false;
+  const unreadable=(p.evidence||[]).slice(evidenceBefore).some(entry=>/\.(doc|rtf)$/i.test(entry.name||'')&&entry.extractionStatus==='EXTRACTION_FAILED');
+  refresh();
+  if(unreadable&&status){const live=(status.id&&document.getElementById(status.id))||status;live.textContent='This file is saved with your project, but its text could not be read automatically.'}
+ }
 }
 function projectDocuments(id){
 if(!requireUser())return;const p=getP(id);if(!p)return route('dashboard');const docs=p.evidence||[],returnRoute=projectDocumentsReturnRoute||"stage1Workspace";
 app.innerHTML=`<div class="container customer-area project-management-page">${projectJourneyNav(p,"documents",returnRoute)}<div class="customer-heading"><div><div class="eyebrow">Project Documents</div><h1>${esc(p.name)}</h1><p class="meta">Upload and review the drawings and supporting evidence supplied for this project.</p></div></div>
-<section class="card document-upload-card"><div><h2>Upload documents</h2><p class="meta">PDF, DOCX, DWG, PNG or JPG. Upload anything you have for the proposed building area, including topographical or level surveys, utility surveys, drainage or CCTV information, slab or foundation drawings, ground investigations, or existing site/building surveys. You do not need to classify or interpret it. DWG files can be downloaded and opened in CAD software; online preview is not available.</p></div><label class="btn green" for="projectDocumentFiles">Choose files</label><p class="meta">${uploadsLabel(p,p.stage1Complete?p.stage:'Stage 1')}</p><input id="projectDocumentFiles" type="file" multiple accept=".pdf,.docx,.dwg,.png,.jpg,.jpeg" hidden></section>
-<section class="card management-card"><div class="document-register-heading"><div><h2>Your uploaded documents</h2><p class="meta">${docs.length} document(s) recorded</p></div><label class="field document-filter"><span>Document type</span><select id="documentDiscipline"><option>All disciplines</option><option>Architectural</option><option>Civils</option><option>Structural</option><option>Fire</option><option>Other</option></select></label></div>${docs.length?`<div class="document-table-wrap"><table class="document-register"><thead><tr><th>Document</th><th>Added</th><th>Discipline</th><th>Status</th><th>Actions</th></tr></thead><tbody>${docs.map((e,index)=>`<tr data-discipline="${esc(e.discipline||"Other")}"><td><strong>${esc(e.name)}</strong><small>Revision ${esc(e.revision||"1")}</small></td><td>${new Date(e.at).toLocaleDateString("en-GB")}</td><td><select class="document-discipline" id="documentDisciplineRow${index}" aria-label="Discipline for ${esc(e.name)}">${DOCUMENT_DISCIPLINES.map(d=>`<option ${(e.discipline||"Other")===d?"selected":""}>${d}</option>`).join("")}</select></td><td><span class="pill">${esc(e.documentStatus||"Current")}</span></td><td><div class="document-actions"><button class="btn secondary" type="button" onclick="viewProjectDocument('${p.id}',${index})">${/\.dwg$/i.test(e.name||"")?"Download DWG":"View"}</button><label class="btn secondary" for="replaceDocument${index}">Replace</label><input id="replaceDocument${index}" type="file" accept=".pdf,.docx,.dwg,.png,.jpg,.jpeg" hidden></div></td></tr>`).join('')}</tbody></table><p class="meta document-filter-empty" id="documentFilterEmpty" hidden>No documents in this discipline. Change the filter or set a document's discipline in the list.</p></div>`:`<div class="document-empty"><h3>No documents uploaded yet</h3><p class="meta">Use Choose files above when drawings or supporting information are available.</p></div>`}</section>
+<section class="card document-upload-card"><div><h2>Upload documents</h2><p class="meta">PDF, DOCX, DOC, RTF, DWG, PNG or JPG. Upload anything you have for the proposed building area, including topographical or level surveys, utility surveys, drainage or CCTV information, slab or foundation drawings, ground investigations, or existing site/building surveys. You do not need to classify or interpret it. DWG files can be downloaded and opened in CAD software; online preview is not available.</p></div><label class="btn green" for="projectDocumentFiles">Choose files</label><p class="meta">${uploadsLabel(p,p.stage1Complete?p.stage:'Stage 1')}</p><input id="projectDocumentFiles" type="file" multiple accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" hidden></section>
+${drawingReadingHost(p)}
+<section class="card management-card"><div class="document-register-heading"><div><h2>Your uploaded documents</h2><p class="meta">${docs.length} document(s) recorded</p></div><label class="field document-filter"><span>Document type</span><select id="documentDiscipline"><option>All disciplines</option><option>Architectural</option><option>Civils</option><option>Structural</option><option>Fire</option><option>Other</option></select></label></div>${docs.length?`<div class="document-table-wrap"><table class="document-register"><thead><tr><th>Document</th><th>Added</th><th>Discipline</th><th>Status</th><th>Actions</th></tr></thead><tbody>${docs.map((e,index)=>`<tr data-discipline="${esc(e.discipline||"Other")}"><td><strong>${esc(e.name)}</strong><small>Revision ${esc(e.revision||"1")}</small></td><td>${new Date(e.at).toLocaleDateString("en-GB")}</td><td><select class="document-discipline" id="documentDisciplineRow${index}" aria-label="Discipline for ${esc(e.name)}">${DOCUMENT_DISCIPLINES.map(d=>`<option ${(e.discipline||"Other")===d?"selected":""}>${d}</option>`).join("")}</select></td><td><span class="pill">${esc(e.documentStatus||"Current")}</span></td><td><div class="document-actions"><button class="btn secondary" type="button" onclick="viewProjectDocument('${p.id}',${index})">${/\.dwg$/i.test(e.name||"")?"Download DWG":"View"}</button><label class="btn secondary" for="replaceDocument${index}">Replace</label><input id="replaceDocument${index}" type="file" accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" hidden></div></td></tr>`).join('')}</tbody></table><p class="meta document-filter-empty" id="documentFilterEmpty" hidden>No documents in this discipline. Change the filter or set a document's discipline in the list.</p></div>`:`<div class="document-empty"><h3>No documents uploaded yet</h3><p class="meta">Use Choose files above when drawings or supporting information are available.</p></div>`}</section>
 <div class="actions"><button class="btn secondary" onclick="returnFromProjectDocuments('${p.id}')">${returnRoute==="stage1Confirm"?"Back to Project Summary":"Back to project"}</button></div></div>`;
 const filter=document.querySelector('#documentDiscipline');
 // Documents saved without a discipline (every upload before the per-row selector
@@ -1769,17 +1928,18 @@ docs.forEach((entry,index)=>{
   const file=event.target.files[0];if(!file)return;
   event.target.disabled=true;
   try{
-   if(!/\.(pdf|docx|dwg|png|jpe?g)$/i.test(file.name))throw new Error('Choose a PDF, DOCX, DWG, PNG or JPG file.');
+   if(!/\.(pdf|docx|doc|rtf|dwg|png|jpe?g)$/i.test(file.name))throw new Error('Choose a PDF, DOCX, DOC, RTF, DWG, PNG or JPG file.');
    if(!window.ProjectCheckPlatform?.enabled)throw new Error('Sign in to keep a replacement file.');
    const result=typeof extractEvidenceText==='function'?await extractEvidenceText(file):{text:null,status:'UNSUPPORTED',note:''};
    const path=await ProjectCheckPlatform.uploadProjectDocument(p.id,file);
    const {versions=[],...previous}=entry;
-   p.evidence[index]={...entry,name:file.name,size:file.size,type:file.type,at:now(),storagePath:path,revision:String((Number(entry.revision)||1)+1),versions:[...versions,previous],extractedText:result.text,extractionStatus:result.status,extractionNote:result.note||''};
+   p.evidence[index]={...entry,name:file.name,size:file.size,type:file.type,at:now(),storagePath:path,revision:String((Number(entry.revision)||1)+1),versions:[...versions,previous],extractedText:result.text,extractionStatus:result.status,extractionNote:result.note||'',drawingReading:undefined,reading:undefined};
    p.history.push({at:now(),text:'Document revision added: '+file.name});
    if(typeof buildProjectEvidenceLedger==='function')buildProjectEvidenceLedger(p);
    if(typeof buildStage2Findings==='function')buildStage2Findings(p);
    if(typeof buildStage3Actions==='function')buildStage3Actions(p);
    save();
+   if(window.drawingReading)drawingReading.start(p,p.evidence[index],file);
   }catch(error){alert(error.message||'Document replacement failed. The existing record was retained.')}
   finally{projectDocuments(id)}
  };
@@ -2135,7 +2295,7 @@ ${basisItem("Calculated ridge height",ridge===null?"Add width and eaves height":
 ${basisItem("Project documents",`${stage1EvidenceCount(p)} file${stage1EvidenceCount(p)===1?"":"s"}`,"Document register","drawing")}
 </dl></section>
 <section class="stage1-tech-card" aria-labelledby="evidenceReceivedTitle"><div class="stage1-section-heading"><span>02</span><div><h2 id="evidenceReceivedTitle">Your documents</h2><p>Upload drawings or supporting information here. Select View to open a file.</p></div><button class="btn secondary" onclick="route('projectDocuments','${p.id}')">View all documents</button></div>
-<button type="button" class="btn secondary" onclick="document.querySelector('#workspaceDocumentFiles').click()">Upload documents here</button><input id="workspaceDocumentFiles" type="file" multiple accept=".pdf,.docx,.dwg,.png,.jpg,.jpeg" hidden><p id="workspaceUploadStatus" role="status" aria-live="polite"></p><p class="meta">PDF, DOCX, DWG, PNG or JPG. ${uploadsLabel(p,p.stage1Complete?p.stage:'Stage 1')}. DWG files open in CAD software after downloading.</p><div class="stage1-evidence-list">${documents.length?documents.map((document,index)=>`<article class="stage1-evidence-row"><div><strong>${esc(document.name||`Project document ${index+1}`)}</strong>${source("Drawing evidence","drawing")}</div><button class="btn secondary" onclick="viewProjectDocument('${p.id}',${p.evidence.indexOf(document)})">${/\.dwg$/i.test(document.name||"")?"Download DWG":"View"}</button></article>`).join(""):`<div class="stage1-empty-evidence"><p>No Stage 1 drawings have been uploaded yet.</p></div>`}</div></section>
+<button type="button" class="btn secondary" onclick="document.querySelector('#workspaceDocumentFiles').click()">Upload documents here</button><input id="workspaceDocumentFiles" type="file" multiple accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" hidden><p id="workspaceUploadStatus" role="status" aria-live="polite"></p>${drawingReadingHost(p)}<p class="meta">PDF, DOCX, DOC, RTF, DWG, PNG or JPG. ${uploadsLabel(p,p.stage1Complete?p.stage:'Stage 1')}. DWG files open in CAD software after downloading.</p><div class="stage1-evidence-list">${documents.length?documents.map((document,index)=>`<article class="stage1-evidence-row"><div><strong>${esc(document.name||`Project document ${index+1}`)}</strong>${source("Drawing evidence","drawing")}</div><button class="btn secondary" onclick="viewProjectDocument('${p.id}',${p.evidence.indexOf(document)})">${/\.dwg$/i.test(document.name||"")?"Download DWG":"View"}</button></article>`).join(""):`<div class="stage1-empty-evidence"><p>No Stage 1 drawings have been uploaded yet.</p></div>`}</div></section>
 <section class="stage1-tech-card" aria-labelledby="initialChecksTitle"><div class="stage1-section-heading"><span>03</span><div><h2 id="initialChecksTitle">Initial project checks</h2><p>Early checks based only on the information currently available.</p></div></div>
 <div class="stage1-check-list">
 <article class="stage1-check-row ${basisComplete?"is-ready":"needs-input"}"><span aria-hidden="true"></span><div><strong>Project details ${basisComplete?"ready":"need information"}</strong><p>${basisComplete?"Use, type, location and dimensions are carried forward without re-entry.":"Use the Edit buttons above to add your missing details."}</p></div></article>
@@ -2829,15 +2989,48 @@ function stage2Value(p,key){
 // in the existing product — none is introduced here, per instruction.
 // 12 Dec 2026: Stage 2 opens once Stage 1 is complete.
 function startStage2(id){const p=getP(id);route(p&&p.stage1Complete?'stage2Summary':'stage1Workspace',id)}
+function stage2EvidenceListText(p){
+const files=(p.evidence||[]).filter(e=>e&&uploadKey(e.stage)==='s2');
+return files.length?`${files.length} file(s) recorded in Stage 2: ${files.map(e=>esc(e.name)).join(', ')}`:'No files uploaded yet in Stage 2.'
+}
 function stage2EvidencePanelHTML(p){
-return `<div class="actions"><label class="btn secondary" for="s2files" style="display:inline-block">Upload files</label></div><input type="file" id="s2files" multiple style="display:none"><p class="meta">${uploadsLabel(p,p.stage)}</p><p class="meta stage2-upload-note">${esc(S2C_UPLOAD_NOTE)}</p><p class="meta">${p.evidence.length?`${p.evidence.length} file(s) recorded for this project: ${p.evidence.map(e=>esc(e.name)).join(', ')}`:'No files uploaded yet for this project.'}</p>`
+return `<div class="actions"><label class="btn secondary" for="s2files" style="display:inline-block">Upload files</label></div><input type="file" id="s2files" multiple style="display:none"><p class="meta">${uploadsLabel(p,p.stage)}</p><p class="meta stage2-upload-note">${esc(S2C_UPLOAD_NOTE)}</p><p class="meta" id="s2UploadMsg" role="status" aria-live="polite"></p><p class="meta">${stage2EvidenceListText(p)}</p>${drawingReadingHost(p)}`
 }
 function wireStage2EvidenceUpload(p){
 let inp=document.querySelector('#s2files');if(!inp)return;
 inp.onchange=async()=>{
-await addEvidenceFiles(p,inp.files,p.stage,'Evidence added (Stage 2)');
+const stage=p.stage;let files=[...inp.files],msg='';
+if(!files.length)return;
+const room=uploadKey(stage)?Math.max(0,UPLOAD_LIMIT-uploadsUsed(p,stage)):files.length;
+if(!room){alert(UPLOAD_LIMIT_MSG);inp.value='';return}
+if(files.length>room){alert(UPLOAD_LIMIT_MSG+' Only the first '+room+' file(s) will be uploaded.');files=files.slice(0,room)}
+inp.disabled=true;
+const say=t=>{const m=document.querySelector('#s2UploadMsg');if(m)m.textContent=t};
+say('Uploading documents…');
+const entries=[],read=[];let unreadable=false,notStored=false,wrongType=false;
+try{
+for(const file of files){
+if(!/\.(pdf|docx|doc|rtf|dwg|png|jpe?g)$/i.test(file.name)){wrongType=true;continue}
+let path=null;
+if(window.ProjectCheckPlatform?.enabled){try{path=await ProjectCheckPlatform.uploadProjectDocument(p.id,file)}catch(e){notStored=true}}
+const before=p.evidence.length;
+await addEvidenceFiles(p,[file],stage,'Evidence added (Stage 2)');
+const entry=p.evidence[before];
+if(!entry)continue;
+if(path){entry.storagePath=path;save()}
+if(/\.(doc|rtf)$/i.test(entry.name||'')&&entry.extractionStatus==='EXTRACTION_FAILED')unreadable=true;
+entries.push(entry);read.push(file)
+}
+}catch(e){notStored=true}
+finally{inp.disabled=false;inp.value=''}
+// Reading starts only now, after each file has its storagePath, so a DWG can be fetched and read.
+if(window.drawingReading&&entries.length)drawingReading.startMany(p,entries,read);
 let st=document.querySelector('#s2evidenceStatus');if(st)st.innerHTML=stage2EvidencePanelHTML(p);
-wireStage2EvidenceUpload(p)
+wireStage2EvidenceUpload(p);
+if(wrongType)msg='Choose a PDF, DOCX, DOC, RTF, DWG, PNG or JPG file.';
+else if(notStored)msg='Your file is recorded, but it could not be stored just now. Please try uploading it again later.';
+else if(unreadable)msg='This file is saved with your project, but its text could not be read automatically.';
+say(msg)
 }
 }
 // Occupancy is still asked; the Stage 1 answer is shown beside it, and "Not matching" when the two disagree.
@@ -2869,11 +3062,11 @@ function wireStage2Unknown(){
 const STAGE2_PLANNING_KEYS=['planning','planningPermissionType'];
 function stage2UploadSlot(p,tag,title,note,buttonText){
   const files=(p.evidence||[]).filter(entry=>entry.uploadFor===tag);
-  return `<div class="stage1-evidence-row your-project-upload-row stage2-upload-slot" data-s2-slot="${tag}"><div><strong>${esc(title)}</strong>${note?`<p class="meta">${esc(note)}</p>`:''}<p class="meta">${files.length?`${files.length} file${files.length===1?'':'s'} added`:'Nothing added yet'}. ${uploadsLabel(p,p.stage)}</p><p class="meta stage2-upload-note">${esc(S2C_UPLOAD_NOTE)}</p></div><button type="button" class="btn secondary" data-s2-upload="${tag}">${esc(buttonText||'Upload')}</button></div><input type="file" accept=".pdf,.docx,.dwg,.png,.jpg,.jpeg" hidden data-s2-input="${tag}">`
+  return `<div class="stage1-evidence-row your-project-upload-row stage2-upload-slot" data-s2-slot="${tag}"><div><strong>${esc(title)}</strong>${note?`<p class="meta">${esc(note)}</p>`:''}<p class="meta">${files.length?`${files.length} file${files.length===1?'':'s'} added`:'Nothing added yet'}. ${uploadsLabel(p,p.stage)}</p><p class="meta stage2-upload-note">${esc(S2C_UPLOAD_NOTE)}</p></div><button type="button" class="btn secondary" data-s2-upload="${tag}">${esc(buttonText||'Upload')}</button></div><input type="file" accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" hidden data-s2-input="${tag}">`
 }
 function stage2ExtraPanel(p,q){
   if(!STAGE2_PLANNING_KEYS.includes(q[0]))return '';
-  return `<div class="banner stage2-planning-notice"><div id="s2PlanningSlot">${stage2UploadSlot(p,'planningDecisionNotice','Planning decision notice','PDF, DOCX, DWG, PNG or JPG')}</div><p id="s2PlanningStatus" role="status" aria-live="polite" class="meta"></p></div>`
+  return `<div class="banner stage2-planning-notice"><div id="s2PlanningSlot">${stage2UploadSlot(p,'planningDecisionNotice','Planning decision notice','PDF, DOCX, DOC, RTF, DWG, PNG or JPG')}</div><p id="s2PlanningStatus" role="status" aria-live="polite" class="meta"></p></div>`
 }
 // Wires every upload slot inside root: tags the new files and re-draws the slot.
 function wireStage2UploadSlots(p,root,redraw){
@@ -2886,7 +3079,7 @@ function wireStage2UploadSlots(p,root,redraw){
 }
 function wireStage2ExtraPanel(p,id){
   const host=document.querySelector('#s2PlanningSlot');if(!host)return;
-  const draw=()=>{host.innerHTML=stage2UploadSlot(p,'planningDecisionNotice','Planning decision notice','PDF, DOCX, DWG, PNG or JPG');wireStage2UploadSlots(p,host,draw)};
+  const draw=()=>{host.innerHTML=stage2UploadSlot(p,'planningDecisionNotice','Planning decision notice','PDF, DOCX, DOC, RTF, DWG, PNG or JPG');wireStage2UploadSlots(p,host,draw)};
   wireStage2UploadSlots(p,host,draw)
 }
 function stage2(id){
@@ -3016,7 +3209,9 @@ app.innerHTML=`<div class="container"><img class="report-logo" src="assets/proje
 ${questionsCard}
 ${guidanceCard}
 ${stage2BoundariesMarkup(p)}
+${stage2SitePlanMarkup(p)}
 ${stage2DocumentsMarkup(p)}
+${stage2SpottedMarkup(p)}
 ${evidenceObservationsCard}
 ${backgroundChecksCard}
 ${planningCard}
@@ -3024,7 +3219,7 @@ ${stage2SiteChecksAllMarkup(p)}
 <div class="card" style="margin-top:18px"><span class="pill blue">Drawing review</span><h2>Review & position doors</h2><p>Check the preliminary plan and elevations, then reposition, add or remove roller and personnel doors before finalising this stage.</p><div class="actions"><button class="btn green" onclick="route('buildingLayout','${esc(id)}')">Review doors & drawing</button></div></div>
 ${stage2ProjectTeamMarkup(p)}
 <div class="card" style="margin-top:18px"><span class="pill warn">Next step</span><h2>Compare suppliers before you commit</h2><p>If you already have quotations, add them to this project and compare inclusions, exclusions, lead time and price. If you do not, Project Check can record a request for <b>three quotations from three suitable suppliers</b>.</p><p class="meta quote-building-only">${QUOTE_BUILDING_ONLY_NOTE}</p><div class="actions"><button class="btn" onclick="route('stage2Report','${esc(id)}')">Stage 2 report</button><button class="btn" onclick="downloadReport('${esc(id)}','s2')">Download Stage 2 PDF</button><button class="btn green" onclick="route('quotes','${esc(id)}')">Supplier quotations</button></div></div></div>`;
-wireStage2WindSnow(p);wireStage2PlanningChecks(p);wireStage2Trades(p)
+wireStage2WindSnow(p);wireStage2PlanningChecks(p);wireStage2Trades(p);wireStage2SitePlan(p)
 }
 
 // ---- Official public data checks (17 Dec 2026) ----------------------------------------------------------------------

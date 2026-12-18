@@ -2282,3 +2282,32 @@ body[data-page="buildingLayout"] #app>*:last-child{padding-bottom:24px}
 .pricing-card h2{margin:0 0 4px}.pricing-card .pricing-amount{font-size:1.5rem;font-weight:800;margin:6px 0 10px}
 .pricing-notes{margin-top:18px}
 .stage1-status-needed{color:#8a5a00}
+
+/* North badge: an "N" arrow on the map corner that turns with the map bearing so it always points to true north. Bottom right, just above the Esri attribution: the controls are top right, the key bottom left, and the sticky header covers the top on phones. */
+.site-layout-north{position:absolute;bottom:44px;right:10px;z-index:3;display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 8px 4px;border-radius:10px;background:rgba(255,255,255,.94);box-shadow:0 2px 10px rgba(13,40,24,.2);color:#0c263b;pointer-events:none;line-height:1}
+.site-layout-north svg{display:block;transform:rotate(var(--north-turn,0deg));transition:transform .08s linear}
+.site-layout-north b{font-size:.8rem;font-weight:900}
+/* Site entrance marker. */
+.site-layout-entrance-marker{display:flex;flex-direction:column;align-items:center;cursor:grab}
+.site-layout-entrance-marker span{padding:3px 8px;border-radius:999px;background:#0c263b;color:#fff;border:2px solid #fff;font-size:.74rem;font-weight:800;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.site-layout-entrance-marker i{width:0;height:0;border:6px solid transparent;border-top-color:#0c263b;margin-top:-1px}
+.site-layout-map.is-placing-entrance .maplibregl-canvas{cursor:crosshair}
+.site-layout-entrance-controls{margin-top:10px;display:flex;flex-wrap:wrap;gap:10px}
+/* The sticky bottom bar must not cover the lower edge of the map or its status line: room below the cards, and a smaller map where the bar sticks. */
+html:has(body[data-page="siteLayout"]){scroll-padding-bottom:140px}
+.site-layout-map-card,.site-layout-boundary-card{scroll-margin-bottom:140px}
+@media (min-width:901px) and (min-height:761px){
+ .site-layout-map{height:clamp(380px,calc(100vh - 360px),620px)!important;min-height:380px}
+}
+@media (max-width:600px){
+ .site-layout-map{min-height:420px}
+ .site-layout-north{bottom:42px;right:8px;padding:4px 6px 3px}
+}
+
+/* Phone: the sticky project card must not sit over the map's zoom (+/-) buttons on Site Layout. The card scrolls with the page here and the map keeps clear of the sticky top bar. Laptop is unchanged. */
+@media (max-width:600px){
+ body[data-page="siteLayout"] .project-journey-nav{position:static;top:auto}
+ body[data-page="siteLayout"] .site-layout-map-card{scroll-margin-top:84px}
+ body[data-page="siteLayout"] .site-layout-map .maplibregl-ctrl-top-right{top:8px;right:4px;z-index:6}
+ body[data-page="siteLayout"] .site-layout-map .maplibregl-ctrl-group button{width:44px;height:44px}
+}
