@@ -65,7 +65,10 @@ function isRefused(item){
   return /refus|reject/i.test(d)||/appeal[^.]*dismiss|dismiss[^.]*appeal/i.test(d);
 }
 const YARD_WORDS=/\b(yard|fencing|fence|boundary treatment|container|hardstanding|storage|workshop|unit)\b/i;
+// homes / householder / domestic garden works: never shown as refusals, even if the text also says "unit" or "industrial"
+const DOMESTIC_REFUSAL=/\b(maisonettes?|dwelling\s*houses?|dwellings?|houses?|bungalows?|\d+\s*-?\s*bed(room)?s?|(one|two|three|four|five|1|2|3|4|5)\s+bed(room)?s?|(rear|front|back|side)\s+(of\s+(the\s+)?)?gardens?|gardens?(?!\s+(centre|center))|domestic|loft|dormers?|conservator(y|ies)|householder|annex(e)?|granny|(single|two)[\s-]storey\s+(rear|side|front)\s+extension|extension\s+to\s+(a\s+|the\s+)?(house|dwelling|property|flat))\b/i;
 function isIndustrialRefusal(rec){
+  if(DOMESTIC_REFUSAL.test(String(rec.description||'')))return false;
   if(isIndustrial(rec))return true;
   const desc=String(rec.description||''),type=String(rec.app_type||'');
   if(NOISE_TYPE.test(type.trim()))return false;
@@ -302,7 +305,7 @@ module.exports=async function nearbyPlanning(req,res){
         const item=planitItem(rec,lat,lng);
         if(!item)return;
         if(industrial)candidates.push(item);
-        if(isRefused(item))refusalPool.push(item);
+        if(isRefused(item)&&isIndustrialRefusal(rec))refusalPool.push(item);
       });
     }else{planitFailed=true;sources.push('PlanIt did not respond')}
     if(isLondon){
@@ -311,7 +314,7 @@ module.exports=async function nearbyPlanning(req,res){
         londonR.value.forEach(({rec,item})=>{
           const industrial=isIndustrial({description:rec.description,app_type:''});
           if(!industrial&&!isIndustrialRefusal({description:rec.description,app_type:''}))return;
-          if(isRefused(item)){
+          if(isRefused(item)&&isIndustrialRefusal({description:rec.description,app_type:''})){
             const pooled=refusalPool.find(c=>refKey(c.reference)===refKey(item.reference));
             if(pooled){if(!pooled.url&&item.url)pooled.url=item.url;pooled.source='Planning London Datahub (GLA) and PlanIt'}
             else refusalPool.push({...item});
@@ -330,7 +333,7 @@ module.exports=async function nearbyPlanning(req,res){
         hubR.value.forEach(({rec,item})=>{
           const industrial=isIndustrial({description:rec.description,app_type:''});
           if(!industrial&&!isIndustrialRefusal({description:rec.description,app_type:''}))return;
-          if(isRefused(item)&&item._km<=maxKm){
+          if(isRefused(item)&&item._km<=maxKm&&isIndustrialRefusal({description:rec.description,app_type:''})){
             const pooled=refusalPool.find(c=>refKey(c.reference)===refKey(item.reference));
             if(pooled){if(!pooled.url&&item.url)pooled.url=item.url;pooled.source='Spatial Hub Scotland and PlanIt'}
             else refusalPool.push({...item});
