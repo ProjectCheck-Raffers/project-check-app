@@ -2282,3 +2282,5 @@ body[data-page="buildingLayout"] #app>*:last-child{padding-bottom:24px}
 .pricing-card h2{margin:0 0 4px}.pricing-card .pricing-amount{font-size:1.5rem;font-weight:800;margin:6px 0 10px}
 .pricing-notes{margin-top:18px}
 .stage1-status-needed{color:#8a5a00}
+@media (max-width:600px){.site-layout-map-key{bottom:66px}}
+@media (max-width:340px){.site-layout-map-key{bottom:86px}}
