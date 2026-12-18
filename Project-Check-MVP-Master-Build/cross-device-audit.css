@@ -38,6 +38,6 @@ input,select,textarea{max-width:100%}
 
 /* Menu (17 Dec 2026): tappable links and no sideways scroll in the site menu on phone and laptop. */
 .site-drawer{overflow-x:hidden;max-width:100vw}
-.site-drawer .drawer-nav button,.site-drawer .drawer-journey-item{min-height:44px}
-.site-drawer.has-project .drawer-nav button{min-height:44px;padding-block:8px;font-size:14px}
+.site-drawer .drawer-nav button,.site-drawer .drawer-nav a[data-route],.site-drawer .drawer-journey-item{min-height:44px}
+.site-drawer.has-project .drawer-nav :is(button,a[data-route]){min-height:44px;padding-block:8px;font-size:14px}
 .site-drawer.has-project .drawer-nav{align-items:center}
