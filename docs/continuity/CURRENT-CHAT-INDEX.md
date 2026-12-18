@@ -1886,3 +1886,117 @@ Carried forward unchanged from the previous nightly record and not re-checked by
 ### Note
 
 This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
+
+## Nightly continuity record – 2026-12-18
+
+### Date and stopping point
+
+18 December 2026, recorded by the GitHub Actions workflow `nightly-continuity.yml` (run 50229016971). The current stopping point visible in the repository is as follows.
+
+Live `approved` HEAD when this run read the branch is `c4a9c9814dab20cff98e782295e121629e28da57` ("Merge pull request #29 from ProjectCheck-Raffers/stage2-pdf-upload-wording-17dec", 17 December 2026 13:58 Europe/London). The last non-continuity commit on `approved` within the fetched history is `c4a9c9814dab20cff98e782295e121629e28da57` ("Merge pull request #29 from ProjectCheck-Raffers/stage2-pdf-upload-wording-17dec", 17 December 2026 13:58 Europe/London).
+
+Commits on `approved` in the 24 hours before this run:
+
+- `c4a9c9814dab20cff98e782295e121629e28da57` ("Merge pull request #29 from ProjectCheck-Raffers/stage2-pdf-upload-wording-17dec", ProjectCheck-Raffers)
+- `56ea8e9d5724ff0717799f2715a9ca392bacba75` ("GB-73: Stage 2 PDF includes site constraints, nearby planning and planning conditions; softer Stage 1 upload status wording", ProjectCheck-Raffers)
+- `542b57e197945ca6e3643854869f93d3053cf9b6` ("Merge pull request #28 from ProjectCheck-Raffers/security-lockdown-17dec", ProjectCheck-Raffers)
+- `b4c2d0c2826b9790cf1297aad6f256801bd6d862` ("GB-72: API request limits, response headers and one admin flag", ProjectCheck-Raffers)
+- `3b8b15cea68ae5c3515397cf40a6ec6886e41bd7` ("Merge pull request #27 from ProjectCheck-Raffers/pricing-page-17dec", ProjectCheck-Raffers)
+- `30c78dc82134fec57c492dfe5a5185887cd50ba2` ("GB-71: Pricing page £150 a month ex VAT no contract; Stage 2 price labels", Claude)
+- `c58dcd19288f1618ed48f79e472181a57b811605` ("Merge pull request #26 from ProjectCheck-Raffers/stage1-uploads-quotes-17dec", ProjectCheck-Raffers)
+- `02d26bfcd78d3bf404a80c9701673af6cd3ff902` ("Step 6: Stage 1 uploads flag risk names only (site plan slot, per-slot status, confirmed planning conditions name) + Stage 1 free budget quotes card", ProjectCheck-Raffers)
+- `7b18281d2fdd5dbbb12e58d4c4efed9480a37b92` ("Merge pull request #25 from ProjectCheck-Raffers/gov-apis-planit-17dec", ProjectCheck-Raffers)
+- `faa0a7521087b2594538861fd919315e565e276b` ("Site constraints: use current department name (MHCLG) for planning.data.gov.uk source", ProjectCheck-Raffers)
+- `90c5c5ca6cd3a91e6b5b6011edd0d9f57088f039` ("Step 5: four-nation site constraints + nearby planning feeds (Stage 1 names only, Stage 2 detail + PB-10 conditions cards)", ProjectCheck-Raffers)
+- `58a023f54aee6fe23a34a09979cef4364cdd06b6` ("Merge pull request #24 from ProjectCheck-Raffers/audit-fixes-17dec", ProjectCheck-Raffers)
+- `c7642147891ad46126b5604674b2341f1a888710` ("Audit fixes 17 Dec: Part L unheated, planning wording, no planning speeds, four-nation CDM/building control, services duplicate, GS6/CPP/H&S file, quote note, remove 1.8 m/3 m, FE Stage 2 only, Stage 2 label, unreadable uploads, menu", ProjectCheck-Raffers)
+- `38d4177da23ec68b978693a9c0265ae1ed2d5ba1` ("docs(continuity): nightly continuity record – 2026-12-17 [skip ci]", github-actions[bot])
+
+Pull requests closed or merged in the same 24 hours:
+
+- PR #29, "GB-73: Stage 2 PDF includes the three site-check cards; softer Stage 1 upload wording": merged (merge commit `c4a9c9814dab20cff98e782295e121629e28da57`) at 2026-12-17T13:58:37Z.
+- PR #28, "GB-72: API request limits, response headers and one admin flag": merged (merge commit `542b57e197945ca6e3643854869f93d3053cf9b6`) at 2026-12-17T13:24:37Z.
+- PR #27, "GB-71: Pricing page £150 a month ex VAT, no contract + Stage 2 price labels": merged (merge commit `3b8b15cea68ae5c3515397cf40a6ec6886e41bd7`) at 2026-12-17T12:06:55Z.
+- PR #26, "Step 6: Stage 1 uploads flag risk names + Stage 1 free budget quotes": merged (merge commit `c58dcd19288f1618ed48f79e472181a57b811605`) at 2026-12-17T11:43:28Z.
+- PR #25, "Step 5: UK government site constraints + nearby planning (PlanIt / GLA / Spatial Hub)": merged (merge commit `7b18281d2fdd5dbbb12e58d4c4efed9480a37b92`) at 2026-12-17T11:33:09Z.
+- PR #24, "Audit fixes 17 Dec (Step 4) – not for merge until Stuart says": merged (merge commit `58a023f54aee6fe23a34a09979cef4364cdd06b6`) at 2026-12-17T11:07:21Z.
+
+This run has no access to private chats, so any Project Check work outside GitHub cannot be determined from the repository.
+
+### Live-verified approved HEAD
+
+`c4a9c9814dab20cff98e782295e121629e28da57` on `approved` ("Merge pull request #29 from ProjectCheck-Raffers/stage2-pdf-upload-wording-17dec", 17 December 2026 13:58 Europe/London), read live from GitHub immediately before this entry was written.
+
+### Open PRs
+
+Read live: 3 open PR(s); none touched by this record. Check-run results were not read by this run.
+
+PR #23, "Read uploaded drawings and show the client what was found (includes #21 and #22)", head `drawing-reading-16dec` (`b212330a5141c7b7912882001dc32e507fbbb937`), base `approved` (`c4a9c9814dab20cff98e782295e121629e28da57`); created 16 December 2026 15:11 Europe/London, last updated 17 December 2026 14:08 Europe/London; open, not draft, unmerged; not touched.
+
+PR #22, "Read Word .doc and RTF uploads (Stage 1 and Stage 2)", head `doc-rtf-upload-reading-16dec` (`5570f922cfac166f7d06e1ad11752d113a1d53a8`), base `approved` (`e01ea84cda5abdea629e187502d2fc8fdf854b68`); created 16 December 2026 13:12 Europe/London, last updated 16 December 2026 13:31 Europe/London; open, not draft, unmerged; not touched.
+
+PR #21, "Site layout journey fixes and Stage 2 planning pack site plan (15 Dec)", head `site-layout-journey-15dec` (`11e77f7761629e5e80ac1cf25c008e7666297539`), base `approved` (`23f66e29b6dab2855fd2ada3b8692db3d2ca9858`); created 15 December 2026 13:13 Europe/London, last updated 15 December 2026 13:23 Europe/London; open, not draft, unmerged; not touched.
+
+### Unresolved blockers
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+- None recorded in the previous nightly record.
+
+### Note
+
+This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
