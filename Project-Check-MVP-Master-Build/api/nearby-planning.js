@@ -5,7 +5,7 @@
 // If PlanIt fails, is stale for the council, or returns nothing, coverageStatus is need_info (never an all-clear).
 const UA='ProjectCheck/1.0 (nearby planning history check)';
 const PLANIT_TIMEOUT_MS=22000,SMALL_TIMEOUT_MS=8000;
-const MAX_RADIUS_KM=3,MAX_ITEMS=15,ENOUGH_MATCHES=3;
+const MAX_RADIUS_KM=3,MAX_ITEMS=15,MAX_REFUSALS=10,ENOUGH_MATCHES=3;
 const STALE_TTL_MS=6*60*60*1000;
 let staleCache={at:0,list:null};
 
@@ -59,6 +59,30 @@ function isIndustrial(rec){
   if(NOT_INDUSTRIAL_USE.test(desc)&&!STRONG_INDUSTRIAL.test(desc))return false;
   return INDUSTRIAL.test(desc);
 }
+// ---- refusals (built only from records already fetched) ----
+function isRefused(item){
+  const d=String(item&&item.decision||'');
+  return /refus|reject/i.test(d)||/appeal[^.]*dismiss|dismiss[^.]*appeal/i.test(d);
+}
+const YARD_WORDS=/\b(yard|fencing|fence|boundary treatment|container|hardstanding|storage|workshop|unit)\b/i;
+// homes / householder / domestic garden works: never shown as refusals, even if the text also says "unit" or "industrial"
+const DOMESTIC_REFUSAL=/\b(maisonettes?|dwelling\s*houses?|dwellings?|houses?|bungalows?|\d+\s*-?\s*bed(room)?s?|(one|two|three|four|five|1|2|3|4|5)\s+bed(room)?s?|(rear|front|back|side)\s+(of\s+(the\s+)?)?gardens?|gardens?(?!\s+(centre|center))|domestic|loft|dormers?|conservator(y|ies)|householder|annex(e)?|granny|(single|two)[\s-]storey\s+(rear|side|front)\s+extension|extension\s+to\s+(a\s+|the\s+)?(house|dwelling|property|flat))\b/i;
+function isIndustrialRefusal(rec){
+  if(DOMESTIC_REFUSAL.test(String(rec.description||'')))return false;
+  if(isIndustrial(rec))return true;
+  const desc=String(rec.description||''),type=String(rec.app_type||'');
+  if(NOISE_TYPE.test(type.trim()))return false;
+  if(NOISE_DESC.test(desc))return false;
+  if(/^\s*(discharge|approval of details|non[\s-]material)/i.test(desc))return false;
+  if(NOT_INDUSTRIAL_USE.test(desc)&&!STRONG_INDUSTRIAL.test(desc))return false;
+  return YARD_WORDS.test(desc);
+}
+const REGISTER_LINKS={
+  'England':'https://www.gov.uk/search-register-planning-decisions',
+  'Wales':'https://www.gov.wales/find-your-local-planning-authority',
+  'Scotland':'https://www.eplanning.scot/',
+  'Northern Ireland':'https://planningregister.planningsystemni.gov.uk/simple-search'
+};
 const PLANIT_SEARCH='industrial or warehouse or factory or workshop or logistics or "storage unit" or "storage building" or "storage shed" or depot or B8 or B2 or "portal frame" or "steel frame" or "commercial unit" or "commercial building" or "distribution centre" or manufacturing';
 
 // ---- PlanIt ----
@@ -270,18 +294,32 @@ module.exports=async function nearbyPlanning(req,res){
       isLondon?fetchLondon(lat,lng,maxKm):Promise.resolve(null),
       nation==='Scotland'&&key?fetchSpatialHub(lat,lng,key):Promise.resolve(null)
     ]);
-    const sources=[],candidates=[];
+    const sources=[],candidates=[],refusalPool=[];
     let planitFailed=false,planitTotal=0;
     if(planitR.status==='fulfilled'){
       planitTotal=planitR.value.total;
       sources.push('PlanIt (planit.org.uk), a free aggregator of council planning registers, not an official source');
-      planitR.value.records.forEach(rec=>{if(!isIndustrial(rec))return;const item=planitItem(rec,lat,lng);if(item)candidates.push(item)});
+      planitR.value.records.forEach(rec=>{
+        const industrial=isIndustrial(rec),loose=industrial||isIndustrialRefusal(rec);
+        if(!loose)return;
+        const item=planitItem(rec,lat,lng);
+        if(!item)return;
+        if(industrial)candidates.push(item);
+        if(isRefused(item)&&isIndustrialRefusal(rec))refusalPool.push(item);
+      });
     }else{planitFailed=true;sources.push('PlanIt did not respond')}
     if(isLondon){
       if(londonR.status==='fulfilled'&&Array.isArray(londonR.value)){
         sources.push('Planning London Datahub (GLA)');
         londonR.value.forEach(({rec,item})=>{
-          if(!isIndustrial({description:rec.description,app_type:''}))return;
+          const industrial=isIndustrial({description:rec.description,app_type:''});
+          if(!industrial&&!isIndustrialRefusal({description:rec.description,app_type:''}))return;
+          if(isRefused(item)&&isIndustrialRefusal({description:rec.description,app_type:''})){
+            const pooled=refusalPool.find(c=>refKey(c.reference)===refKey(item.reference));
+            if(pooled){if(!pooled.url&&item.url)pooled.url=item.url;pooled.source='Planning London Datahub (GLA) and PlanIt'}
+            else refusalPool.push({...item});
+          }
+          if(!industrial)return;
           const existing=candidates.find(c=>refKey(c.reference)===refKey(item.reference));
           if(existing){if(item.conditionsText)existing.conditionsText=item.conditionsText;existing.source='Planning London Datahub (GLA)'+' and PlanIt';if(!existing.url&&item.url)existing.url=item.url}
           else candidates.push(item);
@@ -293,7 +331,14 @@ module.exports=async function nearbyPlanning(req,res){
       else if(hubR.status==='fulfilled'&&Array.isArray(hubR.value)){
         sources.push('Spatial Hub Scotland (official open data)');
         hubR.value.forEach(({rec,item})=>{
-          if(!isIndustrial({description:rec.description,app_type:''}))return;
+          const industrial=isIndustrial({description:rec.description,app_type:''});
+          if(!industrial&&!isIndustrialRefusal({description:rec.description,app_type:''}))return;
+          if(isRefused(item)&&item._km<=maxKm&&isIndustrialRefusal({description:rec.description,app_type:''})){
+            const pooled=refusalPool.find(c=>refKey(c.reference)===refKey(item.reference));
+            if(pooled){if(!pooled.url&&item.url)pooled.url=item.url;pooled.source='Spatial Hub Scotland and PlanIt'}
+            else refusalPool.push({...item});
+          }
+          if(!industrial)return;
           const existing=candidates.find(c=>refKey(c.reference)===refKey(item.reference));
           if(existing){existing.source='Spatial Hub Scotland and PlanIt';if(!existing.url&&item.url)existing.url=item.url}
           else candidates.push(item);
@@ -301,10 +346,17 @@ module.exports=async function nearbyPlanning(req,res){
       }else sources.push('Spatial Hub Scotland did not respond, so PlanIt only');
     }
     candidates.sort((a,b)=>a._km-b._km);
-    // 1 -> 2 -> 3 km widening, done locally.
+    // Approvals (and pending or withdrawn) only. Refused ones go to refusals.
+    const approvals=candidates.filter(c=>!isRefused(c));
+    // 1 -> 2 -> 3 km widening, done locally (approvals only).
     let radiusKm=Math.min(startKm,maxKm);
-    while(radiusKm<maxKm&&candidates.filter(c=>c._km<=radiusKm).length<ENOUGH_MATCHES)radiusKm=Math.min(radiusKm+1,maxKm);
-    const items=candidates.filter(c=>c._km<=radiusKm).slice(0,MAX_ITEMS).map(({_km,...rest})=>rest);
+    while(radiusKm<maxKm&&approvals.filter(c=>c._km<=radiusKm).length<ENOUGH_MATCHES)radiusKm=Math.min(radiusKm+1,maxKm);
+    const items=approvals.filter(c=>c._km<=radiusKm).slice(0,MAX_ITEMS).map(({_km,...rest})=>rest);
+    // Refusals: full searched radius, nearest first, no widening.
+    const nationLink=REGISTER_LINKS[nation]||(/^BT/.test(postcode)?REGISTER_LINKS['Northern Ireland']:'');
+    const refusals=refusalPool.filter(c=>c._km<=maxKm).sort((a,b)=>a._km-b._km).slice(0,MAX_REFUSALS).map(({_km,conditionsText,receivedDate,...rest})=>({...rest,url:rest.url||nationLink,reason:'',reasonSource:''}));
+    const returnedCount=planitR.status==='fulfilled'?planitR.value.records.length:0;
+    const refusalsNote=planitR.status==='fulfilled'&&planitTotal>returnedCount?'Some older or further records were not returned by the public data. Check the council register for the full list.':'';
     // Which council, and is PlanIt stale for it?
     const authority=adminDistrict||(candidates[0]&&candidates[0].authority)||(planitR.status==='fulfilled'&&planitR.value.records[0]&&planitR.value.records[0].area_name)||'';
     const names=[adminDistrict,...(planitR.status==='fulfilled'?planitR.value.records.slice(0,5).map(r=>r.area_name):[])].filter(Boolean);
@@ -318,7 +370,7 @@ module.exports=async function nearbyPlanning(req,res){
     }else if(stale){
       coverageStatus='need_info';
       coverageNote=`The public planning data for ${authority||'this council'} is out of date, so nearby planning history could not be checked reliably. Check the ${who} planning register directly.`;
-    }else if(!items.length&&!candidates.length){
+    }else if(!items.length&&!candidates.length&&!refusalPool.length){
       try{noActivity=!(await planitAnyActivity(lat,lng,maxKm))}catch(e){noActivity=true}
       if(noActivity){
         coverageStatus='need_info';
@@ -327,7 +379,7 @@ module.exports=async function nearbyPlanning(req,res){
     }
     if(coverageStatus==='ok'&&!staleKnown)sources.push('PlanIt stale-area list could not be checked');
     const failedHard=planitFailed||noActivity;
-    const body={postcode,nation,authority,radiusKm,searchedKm:maxKm,checkedAt:new Date().toISOString(),coverageStatus,coverageNote,sources,items};
+    const body={postcode,nation:nation||(/^BT/.test(postcode)?'Northern Ireland':''),authority,radiusKm,searchedKm:maxKm,checkedAt:new Date().toISOString(),coverageStatus,coverageNote,sources,items,refusals,refusalsNote};
     sendJson(res,200,body,failedHard?'public, s-maxage=300, stale-while-revalidate=600':'public, s-maxage=86400, stale-while-revalidate=604800');
   }catch(error){
     sendJson(res,500,{error:'Nearby planning applications could not be checked right now.'});

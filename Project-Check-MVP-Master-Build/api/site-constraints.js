@@ -44,10 +44,28 @@ function cleanText(s,max){const t=String(s==null?'':s).replace(/\s+/g,' ').trim(
 function plural(n,one,many){return n===1?one:(many||one+'s')}
 function round10(m){return m<25?'under 25 m':'about '+(Math.round(m/10)*10)+' m'}
 
-const NEED_INFO_DETAIL='The official data service did not respond, so this could not be checked. Check with the council.';
-function needInfo(id,name,detail,source,sourceUrl){return {id,name,status:'need_info',detail:detail||NEED_INFO_DETAIL,source,sourceUrl}}
+const NEED_INFO_DETAIL='The official data service did not respond, so this could not be checked.';
+function needInfo(id,name,detail,source,sourceUrl,checkLabel,checkUrl){return {id,name,status:'need_info',detail:detail||NEED_INFO_DETAIL,source,sourceUrl,checkLabel:checkLabel||'',checkUrl:checkUrl===undefined?sourceUrl:checkUrl}}
 function flagged(id,name,detail,source,sourceUrl){return {id,name,status:'flagged',detail,source,sourceUrl}}
 function clear(id,name,detail,source,sourceUrl){return {id,name,status:'clear',detail,source,sourceUrl}}
+// Verified official map for each check, used for the "Check on ..." fallback button.
+const PD_MAP={label:'planning.data.gov.uk map',url:'https://www.planning.data.gov.uk/map/'};
+const CHECKS={
+  England:{_default:PD_MAP,flood_zone:{label:'Flood Map for Planning',url:'https://flood-map-for-planning.service.gov.uk/location'},coal_mining:{label:'Mining Remediation Authority Map Viewer',url:'https://datamine-cauk.hub.arcgis.com/'}},
+  Wales:{conservation_area:{label:'DataMapWales',url:'https://datamap.gov.wales/'},listed_building:{label:'Cadw Cof Cymru',url:'https://cadw.gov.wales/advice-support/cof-cymru'},scheduled_monument:{label:'Cadw Cof Cymru',url:'https://cadw.gov.wales/advice-support/cof-cymru'},flood_zone:{label:'Natural Resources Wales Flood Map for Planning',url:'https://flood-map-for-planning.naturalresources.wales/'}},
+  Scotland:{_default:{label:'Historic Environment Scotland portal',url:'https://portal.historicenvironment.scot/'},flood_zone:{label:'SEPA flood map',url:'https://map.sepa.org.uk/floodmap/map.htm'}},
+  'Northern Ireland':{listed_building:{label:'Historic Environment Map Viewer',url:'https://www.communities-ni.gov.uk/services/historic-environment-map-viewer'},scheduled_monument:{label:'Historic Environment Map Viewer',url:'https://www.communities-ni.gov.uk/services/historic-environment-map-viewer'},flood_zone:{label:'Flood Maps NI',url:'https://www.infrastructure-ni.gov.uk/topics/flood-maps-ni'}}
+};
+function checkFor(nation,id){const n=CHECKS[nation]||{};return n[id]||n._default||null}
+// Adds checkLabel/checkUrl to every finding (used by the Stage 2 "Check on ..." button for need_info).
+function withCheck(nation,finding){
+  const c=checkFor(nation,finding.id);
+  if(finding.status==='need_info'){
+    if(finding.checkLabel===''&&finding.checkUrl===null)return finding;
+    return {...finding,checkLabel:c?c.label:'',checkUrl:c?c.url:''};
+  }
+  return {...finding,checkLabel:c?c.label:'',checkUrl:c?c.url:''};
+}
 
 // ---------- England ----------
 const PD_BASE='https://www.planning.data.gov.uk/entity.json';
@@ -100,7 +118,7 @@ async function englandFloodFindings(lat,lng){
   const data=await getJson(url);
   if(!data||!Array.isArray(data.features))throw new Error('Unreadable response');
   const zones=data.features.map(f=>String(f.properties&&f.properties.flood_zone||'').toUpperCase());
-  const src='Environment Agency Flood Map for Planning',link='https://flood-map-for-planning.service.gov.uk/';
+  const src='Environment Agency Flood Map for Planning',link='https://flood-map-for-planning.service.gov.uk/location';
   if(zones.includes('FZ3'))return [flagged('flood_zone','Flood zone','The site is in Flood Zone 3 (high probability of flooding from rivers or the sea).',src,link)];
   if(zones.includes('FZ2'))return [flagged('flood_zone','Flood zone','The site is in Flood Zone 2 (medium probability of flooding from rivers or the sea).',src,link)];
   return [clear('flood_zone','Flood zone','The site is in Flood Zone 1 (low probability of river or sea flooding). Surface water and groundwater flooding are not covered by this map.',src,link)];
@@ -143,7 +161,7 @@ async function walesFlood(lat,lng){
     walesWfs('inspire-nrw:NRW_FLOOD_RISK_FROM_RIVERS',b,{propertyName:'risk'}),
     walesWfs('inspire-nrw:NRW_FLOOD_RISK_FROM_SEA',b,{propertyName:'risk'})
   ]);
-  const labels=['rivers','the sea'],src='Natural Resources Wales flood risk maps',link='https://naturalresources.wales/flooding/check-your-flood-risk/';
+  const labels=['rivers','the sea'],src='Natural Resources Wales flood risk maps',link='https://flood-map-for-planning.naturalresources.wales/';
   const rank={'high':3,'medium':2,'low':1,'very low':0};
   let worst=-1,worstLabel='',failed=false;
   parts.forEach((p,i)=>{
@@ -211,7 +229,7 @@ async function scotlandFlood(lat,lng){
 
 // ---------- Northern Ireland ----------
 const HED='https://services2.arcgis.com/BdBkthNLO9mzGAMO/arcgis/rest/services/Historic_Environment_Division_GIS_Data/FeatureServer';
-const HED_SOURCE='Department for Communities Historic Environment Division',HED_URL='https://www.communities-ni.gov.uk/topics/historic-environment';
+const HED_SOURCE='Department for Communities Historic Environment Division',HED_URL='https://www.communities-ni.gov.uk/services/historic-environment-map-viewer';
 async function niBuildings(lat,lng){
   const data=await arcQuery(HED+'/1',lat,lng,250,{outFields:'HB_ref,CurrentGra,Address',returnGeometry:'true',resultRecordCount:200});
   const graded=data.features.filter(f=>/^\s*(A|B\+?|B1|B2|B)\b/i.test(String(f.attributes&&f.attributes.CurrentGra||'')));
@@ -229,9 +247,13 @@ async function niZones(lat,lng){
 }
 function niFixedNeedInfo(){
   return [
-    needInfo('conservation_area','Conservation area (Northern Ireland)','There is no open official data feed for conservation areas in Northern Ireland, so this could not be checked. Check with your council planning office.','Northern Ireland councils','https://www.nidirect.gov.uk/articles/planning-permission'),
-    needInfo('flood_zone','Flood risk (Northern Ireland)','There is no open official data feed for flood risk in Northern Ireland, so this could not be checked. Check the DfI Rivers flood maps.','DfI Rivers flood maps','https://www.infrastructure-ni.gov.uk/articles/flood-maps-ni')
+    {id:'conservation_area',name:'Conservation area (Northern Ireland)',status:'need_info',detail:'Need info: ask your council planning office',source:'Northern Ireland councils',sourceUrl:'',checkLabel:'',checkUrl:''},
+    needInfo('flood_zone','Flood risk (Northern Ireland)','There is no open official data feed for flood risk in Northern Ireland, so this could not be checked.','DfI Rivers flood maps','https://www.infrastructure-ni.gov.uk/topics/flood-maps-ni','Flood Maps NI','https://www.infrastructure-ni.gov.uk/topics/flood-maps-ni')
   ];
+}
+// England coal mining is not checked by any open feed here. Always need_info, never clear.
+function englandCoalNeedInfo(){
+  return needInfo('coal_mining','Coal mining','Coal mining is not covered by an open data feed we can read.','Mining Remediation Authority','https://datamine-cauk.hub.arcgis.com/','Mining Remediation Authority Map Viewer','https://datamine-cauk.hub.arcgis.com/');
 }
 
 // ---------- shared ----------
@@ -262,13 +284,13 @@ function feedsFor(nation,lat,lng){
   if(nation==='England')return [
     f([['conservation_area','Conservation area'],['green_belt','Green Belt'],['article_4','Article 4 direction'],['aonb','Area of Outstanding Natural Beauty'],['tree_preservation','Tree Preservation Order area'],['brownfield','Brownfield land']],()=>englandAreaFindings(lat,lng),PD_SOURCE,'https://www.planning.data.gov.uk/'),
     f([['listed_building','Listed buildings nearby'],['scheduled_monument','Scheduled monument nearby']],()=>englandHeritageFindings(lat,lng),PD_SOURCE,'https://www.planning.data.gov.uk/'),
-    f([['flood_zone','Flood zone']],()=>englandFloodFindings(lat,lng),'Environment Agency Flood Map for Planning','https://flood-map-for-planning.service.gov.uk/')
+    f([['flood_zone','Flood zone']],()=>englandFloodFindings(lat,lng),'Environment Agency Flood Map for Planning','https://flood-map-for-planning.service.gov.uk/location')
   ];
   if(nation==='Wales')return [
     f([['conservation_area','Conservation area']],()=>walesConservation(lat,lng),DMW_SOURCE,DMW_URL),
     f([['listed_building','Listed buildings nearby']],()=>walesPointLayer('inspire-wg:Cadw_ListedBuildings',lat,lng,'listed_building','Listed buildings nearby','listed building','Name'),DMW_SOURCE,DMW_URL),
     f([['scheduled_monument','Scheduled monument nearby']],()=>walesPointLayer('inspire-wg:Cadw_SAM',lat,lng,'scheduled_monument','Scheduled monument nearby','scheduled monument','Name'),DMW_SOURCE,DMW_URL),
-    f([['flood_zone','Flood risk']],()=>walesFlood(lat,lng),'Natural Resources Wales flood risk maps','https://naturalresources.wales/flooding/check-your-flood-risk/')
+    f([['flood_zone','Flood risk']],()=>walesFlood(lat,lng),'Natural Resources Wales flood risk maps','https://flood-map-for-planning.naturalresources.wales/')
   ];
   if(nation==='Scotland')return [
     f([['listed_building','Listed buildings nearby']],()=>scotlandListed(lat,lng),HES_SOURCE,HES_URL),
@@ -358,8 +380,9 @@ module.exports=async function siteConstraints(req,res){
       else{anyFailed=true;feeds[i].ids.forEach(([id,name])=>findings.push(needInfo(id,name,NEED_INFO_DETAIL,feeds[i].source,feeds[i].sourceUrl)))}
     });
     if(nation==='Northern Ireland')findings.push(...niFixedNeedInfo());
+    if(nation==='England')findings.push(englandCoalNeedInfo());
     const needInfoList=findings.filter(x=>x.status==='need_info').map(x=>x.id);
-    const body={nation,postcode,lat:Number(lat.toFixed(6)),lng:Number(lng.toFixed(6)),checkedAt:new Date().toISOString(),findings,needInfo:needInfoList};
+    const body={nation,postcode,lat:Number(lat.toFixed(6)),lng:Number(lng.toFixed(6)),checkedAt:new Date().toISOString(),findings:findings.map(x=>withCheck(nation,x)),needInfo:needInfoList};
     // A transient feed failure is cached only briefly so the next check can recover.
     sendJson(res,200,body,anyFailed?'public, s-maxage=300, stale-while-revalidate=600':'public, s-maxage=86400, stale-while-revalidate=604800');
   }catch(error){
