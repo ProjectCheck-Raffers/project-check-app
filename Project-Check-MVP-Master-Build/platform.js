@@ -109,7 +109,7 @@ async function hydrateState(){
 }
 async function captureState(state){
  if(!enabled)return {enabled:false};
- const {data:{user},error:ue}=await client.auth.getUser();assert(ue);if(!user)return {enabled:true,synced:false,reason:"signed-out"};
+ const {data:{session:cs},error:cse}=await client.auth.getSession();assert(cse);if(!cs)return {enabled:true,synced:false,reason:"signed-out"};const {data:{user},error:ue}=await client.auth.getUser();if(ue&&(ue.name==="AuthSessionMissingError"||/session missing/i.test(ue.message||"")))return {enabled:true,synced:false,reason:"signed-out"};assert(ue);if(!user)return {enabled:true,synced:false,reason:"signed-out"};
  const rawCurrent=JSON.parse(JSON.stringify(state)),current={...rawCurrent,user:rawCurrent.user?.id===user.id?rawCurrent.user:{id:user.id,email:user.email},users:(rawCurrent.users||[]).filter(item=>item.id===user.id),projects:(rawCurrent.projects||[]).filter(project=>project.owner===user.id)},previous=lastSnapshot?JSON.parse(lastSnapshot):null;
  const account=(state.users||[]).find(u=>u.id===state.user?.id)||{};
  let {error}=await client.from("profiles").upsert(profileFromUser(user,account));assert(error);
@@ -130,7 +130,7 @@ async function captureState(state){
 }
 async function deleteProject(projectId){
  if(!enabled)throw new Error("Platform is not configured");
- const {data:{user},error:ue}=await client.auth.getUser();assert(ue);if(!user)throw new Error("Sign in required");
+ const {data:{session:cs},error:cse}=await client.auth.getSession();assert(cse);if(!cs)throw new Error("Sign in required");const {data:{user},error:ue}=await client.auth.getUser();assert(ue);if(!user)throw new Error("Sign in required");
  const {data:owned,error:oe}=await client.from("projects").select("id").eq("id",projectId).eq("owner_id",user.id).maybeSingle();assert(oe);
  if(!owned)throw new Error("Project not found or you do not have permission to delete it.");
  const prefix=`${user.id}/${projectId}`,paths=[];let offset=0;
@@ -146,7 +146,7 @@ async function deleteProject(projectId){
 }
 async function uploadProjectDocument(projectId,file){
  if(!enabled)throw new Error("Platform is not configured");
- const {data:{user},error:ue}=await client.auth.getUser();assert(ue);if(!user)throw new Error("Sign in required");
+ const {data:{session:cs},error:cse}=await client.auth.getSession();assert(cse);if(!cs)throw new Error("Sign in required");const {data:{user},error:ue}=await client.auth.getUser();assert(ue);if(!user)throw new Error("Sign in required");
  const contentType=/\.dwg$/i.test(file.name)?"image/vnd.dwg":(file.type||"application/octet-stream");
  const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,"_"),path=`${user.id}/${projectId}/${crypto.randomUUID()}-${safe}`;
  let {error}=await client.storage.from("project-documents").upload(path,file,{contentType});assert(error);
@@ -156,7 +156,7 @@ async function uploadProjectDocument(projectId,file){
 }
 async function projectDocumentUrl(projectId,entry){
  if(!enabled)throw new Error("Platform is not configured");
- const {data:{user},error:ue}=await client.auth.getUser();assert(ue);if(!user)throw new Error("Sign in required");
+ const {data:{session:cs},error:cse}=await client.auth.getSession();assert(cse);if(!cs)throw new Error("Sign in required");const {data:{user},error:ue}=await client.auth.getUser();assert(ue);if(!user)throw new Error("Sign in required");
  let path=entry.storagePath;
  if(!path){
   const {data:rows,error}=await client.from("documents").select("storage_path").eq("project_id",projectId).eq("owner_id",user.id).eq("original_name",entry.name).limit(2);assert(error);

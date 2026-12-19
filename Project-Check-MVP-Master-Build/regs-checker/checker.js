@@ -47,7 +47,7 @@
     if (!ridge && eaves && W) ridge = eaves + (W / 2) * Math.tan(pitch * Math.PI / 180);
     var doors = Array.isArray(g.doors) ? g.doors.filter(Boolean) : [];
     return {
-      nation: (f.regsNation === 'England' || f.regsNation === 'Scotland' || f.regsNation === 'Wales') ? f.regsNation : '',
+      nation: (f.regsNation === 'England' || f.regsNation === 'Wales' || f.regsNation === 'Scotland' || f.regsNation === 'Northern Ireland') ? f.regsNation : '',
       // 12 Dec 2026: the Stage 1 "Your project" hazardous answer stands in until the Stage 2 "What will be stored?" answer is given.
       stored: f.regsStored || ({ Yes: 'flammable', No: 'general' })[f.hazardous] || '', heating: temperatureCondition(f),
       existingArea: num(f.regsExistingArea), existingHeight: num(f.regsExistingHeight),
@@ -92,6 +92,7 @@
     return best;
   }
 
+  var NATION_CONFIRM_NOTE = 'These figures follow the England guidance. Confirm the {nation} clause with {body} before you rely on it.';
   function entry(rule, result, measured, vars) {
     var problem = result === PROBLEM, note = result === NOTE;
     // result 'note' = the rule applies but it is not a problem (exemption flag, advice, or quote-request-only item).
@@ -181,7 +182,7 @@
         var result = status === 'not-pd' ? PROBLEM : status === 'likely-pd' ? OK : NEED;
         return [entry(r, result, { status: status, reasons: reasons, missing: missing })];
       }
-      if (i.nation === 'Scotland' || i.nation === 'Wales') {
+      if (i.nation === 'Scotland' || i.nation === 'Wales' || i.nation === 'Northern Ireland') {
         missing.push(i.nation + ' has different planning rules (Class H is for England) \u2013 get professional support');
         return done('unknown');
       }
@@ -294,12 +295,16 @@
     var list = (rules && rules.rules) || (Array.isArray(rules) ? rules : null) || (root.PC_REGS_RULES && root.PC_REGS_RULES.rules) || [];
     var i = inputs(projectData);
     var england = i.nation === 'England';
+    // All four UK nations run the single-storey portal-frame checks. The figures follow England's guidance, so every
+    // finding for another nation carries a note to confirm the nation-specific clause (see nationNote below).
+    var known = england || i.nation === 'Wales' || i.nation === 'Scotland' || i.nation === 'Northern Ireland';
     var all = {}, items = [];
     list.forEach(function (r) {
       var fn = CHECKS[r.id];
       if (!fn) return;
-      if (!england && !r.anyNation) return; // other nations: only rules marked anyNation run (they report need info)
+      if (!known && !r.anyNation) return; // no nation set yet: only rules marked anyNation run (they report need info)
       var res = fn(r, i, all);
+      if (known && !england) res.forEach(function (e) { e.nationNote = NATION_CONFIRM_NOTE.replace('{nation}', i.nation).replace('{body}', i.nation === 'Scotland' ? 'Building Standards' : 'Building Control'); });
       all[r.id] = res;
       if (r.approved === true || (options && options.includeUnapproved)) items.push({ rule: r, res: res });
     });

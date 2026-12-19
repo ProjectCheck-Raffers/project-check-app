@@ -5,6 +5,15 @@
     },
     "api/nearby-planning.js": {
       "maxDuration": 30
+    },
+    "api/stripe-checkout.js": {
+      "maxDuration": 15
+    },
+    "api/stripe-portal.js": {
+      "maxDuration": 15
+    },
+    "api/stripe-webhook.js": {
+      "maxDuration": 15
     }
   },
   "headers": [
@@ -36,6 +45,159 @@
           "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://*.tile.openstreetmap.org https://services.arcgisonline.com; connect-src 'self' https://lzdunqkhspflejvryyfm.supabase.co wss://lzdunqkhspflejvryyfm.supabase.co https://api.postcodes.io https://nominatim.openstreetmap.org https://*.tile.openstreetmap.org https://services.arcgisonline.com https://unpkg.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; worker-src 'self' blob:; child-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'self' blob:; frame-ancestors 'none'"
         }
       ]
+    },
+    {
+      "source": "/dashboard",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/signin",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/create",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/contact",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/stage1",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/stage1/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/stage1Workspace",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/stage1Confirm",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/stage1Summary",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/stage2",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/stage2/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/stage2Summary",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/stage2Report",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/project",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/project/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/profile",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/profile/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
     }
   ],
   "rewrites": [
@@ -48,15 +210,23 @@
       "destination": "/pricing.html"
     },
     {
+      "source": "/terms",
+      "destination": "/terms.html"
+    },
+    {
+      "source": "/terms/",
+      "destination": "/terms.html"
+    },
+    {
       "source": "/platform-config.js",
       "destination": "/api/platform-config"
     },
     {
-      "source": "/:route(terms|privacy|contact|signin|create|createProject|dashboard|profile|profileEdit|project|projectSettings|projectDocuments|stage1Workspace|stage1Confirm|stage1Summary|stage1|yourProject|siteLayout|buildingLayout|stage2Summary|stage2Report|stage2|quotes|quotationSummary|doors)/:rest*",
+      "source": "/:route(privacy|contact|signin|create|createProject|dashboard|profile|profileEdit|project|projectSettings|projectDocuments|stage1Workspace|stage1Confirm|stage1Summary|stage1|yourProject|siteLayout|buildingLayout|stage2Summary|stage2Report|stage2|quotes|quotationSummary|doors)/:rest*",
       "destination": "/index.html"
     },
     {
-      "source": "/:route(terms|privacy|contact|signin|create|createProject|dashboard|profile|profileEdit|project|projectSettings|projectDocuments|stage1Workspace|stage1Confirm|stage1Summary|stage1|yourProject|siteLayout|buildingLayout|stage2Summary|stage2Report|stage2|quotes|quotationSummary|doors)",
+      "source": "/:route(privacy|contact|signin|create|createProject|dashboard|profile|profileEdit|project|projectSettings|projectDocuments|stage1Workspace|stage1Confirm|stage1Summary|stage1|yourProject|siteLayout|buildingLayout|stage2Summary|stage2Report|stage2|quotes|quotationSummary|doors)",
       "destination": "/index.html"
     }
   ]
