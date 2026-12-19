@@ -52,8 +52,8 @@ function clear(id,name,detail,source,sourceUrl){return {id,name,status:'clear',d
 const PD_MAP={label:'planning.data.gov.uk map',url:'https://www.planning.data.gov.uk/map/'};
 const CHECKS={
   England:{_default:PD_MAP,flood_zone:{label:'Flood Map for Planning',url:'https://flood-map-for-planning.service.gov.uk/location'},coal_mining:{label:'Mining Remediation Authority Map Viewer',url:'https://datamine-cauk.hub.arcgis.com/'}},
-  Wales:{conservation_area:{label:'DataMapWales',url:'https://datamap.gov.wales/'},listed_building:{label:'Cadw Cof Cymru',url:'https://cadw.gov.wales/advice-support/cof-cymru'},scheduled_monument:{label:'Cadw Cof Cymru',url:'https://cadw.gov.wales/advice-support/cof-cymru'},flood_zone:{label:'Natural Resources Wales Flood Map for Planning',url:'https://flood-map-for-planning.naturalresources.wales/'}},
-  Scotland:{_default:{label:'Historic Environment Scotland portal',url:'https://portal.historicenvironment.scot/'},flood_zone:{label:'SEPA flood map',url:'https://map.sepa.org.uk/floodmap/map.htm'}},
+  Wales:{conservation_area:{label:'DataMapWales',url:'https://datamap.gov.wales/'},listed_building:{label:'Cadw Cof Cymru',url:'https://cadw.gov.wales/advice-support/cof-cymru'},scheduled_monument:{label:'Cadw Cof Cymru',url:'https://cadw.gov.wales/advice-support/cof-cymru'},flood_zone:{label:'Natural Resources Wales Flood Map for Planning',url:'https://flood-map-for-planning.naturalresources.wales/'},coal_mining:{label:'Mining Remediation Authority Map Viewer',url:'https://datamine-cauk.hub.arcgis.com/'}},
+  Scotland:{_default:{label:'Historic Environment Scotland portal',url:'https://portal.historicenvironment.scot/'},flood_zone:{label:'SEPA flood map',url:'https://map.sepa.org.uk/floodmap/map.htm'},coal_mining:{label:'Mining Remediation Authority Map Viewer',url:'https://datamine-cauk.hub.arcgis.com/'}},
   'Northern Ireland':{listed_building:{label:'Historic Environment Map Viewer',url:'https://www.communities-ni.gov.uk/services/historic-environment-map-viewer'},scheduled_monument:{label:'Historic Environment Map Viewer',url:'https://www.communities-ni.gov.uk/services/historic-environment-map-viewer'},flood_zone:{label:'Flood Maps NI',url:'https://www.infrastructure-ni.gov.uk/topics/flood-maps-ni'}}
 };
 function checkFor(nation,id){const n=CHECKS[nation]||{};return n[id]||n._default||null}
@@ -251,7 +251,7 @@ function niFixedNeedInfo(){
     needInfo('flood_zone','Flood risk (Northern Ireland)','There is no open official data feed for flood risk in Northern Ireland, so this could not be checked.','DfI Rivers flood maps','https://www.infrastructure-ni.gov.uk/topics/flood-maps-ni','Flood Maps NI','https://www.infrastructure-ni.gov.uk/topics/flood-maps-ni')
   ];
 }
-// England coal mining is not checked by any open feed here. Always need_info, never clear.
+// Coal mining (England, Wales and Scotland; not Northern Ireland) is not checked by any open feed here. Always need_info, never clear.
 function englandCoalNeedInfo(){
   return needInfo('coal_mining','Coal mining','Coal mining is not covered by an open data feed we can read.','Mining Remediation Authority','https://datamine-cauk.hub.arcgis.com/','Mining Remediation Authority Map Viewer','https://datamine-cauk.hub.arcgis.com/');
 }
@@ -380,7 +380,7 @@ module.exports=async function siteConstraints(req,res){
       else{anyFailed=true;feeds[i].ids.forEach(([id,name])=>findings.push(needInfo(id,name,NEED_INFO_DETAIL,feeds[i].source,feeds[i].sourceUrl)))}
     });
     if(nation==='Northern Ireland')findings.push(...niFixedNeedInfo());
-    if(nation==='England')findings.push(englandCoalNeedInfo());
+    if(nation==='England'||nation==='Wales'||nation==='Scotland')findings.push(englandCoalNeedInfo());
     const needInfoList=findings.filter(x=>x.status==='need_info').map(x=>x.id);
     const body={nation,postcode,lat:Number(lat.toFixed(6)),lng:Number(lng.toFixed(6)),checkedAt:new Date().toISOString(),findings:findings.map(x=>withCheck(nation,x)),needInfo:needInfoList};
     // A transient feed failure is cached only briefly so the next check can recover.

@@ -183,7 +183,7 @@
         return [entry(r, result, { status: status, reasons: reasons, missing: missing })];
       }
       if (i.nation === 'Scotland' || i.nation === 'Wales' || i.nation === 'Northern Ireland') {
-        missing.push(i.nation + ' has different planning rules (Class H is for England) \u2013 get professional support');
+        missing.push(i.nation + ' has its own permitted development rules \u2013 confirm with your council or a planning consultant.');
         return done('unknown');
       }
       if (i.nation !== 'England') missing.push('the nation (set from the site postcode in Site Layout)');
@@ -430,7 +430,7 @@
     }
     var m = e.measured || {};
     if (m.status === 'not-pd') return { status: 'not-pd', text: 'Full planning permission is likely to be needed: ' + (m.reasons || []).join('; ') + '. Get professional support.' };
-    if (m.status === 'likely-pd') return { status: 'likely-pd', text: "On the information given, planning permission may not be needed for this building. This isn't confirmed \u2013 get professional support to confirm." };
+    if (m.status === 'likely-pd') return { status: 'likely-pd', text: "On the information given, planning permission may not be needed for this building. This isn't confirmed \u2013 get professional support to confirm.", ldcNote: 'If you want written proof before ordering, ask your council for a Lawful Development Certificate.' };
     return { status: 'unknown', text: "We need more information to confirm what planning your building needs." + ((m.missing || []).length ? ' Missing: ' + m.missing.join('; ') + '.' : '') };
   }
 

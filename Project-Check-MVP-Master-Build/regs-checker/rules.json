@@ -133,7 +133,7 @@
     {
       "id": "PLAN_PD",
       "part": "Planning",
-      "regsRef": "GPDO 2015 Sch 2 Part 7 Class H (legislation.gov.uk/uksi/2015/596)",
+      "regsRef": "GPDO 2015 Sch 2 Part 7 (legislation.gov.uk/uksi/2015/596)",
       "trigger": "England only. Reads Building Design / Site Layout data: footprint (width x length), ridge height, boundary distance on each elevation, free-standing or extension, existing building floor area and height. New free-standing building over 200 m2 = not PD. Extension over the lesser of 50% of the existing floor area or 1,000 m2 = not PD. Any part within 5 m of the boundary = not PD. Within 10 m of the boundary: max height 5 m. Otherwise a new building is no higher than the tallest building on site and max 15 m; an extension is no higher than the building it extends. Any missing answer, or an unmarked boundary side = need info. Scotland or Wales = need info (different rules).",
       "limits": {
         "maxNewM2": 200,
