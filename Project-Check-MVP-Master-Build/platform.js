@@ -56,12 +56,73 @@ function chronologicalChanges(previous,next){
  }
  return events;
 }
-async function signIn(email,password){
+const turnstileSiteKey=typeof cfg.turnstileSiteKey==="string"?cfg.turnstileSiteKey.trim():"";
+async function signIn(email,password,captchaToken){
  if(!enabled)throw new Error("Platform is not configured");
  email=String(email||"").trim().toLowerCase();
- const {data,error}=await client.auth.signInWithPassword({email,password});assert(error);
+ const credentials={email,password};if(captchaToken)credentials.options={captchaToken};
+ const {data,error}=await client.auth.signInWithPassword(credentials);assert(error);
  
  return data.user
+}
+// ---- Two-factor sign-in (Supabase TOTP) ----
+// A verified TOTP factor means the account must reach assurance level aal2
+// before the app opens. Unverified factors are leftovers from an abandoned
+// enrolment and are removed before any new enrolment so it can be repeated.
+async function mfaCleanupUnverified(){
+ const {data,error}=await client.auth.mfa.listFactors();assert(error);
+ const stale=(data?.all||[]).filter(f=>f.factor_type==="totp"&&f.status!=="verified");
+ for(const f of stale){const {error:ue}=await client.auth.mfa.unenroll({factorId:f.id});assert(ue)}
+}
+async function mfaStatus(){
+ if(!enabled)return {enabled:false,factorId:null};
+ const {data,error}=await client.auth.mfa.listFactors();assert(error);
+ const verified=(data?.totp||[]).find(f=>f.status==="verified")||(data?.all||[]).find(f=>f.factor_type==="totp"&&f.status==="verified");
+ return {enabled:Boolean(verified),factorId:verified?verified.id:null};
+}
+// Supabase returns the QR code as an SVG data URL (or raw SVG). Re-encode it
+// as a plain image data URL so it is only ever shown through <img>, never as HTML.
+function safeQrSrc(raw){
+ if(typeof raw!=="string")return "";
+ let svg=raw.trim();
+ if(/^data:image\/svg\+xml/i.test(svg)){
+  svg=svg.slice(svg.indexOf(",")+1);
+  try{svg=decodeURIComponent(svg)}catch(e){}
+ }
+ if(!/^<svg[\s>]/i.test(svg))return "";
+ return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
+}
+async function mfaEnroll(){
+ if(!enabled)throw new Error("Platform is not configured");
+ await mfaCleanupUnverified();
+ const {data,error}=await client.auth.mfa.enroll({factorType:"totp",friendlyName:"Project Check "+new Date().toISOString().slice(0,10)+" "+Math.random().toString(36).slice(2,6)});assert(error);
+ return {factorId:data.id,qrSrc:safeQrSrc(data.totp?.qr_code),secret:data.totp?.secret||""};
+}
+async function mfaVerifyEnrollment(factorId,code){
+ if(!enabled)throw new Error("Platform is not configured");
+ const {error}=await client.auth.mfa.challengeAndVerify({factorId,code:String(code||"").replace(/\s+/g,"")});assert(error);
+ return true;
+}
+async function mfaCancelEnrollment(factorId){
+ if(!enabled||!factorId)return;
+ const {error}=await client.auth.mfa.unenroll({factorId});assert(error);
+}
+async function mfaUnenroll(factorId){
+ if(!enabled)throw new Error("Platform is not configured");
+ const {error}=await client.auth.mfa.unenroll({factorId});assert(error);
+ return true;
+}
+async function mfaNeedsChallenge(){
+ if(!enabled)return false;
+ const {data,error}=await client.auth.mfa.getAuthenticatorAssuranceLevel();assert(error);
+ return data.nextLevel==="aal2"&&data.currentLevel!=="aal2";
+}
+async function mfaChallengeVerify(code){
+ if(!enabled)throw new Error("Platform is not configured");
+ const status=await mfaStatus();
+ if(!status.factorId)throw new Error("No authenticator app is set up for this account.");
+ const {error}=await client.auth.mfa.challengeAndVerify({factorId:status.factorId,code:String(code||"").replace(/\s+/g,"")});assert(error);
+ return true;
 }
 async function requestPasswordReset(email){
  if(!enabled)throw new Error("Platform is not configured");
@@ -73,12 +134,13 @@ async function updatePassword(password){
  const {data:{session},error:se}=await client.auth.getSession();assert(se);if(!session)throw new Error("This password recovery link is invalid or has expired.");
  const {data,error}=await client.auth.updateUser({password});assert(error);return data.user;
 }
-async function signUp({email,password,name,company,companyAddress,mobile,marketingConsent}){
+async function signUp({email,password,name,company,companyAddress,mobile,marketingConsent,captchaToken}){
 if(!enabled)throw new Error("Platform is not configured");
 email=String(email||"").trim().toLowerCase();
 const metadata={full_name:name,company_name:company,company_address:companyAddress,mobile_number:mobile,marketing_consent:Boolean(marketingConsent)};
 
-const {data,error}=await client.auth.signUp({email,password,options:{data:metadata}});assert(error);
+const signUpOptions={data:metadata};if(captchaToken)signUpOptions.captchaToken=captchaToken;
+const {data,error}=await client.auth.signUp({email,password,options:signUpOptions});assert(error);
 const identities=data.user?.identities;
 if(!data.user||!Array.isArray(identities)||identities.length===0){clearPendingProfile();throw new Error("This email is already linked to an account. Sign in instead, then update your details in Profile & Settings.")}
 rememberPendingProfile({userId:data.user.id,email,name,company,companyAddress,mobile});
@@ -89,6 +151,8 @@ async function signOut(){if(enabled){const {error}=await client.auth.signOut();a
 async function hydrateState(){
  if(!enabled)return {enabled:false,user:null,users:[],projects:[]};
  const {data:{session},error:se}=await client.auth.getSession();assert(se);const user=session?.user;if(!user)return {enabled:true,user:null,users:[],projects:[]};
+ // A stored or recovered session that still needs its second factor must never open the app.
+ if(await mfaNeedsChallenge())return {enabled:true,user:null,users:[],projects:[],mfaRequired:true};
  let {data:profile,error:pe}=await client.from("profiles").select("*").eq("id",user.id).maybeSingle();assert(pe);
  const pending=pendingProfileFor(user),registration=profileFromUser(user,pending);
  if(!profile){profile=registration;const {error:ie}=await client.from("profiles").insert(profile);assert(ie)}
@@ -172,5 +236,5 @@ async function projectDocumentUrl(projectId,entry){
  const {data,error}=signed;assert(error);
  return data.signedUrl;
 }
-window.ProjectCheckPlatform={projectDocumentUrl,enabled,client,signIn,requestPasswordReset,updatePassword,signUp,signOut,hydrateState,captureState,deleteProject,uploadProjectDocument};
+window.ProjectCheckPlatform={projectDocumentUrl,enabled,client,turnstileSiteKey,mfaStatus,mfaEnroll,mfaVerifyEnrollment,mfaCancelEnrollment,mfaUnenroll,mfaNeedsChallenge,mfaChallengeVerify,signIn,requestPasswordReset,updatePassword,signUp,signOut,hydrateState,captureState,deleteProject,uploadProjectDocument};
 })();
