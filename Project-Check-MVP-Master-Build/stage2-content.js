@@ -99,7 +99,7 @@ var S2C_SOLUTIONS = {
     todo: 'Decide early whether the building will be heated or cooled. If yes, ask the supplier to quote an insulated envelope to the rules that apply on your application date. If it is not heated, roller doors can be non-insulated.',
     who: 'Building supplier and building designer; heating design is your own (get professional support).',
     upload: 'Supplier quote stating the panel and door specification; your expected Building Control application date.',
-    note: "If you add frost or light heating (outside Scotland's 25 W/m² frost disregard), or fit heating, offices or toilets after handover, fresh Building Control energy rules apply. Heating and M&E stay get professional support.",
+    note: "If you add frost or light heating (outside Scotland's 25 W/m² frost disregard), or fit heating, offices or toilets after handover, fresh Building Control energy rules apply. Heating, lighting, and mechanical and electrical services need professional support.",
     byNationLabel: 'Source',
     byNation: {
       'England': 'Building Regulations 2010, regulation 21 (SI 2010/2214); Approved Document L Volume 2, 2021 edition (until 24 March 2027) and 2026 edition (SI 2026/335).',
