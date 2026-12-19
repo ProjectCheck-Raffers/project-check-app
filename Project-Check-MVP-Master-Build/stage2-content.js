@@ -219,7 +219,7 @@ var S2C_WIND_SNOW = {
 };
 
 // ---- Upload prompts (Stage 2 questions) ---------------------------------------------------------------------------------------
-var S2C_UPLOAD_NOTE = "PDFs with selectable text can be read. Drawings saved only as DWG, scanned PDFs and photos are stored but can't be read, so please add a PDF with the dimensions on it as well. If we can't read something, we'll mark it 'need info'. We won't guess.";
+var S2C_UPLOAD_NOTE = "PDFs with selectable text, Word files (.doc, .docx) and RTF files can be read. Drawings saved only as DWG, scanned PDFs and photos are stored but can't be read, so please add a PDF with the dimensions on it as well. If we can't read something, we'll mark it 'need info'. We won't guess.";
 var S2C_UPLOAD_PROMPTS = {
   beneathSurface: 'Upload any drawings or test reports for the existing base or slab, and photos of it.',
   slabThickness: 'Upload any drawings or test reports for the existing base or slab, and photos of it.',
@@ -325,7 +325,7 @@ function s2cPlanningFactLines(fact, nation) {
   return out;
 }
 // Lines for the "Your planning checks" card, after the headline. majorLikely = the Stage 1 consultation helper's answer.
-function s2cPlanningChecksLines(nation, majorLikely) {
+function s2cPlanningChecksLines(nation, majorLikely, siteAreaM2) {
   var c = S2C_PLANNING_CHECKS, lines = [];
   lines.push({ kind: 'text', label: '', text: c.intro });
   c.sections.forEach(function (sec) {
@@ -337,6 +337,11 @@ function s2cPlanningChecksLines(nation, majorLikely) {
   s2cPlanningFactLines(c.buildingControlNotice, nation).forEach(function (line) { lines.push(line); });
   lines.push({ kind: 'label', text: c.nationTitle });
   if (majorLikely && nation && nation !== 'England') lines.push({ kind: 'text', label: '', text: c.majorLine });
+  var area = Number(siteAreaM2);
+  if (isFinite(area) && area > 0) {
+    var ha = Math.round(area / 100) / 100;
+    lines.push({ kind: 'text', label: '', text: 'Site area from your site layout: about ' + (ha >= 0.1 ? ha.toLocaleString('en-GB', { maximumFractionDigits: 1 }) + ' ha (' : '') + Math.round(area).toLocaleString('en-GB') + ' m\u00b2' + (ha >= 0.1 ? ')' : '') + '.' });
+  }
   c.nationFacts.forEach(function (fact) { s2cPlanningFactLines(fact, nation).forEach(function (line) { lines.push(line); }); });
   lines.push({ kind: 'label', text: c.uploadTitle });
   lines.push({ kind: 'text', label: '', text: c.uploadText });

@@ -331,3 +331,25 @@ function validateGeometry(geom) {
   // not a replacement calculation invented here.
   return issues;
 }
+
+// Site area in square metres from a boundary line ({lat,lng} points). The shape is treated as closed (last point joins the first).
+// Shoelace on a local metre projection (equirectangular about the first point). Returns 0 when there are fewer than 3 distinct points.
+function siteAreaM2FromBoundary(points) {
+  var pts = (Array.isArray(points) ? points : []).map(function (p) { return { lat: Number(p && p.lat), lng: Number(p && p.lng) }; })
+    .filter(function (p) { return isFinite(p.lat) && isFinite(p.lng); });
+  if (pts.length > 1 && pts[0].lat === pts[pts.length - 1].lat && pts[0].lng === pts[pts.length - 1].lng) pts.pop();
+  if (pts.length < 3) return 0;
+  var lat0 = pts[0].lat * Math.PI / 180, mLat = 111320, mLng = 111320 * Math.cos(lat0);
+  var xy = pts.map(function (p) { return [(p.lng - pts[0].lng) * mLng, (p.lat - pts[0].lat) * mLat]; });
+  var sum = 0;
+  for (var i = 0; i < xy.length; i++) { var a = xy[i], b = xy[(i + 1) % xy.length]; sum += a[0] * b[1] - b[0] * a[1]; }
+  return Math.abs(sum) / 2;
+}
+// Site area (m²) from saved facts: facts.siteAreaM2 if stored, else worked out from the largest closed boundary. 0 = none.
+function siteAreaM2FromFacts(f) {
+  f = f || {};
+  var stored = Number(f.siteAreaM2);
+  if (isFinite(stored) && stored > 0) return stored;
+  var lines = Array.isArray(f.relevantBoundaries) ? f.relevantBoundaries : [];
+  return lines.reduce(function (best, line) { return Math.max(best, siteAreaM2FromBoundary(line)); }, 0);
+}
