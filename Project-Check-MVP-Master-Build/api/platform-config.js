@@ -8,6 +8,7 @@ module.exports=function platformConfig(request,response){
   const config={
     supabaseUrl:process.env.SUPABASE_URL||'',
     supabaseAnonKey:process.env.SUPABASE_PUBLISHABLE_KEY||'',
+    turnstileSiteKey:process.env.TURNSTILE_SITE_KEY||'',
     environment:process.env.PROJECT_CHECK_ENVIRONMENT||'test'
   };
   response.setHeader('Content-Type','application/javascript; charset=utf-8');

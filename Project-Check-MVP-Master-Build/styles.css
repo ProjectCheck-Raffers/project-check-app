@@ -1988,3 +1988,24 @@ body[data-page="pricing"]>.topbar,body[data-page="pricing"]>.drawer-backdrop,bod
   .seo-footer-guid{text-align:left}
 }
 .seo-page a,.seo-page h1,.seo-page h2,.seo-page h3{text-transform:none}
+/* Two-factor sign-in (profile) and auth code step */
+.mfa-block{margin-top:6px;border-top:1px solid #e3e8e5;padding-top:6px}
+.mfa-state{display:inline-block;padding:4px 12px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap}
+.mfa-state.on{background:#e6f4ea;color:#08752a}.mfa-state.off{background:#f2f4f7;color:#475467}
+.mfa-actions{margin:4px 0 0}
+.mfa-buttons{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.mfa-confirm p{margin:0}
+.mfa-setup{margin-top:14px;padding:18px;border:1px solid #dfe6e1;border-radius:14px;background:#f8faf9;max-width:460px}
+.mfa-setup p{margin:0 0 10px}
+.mfa-qr{display:block;width:180px;height:180px;max-width:100%;margin:0 0 14px;padding:8px;background:#fff;border:1px solid #dfe6e1;border-radius:12px}
+.mfa-key-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 14px}
+.mfa-key{display:block;max-width:100%;padding:10px 12px;background:#fff;border:1px solid #cfd6df;border-radius:9px;font-size:15px;letter-spacing:.06em;word-break:break-all;user-select:all}
+.mfa-code-input{letter-spacing:.35em;text-align:center;font-size:20px;max-width:220px}
+.mfa-setup .field{margin:0 0 4px}
+.form-error{margin:10px 0 0;padding:9px 12px;border-radius:9px;background:#fdecea;color:#b42318;font-size:14px}
+.form-error[hidden]{display:none}
+#authPanelMfa .mfa-code-input{max-width:none;width:100%}
+.pw-live{margin:6px 0 0;font-size:13px;min-height:0}.pw-live:empty{display:none}
+.pw-live-ok{color:#08752a}.pw-live-warn{color:#b54708}
+.turnstile-slot{margin:12px 0;max-width:100%;overflow:hidden;min-height:0}
+@media(max-width:700px){.mfa-setup{padding:14px;max-width:none}.mfa-buttons .btn{flex:1 1 auto}.mfa-key{font-size:14px}.mfa-code-input{max-width:none;width:100%}}

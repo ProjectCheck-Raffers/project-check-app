@@ -301,10 +301,12 @@ const accountPanel=document.querySelector("#drawerAccount");accountPanel.hidden=
 }
 // A refresh must not decide "signed out" before the stored session is read: protected routes wait (neutral blank) until restore finishes,
 // otherwise requireUser() sends the page to #signin and the route is lost.
+// True while a stored session still needs its authenticator code: the app stays closed and sign-in shows the code step.
+let mfaPending=false;
 let sessionRestoring=Boolean(window.ProjectCheckPlatform?.enabled)&&!stage1ReviewRequested;
 const PUBLIC_ROUTES_NO_WAIT=['home','signin','create','terms','privacy','contact','pricing'];
 function routeWaitsForSession(r,restoring){return Boolean(restoring)&&!PUBLIC_ROUTES_NO_WAIT.includes(r)}
-async function restorePlatformSession(){if(!sessionRestoring)return;try{let remote=await ProjectCheckPlatform.hydrateState();if(remote.user){state.user=remote.user;state.users=remote.users;state.projects=remote.projects;save()}}catch(e){console.error('Project Check: session restore failed',e)}finally{sessionRestoring=false;syncAuth();render()}}
+async function restorePlatformSession(){if(!sessionRestoring)return;try{let remote=await ProjectCheckPlatform.hydrateState();if(remote.mfaRequired){mfaPending=true;state.user=null;state.users=[];state.projects=[];save()}else if(remote.user){state.user=remote.user;state.users=remote.users;state.projects=remote.projects;save()}}catch(e){console.error('Project Check: session restore failed',e)}finally{sessionRestoring=false;syncAuth();render()}}
 setTimeout(restorePlatformSession,0);
 // Approved Four-Icon Set (2026-08-30): all four CHECK/UNDERSTAND/DECIDE/
 // MOVE FORWARD icons now use the owner's approved reference image
@@ -429,6 +431,54 @@ const AUTH_BUILDING_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentCo
 // aria-label ("Show password" / "Hide password").
 const AUTH_EYE_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
 const AUTH_EYE_OFF_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 5.1A10.9 10.9 0 0 1 12 5c7 0 11 7 11 7a13.1 13.1 0 0 1-3.05 3.94M6.5 6.53A13.1 13.1 0 0 0 1 12s4 7 11 7a10.9 10.9 0 0 0 5.47-1.47"></path><path d="M10.58 10.58a3 3 0 0 0 4.24 4.24"></path><path d="M3 3l18 18"></path></svg>';
+// ---- Password rules (create account) ----
+const PASSWORD_RULE_TEXT='Use at least 10 characters, with a mix of letters and numbers or symbols.';
+function passwordProblem(pw){
+ pw=String(pw||'');
+ if(pw.length<10)return 'Your password needs at least 10 characters.';
+ if(!/\p{L}/u.test(pw))return 'Add at least one letter.';
+ if(!/[\d]|[^\p{L}\s]/u.test(pw))return 'Add at least one number or symbol.';
+ return '';
+}
+// ---- Two-factor helpers ----
+function mfaCodeFrom(value){return String(value||'').replace(/\s+/g,'')}
+function mfaMessage(e){
+ const m=String(e?.message||'');
+ if(/invalid totp|invalid.*code|verification failed|expired/i.test(m))return 'That code is not right. Check your authenticator app and try again.';
+ if(/rate|too many|limit/i.test(m))return 'Too many attempts. Please wait a minute and try again.';
+ if(/fetch|network/i.test(m))return 'We could not reach the server. Check your connection and try again.';
+ return m||'Something went wrong. Please try again.';
+}
+// ---- Optional Cloudflare Turnstile (only when a public site key is configured) ----
+const TURNSTILE_SRC='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+let turnstileLoading=null;
+function turnstileKey(){return (window.ProjectCheckPlatform?.enabled&&window.ProjectCheckPlatform.turnstileSiteKey)||''}
+function loadTurnstile(){
+ if(window.turnstile)return Promise.resolve(window.turnstile);
+ if(!turnstileLoading)turnstileLoading=new Promise((resolve,reject)=>{
+  const sc=document.createElement('script');sc.src=TURNSTILE_SRC;sc.async=true;sc.defer=true;
+  sc.onload=()=>window.turnstile?resolve(window.turnstile):reject(new Error('Security check unavailable'));
+  sc.onerror=()=>{turnstileLoading=null;sc.remove();reject(new Error('Security check unavailable'))};
+  document.head.appendChild(sc);
+ });
+ return turnstileLoading;
+}
+function turnstileWidgets(root){
+ const widgets={};
+ return {
+  render(slotId){
+   const key=turnstileKey(),slot=root.querySelector('#'+slotId);
+   if(!key||!slot||widgets[slotId])return;
+   widgets[slotId]={id:null,token:''};
+   loadTurnstile().then(ts=>{
+    if(!root.isConnected)return;
+    widgets[slotId].id=ts.render(slot,{sitekey:key,callback:t=>{widgets[slotId].token=t},'expired-callback':()=>{widgets[slotId].token=''},'error-callback':()=>{widgets[slotId].token=''}});
+   }).catch(e=>{delete widgets[slotId];console.error('Project Check: security check could not load',e)});
+  },
+  token(slotId){return turnstileKey()?(widgets[slotId]?.token||''):''},
+  reset(slotId){const w=widgets[slotId];if(!w)return;w.token='';try{if(w.id!==null&&window.turnstile)window.turnstile.reset(w.id)}catch(e){}}
+ };
+}
 function authModal(initialPanel='signin',embedded=false){
 if(['signin','create'].includes(initialPanel)&&!embedded){route(initialPanel);return;}
 let previousBodyOverflow=document.body.style.overflow;if(!embedded)document.body.style.overflow='hidden';
@@ -443,6 +493,7 @@ d.innerHTML=`<div class="card auth-modal">
 <div class="field"><label for="siEmail">Business email</label><input id="siEmail" type="email" autocomplete="email" placeholder="name@company.com"></div>
 <div class="field"><label for="siPass">Password</label><div class="password-field"><input id="siPass" type="password" autocomplete="current-password" placeholder="Enter your password"><button type="button" class="pw-toggle" data-target="siPass" aria-label="Show password">${AUTH_EYE_ICON}</button></div></div>
 <p class="field-note"><button type="button" class="linklike" id="showRecovery">Forgot your password?</button></p>
+${turnstileKey()?'<div class="turnstile-slot" id="siTurnstile"></div>':''}
 <button class="btn green full" id="signinBtn">Sign in</button>
 <div class="auth-divider"><span>New to Project Check?</span></div>
 <button class="btn outline-green full" id="showCreate">Create a free account</button>
@@ -459,6 +510,13 @@ d.innerHTML=`<div class="card auth-modal">
 <div class="field"><label>Confirm new password</label><div class="password-field"><input id="resetPassConfirm" type="password" autocomplete="new-password" placeholder="Enter it again"><button type="button" class="pw-toggle" data-target="resetPassConfirm" aria-label="Show password">${AUTH_EYE_ICON}</button></div></div>
 <button class="btn green full" id="resetPasswordBtn">Save new password</button>
 </div>
+<div class="auth-panel" id="authPanelMfa" style="display:none">
+<div class="auth-intro"><span class="auth-badge">Two-factor sign-in</span><h2>Enter your code</h2><p class="meta auth-center">Open your authenticator app and enter the 6-digit code for Project Check.</p></div>
+<div class="field"><label for="mfaCode">6-digit code</label><input id="mfaCode" class="mfa-code-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="7" autocomplete="one-time-code" placeholder="000000"></div>
+<p class="form-error" id="mfaError" role="alert" hidden></p>
+<button class="btn green full" id="mfaVerifyBtn">Verify</button>
+<p class="auth-switch"><button type="button" class="linklike" id="mfaCancelBtn">Cancel sign-in</button></p>
+</div>
 <div class="auth-panel" id="authPanelCreate" style="display:none">
 <div class="auth-intro"><h2>Create your Project Check account</h2><p class="meta auth-center">Your project information stays together as you move through each stage.</p></div>
 <div class="field"><label for="caName">Full name</label><input id="caName" type="text" autocomplete="name" placeholder="Enter your full name"></div>
@@ -467,8 +525,11 @@ d.innerHTML=`<div class="card auth-modal">
 <div class="field"><label for="caEmail">Business email</label><input id="caEmail" type="email" autocomplete="email" placeholder="name@company.com"></div>
 <div class="field"><label for="caMobile">Mobile number</label><input id="caMobile" type="tel" inputmode="tel" autocomplete="tel" required placeholder="e.g. 07700 900000"></div>
 <div class="field"><label for="caPass">Password</label><div class="password-field"><input id="caPass" type="password" autocomplete="new-password" placeholder="Create a password"><button type="button" class="pw-toggle" data-target="caPass" aria-label="Show password">${AUTH_EYE_ICON}</button></div></div>
+<p class="field-note pw-rules" id="caPassRules">${PASSWORD_RULE_TEXT}</p><p class="pw-live" id="caPassLive" aria-live="polite"></p>
 <div class="consent-row"><input type="checkbox" id="caTerms"><label for="caTerms">I agree to the <button type="button" class="linklike" data-route="terms">Terms &amp; Conditions</button> and <button type="button" class="linklike" data-route="privacy">Privacy Policy</button></label></div>
 <div class="consent-row"><input type="checkbox" id="caMarketing"><label for="caMarketing">I'm happy to receive occasional marketing updates about Project Check <span class="meta">(optional)</span></label></div>
+
+${turnstileKey()?'<div class="turnstile-slot" id="caTurnstile"></div>':''}
 <button class="btn green full" id="createBtn">Create account &amp; start free</button>
 <p class="auth-switch">Already have an account? <button type="button" class="linklike" id="showSignin">Sign in</button></p>
 </div>
@@ -504,7 +565,25 @@ inp.type=reveal?'text':'password';
 btn.setAttribute('aria-label',reveal?'Hide password':'Show password');
 btn.innerHTML=reveal?AUTH_EYE_OFF_ICON:AUTH_EYE_ICON;
 });
-const showPanel=which=>{['Signin','Recovery','Reset','Create'].forEach(name=>{d.querySelector('#authPanel'+name).style.display=which===name.toLowerCase()?'block':'none'})};
+const turnstile=turnstileWidgets(d);
+let afterMfa=null;
+const showPanel=which=>{['Signin','Recovery','Reset','Create','Mfa'].forEach(name=>{d.querySelector('#authPanel'+name).style.display=which===name.toLowerCase()?'block':'none'});if(which==='signin')turnstile.render('siTurnstile');if(which==='create')turnstile.render('caTurnstile');if(which==='mfa'){const c=d.querySelector('#mfaCode');setTimeout(()=>c.focus(),0)}};
+const finishSignIn=async()=>{const remote=await ProjectCheckPlatform.hydrateState();if(remote.mfaRequired){showMfaStep(null);return}if(!remote.user)throw new Error('Sign in failed.');mfaPending=false;state.user=remote.user;state.users=remote.users;state.projects=remote.projects;save();closeAuthModal(d,previousBodyOverflow);syncAuth();route('dashboard')};
+const showMfaStep=(next,message)=>{afterMfa=next||finishSignIn;mfaPending=true;const c=d.querySelector('#mfaCode'),er=d.querySelector('#mfaError');c.value='';er.hidden=!message;er.textContent=message||'';showPanel('mfa')};
+const mfaCancel=async()=>{try{await ProjectCheckPlatform.signOut()}catch(e){console.error('Project Check: sign out failed',e)}mfaPending=false;state.user=null;state.users=[];state.projects=[];save();syncAuth();d.querySelector('#mfaCode').value='';d.querySelector('#mfaError').hidden=true;showPanel('signin')};
+d.querySelector('#mfaCancelBtn').onclick=mfaCancel;
+d.querySelector('#mfaCode').addEventListener('keydown',ev=>{if(ev.key==='Enter')d.querySelector('#mfaVerifyBtn').click()});
+d.querySelector('#mfaVerifyBtn').onclick=async()=>{
+ const btn=d.querySelector('#mfaVerifyBtn'),er=d.querySelector('#mfaError'),code=mfaCodeFrom(d.querySelector('#mfaCode').value);
+ er.hidden=true;
+ if(!/^\d{6}$/.test(code)){er.textContent='Enter the 6-digit code from your authenticator app.';er.hidden=false;return}
+ btn.disabled=true;
+ try{await ProjectCheckPlatform.mfaChallengeVerify(code);await (afterMfa||finishSignIn)()}
+ catch(e){er.textContent=mfaMessage(e);er.hidden=false;d.querySelector('#mfaCode').select()}
+ finally{btn.disabled=false}
+};
+const passInput=d.querySelector('#caPass'),passLive=d.querySelector('#caPassLive');
+passInput.addEventListener('input',()=>{const v=passInput.value;if(!v){passLive.textContent='';passLive.className='pw-live';return}const problem=passwordProblem(v);passLive.textContent=problem||'Looks good.';passLive.className='pw-live '+(problem?'pw-live-warn':'pw-live-ok')});
 d.querySelector('#showCreate').onclick=()=>embedded?route('create'):showPanel('create');
 d.querySelector('#showSignin').onclick=()=>embedded?route('signin'):showPanel('signin');
 d.querySelector('#showRecovery').onclick=()=>{d.querySelector('#recoveryEmail').value=d.querySelector('#siEmail').value.trim().toLowerCase();showPanel('recovery')};
@@ -521,16 +600,19 @@ d.querySelector('#resetPasswordBtn').onclick=async()=>{
  if(password!==confirmation)return alert('The passwords do not match.');
  if(!window.ProjectCheckPlatform?.enabled)return alert('Secure password recovery is unavailable.');
  try{
+  if(await ProjectCheckPlatform.mfaNeedsChallenge()){showMfaStep(()=>d.querySelector('#resetPasswordBtn').onclick());return}
   await ProjectCheckPlatform.updatePassword(password);
   const cleanUrl=new URL(location.href);cleanUrl.searchParams.delete('recovery');cleanUrl.hash='';history.replaceState({},'',cleanUrl.pathname+cleanUrl.search);
-  const remote=await ProjectCheckPlatform.hydrateState();state.user=remote.user;state.users=remote.users;state.projects=remote.projects;save();closeAuthModal(d,previousBodyOverflow);syncAuth();route('dashboard');
+  await finishSignIn();
  }catch(e){alert(e.message||'Your password could not be updated. Please request a new reset link.')}
 };
-showPanel(initialPanel);
+showPanel(initialPanel==='reset'?'reset':(mfaPending&&window.ProjectCheckPlatform?.enabled&&initialPanel==='signin'?'mfa':initialPanel));
+afterMfa=null;
 d.querySelector('#adminQuickBtn').onclick=async()=>{
 if(!window.ProjectCheckPlatform?.enabled)return alert('Secure platform access is unavailable.');
 try{
 let remote=await ProjectCheckPlatform.hydrateState();
+if(remote.mfaRequired){showMfaStep(null);return}
 if(!remote.user)return alert('Sign in normally once on this device to activate CEO Admin Access.');
 if(!remote.user.isCeo)return alert('This account is not authorised for CEO Admin Access.');
 state.user=remote.user;state.users=remote.users;state.projects=remote.projects;save();closeAuthModal(d,previousBodyOverflow);syncAuth();route('dashboard')
@@ -540,7 +622,13 @@ d.querySelector('#signinBtn').onclick=async()=>{
 let email=d.querySelector('#siEmail').value.trim().toLowerCase(),pass=d.querySelector('#siPass').value;
 if(!email||!pass)return alert('Enter your business email and password.');
 if(window.ProjectCheckPlatform?.enabled){
- try{await ProjectCheckPlatform.signIn(email,pass);let remote=await ProjectCheckPlatform.hydrateState();state.user=remote.user;state.users=remote.users;state.projects=remote.projects;save();closeAuthModal(d,previousBodyOverflow);syncAuth();route('dashboard')}catch(e){alert(e.message||'Sign in failed.')}
+ const captchaToken=turnstile.token('siTurnstile');
+ if(turnstileKey()&&!captchaToken)return alert('Please complete the security check.');
+ try{
+  try{await ProjectCheckPlatform.signIn(email,pass,captchaToken||undefined)}finally{turnstile.reset('siTurnstile')}
+  if(await ProjectCheckPlatform.mfaNeedsChallenge()){d.querySelector('#siPass').value='';showMfaStep(null);return}
+  await finishSignIn();
+ }catch(e){alert(e.message||'Sign in failed.')}
  return;
 }
 let u=state.users.find(x=>x.email===email);
@@ -552,7 +640,7 @@ d.querySelector('#createBtn').onclick=async()=>{
 let name=d.querySelector('#caName').value.trim(),company=d.querySelector('#caCompany').value.trim(),companyAddress=d.querySelector('#caCompanyAddress').value.trim(),email=d.querySelector('#caEmail').value.trim().toLowerCase(),pass=d.querySelector('#caPass').value;
 if(!name||!company||!companyAddress)return alert('Enter your full name, company name and company address.');
 if(!email||!d.querySelector('#caEmail').checkValidity())return alert('Enter a valid business email.');
-if(pass.length<8)return alert('Use a password of at least 8 characters.');
+{const problem=passwordProblem(pass);if(problem)return alert(PASSWORD_RULE_TEXT+' '+problem)}
 const reusableTestEmail=["newcustomer@test.co.uk","testcustomer@test.co.uk"].includes(email);
 if(!reusableTestEmail&&state.users.find(x=>x.email===email))return alert('An account already exists for that email. Use "Sign in" instead.');
 // Mobile number changed back to REQUIRED (2026-09-10, the owner's explicit
@@ -566,7 +654,9 @@ if(!mobile)return alert('Enter your mobile number.');
 if(!d.querySelector('#caTerms').checked)return alert('Please accept the Terms & Conditions to continue.');
 let marketingConsent=d.querySelector('#caMarketing').checked;
 if(window.ProjectCheckPlatform?.enabled){
- try{let result=await ProjectCheckPlatform.signUp({email,password:pass,name,company,companyAddress,mobile,marketingConsent});if(!result.session){alert('Account created. Check your business email to confirm the account, then sign in.');if(embedded)route('signin');else showPanel('signin');return}let remote=await ProjectCheckPlatform.hydrateState();state.user=remote.user;state.users=remote.users;state.projects=remote.projects;save();closeAuthModal(d,previousBodyOverflow);syncAuth();route('dashboard')}catch(e){alert(e.message||'Account creation failed.')}
+ const captchaToken=turnstile.token('caTurnstile');
+ if(turnstileKey()&&!captchaToken)return alert('Please complete the security check.');
+ try{let result;try{result=await ProjectCheckPlatform.signUp({email,password:pass,name,company,companyAddress,mobile,marketingConsent,captchaToken:captchaToken||undefined})}finally{turnstile.reset('caTurnstile')}if(!result.session){alert('Account created. Check your business email to confirm the account, then sign in.');if(embedded)route('signin');else showPanel('signin');return}await finishSignIn()}catch(e){alert(e.message||'Account creation failed.')}
  return;
 }
 let salt=randomSaltHex(),u={id:crypto.randomUUID(),email,name,company,companyAddress,mobile,salt,passHash:await hashPassword(pass,salt),termsAcceptedAt:now(),marketingConsent};
@@ -646,7 +736,7 @@ function logout(){
     return;
   }
   if(window.ProjectCheckPlatform?.enabled)ProjectCheckPlatform.signOut().catch(e=>console.error('Project Check: sign out failed',e));
-  state.user=null;state.users=[];state.projects=[];save();syncAuth();route('home');
+  mfaPending=false;state.user=null;state.users=[];state.projects=[];save();syncAuth();route('home');
 }
 function requireUser(){if(!state.user){authModal();return false}return true}
 function isAdminUser(){return state.user?.isCeo===true}
@@ -712,8 +802,70 @@ app.innerHTML=`<div class="container customer-area profile-page">
 <div class="customer-heading"><div><div class="eyebrow">Customer profile</div><h1>Profile overview</h1><p class="meta">Registration details stay with your account. Project names remain separate project information.</p></div><div class="actions"><button class="btn secondary" onclick="route('dashboard')">My Projects</button></div></div>
 <section class="profile-identity card"><span class="profile-avatar">${esc((u.name||u.email||"P")[0].toUpperCase())}</span><div><h2>${esc(u.name||"Your profile")}</h2><p>${esc(u.company||"Company not added")}</p></div></section>
 <section class="profile-card card"><div class="eyebrow">Registration details</div><dl class="profile-details"><div><dt>Full name</dt><dd>${esc(u.name||"Not added")}</dd></div><div><dt>Company name</dt><dd>${esc(u.company||"Not added")}</dd></div><div><dt>Company address</dt><dd>${esc(u.companyAddress||"Not added")}</dd></div><div><dt>Business email</dt><dd>${esc(u.email||"Not added")} <span class="verified">Verified</span></dd></div><div><dt>Mobile number</dt><dd>${esc(u.mobile||"Not added")}</dd></div></dl><button class="btn green" onclick="route('profileEdit'${p?",'"+p.id+"'":""})">Edit profile</button></section>
-<section class="profile-card card"><div class="eyebrow">Account &amp; security</div><div class="security-row"><div><h3>Email confirmed</h3><p>Your business email is used for secure sign-in.</p></div><span class="verified">Confirmed</span></div><div class="security-row"><div><h3>Password</h3><p>Send a secure password-change link to your verified business email.</p></div><button class="btn secondary" onclick="requestProfilePasswordReset()">Change password</button></div></section>
+<section class="profile-card card"><div class="eyebrow">Account &amp; security</div><div class="security-row"><div><h3>Email confirmed</h3><p>Your business email is used for secure sign-in.</p></div><span class="verified">Confirmed</span></div><div class="security-row"><div><h3>Password</h3><p>Send a secure password-change link to your verified business email.</p></div><button class="btn secondary" onclick="requestProfilePasswordReset()">Change password</button></div>${window.ProjectCheckPlatform?.enabled?'<div class="mfa-block" id="mfaBlock"><div class="security-row"><div><h3>Two-factor sign-in (authenticator app)</h3><p id="mfaSummary">Checking…</p></div><span class="mfa-state" id="mfaState" hidden></span></div><div class="mfa-actions" id="mfaActions"></div><div class="mfa-setup" id="mfaSetup" hidden></div></div>':''}</section>
 </div>`;
+if(window.ProjectCheckPlatform?.enabled)initMfaSecurity();
+}
+// Two-factor sign-in row on the profile page. Everything is built with DOM
+// methods (never innerHTML) so the QR code is only ever an <img> with alt text.
+function initMfaSecurity(){
+ const block=document.querySelector('#mfaBlock');if(!block)return;
+ const summary=block.querySelector('#mfaSummary'),stateEl=block.querySelector('#mfaState'),actions=block.querySelector('#mfaActions'),setup=block.querySelector('#mfaSetup');
+ const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
+ const button=(label,cls,fn)=>{const b=el('button',cls,label);b.type='button';b.onclick=fn;return b};
+ const gone=()=>!block.isConnected;
+ const setError=(host,msg)=>{let er=host.querySelector('.form-error');if(!er){er=el('p','form-error');er.setAttribute('role','alert');host.appendChild(er)}er.textContent=msg;er.hidden=!msg};
+ const clearSetup=()=>{setup.hidden=true;setup.replaceChildren()};
+ async function refresh(){
+  actions.replaceChildren();clearSetup();
+  let status;
+  try{status=await ProjectCheckPlatform.mfaStatus()}catch(e){if(gone())return;summary.textContent='We could not check your two-factor sign-in just now.';stateEl.hidden=true;actions.appendChild(button('Try again','btn secondary',refresh));return}
+  if(gone())return;
+  stateEl.hidden=false;stateEl.textContent=status.enabled?'On':'Off';stateEl.className='mfa-state '+(status.enabled?'on':'off');
+  if(status.enabled){
+   summary.textContent='On. You will be asked for a code from your authenticator app each time you sign in.';
+   actions.appendChild(button('Turn off two-factor sign-in','btn secondary',()=>confirmOff(status.factorId)));
+  }else{
+   summary.textContent='Off. Add a second step to sign-in using an authenticator app on your phone.';
+   actions.appendChild(button('Turn on two-factor sign-in','btn green',startEnrol));
+  }
+ }
+ function confirmOff(factorId){
+  actions.replaceChildren();
+  const box=el('div','mfa-confirm');box.appendChild(el('p',null,'Turn off two-factor sign-in? Your account will be protected by your password only.'));
+  const row=el('div','mfa-buttons');
+  const yes=button('Yes, turn it off','btn green',async()=>{yes.disabled=true;try{await ProjectCheckPlatform.mfaUnenroll(factorId);if(!gone())refresh()}catch(e){yes.disabled=false;setError(box,mfaMessage(e))}});
+  row.append(yes,button('Keep it on','btn secondary',refresh));box.appendChild(row);actions.appendChild(box);
+ }
+ async function startEnrol(){
+  actions.replaceChildren();setup.hidden=false;setup.replaceChildren(el('p','meta','Getting your set-up code…'));
+  let enrol;
+  try{enrol=await ProjectCheckPlatform.mfaEnroll()}catch(e){if(gone())return;clearSetup();actions.appendChild(button('Turn on two-factor sign-in','btn green',startEnrol));setError(setup,mfaMessage(e));setup.hidden=false;return}
+  if(gone()){ProjectCheckPlatform.mfaCancelEnrollment(enrol.factorId).catch(()=>{});return}
+  setup.replaceChildren();
+  setup.appendChild(el('p',null,'1. Open an authenticator app (such as Google Authenticator, Microsoft Authenticator or Authy) and scan this code.'));
+  if(enrol.qrSrc){const img=el('img','mfa-qr');img.src=enrol.qrSrc;img.alt='QR code for setting up two-factor sign-in in your authenticator app';img.width=180;img.height=180;setup.appendChild(img)}
+  setup.appendChild(el('p',null,'Cannot scan it? Enter this key in your app instead:'));
+  const keyRow=el('div','mfa-key-row'),key=el('code','mfa-key',(enrol.secret||'').replace(/(.{4})/g,'$1 ').trim());
+  const copy=button('Copy key','btn secondary',async()=>{try{await navigator.clipboard.writeText(enrol.secret);copy.textContent='Copied'}catch(e){const r=document.createRange();r.selectNodeContents(key);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);copy.textContent='Select and copy'}});
+  keyRow.append(key,copy);setup.appendChild(keyRow);
+  setup.appendChild(el('p',null,'2. Enter the 6-digit code shown in your app.'));
+  const field=el('div','field mfa-confirm-field'),label=el('label',null,'6-digit code');label.htmlFor='mfaEnrolCode';
+  const input=el('input','mfa-code-input');input.id='mfaEnrolCode';input.type='text';input.inputMode='numeric';input.pattern='[0-9]*';input.maxLength=7;input.autocomplete='one-time-code';input.placeholder='000000';
+  field.append(label,input);setup.appendChild(field);
+  const row=el('div','mfa-buttons');
+  const confirm=button('Confirm','btn green',async()=>{
+   const code=mfaCodeFrom(input.value);
+   if(!/^\d{6}$/.test(code))return setError(setup,'Enter the 6-digit code from your authenticator app.');
+   setError(setup,'');confirm.disabled=true;
+   try{await ProjectCheckPlatform.mfaVerifyEnrollment(enrol.factorId,code);if(!gone())refresh()}
+   catch(e){confirm.disabled=false;setError(setup,mfaMessage(e));input.select()}
+  });
+  const cancel=button('Cancel','btn secondary',async()=>{cancel.disabled=true;try{await ProjectCheckPlatform.mfaCancelEnrollment(enrol.factorId)}catch(e){console.error('Project Check: could not cancel enrolment',e)}if(!gone())refresh()});
+  input.addEventListener('keydown',ev=>{if(ev.key==='Enter')confirm.click()});
+  row.append(confirm,cancel);setup.appendChild(row);
+ }
+ refresh();
 }
 async function requestProfilePasswordReset(){
 const u=accountRecord()||state.user;if(!u?.email)return alert('No verified business email is available.');
