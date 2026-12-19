@@ -228,6 +228,14 @@
       "destination": "/pricing.html"
     },
     {
+      "source": "/stage-2",
+      "destination": "/stage-2.html"
+    },
+    {
+      "source": "/stage-2/",
+      "destination": "/stage-2.html"
+    },
+    {
       "source": "/terms",
       "destination": "/terms.html"
     },
