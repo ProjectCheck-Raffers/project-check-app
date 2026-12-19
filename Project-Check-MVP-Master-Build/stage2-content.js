@@ -95,7 +95,7 @@ var S2C_SOLUTIONS = {
   },
   energy: {
     id: 'energy', title: 'Energy and insulation rules',
-    meaning: 'If the building has fixed heating or cooling for the space, the walls, roof, floor, doors and rooflights must meet insulation limits. Buildings that are not heated or cooled (low or no energy use) are exempt (England: Building Regulations 2010, regulation 21(2)(b)). Which edition applies depends on when the Building Control application (Scotland: warrant) goes in, not when you order.',
+    meaning: 'If the building has fixed heating or cooling for the space, the walls, roof, floor, doors and rooflights must meet insulation limits. Buildings that are not heated or cooled (low or no energy use) are exempt. Which edition applies depends on when the Building Control application (Scotland: warrant) goes in, not when you order.',
     todo: 'Decide early whether the building will be heated or cooled. If yes, ask the supplier to quote an insulated envelope to the rules that apply on your application date. If it is not heated, roller doors can be non-insulated.',
     who: 'Building supplier and building designer; heating design is your own (get professional support).',
     upload: 'Supplier quote stating the panel and door specification; your expected Building Control application date.',
@@ -106,6 +106,20 @@ var S2C_SOLUTIONS = {
       'Wales': 'Approved Document L Volume 2, 2022 edition and 2026 edition (new edition from 4 March 2027).',
       'Scotland': 'Non-domestic Technical Handbook, April 2026, standard 6.2 (heated buildings only).',
       'Northern Ireland': 'Technical Booklet F2, 2022.'
+    }
+  },
+  mezzanine: {
+    id: 'mezzanine', title: 'Mezzanine or upper floor',
+    meaning: 'In England (Approved Document B, Volume 2), a gallery (mezzanine) that covers more than half the floor area of the space it is in is treated as a storey. That brings extra fire protection, escape and structural requirements.',
+    todo: 'Ask your supplier and designer to confirm the mezzanine size against the floor area, and to design it to the fire, escape and structural rules that apply.',
+    who: 'Building supplier, structural engineer and Building Control (get professional support for the structural design).',
+    upload: 'A drawing of the mezzanine showing its size and what it will be used for.',
+    byNationLabel: 'Source',
+    byNation: {
+      'England': 'Approved Document B, Volume 2 (England).',
+      'Wales': 'We have not confirmed the exact gallery threshold for Wales here. Confirm it with Building Control.',
+      'Scotland': 'We have not confirmed the exact gallery threshold for Scotland here. Confirm it with Building Standards.',
+      'Northern Ireland': 'We have not confirmed the exact gallery threshold for Northern Ireland here. Confirm it with Building Control.'
     }
   },
   buildingControlRoute: {
@@ -154,7 +168,10 @@ var S2C_CDM_OVERHEAD = {
   GB: "If there are overhead power lines on or near the site, contact the line owner (the network operator) before work starts and plan the work so cranes, lorries, tippers and access platforms cannot reach the lines. HSE guidance GS6 'Avoiding danger from overhead power lines' sets out what to do, and uses a 10 m horizontal risk zone: if any work, plant or access route comes within 10 m of a line, get the line owner's advice first.",
   NI: "If there are overhead power lines on or near the site, contact the line owner (the network operator) before work starts and plan the work so cranes, lorries, tippers and access platforms cannot reach the lines. HSENI cites the same guidance, GS6 'Avoiding danger from overhead power lines', which uses a 10 m horizontal risk zone: if any work, plant or access route comes within 10 m of a line, get the line owner's advice first."
 };
-var S2C_CDM_BURIED = "Buried services: follow HSE HSG47 'Avoiding danger from underground services'. Obtain utility records for the site and carry out a site scan before breaking ground. Treat every record as a guide, not proof of where pipes and cables run.";
+var S2C_CDM_BURIED = {
+  GB: "Buried services: follow HSE HSG47 'Avoiding danger from underground services'. Obtain utility records for the site and carry out a site scan before breaking ground. Treat every record as a guide, not proof of where pipes and cables run.",
+  NI: "Buried services: follow the guidance HSENI cites, HSG47 'Avoiding danger from underground services'. Obtain utility records for the site and carry out a site scan before breaking ground. Treat every record as a guide, not proof of where pipes and cables run."
+};
 var S2C_CDM_SITE_INFO = [
   'Site boundaries and access.',
   'Underground services and overhead power lines.',
@@ -184,8 +201,8 @@ var S2C_WIND_SNOW = {
   intro: 'Every building in the UK must be designed for the wind and snow at its own site. The same standards apply in England, Wales, Scotland and Northern Ireland: BS EN 1991-1-3 (snow) and BS EN 1991-1-4 (wind), with the UK National Annexes.',
   meaningHeading: 'What the loads mean for your building',
   meaning: [
-    'Wind pushes on the walls and lifts the roof. It sets the size of the steel frame and bracing, the roof and wall sheeting and its fixings, and how strongly the building is held down to the base.',
-    'Snow sits on the roof. It sets the size of the roof steel and sheeting.',
+    'Wind pushes on the walls and lifts the roof. It sets the size of the frame and bracing, the roof and wall sheeting and its fixings, and how strongly the building is held down to the base.',
+    'Snow sits on the roof. It sets the size of the roof frame and sheeting.',
     'Higher wind or snow usually means more steel, stronger fixings and bigger foundations. That changes price, so make sure every quote uses the same loads.',
     'Doors and windows must also suit the wind at your site, especially large roller doors.',
     'Snow can build up in deeper drifts against a taller building, a parapet or a change in roof level. If your building sits next to or joins another building, the supplier must allow for this.'
@@ -193,7 +210,7 @@ var S2C_WIND_SNOW = {
   askHeading: 'What to ask your building supplier for',
   ask: [
     'The design wind load and design snow load they have used, and the standards they designed to.',
-    'Confirmation that the loads are for your site address and your final building sizes (length, width, eaves height, roof pitch).',
+    'Confirmation that the loads are for your site location (postcode sector at tender, full address once appointed) and your final building sizes (length, width, eaves height, roof pitch).',
     'Confirmation of any snow drift allowance if the building is near or joined to another building.',
     'The wind rating of the roller doors and other doors they are supplying.',
     'Their structural calculations and the reaction (support load) documents for the base design.'
@@ -207,9 +224,9 @@ var S2C_WIND_SNOW = {
   emptyStatus: 'Waiting for supplier calculations',
   emptyLine: "Upload the supplier's structural calculations to see the loads they used.",
   emptyButton: 'Upload supplier calculations',
-  cardLabels: ['Design wind load (peak velocity pressure)', 'Wind basis: terrain used (country / town)', 'Design snow load on roof', 'Snow drift allowed for', 'Building sizes used (length, width, eaves height, roof pitch)', 'Site used in the calculations', 'Standards stated', 'Roller door wind rating', 'Reaction (support load) documents included'],
+  cardLabels: ['Peak velocity pressure qp (kN/m²) — confirm not qb or wall pressure', 'Wind basis: terrain used (country / town)', 'Roof snow load s (kN/m²) — note ground snow sk if shown', 'Snow drift allowed for', 'Building sizes used (length, width, eaves height, roof pitch)', 'Site used in the calculations', 'Standards stated', 'Roller door wind rating', 'Reaction (support load) documents included'],
   notRead: 'Not read yet – ask your supplier to confirm',
-  footer: 'Calculated to BS EN 1991-1-3 and 1991-1-4 with UK National Annexes. Final design loads confirmed by the building supplier.',
+  footer: 'Guidance refers to BS EN 1991-1-3 and BS EN 1991-1-4 with the UK National Annexes. Project Check does not calculate or verify structural loads; final design loads are confirmed by the building supplier or structural engineer.',
   checklistHeading: 'Wind & Snow supplier tender checklist and side-by-side quote load check',
   highlightHeading: 'Column reactions and roller-door wind ratings',
   highlight: 'Ask every supplier for the column reactions (support loads) for your base design, and the wind rating of each roller door. Put them side by side so the quotes are like for like.',
@@ -397,7 +414,7 @@ function s2cCdmLines(isNI, trades) {
   lines.push({ kind: 'label', text: 'Site information to gather (reg 4(4), Sch 3)' });
   S2C_CDM_SITE_INFO.forEach(function (item) { lines.push({ kind: 'bullet', text: item }); });
   lines.push({ kind: 'text', label: 'Overhead power lines', text: isNI ? S2C_CDM_OVERHEAD.NI : S2C_CDM_OVERHEAD.GB });
-  lines.push({ kind: 'text', label: 'Buried services', text: S2C_CDM_BURIED });
+  lines.push({ kind: 'text', label: 'Buried services', text: isNI ? S2C_CDM_BURIED.NI : S2C_CDM_BURIED.GB });
   trades = Array.isArray(trades) ? trades : [];
   var firms = trades.filter(function (name) { return name !== 'None yet' && name !== 'Not sure yet'; });
   if (trades.length) {

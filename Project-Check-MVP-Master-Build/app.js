@@ -980,7 +980,7 @@ const STAGE1_ADJACENT_JUNCTION_NOTES=[
   'This should be agreed with the designer and installer before the building is ordered.'
 ];
 function stage1AdjacentJunctionApplies(p){const facts=projectFacts(p);return projectIsSteelFreeStanding(facts)&&projectAdjacentBuildingNeedsJunction(facts)}
-// Permitted development (England, Class H) wording, from the saved regs checker record. Never says "no planning needed".
+// Permitted development (England) wording, from the saved regs checker record. Never says "no planning needed".
 function stage1PermittedDevelopment(p){
   const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker;
   if(typeof describePermittedDevelopment==='function')return describePermittedDevelopment(saved);
@@ -1299,7 +1299,7 @@ const STAGE1_NOT_RISKS=['BR_SCHED2_EXEMPT'];
 const STAGE1_ENERGY_RULES=['L_ENERGY','L_2027_HEATED','L_ROOFLIGHT_U_QUOTE'];
 const STAGE1_WIND_SNOW_LINE='Wind and snow loads – suppliers may price to different wind, snow drift, roller-door rating or column-reaction assumptions';
 // Stage 1 names risks only. Anything that looks like a Stage 2 figure, Part letter, acronym or exit position is dropped before it can reach the report or PDF.
-const STAGE1_FORBIDDEN=/\bFE\d\b|\d\s*m\/s\b|kN\/m|snow zone|\bPart [A-Z]\b|\bADB\b|\bCDM\b|\bRAMS\b|\bUse Class\b|\b(?:8|13) weeks\b/i;
+const STAGE1_FORBIDDEN=/\bFE\d\b|\d\s*m\/s\b|kN\/m|snow zone|\bPart [A-Z]\b|\bADB\b|\bCDM\b|\bRAMS\b|\bEurocode\b|\b1991\b|\bNational Annex(?:es)?\b|\bUse Class\b|\b(?:8|13) weeks\b/i;
 // Locked Stage 2 previews shown under each flagged group. Plain UK English, no solutions.
 const STAGE1_LOCKS={
 planning:'Stage 2 unlocks your local planning check and likely planning conditions. It runs once your Site Layout and Building Design are confirmed.',
@@ -1526,6 +1526,7 @@ function stage2SolutionSections(p,onlyKeys){
   if(hit('fireBoundary'))pick.push('fireBoundary');
   if(hit('fireExits'))pick.push('fireExits');
   if(hit('energy')&&!stage2EnergyUnheated(p))pick.push('energy');
+  if(['Yes','Not sure'].includes(yourProjectValue(p,'mezzanine')))pick.push('mezzanine');
   pick.push('buildingControlRoute');
   if(hit('slabBase'))pick.push('slabBase');
   if(hit('drainage')||(s2.drainInfo&&s2.drainInfo!=='Yes — drawings / survey'))pick.push('drainage');
@@ -1545,7 +1546,7 @@ function stage2NationNoteMarkup(p){
 }
 function stage2PlanningStatusBlock(p){
   const pd=stage1PermittedDevelopment(p);
-  return `<h4>Planning</h4>${pd.status==='unknown'?'<p><strong>Planning – Need info</strong></p>':''}<p class="stage1-pd-${esc(pd.status)}">${esc(pd.text)}</p>`
+  return `<h4>Planning</h4>${pd.status==='unknown'?'<p><strong>Planning – Need info</strong></p>':''}<p class="stage1-pd-${esc(pd.status)}">${esc(pd.text)}</p>${pd.status==='likely-pd'&&pd.ldcNote?`<p class="meta">${esc(pd.ldcNote)}</p>`:''}`
 }
 function stage2RegsFindingsBlock(p){
   const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker,results=(saved&&saved.results)||[];
@@ -1586,7 +1587,7 @@ function wireStage2PlanningChecks(p){
 }
 // Wind and snow loads (Stage 2 only): the text from stage2-content.js, then one card per uploaded supplier document.
 // No value is invented or filled in: until the supplier's figures are read, every field says so.
-const STAGE2_WIND_SNOW_UNITS={0:' (kN/m²)',2:' (kN/m²)'};
+// Units are part of the card labels in stage2-content.js, so none are added here.
 function stage2WindSnowDocs(p){return (p.evidence||[]).filter(entry=>entry&&entry.uploadFor==='windSnowFigures')}
 function stage2WindSnowLines(p,onScreen){
   const c=S2C_WIND_SNOW,lines=[],docs=stage2WindSnowDocs(p);
@@ -1599,9 +1600,9 @@ function stage2WindSnowLines(p,onScreen){
   if(!docs.length){lines.push({kind:'text',label:'Status',text:c.emptyStatus});lines.push({kind:'text',label:'',text:c.emptyLine})}
   docs.forEach((d,i)=>{
     lines.push({kind:'label',text:`Supplier calculations – ${d.name||'document '+(i+1)}`});
-    c.cardLabels.forEach((name,n)=>lines.push({kind:'bullet',text:`${name}${STAGE2_WIND_SNOW_UNITS[n]||''}: ${c.notRead}`}))
+    c.cardLabels.forEach((name,n)=>lines.push({kind:'bullet',text:`${name}: ${c.notRead}`}))
   });
-  if(docs.length>1)lines.push({kind:'text',label:'',text:`Compare the loads in ${docs.map((d,i)=>'Quote '+(i+1)).join(', ')}: ask each supplier to confirm the design wind load and design snow load are the same.`});
+  if(docs.length>1)lines.push({kind:'text',label:'',text:`Compare the loads in ${docs.map((d,i)=>'Quote '+(i+1)).join(', ')}: ask each supplier to confirm the peak velocity pressure qp and roof snow load s are the same.`});
   lines.push({kind:'text',label:'',text:c.footer});
   return lines
 }
@@ -1611,7 +1612,15 @@ function stage2WindSnowMarkup(p){
 }
 function wireStage2WindSnow(p){
   const host=document.querySelector('#s2WindSnowSlot');if(!host)return;
-  const draw=()=>{host.innerHTML=stage2UploadSlot(p,'windSnowFigures',"Your supplier's wind and snow figures",'PDF, DOCX, DOC, RTF, DWG, PNG or JPG',S2C_WIND_SNOW.emptyButton);wireStage2UploadSlots(p,host,draw)};
+  // After an upload, re-draw the whole card (status pill and per-document lines), keep the scroll position, then wire the new nodes once.
+  const draw=()=>{
+    const card=host.closest('.stage2-wind-snow');
+    if(!card){host.innerHTML=stage2UploadSlot(p,'windSnowFigures',"Your supplier's wind and snow figures",'PDF, DOCX, DOC, RTF, DWG, PNG or JPG',S2C_WIND_SNOW.emptyButton);wireStage2UploadSlots(p,host,draw);return}
+    const x=window.scrollX,y=window.scrollY;
+    card.outerHTML=stage2WindSnowMarkup(p);
+    wireStage2WindSnow(p);
+    window.scrollTo(x,y)
+  };
   wireStage2UploadSlots(p,host,draw)
 }
 // Site boundaries: the boundary lines drawn in Site Layout and the per-wall distances saved from the map.
@@ -1790,7 +1799,9 @@ function stage2ProjectTeam(p){
       'Make sure the principal contractor (or the contractor, on a single-contractor job) draws up a construction phase plan before the construction phase starts, and that welfare facilities are provided.',
       'On jobs with more than one contractor, the principal designer prepares the health and safety file. You keep it and pass it on if the building is sold.',
       ...(answer('siteInUseDuringBuild')==='Yes'?['Your business keeps working during the build: agree how the work area is kept separate from your staff, visitors and vehicles.']:[]),
-      ...(answer('services')==='Yes'?['Underground services or power lines are near: share what you know before any digging or lifting starts.']:[])
+      ...(answer('siteInUseDuringBuild')==='Not sure'?['Not sure whether your business keeps working on site during the build: confirm whether staff or vehicles will stay on site during the build.']:[]),
+      ...(answer('services')==='Yes'?['Underground services or power lines are near: share what you know before any digging or lifting starts.']:[]),
+      ...(answer('services')==='Not sure'?['Not sure whether underground services or power lines are near: check the site and request the utility records before any digging or lifting starts.']:[])
     ]
   }
 }
@@ -1802,7 +1813,7 @@ function stage2TradesMarkup(p){
 function stage2CdmLines(p){
   const trades=Array.isArray(p.stage2&&p.stage2.siteTrades)?p.stage2.siteTrades:[],{cdm}=stage2ProjectTeam(p);
   const lines=s2cCdmLines(projectIsNorthernIreland(p),trades);
-  const extras=cdm.filter(text=>/keeps working during the build|Underground services or power lines/.test(text));
+  const extras=cdm.filter(text=>/keeps working (?:during|on site during) the build|Underground services or power lines|underground services or power lines are near/i.test(text));
   if(extras.length){lines.push({kind:'label',text:'From your answers'});extras.forEach(text=>lines.push({kind:'bullet',text}))}
   return lines
 }
@@ -3125,7 +3136,7 @@ const PLANNING_LIFECYCLE_CUSTOMER_LABEL={PREPARATION:'Planning preparation',SUBM
 
 // ==== Stage 2 project pack (19 Dec 2026): header strip, status pills and six section cards. =====================================
 // Pure layout over the existing builders: no check, rule or wording changes here. Nation shown as a badge; the pills count what the saved checks found.
-const STAGE2_PACK_KEYS={planning:['planningNeedInfo','decisionNotice','temporaryOrFull'],regs:['fireBoundary','fireExits','energy','buildingControlRoute'],site:['slabBase','drainage']};
+const STAGE2_PACK_KEYS={planning:['planningNeedInfo','decisionNotice','temporaryOrFull'],regs:['fireBoundary','fireExits','energy','mezzanine','buildingControlRoute'],site:['slabBase','drainage']};
 function stage2SpecSummary(p){
   const f=projectFacts(p),m=v=>stage1HasValue(v)&&Number(v)>0?`${Number(v)}`:'',ridge=projectRidgeHeight(p);
   const size=m(f.length)&&m(f.width)?`${m(f.length)} × ${m(f.width)} m`:'Size not added';
