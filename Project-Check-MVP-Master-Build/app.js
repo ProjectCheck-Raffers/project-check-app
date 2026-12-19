@@ -198,7 +198,7 @@ function stage1SiteBoundaryDrawn(p){
   return f.siteBoundaryStatus==='confirmed'&&Array.isArray(f.relevantBoundaries)&&f.relevantBoundaries.some(line=>Array.isArray(line)&&line.length>=2)
 }
 function stage1BoundaryGateBlocks(p){return !!p&&!p.stage1Complete&&!stage1SiteBoundaryDrawn(p)}
-function route(name,id){const next=id?`${name}/${id}`:name;if(location.hash.slice(1)===next)render();else location.hash=next}
+function route(name,id){const next=id?`${name}/${id}`:name;if(/^\/pricing\/?$/.test(location.pathname)&&next!=='pricing'){try{history.replaceState(null,'','/'+location.search)}catch(e){}}if(location.hash.slice(1)===next||(next==='pricing'&&!location.hash&&/^\/pricing\/?$/.test(location.pathname)))render();else location.hash=next}
 function closeSiteDrawer(restoreFocus=true){
 const drawer=document.querySelector("#siteDrawer"),backdrop=document.querySelector("#drawerBackdrop"),toggle=document.querySelector("#menuBtn");
 if(!drawer||drawer.getAttribute("aria-hidden")==="true")return;
@@ -355,6 +355,7 @@ app.innerHTML=`<div class="r5-home">
 <section class="r5-section r5-alt" aria-labelledby="r5YardH"><div class="r5-wrap r5-yard-layout"><div class="r5-yard-text"><h2 id="r5YardH" class="r5-h2">Can a prefabricated building go on my existing yard?</h2><p class="r5-body">Prefabricated steel and aluminium buildings, extensions and canopies bolt to the surface, so they can often sit on a suitable existing base, such as a yard, lorry park or loading bay. That only works if the base suits the building.</p><p class="r5-muted">Temporary and semi-permanent buildings still usually need planning permission and a yearly maintenance check.</p></div><ul class="r5-ticks">${ticks.map(t=>`<li><img src="assets/r5-icon-tick.svg" alt="" aria-hidden="true" width="22" height="22"><span>${t}</span></li>`).join("")}</ul></div></section>
 <section class="r5-section" aria-labelledby="r5CostsH"><div class="r5-wrap"><h2 id="r5CostsH" class="r5-h2 r5-h2-wide">The hidden costs of a prefabricated building</h2><p class="r5-body">You get a supplier quote and you're told to buy. Months later, the extra work turns up.</p><div class="r6-cost-cards">${pitfalls.map(p=>`<article class="r6-cost-card"><img src="assets/r6-icon-${p[1]}.svg" alt="" aria-hidden="true" width="72" height="72"><h3>${p[0]}</h3></article>`).join("")}</div><p class="r6-cost-shows">Project Check shows which of these apply to your site.</p><p class="r5-outcome">In our experience, these can add up to 30% to the combined cost of the building and its base, and hold a project up for six months.</p></div></section>
 <section class="r5-section r5-alt" aria-labelledby="r6JourneyH"><div class="r5-wrap"><h2 id="r6JourneyH" class="r5-h2 r6-journey-h">From idea to <span>informed decision.</span></h2><ol class="r6-journey">${journey.map(j=>`<li class="r6-journey-step"><img src="assets/project-check-icon-${j[0]}.png" alt="" aria-hidden="true" width="84" height="84"><div><h3>${j[1]}</h3><p>${j[2]}</p></div></li>`).join("")}</ol></div></section>
+<section class="r5-section" aria-labelledby="pcHowH"><div class="r5-wrap"><h2 id="pcHowH" class="r5-h2">How it works</h2><ol class="pc-steps"><li class="pc-step"><span class="pc-step-n" aria-hidden="true">1</span><div><h3>Tell us about your project</h3><p>Answer a few plain questions about your building and your site.</p></div></li><li class="pc-step"><span class="pc-step-n" aria-hidden="true">2</span><div><h3>Get your free Stage 1 report</h3><p>See your risks by name and the information still missing.</p></div></li><li class="pc-step"><span class="pc-step-n" aria-hidden="true">3</span><div><h3>Unlock Stage 2 when you are ready</h3><p>Get full guidance on each risk for £150 a month ex VAT, with no contract.</p></div></li></ol><div class="pc-plans"><article class="pc-plan"><span class="pill">Stage 1 · Free</span><h3>Know your risks</h3><p>Risk names across planning, fire, building regulations, groundworks, wind and snow, and your duties as the client.</p></article><article class="pc-plan pc-plan-paid"><span class="pill blue">Stage 2 · Paid</span><h3>Know what to do about them</h3><p>Full guidance, nearby council refusals, the planning pack and quote checks. £150 a month ex VAT.</p></article></div><p class="pc-plans-note">Covers England, Wales, Scotland and Northern Ireland. <a href="/pricing" data-route="pricing">See pricing</a></p></div></section>
 <section class="r5-band" aria-labelledby="r5TalkH"><div class="r5-wrap"><h2 id="r5TalkH">${CONTACT_ENQUIRIES_ON?'Free 10-minute consultation before you build':'Know before you build'}</h2><p>Built from more than 200 real industrial building projects. Project Check asks the questions an experienced project manager asks on every job.</p>${consult("r5-btn-white")}</div></section>
 <footer class="home-footer r5-footer"><img src="assets/project-check-banner-logo.png" alt="Project Check — Know before you build."><nav aria-label="Homepage footer"><button data-route="home">Home</button><button data-route="pricing">Pricing</button><button onclick="${state.user?"logout()":"authModal()"}">${state.user?'Sign out':'Sign in'}</button></nav><span></span><div class="home-footer-legal"><div><button data-route="contact">Contact</button></div><small>© 2026 Project Check</small></div></footer>
 <p class="r5-guidance">Guidance only, not professional advice.</p>
@@ -1344,6 +1345,20 @@ const STAGE1_GET_SUPPORT='Get professional support';
 const STAGE1_NOT_RISKS=['BR_SCHED2_EXEMPT'];
 // Energy rules are only a risk when the client said the building will be heated.
 const STAGE1_ENERGY_RULES=['L_ENERGY','L_2027_HEATED','L_ROOFLIGHT_U_QUOTE'];
+const STAGE1_WIND_SNOW_LINE='Wind and snow loads – suppliers may price to different wind, snow drift, roller-door rating or column-reaction assumptions';
+// Stage 1 names risks only. Anything that looks like a Stage 2 figure, Part letter, acronym or exit position is dropped before it can reach the report or PDF.
+const STAGE1_FORBIDDEN=/\bFE\d\b|\d\s*m\/s\b|kN\/m|snow zone|\bPart [A-Z]\b|\bADB\b|\bCDM\b|\bRAMS\b|\bUse Class\b|\b(?:8|13) weeks\b/i;
+// Locked Stage 2 previews shown under each flagged group. Plain UK English, no solutions.
+const STAGE1_LOCKS={
+planning:'Stage 2 unlocks nearby council refusals, likely planning conditions and the 4-part UK planning pack. The pack runs once your Site Layout and Building Design are confirmed.',
+fire:'Stage 2 unlocks which walls need fire protection near a boundary, and what the exit rules mean for your building. Items that sit with you or your professionals are marked "Get professional support".',
+regs:'Stage 2 unlocks the Building Control start rules for your nation: England, Wales, Scotland (a building warrant before work starts) and Northern Ireland. It also covers the mezzanine and energy rules, keeping unheated warehouses clear with no false energy flag.',
+groundworks:'Stage 2 unlocks what each groundworks risk means for your base and drains, and what to do about it.',
+hs:'Stage 2 unlocks your client duties checklist for your nation (Great Britain and Northern Ireland), the list of information to gather before work starts, guidance on overhead lines and buried services, and an F10 notification check.',
+needInfo:'Stage 1 flags what is missing and anything that does not match, and never gives an all-clear on a file it has not read. Stage 2 unlocks full readings of your drawing, supplier quote and decision notice.',
+notMatching:'Stage 1 flags what does not match and never gives an all-clear on a file it has not read. Stage 2 unlocks full readings of your drawing, supplier quote and decision notice.'
+};
+const STAGE1_ITEM_LOCKS={[STAGE1_WIND_SNOW_LINE]:'Stage 2 unlocks a site-specific Wind & Snow Tender Brief (BS EN 1991-1-3 & 1-4 UK NAs), a side-by-side quote load check and a column-reactions handover check.'};
 const STAGE1_DECIDE_TEXT='Stage 2 shows what each risk means for your project, what to do about it and who can help.';
 // ruleId -> [group, short name]. Customer-scope items add "Get professional support".
 const STAGE1_RISK_NAMES={
@@ -1378,7 +1393,7 @@ function stage1HasUploadedConditions(p){
 }
 function stage1RiskGroups(p){
   const groups={};STAGE1_REPORT_GROUPS.forEach(([key])=>groups[key]=[]);
-  const add=(group,name)=>{if(name&&!groups[group].includes(name))groups[group].push(name)};
+  const add=(group,name)=>{if(name&&!STAGE1_FORBIDDEN.test(name)&&!groups[group].includes(name))groups[group].push(name)};
   const named=(ruleId,customer)=>{const n=STAGE1_RISK_NAMES[ruleId];if(!n)return null;return [n[0],customer?`${n[1]} – ${STAGE1_GET_SUPPORT}`:n[1]]};
   const f=projectFacts(p),answer=key=>yourProjectValue(p,key);
   // Planning: Stage 1 never says no planning is needed, so every status reads the same.
@@ -1406,12 +1421,14 @@ function stage1RiskGroups(p){
   if(yes('hazardous'))add('fire','Flammable or hazardous materials inside');else if(unsure('hazardous'))add('needInfo','Flammable or hazardous materials');
   if(yes('peopleOver60'))add('fire','A lot of people inside');else if(unsure('peopleOver60'))add('needInfo','How many people will be inside');
   if(unsure('heated'))add('needInfo','Whether the building will be heated');
+  // Wind and snow: the commercial risk is named only. No wind speed, snow zone or load figure is ever shown in Stage 1.
+  add('regs',STAGE1_WIND_SNOW_LINE);
   if(yes('mezzanine'))add('regs',`Mezzanine or upper floor – ${STAGE1_GET_SUPPORT}`);else if(unsure('mezzanine'))add('needInfo','Mezzanine or upper floor');
   if(yes('adjacentExisting'))add('regs','Link to or close to an existing building');else if(unsure('adjacentExisting'))add('needInfo','Link to or close to an existing building');
   if(yes('services'))add('groundworks','Underground services or power lines');else if(unsure('services'))add('needInfo','Underground services or power lines');
-  // Health and safety (CDM 2015): every commercial client has duties.
-  add('hs','Your duties as the client');
-  if(yes('services'))add('hs','Working near services or power lines');
+  // Health and safety: every commercial client has duties.
+  add('hs','Your health and safety duties as the client');
+  if(yes('services'))add('hs','Site services and overhead lines');
   if(yes('siteInUseDuringBuild'))add('hs','Keeping your site safe while you keep working');else if(unsure('siteInUseDuringBuild'))add('needInfo','Whether your business keeps working on site');
   if(stage1HasUploadedConditions(p))add('planning',STAGE1_CONDITIONS_LINE);
   stage1NotMatchingAreas(p).forEach(area=>add('notMatching',area));
@@ -1428,23 +1445,45 @@ function stage1ReportLines(p){
   [['Length',size(f.length)],['Width',size(f.width)],['Eaves height',size(f.height)],['Roof pitch',`${projectRoofPitch(p)}°`],['Calculated ridge height',ridge===null?'Not calculated':`${ridge.toFixed(2)} m`]].forEach(([label,value])=>lines.push({kind:'fact',text:`${label}: ${value}`}));
   const groups=stage1RiskGroups(p);
   STAGE1_REPORT_GROUPS.forEach(([key,title])=>{
-    lines.push({kind:'heading',text:title});
-    if(groups[key].length)groups[key].forEach(name=>lines.push({kind:'risk',text:name}));
+    lines.push({kind:'heading',text:title,key});
+    if(groups[key].length)groups[key].forEach(name=>lines.push({kind:'risk',text:name,lock:STAGE1_ITEM_LOCKS[name]||''}));
     else lines.push({kind:'none',text:'None from your answers.'});
   });
   lines.push({kind:'heading',text:'What next'});
   lines.push({kind:'decide',text:STAGE1_DECIDE_TEXT});
+  // PDF only (the report page stops at "What next"): the cost warning and a clean next-step note.
+  lines.push({kind:'fact',text:'Hidden costs: In our experience, other costs can add up to 30% to the combined cost of the building and its base, and hold a project up for six months. Treat any budget figure as a starting point.'});
+  lines.push({kind:'fact',text:'Next step: Stage 2 is £150 a month ex VAT, with no contract. It is guidance only, not professional advice. Professionals and councils charge their own fees.'});
   return lines
 }
-// Report page groups (the "What next" lines are the DECIDE block on the page).
+const STAGE1_LOCK_ICON='<svg class="s1-lock-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 1a3.5 3.5 0 0 0-3.5 3.5V6H4a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-.5V4.5A3.5 3.5 0 0 0 8 1Zm2 5H6V4.5a2 2 0 1 1 4 0V6Z"/></svg>';
+function stage1LockMarkup(text){return `<div class="s1-lock" role="note"><span class="s1-lock-badge">${STAGE1_LOCK_ICON}<span>Locked<span class="sr-only"> in Stage 1</span> · Stage 2</span></span><p>${esc(text)}</p></div>`}
+// Report page groups (the "What next" lines are the DECIDE block on the page). A locked Stage 2 preview sits under every group with something flagged.
 function stage1ReportMarkup(p){
-  let html='';
+  let html='',key='',flagged=false;
+  const close=()=>{if(!html)return;html+='</ul>'+(flagged&&STAGE1_LOCKS[key]?stage1LockMarkup(STAGE1_LOCKS[key]):'')+'</section>'};
   for(const line of stage1ReportLines(p)){
     if(line.kind==='heading'&&line.text==='What next')break;
-    if(line.kind==='heading')html+=`${html?'</ul></section>':''}<section class="card stage1-report-group" style="margin-top:18px"><h3>${esc(line.text)}</h3><ul class="stage1-report-list">`;
-    else html+=`<li class="stage1-report-${line.kind}">${esc(line.text)}</li>`;
+    if(line.kind==='heading'){close();key=line.key||'';flagged=false;html+=`<section class="card stage1-report-group" style="margin-top:18px"><h3>${esc(line.text)}</h3><ul class="stage1-report-list">`}
+    else{if(line.kind==='risk')flagged=true;html+=`<li class="stage1-report-${line.kind}">${esc(line.text)}${line.lock?stage1LockMarkup(line.lock):''}</li>`}
   }
-  return html+(html?'</ul></section>':'')
+  close();
+  return html
+}
+// What the free report gives you against what Stage 2 unlocks. Two columns on a laptop, stacked on a phone.
+function stage1CompareMarkup(){
+  const free=['Budget estimate context','Risk names across planning, fire, building regulations, groundworks, wind and snow, and your health and safety duties as the client','What is missing, and anything that does not match','Optional rough budget building quotes','A clean PDF for your board'];
+  const paid=['Full guidance for each risk named here','Site constraints and nearby council refusals','Likely planning conditions and the 4-part UK planning pack','Building Control start rules for your nation, and fire wall checks','A site-specific Wind & Snow Tender Brief and a quote load check','Drawing, supplier quote and decision-notice readings','Your client health and safety duties checklist'];
+  const list=(items,cls)=>`<ul class="s1-compare-list ${cls}">${items.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`;
+  return `<section class="card s1-compare" style="margin-top:18px" aria-labelledby="s1CompareH"><h2 id="s1CompareH">What you have now, and what Stage 2 unlocks</h2><div class="s1-compare-grid"><div class="s1-compare-col"><span class="pill">Stage 1 · Free</span><h3>What you have</h3>${list(free,'is-have')}</div><div class="s1-compare-col s1-compare-paid"><span class="pill blue">Stage 2 · £150 a month ex VAT</span><h3>What Stage 2 unlocks</h3>${list(paid,'is-locked')}</div></div></section>`
+}
+// End of Stage 1: three clear options. The call option only shows once enquiries are switched on, so there are no dead ends.
+function stage1OptionsMarkup(p){
+  const id=esc(p.id),groups=stage1RiskGroups(p);
+  const flagged=['planning','fire','regs','groundworks','hs'].reduce((n,k)=>n+groups[k].length,0);
+  const tied=flagged?`Stage 2 turns the ${flagged} risks named above into guidance for your project.`:'Stage 2 turns the risks named above into guidance for your project.';
+  const consult=CONTACT_ENQUIRIES_ON?`<article class="s1-option"><h3>Talk it through</h3><p>Book a free 10-minute consultation.</p><div class="actions"><button type="button" class="btn secondary" data-route="contact">Book a free 10-minute consultation</button></div></article>`:'';
+  return `<section class="card stage1-decide s1-options" style="margin-top:18px" aria-labelledby="s1NextH"><div class="eyebrow">Decide</div><h2 id="s1NextH">What next</h2><p>${esc(STAGE1_DECIDE_TEXT)}</p><div class="s1-option-grid"><article class="s1-option s1-option-primary"><span class="pill blue">Option 1</span><h3>Unlock Stage 2</h3><p>${esc(tied)}</p><p class="s1-price"><strong>£150 a month</strong> <span class="meta">ex VAT</span></p><ul class="s1-terms"><li>No contract. Cancel any month.</li><li>1 free freeze, up to 6 months (read-only)</li><li>One project per account</li><li>Guidance only, not professional advice. Professionals and councils charge their own fees.</li></ul><div class="actions"><button type="button" class="btn green" onclick="route('stage2Summary','${id}')">Unlock Stage 2 – £150 a month ex VAT</button></div></article><article class="s1-option"><span class="pill">Option 2</span><h3>Board sign-off pack</h3><p>Download a clean Stage 1 summary to share with your finance director or board. It names your risks and the missing information. It does not give Stage 2 answers.</p><div class="actions"><button type="button" class="btn secondary" onclick="downloadReport('${id}','s1')">Download Stage 1 PDF</button></div></article>${consult}</div></section>`
 }
 
 // ---- Stage 1 free budget quotes (17 Dec 2026) --------------------------------------------------------------------------------
@@ -1474,7 +1513,7 @@ function budgetQuoteDetails(p){
 function budgetQuoteCardMarkup(p){
   const sent=p.budgetQuoteRequest,id=esc(p.id);
   const warn=`<ul class="budget-quote-warnings"><li>Budget quotes are for the building only (frame, cladding, doors and erection). They do not include the base, groundworks or civils.</li><li>In our experience other costs add around 30% on top of the building and groundworks.</li><li>Prices from suppliers are shown ex VAT.</li></ul>`;
-  const head=`<div class="eyebrow">Free</div><h2>Free budget quotes for your building</h2><p>We ask three suitable building suppliers to give you a budget quote for the building you designed. Requesting quotes is free.</p>`;
+  const head=`<div class="eyebrow">Optional · Free</div><h2>Rough budget quotes for your building</h2><p>We ask three suitable building suppliers to give you a rough budget quote for the building you designed. This is the building envelope only, and it is free to request.</p>`;
   const rows=obj=>`<dl class="budget-quote-list">${Object.entries(obj).map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
   if(sent)return `<section class="card budget-quote-card" style="margin-top:18px">${head}${warn}<div class="banner green" role="status"><b>We have your request — we will be in touch about your three budget quotes.</b><div class="meta">${esc(new Date(sent.at).toLocaleDateString('en-GB'))}</div></div></section>`;
   const details=budgetQuoteDetails(p),missing=Object.entries(details).filter(([,v])=>v==='Not added').map(([k])=>k);
@@ -2740,7 +2779,8 @@ app.innerHTML=`<div class="container stage1-report"><div class="pagehead"><div c
 <p class="meta stage1-guidance-only">Guidance only, not professional advice.</p>
 ${stage1ReportMarkup(p)}
 ${drawing?`<div class="card" style="margin-top:18px"><h3>Preliminary building illustration</h3><p class="meta">Preliminary Stage 1 illustration only, based on the sizes you gave — not a construction or fabrication drawing.</p><div class="svg-wrap">${drawing}</div></div>`:''}
-<section class="card stage1-decide" style="margin-top:18px"><div class="eyebrow">Decide</div><h2>What next</h2><p>${esc(STAGE1_DECIDE_TEXT)}</p><div class="actions"><button class="btn green" onclick="route('stage2Summary','${esc(id)}')">Go to Stage 2</button><button class="btn secondary" onclick="downloadReport('${esc(id)}','s1')">Download Stage 1 PDF</button></div></section>${budgetQuoteCardMarkup(p)}</div>`
+${stage1CompareMarkup()}
+${stage1OptionsMarkup(p)}${budgetQuoteCardMarkup(p)}</div>`
 }
 
 const stage2Questions=[
@@ -3711,9 +3751,9 @@ if(contactForm)contactForm.addEventListener('submit',e=>{
 // Pricing (12 Dec 2026): two items only. The monthly price is not decided, so no figure is shown. Prices exclude VAT.
 function pricingPage(){
 const startAction=state.user?"route('dashboard')":"authModal('create')";
-app.innerHTML=`<div class="container pricing-page"><div class="pagehead"><div><div class="eyebrow">Pricing</div><h1>Pricing</h1><p class="meta">All prices exclude VAT.</p></div></div>
-<div class="pricing-grid"><section class="card pricing-card" aria-labelledby="priceFreeH"><span class="pill">Stage 1</span><h2 id="priceFreeH">Stage 1 free check £0</h2><p>See the likely problems with your prefabricated building project before you buy. Includes free budget quotes for the building only, subject to planning and Stage 2.</p><div class="actions"><button type="button" class="btn green" onclick="${startAction}">Start your free check</button></div></section>
-<section class="card pricing-card" aria-labelledby="pricePlanH"><span class="pill blue">Stage 2</span><h2 id="pricePlanH">Stage 2 monthly plan</h2><p class="pricing-amount"><strong>£150 a month, no contract</strong> <span class="meta">ex VAT</span></p><ul><li>Full solutions and guidance for each risk raised in Stage 1</li><li>Site constraints and nearby planning checks</li><li>Document and drawing checks</li><li>Planning conditions checks</li><li>Wind and snow loads</li><li>Like-for-like supplier quote checks and re-quotes at no extra charge</li><li>The Stage 2 call</li><li>One free freeze per project, up to 6 months, read-only</li></ul><p>Starts at Stage 2 and runs for the life of your project. One project per account.</p></section></div>
+app.innerHTML=`<div class="container pricing-page"><div class="pagehead"><div><div class="eyebrow">Pricing</div><h1>Pricing: a free check, then £150 a month ex VAT</h1><p class="meta">Project Check is an information service for prefabricated and industrial building projects in England, Wales, Scotland and Northern Ireland. All prices exclude VAT.</p></div></div>
+<div class="pricing-grid"><section class="card pricing-card" aria-labelledby="priceFreeH"><span class="pill">Stage 1</span><h2 id="priceFreeH">Stage 1 — Free Check</h2><p class="pricing-amount"><strong>£0</strong></p><p>See the likely problems with your building project before you buy.</p><ul class="pricing-list"><li>Budget estimate context for your project</li><li>Risk names across planning, fire, building regulations, groundworks, wind and snow, and your health and safety duties as the client</li><li>The information that is missing, and anything that does not match</li><li>Optional rough budget building quotes (building only, subject to planning and Stage 2)</li></ul><div class="actions"><button type="button" class="btn green" onclick="${startAction}">Start your free check</button></div></section>
+<section class="card pricing-card pricing-card-paid" aria-labelledby="pricePlanH"><span class="pill blue">Stage 2</span><h2 id="pricePlanH">Stage 2 — Monthly Plan</h2><p class="pricing-amount"><strong>£150 a month</strong> <span class="meta">ex VAT</span></p><p>No contract. Cancel any month.</p><ul class="pricing-list"><li>Full guidance for each risk named in Stage 1</li><li>Site constraints and nearby council refusals</li><li>The 4-part UK planning pack</li><li>Building Control start rules for your nation, and fire wall checks</li><li>A site-specific Wind &amp; Snow Tender Brief and a quote load check</li><li>Drawing, supplier quote and decision-notice checks</li><li>Your client health and safety duties checklist</li></ul><ul class="pricing-terms"><li>1 free freeze, up to 6 months (read-only)</li><li>One project per account</li><li>Guidance only, not professional advice</li><li>Professionals and councils charge their own fees</li></ul></section></div>
 <div class="pricing-notes"><p class="meta">All prices exclude VAT.</p><p class="meta">Councils, and any professionals you appoint, charge their own fees.</p></div></div>`}
 // Unknown routes: plain Page not found view with a link home (and no index signal for search engines, see setRobotsMeta).
 function notFoundPage(){
@@ -3754,6 +3794,8 @@ privacy:['Privacy Policy','How Project Check handles your personal information.'
 };
 const NOT_FOUND_META=['Page not found','Page not found.'];
 const SITE_ORIGIN='https://project-check-app.vercel.app';
+// The static pricing.html names this address as its canonical; keep the app in step with it.
+const PRICING_CANONICAL='https://www.projectcheck.co.uk/pricing';
 const HOME_FAQ=[
 ["Can a prefabricated building go on my existing yard?","Prefabricated steel and aluminium buildings, extensions and canopies bolt to the surface, so they can often sit on a suitable existing base, such as a yard, lorry park or loading bay. That only works if the base suits the building."],
 ["What are the hidden costs of a prefabricated building?","You get a supplier quote and you're told to buy. Months later, the extra work turns up. Hidden costs can include your planning, your base, your fire risks, power, water and drains, your design and your duties as the client. Project Check shows which of these apply to your site."],
@@ -3772,7 +3814,7 @@ put('meta[name="description"]',t=>{t.name='description'},m[1]);
 put('meta[property="og:title"]',t=>{t.setAttribute('property','og:title')},title);
 put('meta[property="og:description"]',t=>{t.setAttribute('property','og:description')},m[1]);
 const canonical=document.querySelector('link[rel="canonical"]');
-if(canonical&&known&&INDEXABLE_ROUTES.has(route))canonical.href=SITE_ORIGIN+(route==='pricing'?'/pricing':'/');
+if(canonical&&known&&INDEXABLE_ROUTES.has(route))canonical.href=route==='pricing'?PRICING_CANONICAL:SITE_ORIGIN+'/';
 let faq=document.querySelector('#faqJsonLd');
 if(route==='home'&&known){if(!faq){faq=document.createElement('script');faq.type='application/ld+json';faq.id='faqJsonLd';document.head.appendChild(faq)}faq.textContent=faqJsonLd()}
 else if(faq)faq.remove()}
@@ -3783,8 +3825,8 @@ if(!tag){tag=document.createElement('meta');tag.name='robots';document.head.appe
 tag.content='noindex, nofollow'}
 function render(){
 // A deep link such as /pricing or /stage2Summary/<id> opens the same page as the hash route (the host serves the app for these paths).
-if(!location.hash&&location.pathname&&location.pathname!=='/'){const deep=location.pathname.replace(/^\/+|\/+$/g,'');if(deep&&/^[A-Za-z0-9]+(\/[0-9a-f-]{36})?$/.test(deep)){try{history.replaceState(null,'','/#'+deep)}catch(e){}location.hash='#'+deep}}
-syncAuth();let [r,id]=(location.hash.slice(1)||'home').split('/');if(routeWaitsForSession(r,sessionRestoring)){app.replaceChildren();return}if(id&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))id=undefined;
+if(!location.hash&&location.pathname&&location.pathname!=='/'&&!/^\/pricing\/?$/.test(location.pathname)){const deep=location.pathname.replace(/^\/+|\/+$/g,'');if(deep&&/^[A-Za-z0-9]+(\/[0-9a-f-]{36})?$/.test(deep)){try{history.replaceState(null,'','/#'+deep)}catch(e){}location.hash='#'+deep}}
+syncAuth();let [r,id]=(location.hash.slice(1)||(/^\/pricing\/?$/.test(location.pathname)?'pricing':'home')).split('/');if(routeWaitsForSession(r,sessionRestoring)){app.replaceChildren();return}if(id&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))id=undefined;
 // Pricing Back/Home Navigation Fix (2026-08-30) continued: exposes the
 // current route on <body> so the mobile Home-nav-button exemption below
 // (styles.css) can be scoped to ONLY the public pages that share this
