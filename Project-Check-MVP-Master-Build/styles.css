@@ -2009,3 +2009,15 @@ body[data-page="pricing"]>.topbar,body[data-page="pricing"]>.drawer-backdrop,bod
 .pw-live-ok{color:#08752a}.pw-live-warn{color:#b54708}
 .turnstile-slot{margin:12px 0;max-width:100%;overflow:hidden;min-height:0}
 @media(max-width:700px){.mfa-setup{padding:14px;max-width:none}.mfa-buttons .btn{flex:1 1 auto}.mfa-key{font-size:14px}.mfa-code-input{max-width:none;width:100%}}
+
+.document-reading-status{display:block;margin-top:6px;color:#5b6b60;font-size:.82rem;line-height:1.35;overflow-wrap:anywhere}
+.quote-file-cell small{display:block;margin-top:4px;color:#5b6b60;font-size:.82rem;overflow-wrap:anywhere}
+#quoteStatus:empty{display:none}
+#quoteStatus{margin:10px 0 0;overflow-wrap:anywhere}
+.pc-mid-cta{margin-top:26px}
+/* "Start free check" header button: keep it on one line beside the logo and menu on phones (281px to 430px). */
+@media(min-width:281px) and (max-width:430px){
+body[data-page]:is([data-page="home"],[data-page="signin"],[data-page="create"]) .topbar .brand-logo{width:150px;height:42px}
+body[data-page]:is([data-page="home"],[data-page="signin"],[data-page="create"]) .topbar .header-quick-action{max-width:none;min-width:0;padding:0 9px;font-size:12px;white-space:nowrap}
+}
+.seo-plan .seo-budget-reassure{margin:12px 0 14px;text-align:left}

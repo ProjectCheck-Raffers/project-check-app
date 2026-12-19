@@ -3224,6 +3224,8 @@ function buildProjectEvidenceLedger(p) {
     if (!e.documentIdentity) {
       e.documentIdentity = buildDocumentIdentity(e, p);
     }
+    // Supplier quotations are kept and read for the quotation table only; their text never becomes a project evidence record.
+    if (e.stage === 'Quotation') return;
     if (!e.extractedText) return; // nothing to extract facts from — zero fabricated evidence records, per instruction
     const meta = { project_id: p.id, source_file: e.name, source_document_type: e.documentType, source_document_type_confidence: e.documentTypeConfidence, evidence_function: e.evidenceFunctions, evidence_maturity: e.evidenceMaturity, packages: e.packages };
     allRecords = allRecords.concat(extractFactsFromText(e.extractedText, meta));
