@@ -5,25 +5,26 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <base href="/">
   <title>Pricing: free check, then £150 a month ex VAT | Project Check</title>
-  <meta name="description" content="Project Check pricing: start with a free check of your prefabricated or industrial building project, then move to the Stage 2 monthly plan at £150 a month ex VAT. No contract. England, Wales, Scotland and Northern Ireland.">
-  <link rel="canonical" href="https://www.projectcheck.co.uk/pricing">
+  <meta name="description" content="Free check of your industrial building project, then Stage 2 at £150 a month ex VAT. No contract. England, Wales, Scotland and NI.">
+  <link rel="canonical" href="https://project-check-app.vercel.app/pricing">
   <link rel="icon" type="image/png" href="/assets/project-check-logo.png">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="en_GB">
   <meta property="og:site_name" content="Project Check">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="Pricing: free check, then £150 a month ex VAT | Project Check">
-  <meta name="twitter:description" content="Project Check pricing: start with a free check of your prefabricated or industrial building project, then move to the Stage 2 monthly plan at £150 a month ex VAT. No contract. England, Wales, Scotland and Northern Ireland.">
-  <meta name="twitter:image" content="https://www.projectcheck.co.uk/assets/project-check-logo.png">
+  <meta name="twitter:description" content="Free check of your industrial building project, then Stage 2 at £150 a month ex VAT. No contract. England, Wales, Scotland and NI.">
+  <meta name="twitter:image" content="https://project-check-app.vercel.app/assets/project-check-logo.png">
   <meta property="og:title" content="Pricing: free check, then £150 a month ex VAT | Project Check">
-  <meta property="og:description" content="Project Check pricing: start with a free check of your prefabricated or industrial building project, then move to the Stage 2 monthly plan at £150 a month ex VAT. No contract. England, Wales, Scotland and Northern Ireland.">
-  <meta property="og:url" content="https://www.projectcheck.co.uk/pricing">
-  <meta property="og:image" content="https://www.projectcheck.co.uk/assets/project-check-logo.png">
+  <meta property="og:description" content="Free check of your industrial building project, then Stage 2 at £150 a month ex VAT. No contract. England, Wales, Scotland and NI.">
+  <meta property="og:url" content="https://project-check-app.vercel.app/pricing">
+  <meta property="og:image" content="https://project-check-app.vercel.app/assets/project-check-logo.png">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Project Check","url":"https://project-check-app.vercel.app/","logo":"https://project-check-app.vercel.app/assets/project-check-logo.png"}</script>
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" integrity="sha384-p5cy4wHtKSqjnLUNjQ+8ffCwUp0vlLS+6lg1lc3qqXax2E1EmVCMCAimU+R0MOZH" crossorigin="anonymous">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="styles.css?v=bridge-pricing-20261219a">
+  <link rel="stylesheet" href="styles.css?v=launch-polish-20261219a">
   <link rel="stylesheet" href="site-layout-presentation.css?v=legal-tidy-20261218a">
   <link rel="stylesheet" href="building-layout.css?v=mobile-action-bar-20261118">
   <link rel="stylesheet" href="cross-device-audit.css?v=audit-20261217a">
@@ -31,7 +32,7 @@
 <body data-page="pricing">
   <header class="topbar">
     <button type="button" class="brand" data-route="home" aria-label="Project Check home">
-      <img class="brand-logo" src="assets/project-check-banner-logo.png" alt="Project Check — Know before you build.">
+      <img class="brand-logo" src="assets/project-check-banner-logo.png" width="1000" height="280" alt="Project Check — Know before you build.">
     </button>
     <div class="site-nav-actions" id="siteNavActions">
       <button type="button" class="header-quick-action" id="quickActionBtn">Start</button>
@@ -43,7 +44,7 @@
   <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
   <aside class="site-drawer" id="siteDrawer" aria-label="Site navigation" aria-hidden="true" inert tabindex="-1">
     <div class="drawer-header">
-      <img src="assets/project-check-banner-logo.png" alt="Project Check — Know before you build.">
+      <img src="assets/project-check-banner-logo.png" width="1000" height="280" alt="Project Check — Know before you build.">
       <button type="button" class="drawer-close" id="drawerClose" aria-label="Close menu">&times;</button>
     </div>
     <div class="drawer-project-context" id="drawerProjectContext" hidden>
@@ -80,17 +81,19 @@
   </aside>
   <main id="app"><!-- Static SEO copy: app.js replaces the whole of #app when it renders (app.innerHTML), so this never duplicates the H1. -->
 <div class="container pricing-page"><div class="pagehead"><div><div class="eyebrow">Pricing</div><h1>Pricing: a free check, then £150 a month ex VAT</h1><p class="meta">Project Check is an information service for prefabricated and industrial building projects in England, Wales, Scotland and Northern Ireland. All prices exclude VAT.</p></div></div>
-<div class="pricing-grid"><section class="card pricing-card" aria-labelledby="priceFreeH"><span class="pill">Stage 1</span><h2 id="priceFreeH">Stage 1 — Free Check</h2><p class="pricing-amount"><strong>£0</strong></p><p>See the likely problems with your building project before you buy.</p><ul class="pricing-list"><li>Budget estimate context for your project</li><li>Risk names across planning, fire, building regulations, groundworks, wind and snow, and your health and safety duties as the client</li><li>The information that is missing, and anything that does not match</li><li>Optional rough budget building quotes (building only, subject to planning and Stage 2)</li></ul><div class="actions"><button type="button" class="btn green" onclick="authModal('create')">Start your free check</button></div></section>
-<section class="card pricing-card pricing-card-paid" aria-labelledby="pricePlanH"><span class="pill blue">Stage 2</span><h2 id="pricePlanH">Stage 2 — Monthly Plan</h2><p class="pricing-amount"><strong>£150 a month</strong> <span class="meta">ex VAT</span></p><p>No contract. Cancel any month.</p><ul class="pricing-list"><li>Full guidance for each risk named in Stage 1</li><li>Site constraints and nearby council refusals</li><li>The 4-part UK planning pack</li><li>Building Control start rules for your nation, and fire wall checks</li><li>A site-specific Wind &amp; Snow Tender Brief and a quote load check</li><li>Drawing, supplier quote and decision-notice checks</li><li>Your client health and safety duties checklist</li></ul><ul class="pricing-terms"><li>1 free freeze, up to 6 months (read-only)</li><li>One project per account</li><li>Guidance only, not professional advice</li><li>Professionals and councils charge their own fees</li></ul></section></div>
+<div class="pricing-grid"><section class="card pricing-card" aria-labelledby="priceFreeH"><span class="pill">Stage 1</span><h2 id="priceFreeH">Stage 1 — Free Check</h2><p class="pricing-amount"><strong>£0</strong></p><p>See the likely problems with your building project before you buy.</p><ul class="pricing-list"><li>A rough budget estimate for your building project</li><li>Risk names across planning, fire, building regulations, groundworks, wind and snow, and your health and safety duties as the client</li><li>The information that is missing, and anything that does not match</li><li>Optional rough budget building quotes (building only, subject to planning and Stage 2)</li></ul><div class="actions"><button type="button" class="btn green" onclick="authModal('create')">Start your free check</button></div></section>
+<section class="card pricing-card pricing-card-paid" aria-labelledby="pricePlanH"><span class="pill blue">Stage 2</span><h2 id="pricePlanH">Stage 2 — Monthly Plan</h2><p class="pricing-amount"><strong>£150 a month</strong> <span class="meta">ex VAT</span></p><p class="pricing-freeze"><strong>No contract.</strong> Cancel any month, or pause billing free for up to 6 months while you wait on board sign-off or council planning.</p><ul class="pricing-list"><li>Full guidance for each risk named in Stage 1</li><li>Your local planning check: site constraints, nearby industrial approvals, nearby council refusals, and likely planning conditions</li><li>Building Control start rules for your nation, and fire wall checks</li><li>A Wind &amp; Snow supplier tender checklist and side-by-side quote load check, including column reactions for base design and roller-door wind ratings (early-stage guidance only — final loads confirmed by the supplier)</li><li>Drawing, supplier quote and decision-notice checks</li><li>Your client health and safety duties checklist</li></ul><ul class="pricing-terms"><li>1 free freeze, up to 6 months (read-only)</li><li>One project per account</li><li>Guidance only, not professional advice</li><li>Professionals and councils charge their own fees</li></ul><div class="actions"><button type="button" class="btn green" onclick="authModal('create')">Start your free Stage 1 check first</button></div></section></div>
 <div class="pricing-notes"><p class="meta">All prices exclude VAT.</p><p class="meta">Councils, and any professionals you appoint, charge their own fees.</p></div></div>
   </main>
   <footer class="sitefooter">
-    <img class="sitefooter-logo" src="assets/project-check-banner-logo.png" alt="Project Check — Know before you build.">
+    <img class="sitefooter-logo" src="assets/project-check-banner-logo.png" width="1000" height="280" alt="Project Check — Know before you build.">
     <nav class="sitefooter-primary" aria-label="Footer navigation">
       <a href="/" data-route="home">Home</a>
       <button type="button" data-route="dashboard">My Projects</button>
       <a href="/pricing" data-route="pricing">Pricing</a>
       <button type="button" data-route="contact">Contact</button>
+      <a href="/terms" data-route="terms">Terms</a>
+      <a href="/privacy" data-route="privacy">Privacy</a>
     </nav>
     <span class="sitefooter-copy">&copy; 2026 Project Check</span>
   </footer>
@@ -102,14 +105,14 @@
   <script src="background-checks.js?v=audit-20261217a"></script>
   <script src="assets/vendor/pdfjs/pdf.min.js" integrity="sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e"></script>
   <script src="evidence.js?v=anon-20261126"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.min.js" integrity="sha384-V+KTTH5qFQ2FKXkwDJbJkd5KhuoOBeWMCGwL6IS/ahG129RyLqS6OGJVfo2DPCyJ" crossorigin="anonymous"></script>
   <script src="platform-config.js?v=20260911-3"></script>
-  <script src="platform.js?v=sec-20261217a"></script>
-  <script src="site-layout.js?v=jr-20261212c"></script>
+  <script src="platform.js?v=launch-polish-20261219a"></script>
+  <script src="site-layout.js?v=launch-polish-20261219a"></script>
   <script src="building-layout.js?v=audit-20261217a"></script>
-  <script src="regs-checker/checker.js?v=audit-20261217a"></script>
-  <script src="stage2-content.js?v=audit-20261217a"></script>
-  <script src="app.js?v=bridge-pricing-20261219a"></script>
+  <script src="regs-checker/checker.js?v=launch-polish-20261219a"></script>
+  <script src="stage2-content.js?v=launch-polish-20261219a"></script>
+  <script src="app.js?v=launch-polish-20261219a"></script>
   <script src="site-layout-presentation.js?v=pricing-20261217a"></script>
 </body>
 </html>

@@ -1,5 +1,10 @@
 // Serves /platform-config.js from Vercel environment variables so no key is stored in the repo.
 module.exports=function platformConfig(request,response){
+  if(request.method!=='GET'&&request.method!=='HEAD'){
+    response.setHeader('Allow','GET, HEAD');
+    response.status(405).send('Method Not Allowed');
+    return;
+  }
   const config={
     supabaseUrl:process.env.SUPABASE_URL||'',
     supabaseAnonKey:process.env.SUPABASE_PUBLISHABLE_KEY||'',

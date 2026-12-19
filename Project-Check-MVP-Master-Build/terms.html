@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <base href="/">
+  <title>Business Terms and Conditions (draft) | Project Check</title>
+  <meta name="description" content="Draft business terms and conditions for using Project Check, the independent information service for prefabricated and industrial building projects.">
+  <link rel="canonical" href="https://project-check-app.vercel.app/terms">
+  <link rel="icon" type="image/png" href="/assets/project-check-logo.png">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="en_GB">
+  <meta property="og:site_name" content="Project Check">
+  <meta name="twitter:card" content="summary">
+  <meta property="og:title" content="Business Terms and Conditions (draft) | Project Check">
+  <meta property="og:description" content="Draft business terms and conditions for using Project Check, the independent information service for prefabricated and industrial building projects.">
+  <meta property="og:url" content="https://project-check-app.vercel.app/terms">
+  <meta property="og:image" content="https://project-check-app.vercel.app/assets/project-check-logo.png">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" integrity="sha384-p5cy4wHtKSqjnLUNjQ+8ffCwUp0vlLS+6lg1lc3qqXax2E1EmVCMCAimU+R0MOZH" crossorigin="anonymous">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="styles.css?v=launch-polish-20261219a">
+  <link rel="stylesheet" href="site-layout-presentation.css?v=legal-tidy-20261218a">
+  <link rel="stylesheet" href="building-layout.css?v=mobile-action-bar-20261118">
+  <link rel="stylesheet" href="cross-device-audit.css?v=audit-20261217a">
+</head>
+<body data-page="terms">
+  <header class="topbar">
+    <button type="button" class="brand" data-route="home" aria-label="Project Check home">
+      <img class="brand-logo" src="assets/project-check-banner-logo.png" width="1000" height="280" alt="Project Check — Know before you build.">
+    </button>
+    <div class="site-nav-actions" id="siteNavActions">
+      <button type="button" class="header-quick-action" id="quickActionBtn">Start</button>
+      <button type="button" class="menu-button" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="siteDrawer">
+        <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+      </button>
+    </div>
+  </header>
+  <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+  <aside class="site-drawer" id="siteDrawer" aria-label="Site navigation" aria-hidden="true" inert tabindex="-1">
+    <div class="drawer-header">
+      <img src="assets/project-check-banner-logo.png" width="1000" height="280" alt="Project Check — Know before you build.">
+      <button type="button" class="drawer-close" id="drawerClose" aria-label="Close menu">&times;</button>
+    </div>
+    <div class="drawer-project-context" id="drawerProjectContext" hidden>
+      <section class="drawer-guest-intro" id="drawerGuestIntro" hidden aria-label="Start your Stage 1 check">
+        <p>Start a project to begin your Stage 1 check</p>
+        <button type="button" class="btn green" id="drawerGuestStart">Start a project</button>
+      </section>
+      <section class="drawer-project-card" id="drawerProjectCard" aria-label="Active project">
+        <div class="drawer-project-title-row">
+          <strong id="drawerProjectName"></strong>
+          <button type="button" id="drawerChangeProject" data-route="dashboard">Change</button>
+        </div>
+        <span id="drawerProjectProgressLabel"></span>
+        <div class="drawer-project-progress" aria-hidden="true"><span id="drawerProjectProgressBar"></span></div>
+      </section>
+      <div class="drawer-journey-label">Your project journey</div>
+      <nav class="drawer-project-journey" id="drawerProjectJourney" aria-label="Project journey"></nav>
+    </div>
+    <nav class="drawer-nav" aria-label="Site menu">
+      <a href="/" id="drawerHome" data-route="home" data-drawer-route="home">Home</a>
+      <button type="button" id="projectsBtn" data-route="dashboard" data-drawer-route="dashboard">My Projects</button>
+      <button type="button" id="profileBtn" data-route="profile" data-drawer-route="profile">Profile &amp; Settings</button>
+      <a href="/pricing" id="drawerPricing" data-route="pricing" data-drawer-route="pricing">Pricing</a>
+      <button type="button" id="drawerContact" data-route="contact" data-drawer-route="contact" hidden>Free 10 minute consultation</button>
+      <div class="drawer-signout-separator" id="drawerSignoutSeparator" hidden aria-hidden="true"></div>
+      <button type="button" class="drawer-signout" id="authBtn">Sign out</button>
+      <button type="button" id="drawerSignIn">Sign in</button>
+      <button type="button" id="drawerCreateAccount">Create account</button>
+    </nav>
+    <div class="drawer-account" id="drawerAccount" hidden>
+      <span>Signed in as</span>
+      <strong id="drawerAccountName"></strong>
+    </div>
+  </aside>
+  <main id="app"><!-- Static terms copy: app.js replaces the whole of #app when it renders (app.innerHTML), so this never duplicates content. -->
+<div class="container"><div class="pagehead"><div><div class="eyebrow">Legal</div><h1>Project Check — Business Terms &amp; Conditions</h1><p class="meta">Version: [EFFECTIVE DATE] · Effective from: [EFFECTIVE DATE]</p></div></div>
+<div class="banner"><b>DRAFT. Not legal advice.</b><div class="meta banner-detail">These Terms need solicitor sign-off before paid plans launch. Items in square brackets are placeholders until the company is set up.</div></div>
+<div class="card legal-doc"><p>These Terms apply to your use of Project Check. Please read them before you create an account.</p></div>
+<div class="card legal-doc"><h2>1. Who we are</h2><p>1.1 Project Check is operated by [COMPANY LEGAL NAME], a company registered in [COUNTRY OF REGISTRATION] with company number [COMPANY NUMBER], whose registered office is at [REGISTERED OFFICE] ("Project Check", "we", "us").</p><p>1.2 VAT number: [VAT NUMBER — IF APPLICABLE].</p><p>1.3 You can contact us at [CONTACT EMAIL] or by post at [REGISTERED OFFICE].</p></div>
+<div class="card legal-doc"><h2>2. Business users only</h2><p>2.1 Project Check is provided only to businesses. By creating an account or using Project Check, you confirm that you are acting wholly or mainly for your trade, business, craft or profession, and not as a consumer.</p><p>2.2 If you use Project Check for a company or other organisation, you confirm that you have authority to bind it to these Terms.</p><p>2.3 Because Project Check is for business use, consumer cancellation rights do not apply. Nothing in these Terms affects any right that cannot lawfully be excluded.</p></div>
+<div class="card legal-doc"><h2>3. What Project Check is</h2><p>3.1 Project Check is an independent information service for prefabricated and industrial building projects. It helps you see the risks of a project early, based on the information you give us, the documents you upload, and public data.</p><p>3.2 Project Check covers projects in England, Wales, Scotland and Northern Ireland. Rules differ between these nations. We tell you which nation's rules a point relates to where we can, but you should check current requirements with the relevant council, authority or a suitable professional.</p><p>3.3 <b>Guidance only, not professional advice.</b> Project Check gives guidance only. It is not professional architectural, structural, civil or geotechnical engineering, planning, building control, fire safety, construction health and safety (including CDM) or legal advice, and it is not a survey.</p><p>3.4 Project Check does not take on any role as a CDM dutyholder (for example client adviser, Principal Designer or Principal Contractor), designer, contract administrator or project manager. It does not provide site-specific health and safety documents or method statements.</p><p>3.5 Project Check does not approve, certify or guarantee anything. We do not guarantee that planning permission, building control approval or any other approval will be granted, or how long any decision will take.</p><p>3.6 If we do not flag a risk, that does not mean no risk exists.</p></div>
+<div class="card legal-doc"><h2>4. Scope of supply: the building envelope only</h2><p>4.1 Where Project Check helps you obtain budget building quotes, those quotes are for the building envelope only, unless a quote says otherwise in writing.</p><p>4.2 Changes you make after handover, such as adding toilets, services or heating, moving or blocking fire exits, or removing fitted fire protection, are outside the building supply. They may need fresh Building Control or planning approval. You are responsible for checking this.</p><p>4.3 Any contract for the building itself is between you and the supplier. The supplier's own quotation and contract terms apply to it.</p></div>
+<div class="card legal-doc"><h2>5. Stage 1 — Free Check</h2><p>5.1 Stage 1 is free (£0). It shows your likely risks by name and the information that is missing or does not match.</p><p>5.2 Stage 1 does not give solutions. Solutions and fuller guidance are part of Stage 2.</p><p>5.3 We may change or withdraw Stage 1 at any time.</p></div>
+<div class="card legal-doc"><h2>6. Stage 2 — Monthly Plan</h2><p>6.1 Stage 2 gives full guidance on each risk named in Stage 1, including the features listed on our pricing page at the time.</p><p>6.2 <b>Price.</b> Stage 2 costs £150 a month, excluding VAT. VAT is added where it applies.</p><p>6.3 <b>Rolling monthly, no contract.</b> The plan runs from month to month. There is no minimum term.</p><p>6.4 <b>Cancelling.</b> You can cancel any month. You can cancel from your account or by emailing [CONTACT EMAIL]. Cancellation takes effect at the end of the month you have paid for. You keep Stage 2 access until then. [CONFIRM: no part-month refunds — solicitor to confirm.]</p><p>6.5 <b>Renewal and payment.</b> The plan renews automatically each month and is charged through [PAYMENT PROVIDER] until you cancel. We do not store your full card details.</p><p>6.6 <b>Failed payments.</b> If a payment fails, we will tell you and give you [NUMBER] days to pay. If it is still unpaid, we may pause Stage 2 until payment is made. Your Stage 1 information is not affected.</p><p>6.7 <b>Free freeze.</b> Each project gets one free freeze. During a freeze, monthly charges stop and your project is read-only, for up to 6 months. After the freeze, the plan restarts at the monthly price then in force unless you cancel. [CONFIRM how a freeze is started and ended.]</p><p>6.8 <b>One project per account.</b> The plan covers one project. [CONFIRM whether a second project needs a second account or plan.]</p><p>6.9 <b>Price changes.</b> We will give you at least 30 days' notice by email before any price change. You can cancel before the new price applies.</p><p>6.10 <b>Refunds.</b> Monthly fees already paid are not refunded when you cancel, except where we fail to provide Stage 2 or where the law requires a refund. [SOLICITOR TO CONFIRM.]</p></div>
+<div class="card legal-doc"><h2>7. Other fees</h2><p>7.1 Project Check fees do not include fees charged by others. Councils and statutory bodies, surveyors, suppliers, engineers, planning consultants and other professionals charge their own fees, and you pay those directly to them.</p></div>
+<div class="card legal-doc"><h2>8. Independent suppliers</h2><p>8.1 Project Check is independent. Our findings do not depend on which supplier you choose.</p><p>8.2 Where Project Check helps you get quotes, or suggests a supplier or professional, you decide whether to go ahead. Any contract is made directly between you and that supplier or professional, on their terms.</p><p>8.3 We do not guarantee a supplier's price, availability, solvency, workmanship or performance. Carry out your own checks before appointing anyone.</p><p>8.4 Rough budget quotes are indicative only and may change once full project information is known.</p></div>
+<div class="card legal-doc"><h2>9. Your information and uploads</h2><p>9.1 You are responsible for the accuracy of the information you give us. Our outputs depend on it.</p><p>9.2 You confirm that you have the right or authority to upload any document you provide, including documents from suppliers, consultants or other third parties.</p><p>9.3 You keep ownership of what you upload. You give us permission to host, store, process and run automated checks on it only to provide Project Check to you for your project.</p><p>9.4 Uploaded files are read in your browser by Project Check's own code. See the Privacy Policy for how uploads and project data are handled, who our providers are, and how long information is kept.</p><p>9.5 Do not upload unlawful material or material you are not allowed to share.</p></div>
+<div class="card legal-doc"><h2>10. Reports, PDFs and drawings</h2><p>10.1 Project Check reports, PDFs, plans, layouts and illustrations are preliminary guidance. Drawings and layouts are not construction drawings and are not surveys. Layouts are marked "Approximate, not a survey" where this applies.</p><p>10.2 Do not use Project Check outputs as a substitute for final design, survey or statutory information needed for design, manufacture, procurement or construction.</p><p>10.3 Check dimensions, levels, loads, ground conditions, boundaries, drainage and services before relying on them.</p></div>
+<div class="card legal-doc"><h2>11. Intellectual property and permitted use</h2><p>11.1 We own or license the Project Check software, methods, report structure, branding and content.</p><p>11.2 You may use your Stage 1 and Stage 2 reports and PDFs for the project they were made for, and share them with your staff, advisers, contractors and prospective or appointed suppliers.</p><p>11.3 You must not resell Project Check outputs, or copy, reverse engineer or reuse our methods or software to build a competing service, without our written permission.</p><p>11.4 Third-party data in our outputs stays subject to its own licence (see section 12).</p></div>
+<div class="card legal-doc"><h2>12. Third-party data and map credits</h2><p>12.1 Project Check uses public data and map services. We credit them here:</p><ul><li><b>Postcode lookup (postcodes.io):</b> Contains Ordnance Survey data © Crown copyright and database right [YEAR]. Contains Royal Mail data © Royal Mail copyright and database right [YEAR]. Contains National Statistics data © Crown copyright and database right [YEAR]. Contains NRS data © Crown copyright and database right [YEAR].</li><li><b>Maps and address search:</b> Map data © OpenStreetMap contributors, available under the Open Database Licence (ODbL). Address search uses OpenStreetMap Nominatim.</li><li><b>Satellite imagery:</b> Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community. [CONFIRM FULL ESRI ATTRIBUTION AND ESRI TERMS FOR THIS USE.]</li><li><b>Public planning, flood, heritage and site data:</b> official data published by UK government and national bodies for England, Wales, Scotland and Northern Ireland, used under the Open Government Licence v3.0 where it applies. [CONFIRM WHICH SOURCES ARE OGL.]</li><li><b>Public planning application records (PlanIt):</b> [CONFIRM PLANIT ATTRIBUTION — PLANIT TERMS PAGE RETURNED 404.]</li></ul><p>12.2 Third-party data and services may be incomplete, out of date or unavailable. We do not guarantee their accuracy. Check important points with the source or on site.</p></div>
+<div class="card legal-doc"><h2>13. Accounts and security</h2><p>13.1 Keep your sign-in details secure and tell us promptly at [CONTACT EMAIL] if you think someone else has used your account.</p><p>13.2 You are responsible for activity on your account unless it results from our failure to keep the service reasonably secure.</p></div>
+<div class="card legal-doc"><h2>14. Availability</h2><p>14.1 We aim to keep Project Check available, but we do not guarantee it will be uninterrupted or error-free. It may be unavailable for maintenance, faults or reasons outside our reasonable control.</p></div>
+<div class="card legal-doc"><h2>15. Liability</h2><p>15.1 Nothing in these Terms excludes or limits liability for death or personal injury caused by negligence, for fraud or fraudulent misrepresentation, or for any other liability that cannot lawfully be excluded or limited. This includes the controls in the Unfair Contract Terms Act 1977 (England, Wales and Northern Ireland) and the Unfair Contract Terms Act 1977 as it applies in Scotland.</p><p>15.2 Subject to 15.1, we are not liable for indirect or consequential loss, or for loss of profit, revenue, business, contracts or anticipated savings.</p><p>15.3 Subject to 15.1, we are not liable for construction costs, delay, abortive works, planning or building control refusals or conditions, or costs of putting right a building or site, arising from reliance on Project Check guidance, where those losses are of the kinds described in 15.2 or exceed the cap in 15.5. [SOLICITOR TO CONFIRM HOW THIS FITS WITH THE CAP.]</p><p>15.4 Subject to 15.1, we are not liable for loss caused by: information you gave us that was wrong or incomplete; third-party data being wrong or unavailable; your decision to go ahead without the professional checks we suggested; or the acts or omissions of any supplier or professional you appoint.</p><p>15.5 Subject to 15.1, our total liability to you arising out of or in connection with Project Check, whether in contract, tort (including negligence) or otherwise, is limited to [LIABILITY CAP — SOLICITOR TO CONFIRM]. [OPTION FOR SOLICITOR: for Stage 2, the fees you paid in the 12 months before the claim; for free Stage 1, a fixed sum.]</p><p>15.6 You agree that the limits in this section are reasonable given that Stage 1 is free and Stage 2 is a low-cost monthly guidance service.</p></div>
+<div class="card legal-doc"><h2>16. Suspension and ending your account</h2><p>16.1 We may suspend or close your account if you seriously or repeatedly break these Terms, use Project Check unlawfully, or put the service or other users at risk. Where reasonable, we will tell you first and give you a chance to put it right.</p><p>16.2 You can close your account at any time by contacting [CONTACT EMAIL]. Closing your account cancels any Stage 2 plan at the end of the paid month.</p><p>16.3 How we handle your information when an account ends is explained in the Privacy Policy.</p></div>
+<div class="card legal-doc"><h2>17. Privacy and data protection</h2><p>17.1 Our <a href="/privacy">Privacy Policy</a> explains how we use personal information. By using Project Check you acknowledge that we will use information as described there.</p></div>
+<div class="card legal-doc"><h2>18. Confidentiality</h2><p>18.1 We treat your project information as confidential and use it only to provide Project Check, except where we must share it by law or you ask us to share it (for example, to get supplier quotes).</p></div>
+<div class="card legal-doc"><h2>19. Changes to these Terms</h2><p>19.1 We may update these Terms. If a change materially affects paid users, we will give at least 30 days' notice by email. If you do not agree, you can cancel before the change takes effect.</p><p>19.2 The version that applies is the one in force when you use the service, subject to 19.1.</p></div>
+<div class="card legal-doc"><h2>20. General</h2><p>20.1 These Terms, together with the Privacy Policy and any plan details shown to you before purchase, are the whole agreement between you and us about Project Check.</p><p>20.2 If any part of these Terms is found invalid, the rest still applies.</p><p>20.3 If we do not enforce a term straight away, we can still enforce it later.</p><p>20.4 Nobody other than you and us has any right to enforce these Terms under the Contracts (Rights of Third Parties) Act 1999 or, in Scotland, any equivalent rule.</p><p>20.5 We are not liable for delay or failure caused by events outside our reasonable control.</p></div>
+<div class="card legal-doc"><h2>21. Governing law and jurisdiction</h2><p>21.1 These Terms are governed by the laws of [ENGLAND AND WALES — SOLICITOR TO CONFIRM FOR SCOTLAND / NI].</p><p>21.2 The courts of [ENGLAND AND WALES — SOLICITOR TO CONFIRM FOR SCOTLAND / NI] have exclusive jurisdiction, except that nothing prevents either party seeking urgent protective relief in any court.</p></div>
+<div class="card legal-doc"><h2>22. Our details</h2><p>[COMPANY LEGAL NAME] · Company number [COMPANY NUMBER] · Registered office [REGISTERED OFFICE] · VAT number [VAT NUMBER — IF APPLICABLE] · [CONTACT EMAIL]</p></div>
+</div>
+  </main>
+  <footer class="sitefooter">
+    <img class="sitefooter-logo" src="assets/project-check-banner-logo.png" width="1000" height="280" alt="Project Check — Know before you build.">
+    <nav class="sitefooter-primary" aria-label="Footer navigation">
+      <a href="/" data-route="home">Home</a>
+      <button type="button" data-route="dashboard">My Projects</button>
+      <a href="/pricing" data-route="pricing">Pricing</a>
+      <button type="button" data-route="contact">Contact</button>
+      <a href="/terms" data-route="terms">Terms</a>
+      <a href="/privacy" data-route="privacy">Privacy</a>
+    </nav>
+    <span class="sitefooter-copy">&copy; 2026 Project Check</span>
+  </footer>
+
+  <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js" integrity="sha384-3WUbXI7T+/GIrWP/5MDMjhzLyHQ+0utF3PnJ7ozD7UeN1/bbZ96Hk+Vvd024VYfW" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
+  <script src="geometry.js?v=jr-20261212g"></script>
+  <script src="drawing.js?v=audit-20261217a"></script>
+  <script src="background-checks.js?v=audit-20261217a"></script>
+  <script src="assets/vendor/pdfjs/pdf.min.js" integrity="sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e"></script>
+  <script src="evidence.js?v=anon-20261126"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.min.js" integrity="sha384-V+KTTH5qFQ2FKXkwDJbJkd5KhuoOBeWMCGwL6IS/ahG129RyLqS6OGJVfo2DPCyJ" crossorigin="anonymous"></script>
+  <script src="platform-config.js?v=20260911-3"></script>
+  <script src="platform.js?v=launch-polish-20261219a"></script>
+  <script src="site-layout.js?v=launch-polish-20261219a"></script>
+  <script src="building-layout.js?v=audit-20261217a"></script>
+  <script src="regs-checker/checker.js?v=launch-polish-20261219a"></script>
+  <script src="stage2-content.js?v=launch-polish-20261219a"></script>
+  <script src="app.js?v=launch-polish-20261219a"></script>
+  <script src="site-layout-presentation.js?v=pricing-20261217a"></script>
+</body>
+</html>

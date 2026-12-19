@@ -63,8 +63,21 @@ var S2C_SOLUTIONS = {
     todo: "We use the distance from each wall to the boundary taken from the site layout you confirmed. Your designer uses these distances to work out how much of each wall can be unprotected. Where a wall is too close, the usual answers are fire-rated wall panels on that side, fewer openings on that side, or moving the building.",
     who: 'Building designer or fire engineer, then your building inspector. The building supplier prices any fire-rated panels.',
     upload: "Supplier drawings showing doors and openings on each side.",
+    roofHeading: 'Roof fire rating near the boundary',
+    roofMeaning: 'The roof covering, including roof cladding and rooflights, also has a fire rating that depends on how close the roof is to the boundary. Tell your supplier the distance so the roof panels and rooflights are quoted to the right rating.',
+    roofByNation: {
+      'England': 'Approved Document B, Volume 2, Table 14.1: roofs within 6 m of a boundary need BROOF(t4); from 6 m they need CROOF(t4); from 20 m they need DROOF(t4). This matters most for roof cladding and rooflights.',
+      'Wales': 'Wales has its own Approved Document B. We have not confirmed its roof figures here. Confirm the roof fire rating with Building Control before you order roof cladding or rooflights.',
+      'Scotland': 'Scotland uses the Technical Handbook (non-domestic, fire section) for spread to neighbouring buildings. We have not confirmed its roof figures here. Confirm the roof fire rating with your Building Standards team before you order roof cladding or rooflights.',
+      'Northern Ireland': 'Northern Ireland uses Technical Booklet E (fire safety). We have not confirmed its roof figures here. Confirm the roof fire rating with Building Control before you order roof cladding or rooflights.'
+    },
     byNationLabel: 'Source',
-    byNation: { 'England': 'Fire spread to neighbouring buildings (Approved Document B), Volume 2, Section 13 (Table 13.1, paragraph 13.8).' }
+    byNation: {
+      'England': 'Fire spread to neighbouring buildings (Approved Document B), Volume 2, Section 13 (Table 13.1, paragraph 13.8).',
+      'Wales': 'Welsh Approved Document B, Volume 2 (fire spread to neighbouring buildings). We have not confirmed the wall figures for Wales here. Confirm them with Building Control.',
+      'Scotland': 'Scottish Technical Handbook, non-domestic, fire section (spread to neighbouring buildings). We have not confirmed the wall figures for Scotland here. Confirm them with Building Standards.',
+      'Northern Ireland': 'Technical Booklet E, fire safety (spread to neighbouring buildings). We have not confirmed the wall figures for Northern Ireland here. Confirm them with Building Control.'
+    }
   },
   fireExits: {
     id: 'fireExits', title: 'Fire exits',
@@ -75,15 +88,18 @@ var S2C_SOLUTIONS = {
     byNationLabel: 'Source',
     byNation: {
       'England': 'Approved Document B, Volume 2, paragraph 2.9 and Table 2.2: one exit up to 60 people, two up to 600, three above 600. Walking distance may need more.',
-      'Wales': 'The same figures (Welsh Approved Document B, Volume 2, Table 3).'
+      'Wales': 'The same figures (Welsh Approved Document B, Volume 2, Table 3).',
+      'Scotland': 'Scottish Technical Handbook, non-domestic, fire section (escape). We have not confirmed the exit numbers for Scotland here. Confirm them with Building Standards.',
+      'Northern Ireland': 'Technical Booklet E, fire safety (means of escape). We have not confirmed the exit numbers for Northern Ireland here. Confirm them with Building Control.'
     }
   },
   energy: {
-    id: 'energy', title: 'Energy rules (Part L)',
+    id: 'energy', title: 'Energy and insulation rules',
     meaning: 'If the building has fixed heating or cooling for the space, the walls, roof, floor, doors and rooflights must meet insulation limits. Buildings that are not heated or cooled (low or no energy use) are exempt (England: Building Regulations 2010, regulation 21(2)(b)). Which edition applies depends on when the Building Control application (Scotland: warrant) goes in, not when you order.',
     todo: 'Decide early whether the building will be heated or cooled. If yes, ask the supplier to quote an insulated envelope to the rules that apply on your application date. If it is not heated, roller doors can be non-insulated.',
     who: 'Building supplier and building designer; heating design is your own (get professional support).',
     upload: 'Supplier quote stating the panel and door specification; your expected Building Control application date.',
+    note: "If you add frost or light heating (outside Scotland's 25 W/m² frost disregard), or fit heating, offices or toilets after handover, fresh Building Control energy rules apply. Heating and M&E stay get professional support.",
     byNationLabel: 'Source',
     byNation: {
       'England': 'Building Regulations 2010, regulation 21 (SI 2010/2214); Approved Document L Volume 2, 2021 edition (until 24 March 2027) and 2026 edition (SI 2026/335).',
@@ -133,11 +149,12 @@ var S2C_CDM_TODO = [
   'Make sure the principal contractor (or the contractor, on a single-contractor job) draws up a construction phase plan before the construction phase starts (reg 4, reg 12).',
   'On jobs with more than one contractor, the principal designer prepares the health and safety file. You keep it and pass it on if the building is sold (reg 4, reg 12).'
 ];
-var S2C_CDM_WHO = "If more than one contractor will work on site, appoint a principal designer and a principal contractor in writing (reg 5(1)). If you don't, you hold their duties yourself (reg 5(4)). The principal designer plans and coordinates health and safety during design. The principal contractor plans and coordinates health and safety during the build.";
+var S2C_CDM_WHO = "If more than one contractor will work on site, appoint a principal designer and a principal contractor in writing (reg 5(1)). If you don't, you hold their duties yourself (reg 5(4)). The principal designer plans and coordinates health and safety during design. The principal contractor plans and coordinates health and safety during the build. Your building supplier only supplies the building envelope; unless they or another firm accept the principal contractor role in writing, those duties stay with you.";
 var S2C_CDM_OVERHEAD = {
-  GB: "If there are overhead power lines on or near the site, contact the line owner (the network operator) before work starts and plan the work so cranes, lorries, tippers and access platforms cannot reach the lines. HSE guidance GS6 'Avoiding danger from overhead power lines' sets out what to do.",
-  NI: "If there are overhead power lines on or near the site, contact the line owner (the network operator) before work starts and plan the work so cranes, lorries, tippers and access platforms cannot reach the lines. HSENI cites the same guidance, GS6 'Avoiding danger from overhead power lines'."
+  GB: "If there are overhead power lines on or near the site, contact the line owner (the network operator) before work starts and plan the work so cranes, lorries, tippers and access platforms cannot reach the lines. HSE guidance GS6 'Avoiding danger from overhead power lines' sets out what to do, and uses a 10 m horizontal risk zone: if any work, plant or access route comes within 10 m of a line, get the line owner's advice first.",
+  NI: "If there are overhead power lines on or near the site, contact the line owner (the network operator) before work starts and plan the work so cranes, lorries, tippers and access platforms cannot reach the lines. HSENI cites the same guidance, GS6 'Avoiding danger from overhead power lines', which uses a 10 m horizontal risk zone: if any work, plant or access route comes within 10 m of a line, get the line owner's advice first."
 };
+var S2C_CDM_BURIED = "Buried services: follow HSE HSG47 'Avoiding danger from underground services'. Obtain utility records for the site and carry out a site scan before breaking ground. Treat every record as a guide, not proof of where pipes and cables run.";
 var S2C_CDM_SITE_INFO = [
   'Site boundaries and access.',
   'Underground services and overhead power lines.',
@@ -193,6 +210,10 @@ var S2C_WIND_SNOW = {
   cardLabels: ['Design wind load (peak velocity pressure)', 'Wind basis: terrain used (country / town)', 'Design snow load on roof', 'Snow drift allowed for', 'Building sizes used (length, width, eaves height, roof pitch)', 'Site used in the calculations', 'Standards stated', 'Roller door wind rating', 'Reaction (support load) documents included'],
   notRead: 'Not read yet – ask your supplier to confirm',
   footer: 'Calculated to BS EN 1991-1-3 and 1991-1-4 with UK National Annexes. Final design loads confirmed by the building supplier.',
+  checklistHeading: 'Wind & Snow supplier tender checklist and side-by-side quote load check',
+  highlightHeading: 'Column reactions and roller-door wind ratings',
+  highlight: 'Ask every supplier for the column reactions (support loads) for your base design, and the wind rating of each roller door. Put them side by side so the quotes are like for like.',
+  caveat: 'Early-stage guidance only — final loads confirmed by the supplier.',
   // Shown beside the steel grid only when a wind figure has been recorded (Stage 2 only).
   gridRuleLabel: 'Project Check indicative rule, not from BS EN 1991'
 };
@@ -339,6 +360,12 @@ function s2cSolutionLines(sol, nation) {
     text('What to do', sol.todo);
     if (sol.byNation) s2cNationLines(sol, nation).forEach(function (line) { lines.push(line); });
   }
+  if (sol.roofByNation) {
+    lines.push({ kind: 'label', text: sol.roofHeading });
+    lines.push({ kind: 'text', label: '', text: sol.roofMeaning });
+    if (nation) lines.push({ kind: 'text', label: '', text: sol.roofByNation[nation] || 'We have not yet confirmed this for ' + nation + '.' });
+    else S2C_NATIONS.forEach(function (n) { lines.push({ kind: 'bullet', text: n + ': ' + sol.roofByNation[n] }); });
+  }
   text('Who to bring in', sol.who);
   text('Upload', sol.upload);
   if (sol.note) lines.push({ kind: 'text', label: '', text: sol.note });
@@ -365,6 +392,7 @@ function s2cCdmLines(isNI, trades) {
   lines.push({ kind: 'label', text: 'Site information to gather (reg 4(4), Sch 3)' });
   S2C_CDM_SITE_INFO.forEach(function (item) { lines.push({ kind: 'bullet', text: item }); });
   lines.push({ kind: 'text', label: 'Overhead power lines', text: isNI ? S2C_CDM_OVERHEAD.NI : S2C_CDM_OVERHEAD.GB });
+  lines.push({ kind: 'text', label: 'Buried services', text: S2C_CDM_BURIED });
   trades = Array.isArray(trades) ? trades : [];
   var firms = trades.filter(function (name) { return name !== 'None yet' && name !== 'Not sure yet'; });
   if (trades.length) {
@@ -391,4 +419,4 @@ function s2cLinesHtml(lines, esc) {
   close();
   return html;
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = { S2C_SOLUTIONS: S2C_SOLUTIONS, s2cSolutionLines: s2cSolutionLines, s2cCdmLines: s2cCdmLines, S2C_UPLOAD_PROMPTS: S2C_UPLOAD_PROMPTS, S2C_PLANNING_CHECKS: S2C_PLANNING_CHECKS, s2cPlanningChecksLines: s2cPlanningChecksLines };
+if (typeof module !== 'undefined' && module.exports) module.exports = { S2C_WIND_SNOW: S2C_WIND_SNOW, S2C_SOLUTIONS: S2C_SOLUTIONS, s2cSolutionLines: s2cSolutionLines, s2cCdmLines: s2cCdmLines, S2C_UPLOAD_PROMPTS: S2C_UPLOAD_PROMPTS, S2C_PLANNING_CHECKS: S2C_PLANNING_CHECKS, s2cPlanningChecksLines: s2cPlanningChecksLines };

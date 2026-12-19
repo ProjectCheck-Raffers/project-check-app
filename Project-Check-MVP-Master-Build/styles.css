@@ -1788,3 +1788,75 @@ body[data-page="home"] .menu-button span{width:25px;height:3px;border-radius:2px
   .pc-steps{flex-direction:row;gap:24px}
   .pc-step{flex:1 1 0}
 }
+
+/* ---- Stage 2 project pack (19 Dec 2026): header strip, status pills and six section cards. Phone first; two columns from 1024px. ---- */
+.stage2-pack{overflow-wrap:break-word}
+.s2-preview-note{margin:14px 0;border:1px solid #cfe0f5}
+.s2-strip{margin:18px 0 8px;padding:20px;display:grid;gap:16px}
+.s2-strip-main{display:flex;flex-direction:column;gap:14px}
+.s2-label{display:block;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.s2-strip-spec{display:flex;flex-direction:column;gap:2px;min-width:0}
+.s2-spec-size{font-size:22px;line-height:1.2}
+.s2-spec-line{font-size:14px;color:#344054;line-height:1.45}
+.s2-nation{display:inline-block;padding:6px 14px;border-radius:999px;font-size:14px;font-weight:800;background:#eef5ff;color:#254b7a;border:1px solid #cfe0f5}
+.s2-nation--unset{background:#f2f4f7;color:#475467;border-color:var(--line)}
+.s2-pills{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.s2-pill{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;font-size:13px;font-weight:700;line-height:1.25;border:1px solid transparent;min-width:0}
+.s2-pill b{flex:0 0 auto;min-width:30px;height:30px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;background:#fff;font-size:15px}
+.s2-pill--action{background:#fff0f0;color:#9b1c1c;border-color:#f4cccc}
+.s2-pill--supplier{background:#fff7e6;color:#7a4b00;border-color:#f1dba8}
+.s2-pill--support{background:#eef5ff;color:#254b7a;border-color:#cfe0f5}
+.s2-pill--info{background:#f2f4f7;color:#344054;border-color:var(--line)}
+.s2-strip-actions{display:flex;flex-direction:column;gap:10px;margin:0}
+.s2-strip-actions .btn{width:100%;min-height:44px}
+.s2-section{--s2-accent:#207a3d;position:relative;margin-top:18px;padding:0;overflow:hidden;border-left:6px solid var(--s2-accent)}
+.s2-section--planning{--s2-accent:#2563eb}
+.s2-section--regs{--s2-accent:#c2410c}
+.s2-section--wind{--s2-accent:#0e7490}
+.s2-section--site{--s2-accent:#8a5a14}
+.s2-section--cdm{--s2-accent:#6d28d9}
+.s2-section--uploads{--s2-accent:#207a3d}
+.s2-section-head{display:flex;align-items:flex-start;gap:12px;padding:18px 18px 14px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,#f8faf9,#fff)}
+.s2-section-head h2,.s2-section-head h3{margin:0;font-size:20px;line-height:1.25}
+.s2-section-head .meta{margin:4px 0 0}
+.s2-section-tag{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:28px;padding:0 10px;border-radius:999px;background:var(--s2-accent);color:#fff;font-size:12px;font-weight:800;letter-spacing:.03em}
+.s2-section-body{padding:16px 18px 20px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.s2-section-body>*{min-width:0}
+.s2-section-body .card,.s2-section-body .s2-sub,.s2-section-body .stage1-tech-card{margin:0!important;box-shadow:none;border:1px solid #e3e8e5;border-radius:12px;background:#fbfcfb;padding:16px}
+.s2-section-body .s2-sub:empty{display:none}
+.s2-section-body h3{font-size:17px;margin:0 0 8px}
+.s2-section-body h4{font-size:15px;margin:14px 0 6px}
+.s2-section-body ul,.s2-section-body ol{padding-left:20px}
+.s2-section-body li{margin:3px 0;line-height:1.5}
+.s2-callout{border-left:4px solid #0e7490;background:#ecfeff;border-radius:10px;padding:12px 14px;margin:10px 0}
+.s2-callout p{margin:4px 0 0}
+.s2-caveat{font-weight:700;color:#155e75}
+.s2-next{display:grid;gap:14px}
+.s2-report-group .s2-section-head{margin:-16px -16px 14px;border-radius:12px 12px 0 0}
+.s2-report-group{border-left:6px solid var(--s2-accent)}
+@media (min-width:640px){
+  .s2-pills{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .s2-strip-actions{flex-direction:row;justify-content:flex-end}
+  .s2-strip-actions .btn{width:auto}
+}
+@media (min-width:1024px){
+  .s2-strip{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:18px 24px;padding:22px 24px}
+  .s2-strip-main{flex-direction:row;justify-content:space-between;align-items:flex-start;gap:24px}
+  .s2-pills{grid-column:1/2}
+  .s2-strip-actions{grid-column:2/3;grid-row:1/3;flex-direction:column;justify-content:center}
+  .s2-section-head{padding:20px 24px 16px}
+  .s2-section-body{padding:20px 24px 24px;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .s2-section-body>.stage2-planning-checks,.s2-section-body>.stage2-wind-snow,.s2-section-body>.stage2-documents,.s2-section-body>.stage2-project-team,.s2-section-body>.s2-team,.s2-section-body>.s2-next,.s2-section-body>.stage2-guidance,.s2-section-body>.stage2-site-boundaries,.s2-section-body>.stage1-confirmation,.s2-section-body>.evidence-panel{grid-column:1/-1}
+}
+@media print{
+  .topbar,.site-drawer,.drawer-backdrop,.sitefooter,.s2-strip-actions,.actions,.btn{display:none!important}
+  .s2-section,.s2-strip{break-inside:avoid-page;box-shadow:none}
+}
+
+/* ---- Home and pricing polish (19 Dec 2026) ---- */
+.r5-trust{margin:12px 0 0;font-size:14px;line-height:1.4;color:#47525c;text-align:center}
+.pricing-freeze{font-size:14px;line-height:1.5;color:#344054;background:var(--green2);border-radius:10px;padding:10px 12px;margin:8px 0 12px}
+.pricing-card-paid>.actions{margin-top:16px}
+.banner-detail{margin-top:6px}
+.s2-section-body table{display:block;max-width:100%;overflow-x:auto}
+.s2-section-body img{max-width:100%;height:auto}

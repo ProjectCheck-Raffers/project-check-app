@@ -264,7 +264,7 @@ test('Stage 2 summary: guidance, Site boundaries, Documents and evidence, Your p
   const team = ['Planning consultant', 'Structural engineer', 'Building inspector (Building Control)', 'Civils contractor', 'Building supplier'].map(t => teamHtml.indexOf(t));
   assert(team.every(i => i > 0) && team.every((i, n) => n === 0 || i > team[n - 1]), 'team in order');
   assert(html.includes('Get Building Control approval before you order the building.'));
-  assert(html.includes('Project Check can introduce you to'));
+  assert(html.includes('Project Check can help you find'));
   assert(html.includes('CDM 2015') && html.includes('Your business keeps working during the build'));
   assert(/route\('quotes'/.test(html) && /Supplier quotations/.test(html));
   [/£/, /\bfee/i, /lead/i, /first-time buyer/i, /crane cost/i].forEach(re => assert(!re.test(html.replace(/lead time/gi, '')), String(re)));
@@ -510,7 +510,7 @@ test('Home and Contact: SEO wording restored, wording softened, enquiries closed
   ctx.home();
   const html = ctx.app.innerHTML;
   assert(html.includes('Know the risks before you buy your prefabricated building') && html.includes('Start your free check'));
-  assert(html.includes('Often cheaper than a traditional build') && html.includes('can often go up in weeks rather than months'));
+  assert(!html.includes('Often cheaper than a traditional build') && html.includes('can often go up in weeks rather than months'));
   assert(!/compared to months/.test(html));
   assert(html.includes('30%') && html.includes('Built from more than 200 real industrial building projects'));
   assert(!/consultation/i.test(html), 'no free consultation button');
@@ -609,11 +609,10 @@ test('Group B: Terms and Privacy carry no fee, protected-payment, prototype or i
   [/Protected Payment/i, /protected supplier/i, /Supplier Confirmation Period/i, /transaction-administration/i, /payment-provider charge/i,
     /Required work before production launch/, /must be completed before production launch/, /supplier introduction/i, /non-circumvention/i, /Supplier Agreement/i]
     .forEach(re => assert(!re.test(terms), String(re)));
-  assert(terms.includes('The Stage 2 fee is for Project Check’s report, assessment and associated service only.'));
-  assert(terms.includes('Project Check works with independent industrial building suppliers.'));
-  assert(terms.includes('Project Check’s project findings are not affected by which supplier you choose'));
-  assert(terms.includes('Subsequent supplier payments are made as set out in the selected supplier’s contract.'));
-  assert(/DRAFT/.test(terms) && terms.includes('END OF DRAFT') && terms.includes('[TO BE CONFIRMED]'));
+  assert(terms.includes('Stage 2 costs £150 a month, excluding VAT.'));
+  assert(terms.includes('Project Check is independent. Our findings do not depend on which supplier you choose.'));
+  assert(terms.includes('Any contract for the building itself is between you and the supplier.'));
+  assert(/DRAFT/.test(terms) && terms.includes('[COMPANY LEGAL NAME]') && terms.includes('[EFFECTIVE DATE]'));
   // Numbering stays in order with no gaps, and clause references still point at a clause that exists.
   const numbers = [...ctx.app.innerHTML.matchAll(/<h2>(\d+)\. /g)].map(m => Number(m[1]));
   assert.deepStrictEqual(numbers, numbers.map((_, i) => i + 1));
@@ -712,7 +711,7 @@ test('Group D: every client-visible ADB / ADH reference has a plain-word label, 
   ctx.run(`getP('${ID}')`).backgroundChecks = { buildingRegs: {}, regsChecker: { nation: 'Wales', pdApproved: true, results: [{ ruleId: 'B_BOUNDARY', result: 'potential problem', stage1Problem: 'A fire-rated wall may be needed on elevation A', stage1WhyItMatters: 'x' }] } };
   ctx.location.hash = `#stage2Summary/${ID}`; ctx.render();
   assert(!ctx.app.innerHTML.includes('Source: Fire spread to neighbouring buildings'), 'no source invented for Wales');
-  assert(ctx.app.innerHTML.includes('We have not yet confirmed this for Wales.'));
+  assert(ctx.app.innerHTML.includes('Confirm them with Building Control.'));
 });
 
 test('Group D: solution text per risk on the Stage 2 summary; Planning - Need info; nations not invented', () => {
@@ -722,7 +721,7 @@ test('Group D: solution text per risk on the Stage 2 summary; Planning - Need in
   ctx.location.hash = `#stage2Summary/${ID}`; ctx.render();
   const html = ctx.app.innerHTML;
   ['What to do about each risk', 'Fire spread to the boundary', 'get the distance from each wall to the boundary'.replace('get', 'Get'),
-    'Energy rules (Part L)', 'Building Control route', 'Your decision notice', 'Temporary or full permission',
+    'Energy and insulation rules', 'Building Control route', 'Your decision notice', 'Temporary or full permission',
     'Time to start, unless your notice says otherwise (the notice wins)', '3 years from the decision.',
     'More than one contractor means you need a principal designer', 'Share the services drawings.',
     'Waiting for supplier calculations', 'Upload supplier calculations', 'Calculated to BS EN 1991-1-3 and 1991-1-4 with UK National Annexes. Final design loads confirmed by the building supplier.'
