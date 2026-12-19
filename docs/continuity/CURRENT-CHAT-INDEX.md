@@ -2000,3 +2000,112 @@ Carried forward unchanged from the previous nightly record and not re-checked by
 ### Note
 
 This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
+
+## Nightly continuity record – 2026-12-19
+
+### Date and stopping point
+
+19 December 2026, recorded by the GitHub Actions workflow `nightly-continuity.yml` (run 50445828618). The current stopping point visible in the repository is as follows.
+
+Live `approved` HEAD when this run read the branch is `60aab9ee484d56d75f292dc578aab83e9638e7d8` ("Merge pull request #32 from ProjectCheck-Raffers/legal-tidy-18dec", 18 December 2026 15:30 Europe/London). The last non-continuity commit on `approved` within the fetched history is `60aab9ee484d56d75f292dc578aab83e9638e7d8` ("Merge pull request #32 from ProjectCheck-Raffers/legal-tidy-18dec", 18 December 2026 15:30 Europe/London).
+
+Commits on `approved` in the 24 hours before this run:
+
+- `60aab9ee484d56d75f292dc578aab83e9638e7d8` ("Merge pull request #32 from ProjectCheck-Raffers/legal-tidy-18dec", ProjectCheck-Raffers)
+- `8d934d27b5651f2f1920698905ec7e9cf9f01fe4` ("Legal tidy-up: home meta 'guidance', Privacy Policy processors/storage/uploads/attribution, Esri map credit", ProjectCheck-Raffers)
+- `f4a3a27454358264b568c84bc85b758085261742` ("Merge pull request #31 from ProjectCheck-Raffers/stage2-planning-pack-18dec", ProjectCheck-Raffers)
+- `253187b40343dd4bb4797ebe6a5641c0ec2ea307` ("Merge pull request #30 from ProjectCheck-Raffers/seo-html-csp-18dec", ProjectCheck-Raffers)
+- `eb008995df9f2dab38302f620220501ee35a9519` ("Nearby council refusals: drop home, householder and domestic garden refusals", github-actions[bot])
+- `08df93ffb7a0514f7464ea10cd7232ae4dae1b3f` ("Stage 2 planning pack: four parts (site risks with check links, industrial approvals, nearby council refusals, likely planning conditions), 4-nation register links, pack gated on Site Layout + Building Design", github-actions[bot])
+- `d00ab266265cf2231a868630cf77f508b1165dcb` ("GB-75: static home page HTML for crawlers, real Home/Pricing links, Content-Security-Policy header", ProjectCheck-Raffers)
+- `8163b64bd87cdeff084ec7ca6319fe44aeb725d2` ("docs(continuity): nightly continuity record – 2026-12-18 [skip ci]", github-actions[bot])
+
+Pull requests closed or merged in the same 24 hours:
+
+- PR #32, "Legal tidy-up: home meta 'guidance', data attributions, Privacy Policy tidy-up": merged (merge commit `60aab9ee484d56d75f292dc578aab83e9638e7d8`) at 2026-12-18T15:30:57Z.
+- PR #31, "Stage 2 planning pack: four parts (site risks, industrial approvals, nearby council refusals, likely planning conditions)": merged (merge commit `f4a3a27454358264b568c84bc85b758085261742`) at 2026-12-18T14:31:29Z.
+- PR #30, "GB-75: static home page HTML, real Home/Pricing links, CSP header": merged (merge commit `253187b40343dd4bb4797ebe6a5641c0ec2ea307`) at 2026-12-18T14:30:03Z.
+
+This run has no access to private chats, so any Project Check work outside GitHub cannot be determined from the repository.
+
+### Live-verified approved HEAD
+
+`60aab9ee484d56d75f292dc578aab83e9638e7d8` on `approved` ("Merge pull request #32 from ProjectCheck-Raffers/legal-tidy-18dec", 18 December 2026 15:30 Europe/London), read live from GitHub immediately before this entry was written.
+
+### Open PRs
+
+Read live: 4 open PR(s); none touched by this record. Check-run results were not read by this run.
+
+PR #33, "Stage 1 → Stage 2 bridge, home page Stage 1 vs Stage 2 block, and static /pricing hub", head `feat/stage1-stage2-bridge-pricing` (`c89182e6257869e8fa425411ff23be9ab53ff016`), base `approved` (`60aab9ee484d56d75f292dc578aab83e9638e7d8`); created 19 December 2026 00:14 Europe/London, last updated 19 December 2026 00:14 Europe/London; open, not draft, unmerged; not touched.
+
+PR #23, "Read uploaded drawings and show the client what was found (includes #21 and #22)", head `drawing-reading-16dec` (`b212330a5141c7b7912882001dc32e507fbbb937`), base `approved` (`c4a9c9814dab20cff98e782295e121629e28da57`); created 16 December 2026 15:11 Europe/London, last updated 17 December 2026 14:08 Europe/London; open, not draft, unmerged; not touched.
+
+PR #22, "Read Word .doc and RTF uploads (Stage 1 and Stage 2)", head `doc-rtf-upload-reading-16dec` (`5570f922cfac166f7d06e1ad11752d113a1d53a8`), base `approved` (`e01ea84cda5abdea629e187502d2fc8fdf854b68`); created 16 December 2026 13:12 Europe/London, last updated 16 December 2026 13:31 Europe/London; open, not draft, unmerged; not touched.
+
+PR #21, "Site layout journey fixes and Stage 2 planning pack site plan (15 Dec)", head `site-layout-journey-15dec` (`11e77f7761629e5e80ac1cf25c008e7666297539`), base `approved` (`23f66e29b6dab2855fd2ada3b8692db3d2ca9858`); created 15 December 2026 13:13 Europe/London, last updated 15 December 2026 13:23 Europe/London; open, not draft, unmerged; not touched.
+
+### Unresolved blockers
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+- None recorded in the previous nightly record.
+
+### Note
+
+This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
