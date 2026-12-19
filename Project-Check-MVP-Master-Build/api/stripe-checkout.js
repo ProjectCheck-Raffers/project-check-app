@@ -1,6 +1,6 @@
 // Creates a Stripe Checkout Session for the Stage 2 monthly plan.
 // Returns { configured:false } until STRIPE_SECRET_KEY and STRIPE_PRICE_ID are set, so the app stays in preview mode.
-const {safeUrl,readJson,methodNotAllowed,stripePost}=require('./_stripe-util');
+const {safeUrl,readJson,methodNotAllowed,stripePost,verifySupabaseUser,unauthorized}=require('./_stripe-util');
 const ID=/^[A-Za-z0-9_-]{1,100}$/;
 const EMAIL=/^[^\s@]{1,100}@[^\s@]{1,200}$/;
 module.exports=async function stripeCheckout(request,response){
@@ -9,10 +9,13 @@ module.exports=async function stripeCheckout(request,response){
   if(!process.env.STRIPE_SECRET_KEY||!process.env.STRIPE_PRICE_ID){
     return response.status(200).json({configured:false,mode:'preview',message:'Stripe billing not yet enabled'});
   }
+  // The user is identified only by the verified Supabase session, never by anything in the request body.
+  const user=await verifySupabaseUser(request);
+  if(!user)return unauthorized(response);
   const body=await readJson(request);
   const projectId=ID.test(String(body.projectId||''))?String(body.projectId):'';
-  const userId=ID.test(String(body.userId||''))?String(body.userId):'';
-  const email=EMAIL.test(String(body.email||''))?String(body.email):'';
+  const userId=user.id;
+  const email=EMAIL.test(user.email||'')?user.email:'';
   const returnUrl=safeUrl(body.returnUrl,request,'/stage2Summary');
   const successUrl=safeUrl(body.successUrl,request,null)||returnUrl;
   const cancelUrl=safeUrl(body.cancelUrl,request,null)||returnUrl;
@@ -22,6 +25,7 @@ module.exports=async function stripeCheckout(request,response){
   params.set('line_items[0][quantity]','1');
   params.set('payment_method_types[0]','card');
   params.set('payment_method_types[1]','bacs_debit');
+  params.set('client_reference_id',userId);
   params.set('metadata[user_id]',userId);
   params.set('metadata[project_id]',projectId);
   params.set('subscription_data[metadata][user_id]',userId);

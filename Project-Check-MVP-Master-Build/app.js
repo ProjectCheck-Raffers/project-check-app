@@ -1442,7 +1442,7 @@ function stage1OptionsMarkup(p){
   const flagged=['planning','fire','regs','groundworks','hs'].reduce((n,k)=>n+groups[k].length,0);
   const tied=flagged?`Stage 2 turns the ${flagged} risks named above into guidance for your project.`:'Stage 2 turns the risks named above into guidance for your project.';
   const consult=CONTACT_ENQUIRIES_ON?`<article class="s1-option"><h3>Talk it through</h3><p>Book a free 10-minute consultation.</p><div class="actions"><button type="button" class="btn secondary" data-route="contact">Book a free 10-minute consultation</button></div></article>`:'';
-  return `<section class="card stage1-decide s1-options" style="margin-top:18px" aria-labelledby="s1NextH"><div class="eyebrow">Decide</div><h2 id="s1NextH">What next</h2><p>${esc(STAGE1_DECIDE_TEXT)}</p><div class="s1-option-grid"><article class="s1-option s1-option-primary"><span class="pill blue">Option 1</span><h3>Unlock Stage 2</h3><p>${esc(tied)}</p><p class="s1-price"><strong>£150 a month</strong> <span class="meta">ex VAT</span></p><ul class="s1-terms"><li>No contract. Cancel any month.</li><li>1 free freeze, up to 6 months (read-only)</li><li>One project per account</li><li>Guidance only, not professional advice. Professionals and councils charge their own fees.</li></ul><div class="actions"><button type="button" class="btn green" onclick="unlockStage2('${id}',this)">Unlock Stage 2 – £150 a month ex VAT</button></div></article><article class="s1-option"><span class="pill">Option 2</span><h3>Board sign-off pack</h3><p>Download a clean Stage 1 summary to share with your finance director or board. It names your risks and the missing information. It does not give Stage 2 answers.</p><div class="actions"><button type="button" class="btn secondary" onclick="downloadReport('${id}','s1')">Download Stage 1 PDF</button></div></article>${consult}</div></section>`
+  return `<section class="card stage1-decide s1-options" style="margin-top:18px" aria-labelledby="s1NextH"><div class="eyebrow">Decide</div><h2 id="s1NextH">What next</h2><p>${esc(STAGE1_DECIDE_TEXT)}</p>${stage2PlanNoteHTML(p.id)}<div class="s1-option-grid"><article class="s1-option s1-option-primary"><span class="pill blue">Option 1</span><h3>Unlock Stage 2</h3><p>${esc(tied)}</p><p class="s1-price"><strong>£150 a month</strong> <span class="meta">ex VAT</span></p><ul class="s1-terms"><li>No contract. Cancel any month.</li><li>1 free freeze, up to 6 months (read-only)</li><li>One project per account</li><li>Guidance only, not professional advice. Professionals and councils charge their own fees.</li></ul><div class="actions"><button type="button" class="btn green" onclick="unlockStage2('${id}',this)">Unlock Stage 2 – £150 a month ex VAT</button></div></article><article class="s1-option"><span class="pill">Option 2</span><h3>Board sign-off pack</h3><p>Download a clean Stage 1 summary to share with your finance director or board. It names your risks and the missing information. It does not give Stage 2 answers.</p><div class="actions"><button type="button" class="btn secondary" onclick="downloadReport('${id}','s1')">Download Stage 1 PDF</button></div></article>${consult}</div></section>`
 }
 
 // ---- Stage 1 free budget quotes (17 Dec 2026) --------------------------------------------------------------------------------
@@ -2979,8 +2979,46 @@ function stage2Value(p,key){
 // correctly excluded from the Stage 1 two-file allowance (stage1EvidenceCount
 // only counts stage==='Stage 1'). There is no separate Stage 2 upload limit
 // in the existing product — none is introduced here, per instruction.
+// Sends the signed-in user's Supabase token so the billing endpoints can verify who is asking.
+async function billingAuthHeaders(){
+  const headers={'Content-Type':'application/json'};
+  try{
+    const client=window.ProjectCheckPlatform&&window.ProjectCheckPlatform.client;
+    if(client){const {data}=await client.auth.getSession();const token=data&&data.session&&data.session.access_token;if(token)headers.Authorization='Bearer '+token}
+  }catch(e){}
+  return headers;
+}
+// Billing check for Stage 2, cached in memory for about a minute. result is null when the check could not be made.
+const STAGE2_ACCESS_TTL=60000;
+let stage2AccessCache=null,stage2AccessPending=null,stage2PlanNoteFor='';
+const STAGE2_NEEDS_PLAN_NOTE='Stage 2 needs an active plan. Choose Unlock Stage 2 to continue.';
+function stage2PlanNoteHTML(id){return stage2PlanNoteFor===id?`<div class="banner" role="status"><b>${esc(STAGE2_NEEDS_PLAN_NOTE)}</b></div>`:''}
+function stage2AccessCached(){
+  const uid=(state.user&&state.user.id)||'';
+  if(stage2AccessCache&&stage2AccessCache.uid===uid&&Date.now()-stage2AccessCache.at<STAGE2_ACCESS_TTL)return stage2AccessCache;
+  return null;
+}
+function stage2AccessSet(result){stage2AccessCache={uid:(state.user&&state.user.id)||'',at:Date.now(),result}}
+function stage2AccessCheck(){
+  const hit=stage2AccessCached();
+  if(hit)return Promise.resolve(hit.result);
+  if(stage2AccessPending)return stage2AccessPending;
+  stage2AccessPending=(async()=>{
+    let result=null;
+    try{
+      const response=await fetch('/api/stage2-access',{method:'GET',headers:await billingAuthHeaders(),credentials:'omit'});
+      if(response.status===401)result={configured:true,allowed:false,status:'inactive'};
+      else if(response.ok){const data=await response.json();if(data&&typeof data.configured==='boolean')result=data}
+    }catch(e){result=null}
+    stage2AccessSet(result);
+    return result;
+  })().finally(()=>{stage2AccessPending=null});
+  return stage2AccessPending;
+}
+function stage2Blocked(result){return Boolean(result&&result.configured===true&&result.allowed!==true)}
+function sendToUnlock(id){stage2PlanNoteFor=id;route('stage1Summary',id)}
 // 12 Dec 2026: Stage 2 opens once Stage 1 is complete.
-// Unlock Stage 2: checks live Stripe checkout first. While billing is not enabled (or the check fails) the Stage 2 preview opens as before, with a calm note that no payment was taken.
+// Unlock Stage 2: checks live Stripe checkout first. While billing is not enabled the Stage 2 preview opens as before, with a calm note that no payment was taken.
 const STAGE2_PREVIEW_NOTE='Preview mode — no payment taken yet';
 function stage2PreviewActive(id){try{return sessionStorage.getItem('s2preview_'+id)==='1'}catch(e){return false}}
 function stage2PreviewBanner(id){return stage2PreviewActive(id)?`<div class="banner s2-preview-note" role="status"><b>${STAGE2_PREVIEW_NOTE}</b><div class="meta">You are looking at the Stage 2 preview. You have not been charged.</div></div>`:''}
@@ -2990,14 +3028,24 @@ async function unlockStage2(id,button){
   const done=()=>{if(button){delete button.dataset.busy;button.disabled=false}};
   let result=null;
   try{
-    const response=await fetch('/api/stripe-checkout',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',body:JSON.stringify({projectId:id,userId:(state.user&&state.user.id)||'',email:(state.user&&state.user.email)||'',returnUrl:location.origin+'/#stage2Summary/'+id})});
+    const response=await fetch('/api/stripe-checkout',{method:'POST',headers:await billingAuthHeaders(),credentials:'omit',body:JSON.stringify({projectId:id,returnUrl:location.origin+'/#stage2Summary/'+id})});
+    if(response.status===401){done();alert('Please sign in to unlock Stage 2.');return}
     if(response.ok)result=await response.json()
   }catch(e){result=null}
   if(result&&result.configured===true&&typeof result.url==='string'&&/^https:\/\//.test(result.url)){location.assign(result.url);return}
+  if(result&&result.configured===false)stage2AccessSet({configured:false,allowed:true,mode:'preview'});
   try{sessionStorage.setItem('s2preview_'+id,'1')}catch(e){}
+  stage2PlanNoteFor='';
   done();route('stage2Summary',id)
 }
-function startStage2(id){const p=getP(id);route(p&&p.stage1Complete?'stage2Summary':'stage1Workspace',id)}
+async function startStage2(id){
+  const p=getP(id);
+  if(!(p&&p.stage1Complete))return route('stage1Workspace',id);
+  const access=await stage2AccessCheck();
+  if(stage2Blocked(access))return sendToUnlock(id);
+  stage2PlanNoteFor='';
+  route('stage2Summary',id)
+}
 function stage2EvidencePanelHTML(p){
 return `<div class="actions"><label class="btn secondary" for="s2files" style="display:inline-block">Upload files</label></div><input type="file" id="s2files" multiple style="display:none"><p class="meta">${uploadsLabel(p,p.stage)}</p><p class="meta stage2-upload-note">${esc(S2C_UPLOAD_NOTE)}</p><p class="meta">${p.evidence.length?`${p.evidence.length} file(s) recorded for this project: ${p.evidence.map(e=>esc(e.name)).join(', ')}`:'No files uploaded yet for this project.'}</p>`
 }
@@ -4041,7 +4089,19 @@ if(['stage2','stage2Summary','stage2Report','quotes','doors'].includes(r)){
   const p=id&&getP(id);
   // 12 Dec 2026: the Stage 2 summary, questions and quotations open once Stage 1 is complete. Doors stay in Building Design.
   if(p&&!(p.stage1Complete&&r!=='doors'))return route('stage1Workspace',id);
+  // Billing gate: when billing is on, a typed or bookmarked Stage 2 link cannot skip the plan check.
+  if(p&&r!=='doors'){
+    const cached=stage2AccessCached();
+    if(!cached){
+      const hashNow=location.hash;
+      app.replaceChildren();
+      stage2AccessCheck().then(()=>{if(location.hash===hashNow)render()});
+      return;
+    }
+    if(stage2Blocked(cached.result))return sendToUnlock(id);
+  }
 }
+if(r!=='stage1Summary')stage2PlanNoteFor='';
 if(STAGE1_BOUNDARY_GATED_ROUTES.includes(r)&&id&&state.user){
   const p=getP(id);
   if(stage1BoundaryGateBlocks(p)){siteLayoutGateMessage=STAGE1_BOUNDARY_REQUIRED_MESSAGE;return route('siteLayout',id)}
