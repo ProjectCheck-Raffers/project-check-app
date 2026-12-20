@@ -2109,3 +2109,128 @@ Carried forward unchanged from the previous nightly record and not re-checked by
 ### Note
 
 This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
+
+## Nightly continuity record – 2026-12-20
+
+### Date and stopping point
+
+20 December 2026, recorded by the GitHub Actions workflow `nightly-continuity.yml` (run 50582237955). The current stopping point visible in the repository is as follows.
+
+Live `approved` HEAD when this run read the branch is `a245769bf6153952fa21cc9e1f9128c858d8866f` ("Merge pull request #41 from ProjectCheck-Raffers/gb87-quote-uploads-billing-copy-19dec", 19 December 2026 18:03 Europe/London). The last non-continuity commit on `approved` within the fetched history is `a245769bf6153952fa21cc9e1f9128c858d8866f` ("Merge pull request #41 from ProjectCheck-Raffers/gb87-quote-uploads-billing-copy-19dec", 19 December 2026 18:03 Europe/London).
+
+Commits on `approved` in the 24 hours before this run:
+
+- `a245769bf6153952fa21cc9e1f9128c858d8866f` ("Merge pull request #41 from ProjectCheck-Raffers/gb87-quote-uploads-billing-copy-19dec", ProjectCheck-Raffers)
+- `fdbb2ef0a459fcad51a4dda420e3670d0e0d3b8e` ("Quote upload storage and reading, Document Register status, Manage subscription button, copy polish (GB-87)", ProjectCheck-Raffers)
+- `1af53c275f94e16862ad1376ced2f29873ba1358` ("Merge pull request #40 from ProjectCheck-Raffers/gb84-auth-mfa-hardening-19dec", ProjectCheck-Raffers)
+- `b234fa541cac53e4f88d01b035032090fe4fd0df` ("Auth hardening: TOTP MFA setup and sign-in challenge, optional Turnstile, password rules (GB-84)", ProjectCheck-Raffers)
+- `0c5396a06bc65b4be842acf47a747375f4ce820f` ("Merge pull request #39 from ProjectCheck-Raffers/gb86-team-review-must-fix-19dec", ProjectCheck-Raffers)
+- `cf3c41179dec1a08e07291bc5686aa5e66e59418` ("Merge pull request #38 from ProjectCheck-Raffers/feat/stripe-security-hardening", ProjectCheck-Raffers)
+- `a350710499eeb0fe67413ec8cedde8117e1e23fe` ("Team review must-fix bugs: planning, CDM, Building Regs, Wind & Snow wording and re-render (GB-86)", ProjectCheck-Raffers)
+- `746f2686d07159d2d4f6604adfb62cdaaa9e714d` ("Stripe billing security hardening: verified login on checkout/portal, idempotent ordered webhook, hardened subscriptions migration, Stage 2 plan gate, Stage 2 copy fix", ProjectCheck-Raffers)
+- `a803374f944ba5bdd480e25e98525d0ffca4a99b` ("Merge pull request #37 from ProjectCheck-Raffers/feat/site-layout-doc-rtf-reading", ProjectCheck-Raffers)
+- `4c7c4d2a642b4c96da75022e40792ccb5bda32ef` ("Port PR #21 site layout journey and PR #22 .doc/.rtf upload reading onto approved", ProjectCheck-Raffers)
+- `d66f1da10a1112ca6ded3608fec001c9efea3a95` ("Merge pull request #36 from ProjectCheck-Raffers/feat/seo-pricing-stage2-pages", ProjectCheck-Raffers)
+- `2f32b9c5fe52136a37d2b95c4784f80104479054` ("SEO: Figma pre-login /pricing redesign and new static /stage-2 overview page", ProjectCheck-Raffers)
+- `f28c78a0c5f279706ca4e9841d3f07c70d42b39c` ("Merge pull request #35 from ProjectCheck-Raffers/feat/privacy-policy-page", ProjectCheck-Raffers)
+- `ee71008b066257470ff726de136063096ba252f1` ("Privacy Policy: new /privacy page and in-app route from Legal's UK GDPR draft; Terms/Privacy off footers while DRAFT; noindex on draft legal pages", ProjectCheck-Raffers)
+- `423c9908c16379e341affcaf6f340abea4acdaae` ("Merge pull request #34 from ProjectCheck-Raffers/feat/launch-polish-stage2-terms-stripe", ProjectCheck-Raffers)
+- `b633502a779c06912dd689882d21b5b45dfa7324` ("Launch polish: Stage 2 pack redesign, 4-nation regs, Stage 1 fixes, /terms, Stripe bridge", ProjectCheck-Raffers)
+- `04d0e95a1b320f112e864c72798adcc2d6c7a5b2` ("Merge pull request #33 from ProjectCheck-Raffers/feat/stage1-stage2-bridge-pricing", ProjectCheck-Raffers)
+- `a24ca55cfd8b3bd837eb23ab89141a416bf4692b` ("docs(continuity): nightly continuity record – 2026-12-19 [skip ci]", github-actions[bot])
+
+Pull requests closed or merged in the same 24 hours:
+
+- PR #41, "Supplier-quote upload storage, Document Register status, Manage subscription button, copy polish": merged (merge commit `a245769bf6153952fa21cc9e1f9128c858d8866f`) at 2026-12-19T18:03:53Z.
+- PR #40, "Auth hardening: TOTP MFA, optional Turnstile, password rules, rebased onto approved": merged (merge commit `1af53c275f94e16862ad1376ced2f29873ba1358`) at 2026-12-19T18:01:02Z.
+- PR #39, "Team review must-fix bugs (Planning, CDM, Building Regs, Wind & Snow) rebased onto approved": merged (merge commit `0c5396a06bc65b4be842acf47a747375f4ce820f`) at 2026-12-19T17:55:12Z.
+- PR #38, "Stripe billing security hardening + Stage 2 plan gate + Stage 2 copy fix": merged (merge commit `cf3c41179dec1a08e07291bc5686aa5e66e59418`) at 2026-12-19T17:55:04Z.
+- PR #37, "Port PR #21 site layout journey and PR #22 .doc/.rtf upload reading onto approved": merged (merge commit `a803374f944ba5bdd480e25e98525d0ffca4a99b`) at 2026-12-19T14:36:47Z.
+- PR #36, "SEO: Figma pre-login /pricing redesign and new static /stage-2 overview page": merged (merge commit `d66f1da10a1112ca6ded3608fec001c9efea3a95`) at 2026-12-19T14:32:07Z.
+- PR #35, "Privacy Policy: static /privacy + in-app route, Terms/Privacy off footers while DRAFT": merged (merge commit `f28c78a0c5f279706ca4e9841d3f07c70d42b39c`) at 2026-12-19T14:26:28Z.
+- PR #34, "Launch polish: Stage 2 pack redesign, 4-nation regs, Stage 1 fixes, /terms & Stripe bridge": merged (merge commit `423c9908c16379e341affcaf6f340abea4acdaae`) at 2026-12-19T13:30:13Z.
+- PR #33, "Stage 1 → Stage 2 bridge, home page Stage 1 vs Stage 2 block, and static /pricing hub": merged (merge commit `04d0e95a1b320f112e864c72798adcc2d6c7a5b2`) at 2026-12-19T13:02:29Z.
+
+This run has no access to private chats, so any Project Check work outside GitHub cannot be determined from the repository.
+
+### Live-verified approved HEAD
+
+`a245769bf6153952fa21cc9e1f9128c858d8866f` on `approved` ("Merge pull request #41 from ProjectCheck-Raffers/gb87-quote-uploads-billing-copy-19dec", 19 December 2026 18:03 Europe/London), read live from GitHub immediately before this entry was written.
+
+### Open PRs
+
+Read live: 3 open PR(s); none touched by this record. Check-run results were not read by this run.
+
+PR #23, "Read uploaded drawings and show the client what was found (includes #21 and #22)", head `drawing-reading-16dec` (`b212330a5141c7b7912882001dc32e507fbbb937`), base `approved` (`c4a9c9814dab20cff98e782295e121629e28da57`); created 16 December 2026 15:11 Europe/London, last updated 17 December 2026 14:08 Europe/London; open, not draft, unmerged; not touched.
+
+PR #22, "Read Word .doc and RTF uploads (Stage 1 and Stage 2)", head `doc-rtf-upload-reading-16dec` (`5570f922cfac166f7d06e1ad11752d113a1d53a8`), base `approved` (`e01ea84cda5abdea629e187502d2fc8fdf854b68`); created 16 December 2026 13:12 Europe/London, last updated 16 December 2026 13:31 Europe/London; open, not draft, unmerged; not touched.
+
+PR #21, "Site layout journey fixes and Stage 2 planning pack site plan (15 Dec)", head `site-layout-journey-15dec` (`11e77f7761629e5e80ac1cf25c008e7666297539`), base `approved` (`23f66e29b6dab2855fd2ada3b8692db3d2ca9858`); created 15 December 2026 13:13 Europe/London, last updated 15 December 2026 13:23 Europe/London; open, not draft, unmerged; not touched.
+
+### Unresolved blockers
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+- None recorded in the previous nightly record.
+
+### Note
+
+This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
