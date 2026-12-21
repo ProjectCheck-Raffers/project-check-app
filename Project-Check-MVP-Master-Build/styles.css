@@ -1195,7 +1195,7 @@ body:is([data-page="home"],[data-page="signin"],[data-page="create"]) .sitefoote
 .site-nav-actions[hidden]{display:none!important}
 .header-quick-action{min-height:42px;padding:9px 16px;border:1px solid #0b7a31;border-radius:11px;background:#0b7a31;color:#fff;font-weight:700;white-space:nowrap}
 .header-quick-action:hover{background:#086528}
-.header-quick-action:focus-visible,.menu-button:focus-visible,.drawer-close:focus-visible,.drawer-nav button:focus-visible,.drawer-nav a[data-route]:focus-visible,.drawer-signout:focus-visible{outline:3px solid rgba(11,122,49,.28);outline-offset:3px}
+.header-quick-action:focus-visible,.menu-button:focus-visible,.drawer-close:focus-visible,.drawer-nav button:focus-visible,.drawer-nav a[data-drawer-route]:focus-visible,.drawer-nav a[data-route]:focus-visible,.drawer-signout:focus-visible{outline:3px solid rgba(11,122,49,.28);outline-offset:3px}
 .menu-button{display:grid;place-content:center;gap:4px;width:46px;height:42px;padding:0;border:1px solid #cfe1d3;border-radius:11px;background:#fff;box-shadow:0 2px 7px rgba(16,24,40,.06)}
 .menu-button span{display:block;width:21px;height:2px;border-radius:2px;background:#0b7a31}
 .drawer-backdrop{position:fixed;inset:0;z-index:1190;background:rgba(10,20,36,.46)}
@@ -1206,30 +1206,30 @@ body:is([data-page="home"],[data-page="signin"],[data-page="create"]) .sitefoote
 .drawer-header img{display:block;width:min(235px,72%);height:58px;object-fit:contain;object-position:left center}
 .drawer-close{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;padding:0;border:1px solid #d8dfda;border-radius:10px;background:#fff;color:#101828;font-size:30px;line-height:1}
 .drawer-nav{display:grid;gap:7px;padding:22px 0}
-.drawer-nav button,.drawer-nav a[data-route]{width:100%;padding:13px 15px;border:0;border-radius:10px;background:transparent;color:#101828;text-align:left;font-weight:650}
-.drawer-nav a[data-route]{display:flex;align-items:center;box-sizing:border-box;font:inherit;font-weight:650;text-decoration:none;cursor:pointer}
-.drawer-nav button:hover,.drawer-nav button.active,.drawer-nav a[data-route]:hover,.drawer-nav a[data-route].active{background:#eaf6ed;color:#0b6f2d}
+.drawer-nav button,.drawer-nav a[data-route],.drawer-nav a[data-drawer-route]{width:100%;padding:13px 15px;border:0;border-radius:10px;background:transparent;color:#101828;text-align:left;font-weight:650}
+.drawer-nav a[data-route],.drawer-nav a[data-drawer-route]{display:flex;align-items:center;box-sizing:border-box;font:inherit;font-weight:650;text-decoration:none;cursor:pointer}
+.drawer-nav button:hover,.drawer-nav button.active,.drawer-nav a[data-route]:hover,.drawer-nav a[data-route].active,.drawer-nav a[data-drawer-route]:hover,.drawer-nav a[data-drawer-route].active{background:#eaf6ed;color:#0b6f2d}
 .drawer-signout-separator{height:1px;margin:8px 0 2px;background:#d9dedb}
 .drawer-signout{margin:0;padding:12px 15px;border:1px solid #c4433a!important;border-radius:10px;background:#fff9f8!important;color:#7e231f!important;text-align:left;font-weight:700}
 .drawer-signout:hover{border-color:#a62f28!important;background:#fff2f0!important;color:#681b18!important}
 .drawer-account{margin-top:auto;padding:14px 15px;border:1px solid #d9e6dc;border-radius:12px;background:#f7fbf8}
 .drawer-account span,.drawer-account strong{display:block}.drawer-account span{margin-bottom:4px;color:#667085;font-size:12px}
 .drawer-open{overflow:hidden}
-body:is([data-page="home"],[data-page="signin"],[data-page="create"],[data-page="pricing"],[data-page="dashboard"],[data-page="project"],[data-page="projectSettings"],[data-page="projectDocuments"],[data-page="profile"],[data-page="profileEdit"],[data-page="terms"],[data-page="privacy"],[data-page="stage1Workspace"]) .topbar{
+body:is([data-page="home"],[data-page="signin"],[data-page="create"],[data-page="pricing"],[data-page="dashboard"],[data-page="project"],[data-page="projectSettings"],[data-page="projectDocuments"],[data-page="profile"],[data-page="profileEdit"],[data-page="terms"],[data-page="stage-2"],[data-page="privacy"],[data-page="stage1Workspace"]) .topbar{
 height:72px;padding:9px max(16px,calc((100vw - 1180px)/2));background:#fff;border:0;border-bottom:2px solid #16863b;box-shadow:0 4px 14px rgba(16,24,40,.08)
 }
-body:is([data-page="home"],[data-page="signin"],[data-page="create"],[data-page="pricing"],[data-page="dashboard"],[data-page="project"],[data-page="projectSettings"],[data-page="projectDocuments"],[data-page="profile"],[data-page="profileEdit"],[data-page="terms"],[data-page="privacy"],[data-page="stage1Workspace"]) .topbar .brand{display:flex!important;min-width:0;padding:0}
-body:is([data-page="home"],[data-page="signin"],[data-page="create"],[data-page="pricing"],[data-page="dashboard"],[data-page="project"],[data-page="projectSettings"],[data-page="projectDocuments"],[data-page="profile"],[data-page="profileEdit"],[data-page="terms"],[data-page="privacy"],[data-page="stage1Workspace"]) .topbar .brand-logo{display:block;width:clamp(158px,19vw,230px);height:52px;max-width:none;object-fit:contain;object-position:left center}
-body:is([data-page="home"],[data-page="signin"],[data-page="create"],[data-page="pricing"],[data-page="dashboard"],[data-page="project"],[data-page="projectSettings"],[data-page="projectDocuments"],[data-page="profile"],[data-page="profileEdit"],[data-page="terms"],[data-page="privacy"],[data-page="stage1Workspace"]) .legacy-nav{display:none!important}
-body:is([data-page="home"],[data-page="signin"],[data-page="create"],[data-page="pricing"],[data-page="dashboard"],[data-page="project"],[data-page="projectSettings"],[data-page="projectDocuments"],[data-page="profile"],[data-page="profileEdit"],[data-page="terms"],[data-page="privacy"],[data-page="stage1Workspace"]) .site-nav-actions:not([hidden]){display:flex}
+body:is([data-page="home"],[data-page="signin"],[data-page="create"],[data-page="pricing"],[data-page="dashboard"],[data-page="project"],[data-page="projectSettings"],[data-page="projectDocuments"],[data-page="profile"],[data-page="profileEdit"],[data-page="terms"],[data-page="stage-2"],[data-page="privacy"],[data-page="stage1Workspace"]) .topbar .brand{display:flex!important;min-width:0;padding:0}
+body:is([data-page="home"],[data-page="signin"],[data-page="create"],[data-page="pricing"],[data-page="dashboard"],[data-page="project"],[data-page="projectSettings"],[data-page="projectDocuments"],[data-page="profile"],[data-page="profileEdit"],[data-page="terms"],[data-page="stage-2"],[data-page="privacy"],[data-page="stage1Workspace"]) .topbar .brand-logo{display:block;width:clamp(158px,19vw,230px);height:52px;max-width:none;object-fit:contain;object-position:left center}
+body:is([data-page="home"],[data-page="signin"],[data-page="create"],[data-page="pricing"],[data-page="dashboard"],[data-page="project"],[data-page="projectSettings"],[data-page="projectDocuments"],[data-page="profile"],[data-page="profileEdit"],[data-page="terms"],[data-page="stage-2"],[data-page="privacy"],[data-page="stage1Workspace"]) .legacy-nav{display:none!important}
+body:is([data-page="home"],[data-page="signin"],[data-page="create"],[data-page="pricing"],[data-page="dashboard"],[data-page="project"],[data-page="projectSettings"],[data-page="projectDocuments"],[data-page="profile"],[data-page="profileEdit"],[data-page="terms"],[data-page="stage-2"],[data-page="privacy"],[data-page="stage1Workspace"]) .site-nav-actions:not([hidden]){display:flex}
 @media(max-width:480px){
-body:is([data-page="home"],[data-page="signin"],[data-page="create"],[data-page="pricing"],[data-page="dashboard"],[data-page="project"],[data-page="projectSettings"],[data-page="projectDocuments"],[data-page="profile"],[data-page="profileEdit"],[data-page="terms"],[data-page="privacy"],[data-page="stage1Workspace"]) .topbar{padding-inline:12px}
-body:is([data-page="home"],[data-page="signin"],[data-page="create"],[data-page="pricing"],[data-page="dashboard"],[data-page="project"],[data-page="projectSettings"],[data-page="projectDocuments"],[data-page="profile"],[data-page="profileEdit"],[data-page="terms"],[data-page="privacy"],[data-page="stage1Workspace"]) .topbar .brand-logo{width:clamp(122px,39vw,158px);height:48px}
+body:is([data-page="home"],[data-page="signin"],[data-page="create"],[data-page="pricing"],[data-page="dashboard"],[data-page="project"],[data-page="projectSettings"],[data-page="projectDocuments"],[data-page="profile"],[data-page="profileEdit"],[data-page="terms"],[data-page="stage-2"],[data-page="privacy"],[data-page="stage1Workspace"]) .topbar{padding-inline:12px}
+body:is([data-page="home"],[data-page="signin"],[data-page="create"],[data-page="pricing"],[data-page="dashboard"],[data-page="project"],[data-page="projectSettings"],[data-page="projectDocuments"],[data-page="profile"],[data-page="profileEdit"],[data-page="terms"],[data-page="stage-2"],[data-page="privacy"],[data-page="stage1Workspace"]) .topbar .brand-logo{width:clamp(122px,39vw,158px);height:48px}
 .site-nav-actions{gap:7px}.header-quick-action{min-height:40px;max-width:132px;padding:8px 9px;font-size:12px;overflow:hidden;text-overflow:ellipsis}.menu-button{width:43px;height:40px}
 .site-drawer{width:min(360px,91vw);padding:18px}.drawer-header img{width:min(220px,70%);height:54px}
 }
 @media(max-width:360px){
-body:is([data-page="home"],[data-page="signin"],[data-page="create"],[data-page="pricing"],[data-page="dashboard"],[data-page="project"],[data-page="projectSettings"],[data-page="projectDocuments"],[data-page="profile"],[data-page="profileEdit"],[data-page="terms"],[data-page="privacy"],[data-page="stage1Workspace"]) .topbar .brand-logo{width:112px}
+body:is([data-page="home"],[data-page="signin"],[data-page="create"],[data-page="pricing"],[data-page="dashboard"],[data-page="project"],[data-page="projectSettings"],[data-page="projectDocuments"],[data-page="profile"],[data-page="profileEdit"],[data-page="terms"],[data-page="stage-2"],[data-page="privacy"],[data-page="stage1Workspace"]) .topbar .brand-logo{width:112px}
 .header-quick-action{max-width:116px;padding-inline:7px;font-size:11px}.menu-button{width:40px}
 }
 @media(prefers-reduced-motion:reduce){.site-drawer{transition:none}}
@@ -1532,8 +1532,8 @@ body:is([data-page="signin"],[data-page="create"]) .home-footer{max-width:1040px
 .drawer-journey-item.partial .drawer-journey-status{color:#b66e13}
 .drawer-journey-item.locked{color:#697480;cursor:default}
 .site-drawer.has-project .drawer-nav{display:grid;grid-template-columns:auto auto minmax(8px,1fr) auto;gap:2px 8px;margin-top:10px;padding:12px 0 0;border-top:1px solid #d8dee3}
-.site-drawer.has-project .drawer-nav :is(button,a[data-route]){width:auto;padding:5px 0;border:0!important;border-radius:0;background:transparent!important;color:#102039!important;font-size:12px}
-.site-drawer.has-project .drawer-nav :is(button,a[data-route]):hover{color:#087231!important}
+.site-drawer.has-project .drawer-nav :is(button,a[data-route],a[data-drawer-route]){width:auto;padding:5px 0;border:0!important;border-radius:0;background:transparent!important;color:#102039!important;font-size:12px}
+.site-drawer.has-project .drawer-nav :is(button,a[data-route],a[data-drawer-route]):hover{color:#087231!important}
 .site-drawer.has-project #projectsBtn{grid-row:1;grid-column:1/3;font-weight:800;text-align:left}
 .site-drawer.has-project #profileBtn{grid-row:1;grid-column:3/5;font-weight:800;text-align:right}
 .site-drawer.has-project #drawerHome{grid-row:2;grid-column:1}
@@ -1868,7 +1868,6 @@ body[data-page="home"] .menu-button span{width:25px;height:3px;border-radius:2px
 /* SEO pages: /pricing and /stage-2 (19 Dec 2026). Scoped .seo-* classes; same markup is used by pricing.html, app.js pricingPage() and stage-2.html. */
 .seo-footer a[href="/stage-2"],.sitefooter-primary a[href="/stage-2"],.home-footer nav a[href="/stage-2"]{border:0;background:transparent;padding:0;color:var(--ink);font:inherit;font-size:13px;font-weight:650;text-decoration:none}
 body[data-review-shell] :is(.home-footer nav,.sitefooter-primary) a[href="/stage-2"]{font-size:15px!important;color:#091b2e}
-body[data-page="pricing"]>.topbar,body[data-page="pricing"]>.drawer-backdrop,body[data-page="pricing"]>.site-drawer{display:none}
 .seo-page{background:#fff;color:var(--ink);font-family:Inter,Segoe UI,Arial,sans-serif;overflow-x:hidden}
 .seo-page *{box-sizing:border-box}
 .seo-page h1,.seo-page h2,.seo-page h3,.seo-page p{margin:0}
@@ -2043,3 +2042,15 @@ body[data-page]:is([data-page="home"],[data-page="signin"],[data-page="create"])
 .upload-guide-row{grid-template-columns:minmax(0,1fr);gap:2px}
 .stage2-uploads-panel{padding:12px}
 }
+
+/* Top header navigation (21 Dec 2026): same bar on Home, Pricing, Stage 2, Terms and Privacy. */
+a.brand{text-decoration:none;color:var(--ink)}
+.topbar-nav{display:flex;align-items:center;gap:22px;margin-right:6px}
+.topbar-nav a,.topbar-nav button{position:relative;padding:8px 0;border:0;background:transparent;color:#0a1424;font:inherit;font-size:14px;font-weight:500;line-height:1.2;text-decoration:none;white-space:nowrap;cursor:pointer}
+.topbar-nav button[hidden]{display:none}
+.topbar-nav a:hover,.topbar-nav button:hover{color:#08752a}
+.topbar-nav a:focus-visible,.topbar-nav button:focus-visible{outline:3px solid rgba(11,122,49,.28);outline-offset:3px;border-radius:4px}
+.topbar-nav a[aria-current="page"]{color:#08752a;font-weight:700}
+.topbar-nav a[aria-current="page"]::after{content:"";position:absolute;left:0;right:0;bottom:2px;height:2px;border-radius:2px;background:#08752a}
+.drawer-nav a[data-drawer-route][aria-current="page"]{background:#eaf6ed;color:#0b6f2d}
+@media(max-width:768px){.topbar-nav{display:none}}

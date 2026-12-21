@@ -144,6 +144,8 @@ if(typeof reviewPlanningBatch4ImpactRegisterEntries==='function'&&reviewPlanning
 // evidence.js. Idempotent, same as the three calls above.
 if(typeof reviewPlanningBatch5ImpactRegisterEntries==='function'&&reviewPlanningBatch5ImpactRegisterEntries(state))save();
 const app=document.querySelector('#app');
+// Static Stage 2 page (stage-2.html): no #app. The header, drawer and sign-in wiring run, but nothing is rendered into the page.
+const STATIC_STAGE2=!app&&document.body.dataset.page==='stage-2';
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
 const now=()=>new Date().toISOString();
 // Prototype account credentials: salted SHA-256 client-side, so a customer's raw
@@ -199,7 +201,7 @@ function stage1SiteBoundaryDrawn(p){
   return f.siteBoundaryStatus==='confirmed'&&Array.isArray(f.relevantBoundaries)&&f.relevantBoundaries.some(line=>Array.isArray(line)&&line.length>=2)
 }
 function stage1BoundaryGateBlocks(p){return !!p&&!p.stage1Complete&&!stage1SiteBoundaryDrawn(p)}
-function route(name,id){const next=id?`${name}/${id}`:name;if(/^\/pricing\/?$/.test(location.pathname)&&next!=='pricing'){try{history.replaceState(null,'','/'+location.search)}catch(e){}}if(location.hash.slice(1)===next||(next==='pricing'&&!location.hash&&/^\/pricing\/?$/.test(location.pathname)))render();else location.hash=next}
+function route(name,id){const next=id?`${name}/${id}`:name;if(STATIC_STAGE2){location.assign(name==='home'?'/':name==='pricing'?'/pricing':'/#'+next);return}if(/^\/pricing\/?$/.test(location.pathname)&&next!=='pricing'){try{history.replaceState(null,'','/'+location.search)}catch(e){}}if(location.hash.slice(1)===next||(next==='pricing'&&!location.hash&&/^\/pricing\/?$/.test(location.pathname)))render();else location.hash=next}
 function closeSiteDrawer(restoreFocus=true){
 const drawer=document.querySelector("#siteDrawer"),backdrop=document.querySelector("#drawerBackdrop"),toggle=document.querySelector("#menuBtn");
 if(!drawer||drawer.getAttribute("aria-hidden")==="true")return;
@@ -218,6 +220,8 @@ document.querySelector("#menuBtn").onclick=openSiteDrawer;
 document.querySelector("#drawerClose").onclick=()=>closeSiteDrawer();
 document.querySelector("#drawerBackdrop").onclick=()=>closeSiteDrawer();
 document.querySelector("#drawerSignIn").onclick=()=>{closeSiteDrawer(false);authModal("signin")};
+document.querySelector("#topbarSignIn").onclick=()=>authModal("signin");
+document.querySelector("#topbarSignOut").onclick=()=>logout();
 document.querySelector("#drawerCreateAccount").onclick=()=>{closeSiteDrawer(false);authModal("create")};
 document.querySelector("#authBtn").onclick=()=>{closeSiteDrawer(false);logout()};
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSiteDrawer()});
@@ -284,7 +288,7 @@ const included=SITE_SHELL_ROUTES.has(r),quick=document.querySelector("#quickActi
 document.querySelector("#siteNavActions").hidden=!included;
 const drawerContact=document.querySelector("#drawerContact");if(drawerContact)drawerContact.hidden=!CONTACT_ENQUIRIES_ON;
 if(!included)closeSiteDrawer(false);
-projectsButton.hidden=!on;profileButton.hidden=!on;document.querySelector("#drawerSignIn").hidden=on;document.querySelector("#drawerCreateAccount").hidden=on;document.querySelector("#drawerSignoutSeparator").hidden=!on;document.querySelector("#authBtn").hidden=!on;
+projectsButton.hidden=!on;profileButton.hidden=!on;document.querySelector("#drawerSignIn").hidden=on;document.querySelector("#drawerCreateAccount").hidden=on;document.querySelector("#drawerSignoutSeparator").hidden=!on;document.querySelector("#authBtn").hidden=!on;document.querySelector("#topbarSignIn").hidden=on;document.querySelector("#topbarSignOut").hidden=!on;
 const activeProjectId=id&&["project","projectSettings","projectDocuments","stage1Workspace","stage1","yourProject","stage1Summary","stage1Confirm","siteLayout","buildingLayout","stage2","stage2Summary","stage2Report","profile","profileEdit"].includes(r)?id:(firstProject()?.id||"");
 const activeProject=activeProjectId?getP(activeProjectId):firstProject();
 renderDrawerProjectJourney(activeProject,r);
@@ -297,7 +301,9 @@ else if(r==="profileEdit"){quickLabel="Profile Overview";quickAction=()=>route("
 else if(r==="profile"){quickLabel="My Projects";quickAction=()=>route("dashboard")}
 else if(["project","stage1Workspace","stage1Confirm","siteLayout","buildingLayout","projectSettings","projectDocuments"].includes(r)){quickLabel="My Projects";quickAction=()=>route("dashboard")}
 quick.textContent=quickLabel;quick.onclick=quickAction;
-document.querySelectorAll("[data-drawer-route]").forEach(button=>{const activeRoute=r==="profileEdit"?"profile":["project","projectSettings","projectDocuments","stage1Workspace","stage1Confirm","siteLayout","buildingLayout"].includes(r)?"dashboard":r;const active=button.dataset.drawerRoute===activeRoute;button.classList.toggle("active",active);if(active)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current")});
+const navCurrent=/^\/stage-2\/?$/.test(location.pathname)?"stage-2":(!location.hash&&/^\/pricing\/?$/.test(location.pathname))?"pricing":r;
+document.querySelectorAll(".topbar-nav a").forEach(a=>{const key={"/":"home","/pricing":"pricing","/stage-2":"stage-2"}[a.getAttribute("href")];if(key===navCurrent)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
+document.querySelectorAll("[data-drawer-route]").forEach(button=>{const activeRoute=navCurrent==="stage-2"||navCurrent==="pricing"?navCurrent:r==="profileEdit"?"profile":["project","projectSettings","projectDocuments","stage1Workspace","stage1Confirm","siteLayout","buildingLayout"].includes(r)?"dashboard":r;const active=button.dataset.drawerRoute===activeRoute;button.classList.toggle("active",active);if(active)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current")});
 const accountPanel=document.querySelector("#drawerAccount");accountPanel.hidden=true;document.querySelector("#drawerAccountName").textContent="";
 }
 // A refresh must not decide "signed out" before the stored session is read: protected routes wait (neutral blank) until restore finishes,
@@ -4254,7 +4260,6 @@ function pricingPage(){
 // Same design as the static pricing.html (SEO file, 19 Dec 2026). Start buttons are real links: to the dashboard when signed in, else the create-account route.
 const startAttrs=state.user?'href="/dashboard" data-route="dashboard"':'href="/create" data-route="create"';
 app.innerHTML=`<div class="seo-page" id="seoPage">
-<header class="seo-header"><div class="seo-header-in"><a class="seo-logo" href="/" data-route="home" aria-label="Project Check home"><img src="assets/project-check-banner-logo.png" width="1000" height="280" alt="Project Check — Know before you build."></a><nav class="seo-nav" aria-label="Main"><a class="seo-navlink seo-hide-phone" href="/" data-route="home">Home</a><a class="seo-navlink seo-current seo-hide-phone" href="/pricing" data-route="pricing" aria-current="page">Pricing</a><a class="seo-navlink" href="/stage-2">Stage 2</a><a class="seo-btn seo-btn-green seo-btn-sm" ${startAttrs}>Start free check</a></nav></div></header>
 <section class="seo-hero"><div class="seo-wrap seo-center"><p class="seo-pill">Independent UK industrial building guidance</p><h1>Pricing: free Stage 1 check, then £150 a month ex VAT</h1><p class="seo-lead">Get a rough budget estimate and see what could hold your industrial building project up — free, before you spend money on it. Only pay when you're ready to move forward. Covers England, Wales, Scotland and Northern Ireland.</p><div class="seo-actions"><a class="seo-btn seo-btn-green" ${startAttrs}>Start your free check</a><a class="seo-btn seo-btn-outline" href="/stage-2">See what's in Stage 2 →</a></div></div></section>
 <section class="seo-section seo-grey" aria-labelledby="seoChooseH"><div class="seo-wrap"><h2 id="seoChooseH">Choose how you start</h2><p class="seo-sub">Every project begins with the free Stage 1 check. Move to Stage 2 only when you want step-by-step solutions.</p>
 <div class="seo-plans"><article class="seo-plan"><div class="seo-plan-top"><span class="seo-eyebrow">STAGE 1</span><span class="seo-badge">Start here</span></div><h3>Free Check</h3><p class="seo-price"><strong>£0</strong> <span>free · no card needed</span></p><p class="seo-plan-desc">Spot your project risks and get a budget building indication before you speak to suppliers.</p><ul class="seo-ticks"><li><svg class="seo-tick" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10"/><path d="M5.8 10.3l2.9 2.9 5.5-5.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Rough budget estimate &amp; optional free anonymous budget quotes from three suppliers (building envelope only — frame, cladding, doors and erection; excludes base, groundworks and civils; subject to planning and Stage 2; supplier prices shown ex VAT)</span></li><li><svg class="seo-tick" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10"/><path d="M5.8 10.3l2.9 2.9 5.5-5.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Names your site risks (planning, fire, Building Regulations, groundworks, wind &amp; snow, client duties) and flags missing info</span></li><li><svg class="seo-tick" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10"/><path d="M5.8 10.3l2.9 2.9 5.5-5.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Clean Board Sign-Off summary PDF to share before spending money</span></li></ul><p class="seo-micro seo-budget-reassure">Optional rough budget building quotes — anonymous, only if you ask, and never shared without your say-so.</p><a class="seo-btn seo-btn-outline seo-btn-block" ${startAttrs}>Start your free check</a><p class="seo-micro">No card needed</p></article>
@@ -4336,6 +4341,7 @@ if(INDEXABLE_ROUTES.has(route)&&known){if(tag)tag.remove();return}
 if(!tag){tag=document.createElement('meta');tag.name='robots';document.head.appendChild(tag)}
 tag.content='noindex, nofollow'}
 function render(){
+if(STATIC_STAGE2){document.body.dataset.reviewShell='true';syncAuth();return}
 // A deep link such as /pricing or /stage2Summary/<id> opens the same page as the hash route (the host serves the app for these paths).
 if(!location.hash&&location.pathname&&location.pathname!=='/'&&!/^\/pricing\/?$/.test(location.pathname)){const deep=location.pathname.replace(/^\/+|\/+$/g,'');if(deep&&/^[A-Za-z0-9]+(\/[0-9a-f-]{36})?$/.test(deep)){try{history.replaceState(null,'','/#'+deep)}catch(e){}location.hash='#'+deep}}
 syncAuth();let [r,id]=(location.hash.slice(1)||(/^\/pricing\/?$/.test(location.pathname)?'pricing':'home')).split('/');if(routeWaitsForSession(r,sessionRestoring)){app.replaceChildren();return}if(id&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))id=undefined;
