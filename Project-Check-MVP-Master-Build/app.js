@@ -943,8 +943,8 @@ function uploadsLabel(p,stage){return `Uploads (${Math.min(uploadsUsed(p,stage),
 // wireStage2EvidenceUpload()). extractEvidenceText() never throws (any
 // failure becomes EXTRACTION_STATUS.EXTRACTION_FAILED), so a malformed
 // upload can never abort this loop or crash the customer journey.
-async function addEvidenceFiles(p,fileList,stage,historyPrefix,onNote){
-const tell=typeof onNote==='function'?onNote:alert;
+async function addEvidenceFiles(p,fileList,stage,historyPrefix,onNote,metas){
+const tell=typeof onNote==='function'?onNote:m=>uploadNote(null,m);
 let files=[...fileList];if(!files.length)return;
 const uKey=uploadKey(stage);
 if(uKey){
@@ -953,15 +953,17 @@ let room=UPLOAD_LIMIT-uploadsUsed(p,stage);
 if(room<=0){tell(UPLOAD_LIMIT_MSG);return}
 if(files.length>room){tell(UPLOAD_LIMIT_MSG+` Only the first ${room} file(s) were uploaded.`);files=files.slice(0,room)}
 }
+const metaFor=f=>(Array.isArray(metas)&&metas[[...fileList].indexOf(f)])||{};
 for(const f of files){
-let entry={name:f.name,size:f.size,type:f.type,at:now(),stage,extractedText:null,extractionStatus:'UNSUPPORTED',extractionNote:''};
+const meta=metaFor(f);
+let entry={name:meta.name||f.name,size:meta.size!=null?meta.size:f.size,type:meta.type||f.type,at:now(),stage,extractedText:null,extractionStatus:'UNSUPPORTED',extractionNote:''};
 if(typeof extractEvidenceText==='function'){
 let r=await extractEvidenceText(f);
 entry.extractedText=r.text;entry.extractionStatus=r.status;entry.extractionNote=r.note||''
 }
 p.evidence.push(entry);if(uKey)p.uploads[uKey]=(p.uploads[uKey]||0)+1
 }
-p.history.push({at:now(),text:`${historyPrefix}: ${files.map(f=>f.name).join(', ')}`});
+p.history.push({at:now(),text:`${historyPrefix}: ${files.map(f=>metaFor(f).name||f.name).join(', ')}`});
 // Rebuild the stage-independent evidence ledger from every currently
 // text-readable document on the project (see route('evidenceLedger', id) in
 // project() for the internal/dev-only full inspection view), then the Stage 2
@@ -1939,7 +1941,7 @@ function stage2BoundariesMarkup(p){
 function stage2DocumentsMarkup(p){
   const docs=(p.evidence||[]).filter(entry=>entry&&entry.stage!=='Quotation'),records=Array.isArray(p.evidenceRecords)?p.evidenceRecords:[],notices=stage1ConfirmationEvidenceNotices(p);
   const readings=doc=>records.filter(r=>r&&r.source_file===doc.name&&stage1HasValue(r.extracted_value)).slice(0,8);
-  const doc=d=>`<article class="confirmation-document"><div><strong>${esc(d.name||'Project document')}</strong><p class="meta">${esc(d.uploadFor&&YOUR_PROJECT_UPLOADS[d.uploadFor]?YOUR_PROJECT_UPLOADS[d.uploadFor]+' · ':'')}${esc(String(d.documentType||d.discipline||'Project document').replace(/_/g,' '))} · ${esc(clientDocStatusText(d))}</p>${readings(d).length?`<ul class="stage2-readings">${readings(d).map(r=>`<li>${esc(String(r.subject||'').replace(/_/g,' '))}: ${esc(r.extracted_value)}${r.source_page_or_section?` <span class="meta">(${esc(r.source_page_or_section)})</span>`:''}</li>`).join('')}</ul>`:''}</div><button class="btn secondary journey-edit" onclick="viewProjectDocument('${p.id}',${p.evidence.indexOf(d)})">${/\.dwg$/i.test(d.name||'')?'Download DWG':'View'}</button></article>`;
+  const doc=d=>`<article class="confirmation-document"><div><strong>${esc(d.name||'Project document')}</strong><p class="meta">${esc(d.uploadFor&&YOUR_PROJECT_UPLOADS[d.uploadFor]?YOUR_PROJECT_UPLOADS[d.uploadFor]+' · ':'')}${esc(String(d.documentType||d.discipline||'Project document').replace(/_/g,' '))} · ${esc(clientDocStatusText(d))}</p>${readings(d).length?`<ul class="stage2-readings">${readings(d).map(r=>`<li>${esc(String(r.subject||'').replace(/_/g,' '))}: ${esc(r.extracted_value)}${r.source_page_or_section?` <span class="meta">(${esc(r.source_page_or_section)})</span>`:''}</li>`).join('')}</ul>`:''}</div><button class="btn secondary journey-edit" onclick="viewProjectDocument('${p.id}',${p.evidence.indexOf(d)})">Download</button></article>`;
   const notice=n=>`<article class="confirmation-evidence-notice"><strong>${esc(n.label)}</strong><p>${n.type==='conflict'?`Not matching: your documents say something different from your answer`:'Your documents suggest'}${n.value?`: <b>${esc(n.value)}</b>`:''}</p><p class="meta">Source: ${esc(n.source)}${n.where?` · ${esc(n.where)}`:''}</p></article>`;
   return `<div class="card stage1-confirmation stage2-documents" style="margin-top:18px"><h3>Documents and evidence</h3><p class="meta">${docs.length} document${docs.length===1?'':'s'} uploaded. What we read from them is shown under each one; your own answers are kept separately.</p>
 <div class="confirmation-document-list">${docs.length?docs.map(doc).join(''):'<p class="meta">No documents uploaded yet.</p>'}</div>
@@ -2049,24 +2051,44 @@ Object.assign(p,{name,address,postcode,status,facts:nextFacts,stage1Assessments:
 };
 }
 const UPLOAD_READABLE_HINT='Where possible, upload a dimensioned PDF with selectable text. Scanned PDFs, DWG files and photos are saved with your project but cannot be read automatically yet.';
-// Writes a plain note into a status line that survives re-renders (looked up again by id); falls back to alert only when the page has no status line.
-function uploadNote(status,message){const live=status&&((status.id&&document.getElementById(status.id))||status);if(live)live.textContent=message;else if(message)alert(message)}
-async function uploadProjectFiles(p,input,refresh,status){
- const stage=p.stage1Complete?p.stage:'Stage 1';
- let files=[...input.files];if(!files.length)return;
+// Writes a plain-text note into a status line that survives re-renders (looked up again by id). Never uses alert():
+// if the page has no status line, an inline role="status" line is found or created next to the input (or at the top of the page).
+function uploadNote(status,message,anchor){
+ let live=status&&((status.id&&document.getElementById(status.id))||status);
+ if(!live&&message){
+  const host=anchor&&anchor.parentNode&&anchor.isConnected?anchor.parentNode:null;
+  live=(host&&host.querySelector('[data-upload-note]'))||document.querySelector('[data-upload-note]');
+  if(!live){
+   live=document.createElement('p');live.className='meta';live.setAttribute('role','status');live.setAttribute('aria-live','polite');live.dataset.uploadNote='1';
+   if(host)host.insertBefore(live,anchor.nextSibling);else if(typeof app!=='undefined'&&app)app.insertBefore(live,app.firstChild);else document.body.appendChild(live)
+  }
+ }
+ if(live)live.textContent=message||''
+}
+async function uploadProjectFiles(p,input,refresh,status,opts){
+ const stage=(opts&&opts.stage)||(p.stage1Complete?p.stage:'Stage 1');
+ const files=[...input.files];if(!files.length)return;
+ const guard=window.UploadGuard;
  const evidenceBefore=(p.evidence||[]).length;
  const notes=[];
- const room=uploadKey(stage)?Math.max(0,UPLOAD_LIMIT-uploadsUsed(p,stage)):files.length;
- if(!room){uploadNote(status,UPLOAD_LIMIT_MSG);input.value='';return}
- if(files.length>room){notes.push(UPLOAD_LIMIT_MSG+' Only the first '+room+' file(s) will be uploaded.');files=files.slice(0,room)}
- input.disabled=true;if(status)status.textContent='Uploading documents…';
+ const room=uploadKey(stage)?Math.max(0,UPLOAD_LIMIT-uploadsUsed(p,stage)):Infinity;
+ if(!room){uploadNote(status,UPLOAD_LIMIT_MSG,input);input.value='';return}
+ input.disabled=true;uploadNote(status,'Uploading documents\u2026',input);
+ let accepted=0;
  try{
+  if(!guard)throw new Error('Upload checks did not load. Please refresh the page and try again.');
   for(const file of files){
-   if(!/\.(pdf|docx|doc|rtf|dwg|png|jpe?g)$/i.test(file.name))throw new Error('Choose a PDF, DOCX, DOC, RTF, DWG, PNG or JPG file.');
-   const path=window.ProjectCheckPlatform?.enabled?await ProjectCheckPlatform.uploadProjectDocument(p.id,file):null;
+   if(accepted>=room){notes.push(UPLOAD_LIMIT_MSG+' Only the first '+room+' file(s) will be uploaded.');break}
+   const label=guard.sanitiseName(file.name);
+   const prep=await guard.prepare(file);
+   if(!prep.ok){notes.push(label+': '+prep.message);continue}
+   let path=null;
+   try{path=window.ProjectCheckPlatform?.enabled?await ProjectCheckPlatform.uploadProjectDocument(p.id,prep.file):null}
+   catch(error){notes.push(label+': '+(error.message||'Document upload failed. Please try again.'));continue}
    const before=p.evidence.length;
-   await addEvidenceFiles(p,[file],stage,'Project document uploaded',m=>notes.push(m));
-   if(path&&p.evidence[before]){p.evidence[before].storagePath=path;save()}
+   // The stored (possibly compressed) file is what gets uploaded; the untouched original is what is read.
+   await addEvidenceFiles(p,[prep.original],stage,'Project document uploaded',m=>notes.push(m),[{name:prep.name,size:prep.file.size,type:prep.contentType}]);
+   if(p.evidence.length>before){accepted++;if(path){p.evidence[before].storagePath=path;save()}}
   }
  }catch(error){notes.push(error.message||'Document upload failed. Please try again.')}
  finally{
@@ -2074,15 +2096,14 @@ async function uploadProjectFiles(p,input,refresh,status){
   const unreadable=(p.evidence||[]).slice(evidenceBefore).some(entry=>/\.(doc|rtf)$/i.test(entry.name||'')&&entry.extractionStatus==='EXTRACTION_FAILED');
   if(unreadable)notes.push('This file is saved with your project, but its text could not be read automatically.');
   refresh();
-  const message=notes.join(' ');
-  if(status)uploadNote(status,message);else if(message)alert(message)
+  uploadNote(status,notes.join(' '),input)
  }
 }
 function projectDocuments(id){
 if(!requireUser())return;const p=getP(id);if(!p)return route('dashboard');const docs=p.evidence||[],returnRoute=projectDocumentsReturnRoute||"stage1Workspace";
 app.innerHTML=`<div class="container customer-area project-management-page">${projectJourneyNav(p,"documents",returnRoute)}<div class="customer-heading"><div><div class="eyebrow">Project Documents</div><h1>${esc(p.name)}</h1><p class="meta">Upload and review the drawings and supporting evidence supplied for this project.</p></div></div>
 <section class="card document-upload-card"><div><h2>Upload documents</h2><p class="meta">PDF, DOCX, DOC, RTF, DWG, PNG or JPG. Upload anything you have for the proposed building area, including topographical or level surveys, utility surveys, drainage or CCTV information, slab or foundation drawings, ground investigations, or existing site/building surveys. You do not need to classify or interpret it. DWG files can be downloaded and opened in CAD software; online preview is not available.</p><p class="meta">${UPLOAD_READABLE_HINT}</p><p id="projectDocumentUploadStatus" role="status" aria-live="polite"></p></div><label class="btn green" for="projectDocumentFiles">Choose files</label><p class="meta">${uploadsLabel(p,p.stage1Complete?p.stage:'Stage 1')}</p><input id="projectDocumentFiles" type="file" multiple accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" hidden></section>
-<section class="card management-card"><div class="document-register-heading"><div><h2>Your uploaded documents</h2><p class="meta">${docs.length} document(s) recorded</p></div><label class="field document-filter"><span>Document type</span><select id="documentDiscipline"><option>All disciplines</option><option>Architectural</option><option>Civils</option><option>Structural</option><option>Fire</option><option>Other</option></select></label></div>${docs.length?`<div class="document-table-wrap"><table class="document-register"><thead><tr><th>Document</th><th>Added</th><th>Discipline</th><th>Status</th><th>Actions</th></tr></thead><tbody>${docs.map((e,index)=>`<tr data-discipline="${esc(e.discipline||"Other")}"><td><strong>${esc(e.name)}</strong><small>Revision ${esc(e.revision||"1")}</small></td><td>${new Date(e.at).toLocaleDateString("en-GB")}</td><td><select class="document-discipline" id="documentDisciplineRow${index}" aria-label="Discipline for ${esc(e.name)}">${DOCUMENT_DISCIPLINES.map(d=>`<option ${(e.discipline||"Other")===d?"selected":""}>${d}</option>`).join("")}</select></td><td><span class="pill">${esc(e.documentStatus||"Current")}</span></td><td><div class="document-actions"><button class="btn secondary" type="button" onclick="viewProjectDocument('${p.id}',${index})">${/\.dwg$/i.test(e.name||"")?"Download DWG":"View"}</button><label class="btn secondary" for="replaceDocument${index}">Replace</label><input id="replaceDocument${index}" type="file" accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" hidden></div><small class="document-reading-status">${esc(documentReadingText(e))}</small></td></tr>`).join('')}</tbody></table><p class="meta document-filter-empty" id="documentFilterEmpty" hidden>No documents in this discipline. Change the filter or set a document's discipline in the list.</p></div>`:`<div class="document-empty"><h3>No documents uploaded yet</h3><p class="meta">Use Choose files above when drawings or supporting information are available.</p></div>`}</section>
+<section class="card management-card"><div class="document-register-heading"><div><h2>Your uploaded documents</h2><p class="meta">${docs.length} document(s) recorded</p></div><label class="field document-filter"><span>Document type</span><select id="documentDiscipline"><option>All disciplines</option><option>Architectural</option><option>Civils</option><option>Structural</option><option>Fire</option><option>Other</option></select></label></div>${docs.length?`<div class="document-table-wrap"><table class="document-register"><thead><tr><th>Document</th><th>Added</th><th>Discipline</th><th>Status</th><th>Actions</th></tr></thead><tbody>${docs.map((e,index)=>`<tr data-discipline="${esc(e.discipline||"Other")}"><td><strong>${esc(e.name)}</strong><small>Revision ${esc(e.revision||"1")}</small></td><td>${new Date(e.at).toLocaleDateString("en-GB")}</td><td><select class="document-discipline" id="documentDisciplineRow${index}" aria-label="Discipline for ${esc(e.name)}">${DOCUMENT_DISCIPLINES.map(d=>`<option ${(e.discipline||"Other")===d?"selected":""}>${d}</option>`).join("")}</select></td><td><span class="pill">${esc(e.documentStatus||"Current")}</span></td><td><div class="document-actions"><button class="btn secondary" type="button" onclick="viewProjectDocument('${p.id}',${index})">Download</button><label class="btn secondary" for="replaceDocument${index}">Replace</label><input id="replaceDocument${index}" type="file" accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" hidden></div><small class="document-reading-status">${esc(documentReadingText(e))}</small></td></tr>`).join('')}</tbody></table><p class="meta document-filter-empty" id="documentFilterEmpty" hidden>No documents in this discipline. Change the filter or set a document's discipline in the list.</p></div>`:`<div class="document-empty"><h3>No documents uploaded yet</h3><p class="meta">Use Choose files above when drawings or supporting information are available.</p></div>`}</section>
 <div class="actions"><button class="btn secondary" onclick="returnFromProjectDocuments('${p.id}')">${returnRoute==="stage1Confirm"?"Back to Project Summary":"Back to project"}</button></div></div>`;
 const filter=document.querySelector('#documentDiscipline');
 // Documents saved without a discipline (every upload before the per-row selector
@@ -2110,30 +2131,32 @@ docs.forEach((entry,index)=>{
   const file=event.target.files[0];if(!file)return;
   event.target.disabled=true;let failure='';
   try{
-   if(!/\.(pdf|docx|doc|rtf|dwg|png|jpe?g)$/i.test(file.name))throw new Error('Choose a PDF, DOCX, DOC, RTF, DWG, PNG or JPG file.');
+   if(!window.UploadGuard)throw new Error('Upload checks did not load. Please refresh the page and try again.');
+   const prep=await UploadGuard.prepare(file);
+   if(!prep.ok)throw new Error(UploadGuard.sanitiseName(file.name)+': '+prep.message);
    if(!window.ProjectCheckPlatform?.enabled)throw new Error('Sign in to keep a replacement file.');
-   const result=typeof extractEvidenceText==='function'?await extractEvidenceText(file):{text:null,status:'UNSUPPORTED',note:''};
-   const path=await ProjectCheckPlatform.uploadProjectDocument(p.id,file);
+   const result=typeof extractEvidenceText==='function'?await extractEvidenceText(prep.original):{text:null,status:'UNSUPPORTED',note:''};
+   const path=await ProjectCheckPlatform.uploadProjectDocument(p.id,prep.file);
    const {versions=[],...previous}=entry;
-   p.evidence[index]={...entry,name:file.name,size:file.size,type:file.type,at:now(),storagePath:path,revision:String((Number(entry.revision)||1)+1),versions:[...versions,previous],extractedText:result.text,extractionStatus:result.status,extractionNote:result.note||''};
-   p.history.push({at:now(),text:'Document revision added: '+file.name});
+   p.evidence[index]={...entry,name:prep.name,size:prep.file.size,type:prep.contentType,at:now(),storagePath:path,revision:String((Number(entry.revision)||1)+1),versions:[...versions,previous],extractedText:result.text,extractionStatus:result.status,extractionNote:result.note||''};
+   p.history.push({at:now(),text:'Document revision added: '+prep.name});
    if(typeof buildProjectEvidenceLedger==='function')buildProjectEvidenceLedger(p);
    if(typeof buildStage2Findings==='function')buildStage2Findings(p);
    if(typeof buildStage3Actions==='function')buildStage3Actions(p);
    save();
   }catch(error){failure=error.message||'Document replacement failed. The existing record was retained.'}
-  finally{projectDocuments(id);if(failure)uploadNote(document.querySelector('#projectDocumentUploadStatus'),failure)}
+  finally{projectDocuments(id);if(failure)uploadNote(document.querySelector('#projectDocumentUploadStatus'),failure,document.querySelector('#projectDocumentFiles'))}
  };
 });
 }
 async function viewProjectDocument(id,index){
  const p=getP(id),entry=p?.evidence?.[index];if(!entry)return;
  const say=m=>uploadNote(document.querySelector('#projectDocumentUploadStatus')||document.querySelector('#quoteStatus'),m);
- if(!window.ProjectCheckPlatform?.enabled)return say('Sign in to view the stored document.');
+ if(!window.ProjectCheckPlatform?.enabled)return say('Sign in to download the stored document.');
  const tab=window.open('about:blank','_blank');if(tab)tab.opener=null;
  try{
   const url=await ProjectCheckPlatform.projectDocumentUrl(id,entry);
-  if(tab)tab.location.replace(url);else say('Allow pop-ups for Project Check, then select View again.');
+  if(tab)tab.location.replace(url);else say('Allow pop-ups for Project Check, then select Download again.');
  }catch(error){if(tab)tab.close();say(error.message||'The stored document could not be opened.')}
 }
 function confirmProjectDeletion(id){
@@ -2476,8 +2499,8 @@ ${basisItem("Roof pitch",`${pitch}°`,"Customer selected")}
 ${basisItem("Calculated ridge height",ridge===null?"Add width and eaves height":`${ridge.toFixed(2)} m`,"Calculated","calculated")}
 ${basisItem("Project documents",`${stage1EvidenceCount(p)} file${stage1EvidenceCount(p)===1?"":"s"}`,"Document register","drawing")}
 </dl></section>
-<section class="stage1-tech-card" aria-labelledby="evidenceReceivedTitle"><div class="stage1-section-heading"><span>02</span><div><h2 id="evidenceReceivedTitle">Your documents</h2><p>Upload drawings or supporting information here. Select View to open a file.</p></div><button class="btn secondary" onclick="route('projectDocuments','${p.id}')">View all documents</button></div>
-<button type="button" class="btn secondary" onclick="document.querySelector('#workspaceDocumentFiles').click()">Upload documents here</button><input id="workspaceDocumentFiles" type="file" multiple accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" hidden><p id="workspaceUploadStatus" role="status" aria-live="polite"></p><p class="meta">PDF, DOCX, DOC, RTF, DWG, PNG or JPG. ${uploadsLabel(p,p.stage1Complete?p.stage:'Stage 1')}. DWG files open in CAD software after downloading.</p><p class="meta">${UPLOAD_READABLE_HINT}</p><div class="stage1-evidence-list">${documents.length?documents.map((document,index)=>`<article class="stage1-evidence-row"><div><strong>${esc(document.name||`Project document ${index+1}`)}</strong>${source("Drawing evidence","drawing")}</div><button class="btn secondary" onclick="viewProjectDocument('${p.id}',${p.evidence.indexOf(document)})">${/\.dwg$/i.test(document.name||"")?"Download DWG":"View"}</button></article>`).join(""):`<div class="stage1-empty-evidence"><p>No Stage 1 drawings have been uploaded yet.</p></div>`}</div></section>
+<section class="stage1-tech-card" aria-labelledby="evidenceReceivedTitle"><div class="stage1-section-heading"><span>02</span><div><h2 id="evidenceReceivedTitle">Your documents</h2><p>Upload drawings or supporting information here. Select Download to save a copy of a file.</p></div><button class="btn secondary" onclick="route('projectDocuments','${p.id}')">View all documents</button></div>
+<button type="button" class="btn secondary" onclick="document.querySelector('#workspaceDocumentFiles').click()">Upload documents here</button><input id="workspaceDocumentFiles" type="file" multiple accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" hidden><p id="workspaceUploadStatus" role="status" aria-live="polite"></p><p class="meta">PDF, DOCX, DOC, RTF, DWG, PNG or JPG. ${uploadsLabel(p,p.stage1Complete?p.stage:'Stage 1')}. DWG files open in CAD software after downloading.</p><p class="meta">${UPLOAD_READABLE_HINT}</p><div class="stage1-evidence-list">${documents.length?documents.map((document,index)=>`<article class="stage1-evidence-row"><div><strong>${esc(document.name||`Project document ${index+1}`)}</strong>${source("Drawing evidence","drawing")}</div><button class="btn secondary" onclick="viewProjectDocument('${p.id}',${p.evidence.indexOf(document)})">Download</button></article>`).join(""):`<div class="stage1-empty-evidence"><p>No Stage 1 drawings have been uploaded yet.</p></div>`}</div></section>
 <section class="stage1-tech-card" aria-labelledby="initialChecksTitle"><div class="stage1-section-heading"><span>03</span><div><h2 id="initialChecksTitle">Initial project checks</h2><p>Early checks based only on the information currently available.</p></div></div>
 <div class="stage1-check-list">
 <article class="stage1-check-row ${basisComplete?"is-ready":"needs-input"}"><span aria-hidden="true"></span><div><strong>Project details ${basisComplete?"ready":"need information"}</strong><p>${basisComplete?"Use, type, location and dimensions are carried forward without re-entry.":"Use the Edit buttons above to add your missing details."}</p></div></article>
@@ -3242,17 +3265,14 @@ async function startStage2(id){
   route('stage2Summary',id)
 }
 function stage2EvidencePanelHTML(p){
-return `<div class="actions"><label class="btn secondary" for="s2files" style="display:inline-block">Upload files</label></div><input type="file" id="s2files" multiple style="display:none"><p class="meta">${uploadsLabel(p,p.stage)}</p><p class="meta" id="s2UploadNote" role="status" aria-live="polite"></p><p class="meta stage2-upload-note">${esc(S2C_UPLOAD_NOTE)}</p><p class="meta">${p.evidence.length?`${p.evidence.length} file(s) recorded for this project: ${p.evidence.map(e=>esc(e.name)).join(', ')}`:'No files uploaded yet for this project.'}</p>`
+return `<div class="actions"><label class="btn secondary" for="s2files" style="display:inline-block">Upload files</label></div><input type="file" id="s2files" multiple accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" style="display:none"><p class="meta">${uploadsLabel(p,p.stage)}</p><p class="meta" id="s2UploadNote" role="status" aria-live="polite"></p><p class="meta stage2-upload-note">${esc(S2C_UPLOAD_NOTE)}</p><p class="meta">${p.evidence.length?`${p.evidence.length} file(s) recorded for this project: ${p.evidence.map(e=>esc(e.name)).join(', ')}`:'No files uploaded yet for this project.'}</p>`
 }
 function wireStage2EvidenceUpload(p){
 let inp=document.querySelector('#s2files');if(!inp)return;
-inp.onchange=async()=>{
-let note='';
-await addEvidenceFiles(p,inp.files,p.stage,'Evidence added (Stage 2)',m=>{note=m});
+inp.onchange=()=>uploadProjectFiles(p,inp,()=>{
 let st=document.querySelector('#s2evidenceStatus');if(st)st.innerHTML=stage2EvidencePanelHTML(p);
-const noteEl=document.querySelector('#s2UploadNote');if(noteEl&&note)noteEl.textContent=note;
 wireStage2EvidenceUpload(p)
-}
+},document.querySelector('#s2UploadNote'),{stage:p.stage})
 }
 // Occupancy is still asked; the Stage 1 answer is shown beside it, and "Not matching" when the two disagree.
 function stage2OccupancyNote(p){
@@ -3916,24 +3936,29 @@ function quoteFileCell(p,q,id){
 const index=quoteEvidenceIndex(p,q);if(!q.file)return '—';
 if(index<0)return esc(q.file);
 const e=p.evidence[index];
-return `${esc(q.file)}<small>${esc(documentReadingText(e))}</small>${e.storagePath?`<button class="btn secondary" type="button" onclick="viewProjectDocument('${esc(id)}',${index})">View</button>`:''}`
+return `${esc(q.file)}<small>${esc(documentReadingText(e))}</small>${e.storagePath?`<button class="btn secondary" type="button" onclick="viewProjectDocument('${esc(id)}',${index})">Download</button>`:''}`
 }
 async function addQuote(id){
 const p=getP(id),field=sel=>document.querySelector(sel),status=field('#quoteStatus'),button=field('#addQuoteBtn');
 const say=m=>{const live=document.querySelector('#quoteStatus');if(live)live.textContent=m};
 const supplier=field('#qsupplier').value.trim(),price=field('#qprice').value.trim(),lead=field('#qlead').value.trim(),scope=field('#qscope').value.trim(),file=field('#qfile').files[0];
 if(!supplier)return say('Enter the supplier name.');
-if(file&&!/\.(pdf|docx|doc|rtf)$/i.test(file.name))return say('Choose a PDF, DOCX, DOC or RTF file for the quotation.');
-const quote={id:crypto.randomUUID(),supplier,price,lead,scope,file:file?.name||'',at:now()};
+let prep=null;
+if(file){
+ if(!window.UploadGuard)return say('Upload checks did not load. Please refresh the page and try again.');
+ prep=await UploadGuard.prepare(file,{allowed:UploadGuard.QUOTE_ALLOWED});
+ if(!prep.ok)return say(prep.message)
+}
+const quote={id:crypto.randomUUID(),supplier,price,lead,scope,file:prep?prep.name:'',at:now()};
 let entry=null;
 if(button)button.disabled=true;
 if(status)status.textContent=file?'Uploading quotation…':'';
 if(file){
  try{
-  const path=window.ProjectCheckPlatform?.enabled?await ProjectCheckPlatform.uploadProjectDocument(p.id,file):null;
-  entry={id:crypto.randomUUID(),name:file.name,size:file.size,type:file.type,at:now(),stage:'Quotation',extractedText:null,extractionStatus:'UNSUPPORTED',extractionNote:''};
+  const path=window.ProjectCheckPlatform?.enabled?await ProjectCheckPlatform.uploadProjectDocument(p.id,prep.file):null;
+  entry={id:crypto.randomUUID(),name:prep.name,size:prep.file.size,type:prep.contentType,at:now(),stage:'Quotation',extractedText:null,extractionStatus:'UNSUPPORTED',extractionNote:''};
   if(path)entry.storagePath=path;
-  if(typeof extractEvidenceText==='function'){const r=await extractEvidenceText(file);entry.extractedText=r.text;entry.extractionStatus=r.status;entry.extractionNote=r.note||''}
+  if(typeof extractEvidenceText==='function'){const r=await extractEvidenceText(prep.original);entry.extractedText=r.text;entry.extractionStatus=r.status;entry.extractionNote=r.note||''}
  }catch(error){
   if(button)button.disabled=false;
   return say(error.message||'The quotation file could not be uploaded. Please try again.')

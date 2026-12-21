@@ -210,12 +210,21 @@ async function deleteProject(projectId){
 }
 async function uploadProjectDocument(projectId,file){
  if(!enabled)throw new Error("Platform is not configured");
+ const guard=window.UploadGuard;if(!guard)throw new Error("Upload checks did not load. Please refresh and try again.");
  const {data:{session:cs},error:cse}=await client.auth.getSession();assert(cse);if(!cs)throw new Error("Sign in required");const {data:{user},error:ue}=await client.auth.getUser();assert(ue);if(!user)throw new Error("Sign in required");
- const contentType=/\.dwg$/i.test(file.name)?"image/vnd.dwg":/\.(doc|rtf)$/i.test(file.name)?"application/vnd.openxmlformats-officedocument.wordprocessingml.document":(file.type||"application/octet-stream");
- const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,"_"),path=`${user.id}/${projectId}/${crypto.randomUUID()}-${safe}`;
- let {error}=await client.storage.from("project-documents").upload(path,/\.(doc|rtf)$/i.test(file.name||"")?file.slice(0,file.size,contentType):file,{contentType});assert(error);
- ({error}=await client.from("documents").insert({project_id:projectId,owner_id:user.id,storage_path:path,original_name:file.name,mime_type:contentType,size_bytes:file.size}));assert(error);
- ({error}=await client.from("project_events").insert({project_id:projectId,actor_id:user.id,event_type:"document.uploaded",payload:{name:file.name,type:contentType,size:file.size}}));assert(error);
+ // Defence in depth: the UI validates first, but the stored file is always checked again here.
+ let upload,contentType,storedExt,name;
+ if(guard.isPrepared(file)){
+  const v=await guard.validate(file);if(!v.ok)throw new Error(v.message);
+  upload=file;contentType=v.contentType;storedExt=v.storedExt;name=guard.sanitiseName(file.name);
+ }else{
+  const prep=await guard.prepare(file);if(!prep.ok)throw new Error(prep.message);
+  upload=prep.file;contentType=prep.contentType;storedExt=prep.storedExt;name=prep.name;
+ }
+ const path=guard.storagePath(user.id,projectId,storedExt);
+ let {error}=await client.storage.from("project-documents").upload(path,/^(doc|rtf)$/.test(storedExt)?upload.slice(0,upload.size,contentType):upload,{contentType});assert(error);
+ ({error}=await client.from("documents").insert({project_id:projectId,owner_id:user.id,storage_path:path,original_name:name,mime_type:contentType,size_bytes:upload.size}));assert(error);
+ ({error}=await client.from("project_events").insert({project_id:projectId,actor_id:user.id,event_type:"document.uploaded",payload:{name:name,type:contentType,size:upload.size}}));assert(error);
  return path;
 }
 async function projectDocumentUrl(projectId,entry){
@@ -229,10 +238,8 @@ async function projectDocumentUrl(projectId,entry){
   path=rows[0].storage_path;
  }
  if(!path.startsWith(user.id+"/"+projectId+"/"))throw new Error("Document does not belong to this project.");
- const isDwg=/\.dwg$/i.test(entry.name||"");
- const signed=isDwg
-  ?await client.storage.from("project-documents").createSignedUrl(path,60,{download:true})
-  :await client.storage.from("project-documents").createSignedUrl(path,60);
+ const safeName=window.UploadGuard?window.UploadGuard.sanitiseName(entry.name):"document";
+ const signed=await client.storage.from("project-documents").createSignedUrl(path,60,{download:safeName});
  const {data,error}=signed;assert(error);
  return data.signedUrl;
 }
