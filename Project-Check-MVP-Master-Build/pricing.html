@@ -33,10 +33,18 @@
 </head>
 <body data-page="pricing">
   <header class="topbar">
-    <button type="button" class="brand" data-route="home" aria-label="Project Check home">
+    <a href="/" class="brand" data-route="home" aria-label="Project Check — Home">
       <img class="brand-logo" src="assets/project-check-banner-logo.png" width="1000" height="280" alt="Project Check — Know before you build.">
-    </button>
+    </a>
     <div class="site-nav-actions" id="siteNavActions">
+      <nav class="topbar-nav" aria-label="Primary navigation">
+        <a href="/" data-route="home">Home</a>
+        <a href="/pricing" data-route="pricing" aria-current="page">Pricing</a>
+        <a href="/stage-2">Stage 2</a>
+        <button type="button" id="topbarSignIn">Sign in</button>
+        <button type="button" id="topbarSignOut" hidden>Sign out</button>
+      </nav>
+
       <button type="button" class="header-quick-action" id="quickActionBtn">Start free check</button>
       <button type="button" class="menu-button" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="siteDrawer">
         <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
@@ -69,7 +77,8 @@
       <a href="/" id="drawerHome" data-route="home" data-drawer-route="home">Home</a>
       <button type="button" id="projectsBtn" data-route="dashboard" data-drawer-route="dashboard">My Projects</button>
       <button type="button" id="profileBtn" data-route="profile" data-drawer-route="profile">Profile &amp; Settings</button>
-      <a href="/pricing" id="drawerPricing" data-route="pricing" data-drawer-route="pricing">Pricing</a>
+      <a href="/pricing" id="drawerPricing" data-route="pricing" data-drawer-route="pricing" aria-current="page">Pricing</a>
+      <a href="/stage-2" id="drawerStage2" data-drawer-route="stage-2">Stage 2</a>
       <button type="button" id="drawerContact" data-route="contact" data-drawer-route="contact" hidden>Free 10 minute consultation</button>
       <div class="drawer-signout-separator" id="drawerSignoutSeparator" hidden aria-hidden="true"></div>
       <button type="button" class="drawer-signout" id="authBtn">Sign out</button>
@@ -83,7 +92,6 @@
   </aside>
   <main id="app"><!-- Static SEO copy: app.js replaces the whole of #app when it renders (app.innerHTML) with the same design, so this never duplicates the H1. -->
 <div class="seo-page" id="seoPage">
-<header class="seo-header"><div class="seo-header-in"><a class="seo-logo" href="/" aria-label="Project Check home"><img src="assets/project-check-banner-logo.png" width="1000" height="280" alt="Project Check — Know before you build."></a><nav class="seo-nav" aria-label="Main"><a class="seo-navlink seo-hide-phone" href="/">Home</a><a class="seo-navlink seo-current seo-hide-phone" href="/pricing" aria-current="page">Pricing</a><a class="seo-navlink" href="/stage-2">Stage 2</a><a class="seo-btn seo-btn-green seo-btn-sm" href="/create">Start free check</a></nav></div></header>
 <section class="seo-hero"><div class="seo-wrap seo-center"><p class="seo-pill">Independent UK industrial building guidance</p><h1>Pricing: free Stage 1 check, then £150 a month ex VAT</h1><p class="seo-lead">Get a rough budget estimate and see what could hold your industrial building project up — free, before you spend money on it. Only pay when you're ready to move forward. Covers England, Wales, Scotland and Northern Ireland.</p><div class="seo-actions"><a class="seo-btn seo-btn-green" href="/create">Start your free check</a><a class="seo-btn seo-btn-outline" href="/stage-2">See what's in Stage 2 →</a></div></div></section>
 <section class="seo-section seo-grey" aria-labelledby="seoChooseH"><div class="seo-wrap"><h2 id="seoChooseH">Choose how you start</h2><p class="seo-sub">Every project begins with the free Stage 1 check. Move to Stage 2 only when you want step-by-step solutions.</p>
 <div class="seo-plans"><article class="seo-plan"><div class="seo-plan-top"><span class="seo-eyebrow">STAGE 1</span><span class="seo-badge">Start here</span></div><h3>Free Check</h3><p class="seo-price"><strong>£0</strong> <span>free · no card needed</span></p><p class="seo-plan-desc">Spot your project risks and get a budget building indication before you speak to suppliers.</p><ul class="seo-ticks"><li><svg class="seo-tick" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10"/><path d="M5.8 10.3l2.9 2.9 5.5-5.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Rough budget estimate &amp; optional free anonymous budget quotes from three suppliers (building envelope only — frame, cladding, doors and erection; excludes base, groundworks and civils; subject to planning and Stage 2; supplier prices shown ex VAT)</span></li><li><svg class="seo-tick" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10"/><path d="M5.8 10.3l2.9 2.9 5.5-5.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Names your site risks (planning, fire, Building Regulations, groundworks, wind &amp; snow, client duties) and flags missing info</span></li><li><svg class="seo-tick" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10"/><path d="M5.8 10.3l2.9 2.9 5.5-5.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Clean Board Sign-Off summary PDF to share before spending money</span></li></ul><p class="seo-micro seo-budget-reassure">Optional rough budget building quotes — anonymous, only if you ask, and never shared without your say-so.</p><a class="seo-btn seo-btn-outline seo-btn-block" href="/create">Start your free check</a><p class="seo-micro">No card needed</p></article>

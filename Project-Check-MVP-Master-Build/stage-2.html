@@ -26,10 +26,70 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="styles.css?v=merge-20261219e">
+  <link rel="stylesheet" href="site-layout-presentation.css?v=merge-20261219e">
+  <link rel="stylesheet" href="building-layout.css?v=merge-20261219e">
+  <link rel="stylesheet" href="cross-device-audit.css?v=merge-20261219e">
 </head>
 <body data-page="stage-2" class="seo-static">
+  <header class="topbar">
+      <a href="/" class="brand" data-route="home" aria-label="Project Check — Home">
+        <img class="brand-logo" src="assets/project-check-banner-logo.png" width="1000" height="280" alt="Project Check — Know before you build.">
+      </a>
+      <div class="site-nav-actions" id="siteNavActions">
+        <nav class="topbar-nav" aria-label="Primary navigation">
+          <a href="/" data-route="home">Home</a>
+          <a href="/pricing" data-route="pricing">Pricing</a>
+          <a href="/stage-2" aria-current="page">Stage 2</a>
+          <button type="button" id="topbarSignIn">Sign in</button>
+          <button type="button" id="topbarSignOut" hidden>Sign out</button>
+        </nav>
+  
+        <button type="button" class="header-quick-action" id="quickActionBtn">Start free check</button>
+        <button type="button" class="menu-button" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="siteDrawer">
+          <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+        </button>
+      </div>
+    </header>
+    <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+    <aside class="site-drawer" id="siteDrawer" aria-label="Site navigation" aria-hidden="true" inert tabindex="-1">
+      <div class="drawer-header">
+        <img src="assets/project-check-banner-logo.png" width="1000" height="280" alt="Project Check — Know before you build.">
+        <button type="button" class="drawer-close" id="drawerClose" aria-label="Close menu">&times;</button>
+      </div>
+      <div class="drawer-project-context" id="drawerProjectContext" hidden>
+        <section class="drawer-guest-intro" id="drawerGuestIntro" hidden aria-label="Start your Stage 1 check">
+          <p>Start a project to begin your Stage 1 check</p>
+          <button type="button" class="btn green" id="drawerGuestStart">Start free check</button>
+        </section>
+        <section class="drawer-project-card" id="drawerProjectCard" aria-label="Active project">
+          <div class="drawer-project-title-row">
+            <strong id="drawerProjectName"></strong>
+            <button type="button" id="drawerChangeProject" data-route="dashboard">Change</button>
+          </div>
+          <span id="drawerProjectProgressLabel"></span>
+          <div class="drawer-project-progress" aria-hidden="true"><span id="drawerProjectProgressBar"></span></div>
+        </section>
+        <div class="drawer-journey-label">Your project journey</div>
+        <nav class="drawer-project-journey" id="drawerProjectJourney" aria-label="Project journey"></nav>
+      </div>
+      <nav class="drawer-nav" aria-label="Site menu">
+        <a href="/" id="drawerHome" data-route="home" data-drawer-route="home">Home</a>
+        <button type="button" id="projectsBtn" data-route="dashboard" data-drawer-route="dashboard">My Projects</button>
+        <button type="button" id="profileBtn" data-route="profile" data-drawer-route="profile">Profile &amp; Settings</button>
+        <a href="/pricing" id="drawerPricing" data-route="pricing" data-drawer-route="pricing">Pricing</a>
+        <a href="/stage-2" id="drawerStage2" data-drawer-route="stage-2" aria-current="page">Stage 2</a>
+        <button type="button" id="drawerContact" data-route="contact" data-drawer-route="contact" hidden>Free 10 minute consultation</button>
+        <div class="drawer-signout-separator" id="drawerSignoutSeparator" hidden aria-hidden="true"></div>
+        <button type="button" class="drawer-signout" id="authBtn">Sign out</button>
+        <button type="button" id="drawerSignIn">Sign in</button>
+        <button type="button" id="drawerCreateAccount">Create account</button>
+      </nav>
+      <div class="drawer-account" id="drawerAccount" hidden>
+        <span>Signed in as</span>
+        <strong id="drawerAccountName"></strong>
+      </div>
+    </aside>
 <div class="seo-page" id="seoPage">
-<header class="seo-header"><div class="seo-header-in"><a class="seo-logo" href="/" aria-label="Project Check home"><img src="assets/project-check-banner-logo.png" width="1000" height="280" alt="Project Check — Know before you build."></a><nav class="seo-nav" aria-label="Main"><a class="seo-navlink seo-hide-phone" href="/">Home</a><a class="seo-navlink" href="/pricing">Pricing</a><a class="seo-navlink seo-current seo-hide-phone" href="/stage-2" aria-current="page">Stage 2</a><a class="seo-btn seo-btn-green seo-btn-sm" href="/create">Start free check</a></nav></div></header>
 <main id="main">
 <section class="seo-hero"><div class="seo-wrap seo-center"><p class="seo-pill">£150 a month ex VAT · No contract</p><p class="seo-freeze seo-freeze-center">No contract. Cancel any month, or pause free for up to 6 months (read-only) while you wait on board sign-off or council planning.</p><h1>Stage 2: turn your building risks into clear solutions</h1><p class="seo-lead">Once your free Stage 1 check has named the risks and budget building price, Stage 2 guides you step by step through board sign-off, planning, site investigation, Building Regulations and supplier quotes — until actual costs are known.</p><div class="seo-actions"><a class="seo-btn seo-btn-green" href="/create">Unlock Stage 2</a><a class="seo-btn seo-btn-outline" href="/pricing">Compare Stage 1 and Stage 2 →</a></div><p class="seo-micro">Haven't run Stage 1 yet? <a class="seo-textlink" href="/create">Start your free Stage 1 check first</a> — no card required.</p></div></section>
 <section class="seo-section seo-grey" aria-labelledby="seoGetH"><div class="seo-wrap"><h2 id="seoGetH">What you get in Stage 2</h2><p class="seo-sub">Six practical sections matched to the live Stage 2 report, producing what each specialist needs.</p><div class="seo-cards"><article class="seo-card"><h3><span class="seo-num" aria-hidden="true">1</span>Planning</h3><p>4-part UK planning pack (unlocked once Site Layout &amp; Building Design are confirmed), local site constraints and nearby council refusals across England, Wales, Scotland and Northern Ireland.</p></article><article class="seo-card"><h3><span class="seo-num" aria-hidden="true">2</span>Building Regulations &amp; Fire</h3><p>England, Wales, Scotland and Northern Ireland rules, roof and wall fire ratings, and "Energy and insulation rules" with post-handover heating warning.</p></article><article class="seo-card"><h3><span class="seo-num" aria-hidden="true">3</span>Wind &amp; Snow</h3><p>Honest supplier tender checklist and side-by-side quote load check (column reactions and roller-door wind ratings).</p></article><article class="seo-card"><h3><span class="seo-num" aria-hidden="true">4</span>Groundworks &amp; Site</h3><p>Existing yard / lorry park suitability checks, topo/laser survey, soil samples, drainage survey and base design inputs.</p></article><article class="seo-card"><h3><span class="seo-num" aria-hidden="true">5</span>Client Health &amp; Safety Duties</h3><p>Your duties as the client, who to appoint, buried services and overhead lines.</p></article><article class="seo-card"><h3><span class="seo-num" aria-hidden="true">6</span>Uploads &amp; Quote Checks</h3><p>Like-for-like supplier spec and side-by-side quote comparison before you sign.</p></article></div></div></section>
@@ -39,5 +99,21 @@
 </main>
 <p class="seo-strip">All prices exclude VAT · One project per account · 1 free freeze up to 6 months (read-only) · Project Check is an information service. Guidance only, not professional advice. Councils and any professionals you appoint charge their own fees.</p><footer class="seo-footer"><div class="seo-footer-in"><a class="seo-logo" href="/" aria-label="Project Check home"><img src="assets/project-check-banner-logo.png" width="1000" height="280" alt="Project Check — Know before you build."></a><nav class="seo-footer-nav" aria-label="Footer navigation"><a href="/">Home</a><a href="/pricing">Pricing</a><a href="/stage-2">Stage 2</a><a href="/contact">Contact</a></nav><span class="seo-footer-copy">&copy; 2026 Project Check</span><span class="seo-footer-guid">Guidance only, not professional advice.</span></div></footer>
 </div>
+  <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js" integrity="sha384-3WUbXI7T+/GIrWP/5MDMjhzLyHQ+0utF3PnJ7ozD7UeN1/bbZ96Hk+Vvd024VYfW" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
+  <script src="geometry.js?v=merge-20261219e"></script>
+  <script src="drawing.js?v=merge-20261219e"></script>
+  <script src="background-checks.js?v=merge-20261219e"></script>
+  <script src="assets/vendor/pdfjs/pdf.min.js" integrity="sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e"></script>
+  <script src="evidence.js?v=merge-20261219e"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.min.js" integrity="sha384-V+KTTH5qFQ2FKXkwDJbJkd5KhuoOBeWMCGwL6IS/ahG129RyLqS6OGJVfo2DPCyJ" crossorigin="anonymous"></script>
+  <script src="platform-config.js?v=merge-20261219e"></script>
+  <script src="platform.js?v=merge-20261219e"></script>
+  <script src="site-layout.js?v=merge-20261219e"></script>
+  <script src="building-layout.js?v=merge-20261219e"></script>
+  <script src="regs-checker/checker.js?v=merge-20261219e"></script>
+  <script src="stage2-content.js?v=merge-20261219e"></script>
+  <script src="app.js?v=merge-20261219e"></script>
+  <script src="site-layout-presentation.js?v=merge-20261219e"></script>
 </body>
 </html>
