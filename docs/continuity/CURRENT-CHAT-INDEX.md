@@ -2234,3 +2234,104 @@ Carried forward unchanged from the previous nightly record and not re-checked by
 ### Note
 
 This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
+
+## Nightly continuity record – 2026-12-21
+
+### Date and stopping point
+
+21 December 2026, recorded by the GitHub Actions workflow `nightly-continuity.yml` (run 50733835076). The current stopping point visible in the repository is as follows.
+
+Live `approved` HEAD when this run read the branch is `95a8571a3fc51b1b7419438b50d2b4a235dcdf13` ("docs(continuity): nightly continuity record – 2026-12-20 [skip ci]", 20 December 2026 04:44 Europe/London). The last non-continuity commit on `approved` within the fetched history is `a245769bf6153952fa21cc9e1f9128c858d8866f` ("Merge pull request #41 from ProjectCheck-Raffers/gb87-quote-uploads-billing-copy-19dec", 19 December 2026 18:03 Europe/London).
+
+Commits on `approved` in the 24 hours before this run:
+
+- None.
+
+Pull requests closed or merged in the same 24 hours:
+
+- PR #22, "Read Word .doc and RTF uploads (Stage 1 and Stage 2)": closed without merge at 2026-12-20T14:17:17Z.
+- PR #21, "Site layout journey fixes and Stage 2 planning pack site plan (15 Dec)": closed without merge at 2026-12-20T14:17:14Z.
+
+This run has no access to private chats, so any Project Check work outside GitHub cannot be determined from the repository.
+
+### Live-verified approved HEAD
+
+`95a8571a3fc51b1b7419438b50d2b4a235dcdf13` on `approved` ("docs(continuity): nightly continuity record – 2026-12-20 [skip ci]", 20 December 2026 04:44 Europe/London), read live from GitHub immediately before this entry was written.
+
+### Open PRs
+
+Read live: 2 open PR(s); none touched by this record. Check-run results were not read by this run.
+
+PR #42, "Upload hardening and photo compression (21 Dec)", head `upload-hardening-compression-21dec` (`c02cf76054c07cb6ed16d0486f9b97679db67aa2`), base `approved` (`95a8571a3fc51b1b7419438b50d2b4a235dcdf13`); created 21 December 2026 00:56 Europe/London, last updated 21 December 2026 00:56 Europe/London; open, not draft, unmerged; not touched.
+
+PR #23, "Read uploaded drawings and show the client what was found (includes #21 and #22)", head `drawing-reading-16dec` (`b212330a5141c7b7912882001dc32e507fbbb937`), base `approved` (`c4a9c9814dab20cff98e782295e121629e28da57`); created 16 December 2026 15:11 Europe/London, last updated 17 December 2026 14:08 Europe/London; open, not draft, unmerged; not touched.
+
+### Unresolved blockers
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+- None recorded in the previous nightly record.
+
+### Note
+
+This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
