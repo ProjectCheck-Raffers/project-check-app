@@ -354,11 +354,6 @@ function s2cPlanningChecksLines(nation, majorLikely, siteAreaM2) {
   s2cPlanningFactLines(c.buildingControlNotice, nation).forEach(function (line) { lines.push(line); });
   lines.push({ kind: 'label', text: c.nationTitle });
   if (majorLikely && nation && nation !== 'England') lines.push({ kind: 'text', label: '', text: c.majorLine });
-  var area = Number(siteAreaM2);
-  if (isFinite(area) && area > 0) {
-    var ha = Math.round(area / 100) / 100;
-    lines.push({ kind: 'text', label: '', text: 'Site area from your site layout: about ' + (ha >= 0.1 ? ha.toLocaleString('en-GB', { maximumFractionDigits: 1 }) + ' ha (' : '') + Math.round(area).toLocaleString('en-GB') + ' m\u00b2' + (ha >= 0.1 ? ')' : '') + '.' });
-  }
   c.nationFacts.forEach(function (fact) { s2cPlanningFactLines(fact, nation).forEach(function (line) { lines.push(line); }); });
   lines.push({ kind: 'label', text: c.uploadTitle });
   lines.push({ kind: 'text', label: '', text: c.uploadText });

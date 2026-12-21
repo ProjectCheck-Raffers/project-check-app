@@ -1807,18 +1807,10 @@ function wireStage2WindSnow(p){
   };
   wireStage2UploadSlots(p,host,draw)
 }
-// Site boundaries: the boundary lines drawn in Site Layout and the per-wall distances saved from the map.
+// Site boundaries: the boundary lines drawn in Site Layout (no measurements are shown).
 function stage2BoundaryRows(p){
   const f=projectFacts(p),bounds=Array.isArray(f.relevantBoundaries)?f.relevantBoundaries.filter(line=>Array.isArray(line)&&line.length>=2):[],types=Array.isArray(f.relevantBoundaryTypes)?f.relevantBoundaryTypes:[];
-  let regs=p.backgroundChecks&&p.backgroundChecks.buildingRegs;
-  if(!regs&&bounds.length&&typeof pcBuildingRegsCompute==='function'){try{regs=pcBuildingRegsCompute(p,null)}catch(e){regs=null}}
-  const wall=(set,w)=>{const m=set?Number(set[w]):NaN;return set&&set[w]!==null&&set[w]!==undefined&&Number.isFinite(m)?`${m.toFixed(1)} m (from your site map)`:'Not measured'};
-  // One line per wall when the nearest and the facing boundary give the same value; both lines when they differ.
-  const walls=['A','B','C','D'].map(w=>({w,near:wall(regs&&regs.boundaryDistances,w),facing:wall(regs&&regs.facingBoundaryDistances,w)}));
-  return [
-    ...bounds.map((line,index)=>[`Boundary ${index+1}`,stage1HasValue(types[index])?String(types[index]):'Drawn on your site map']),
-    ...walls.flatMap(x=>x.near===x.facing?[[`Wall ${x.w} to the boundary`,x.near]]:[[`Wall ${x.w} to the nearest boundary`,x.near],[`Wall ${x.w} to the boundary it faces`,x.facing]])
-  ]
+  return bounds.map((line,index)=>[`Boundary ${index+1}`,stage1HasValue(types[index])?String(types[index]):'Drawn on your site map'])
 }
 // Site plan for your planning agent (Stage 2 only): one canvas drawn from saved data (footprint, openings, boundary, entrance).
 // Walls A-D follow the footprint corner order used everywhere else: A = corner 1 to 2, B = 2 to 3, C = 3 to 4, D = 4 to 1.
@@ -1941,7 +1933,7 @@ function stage2SitePlanDownload(kind){
 }
 function stage2BoundariesMarkup(p){
   const rows=stage2BoundaryRows(p);
-  return `<div class="card stage2-site-boundaries" style="margin-top:18px"><h3>Site boundaries</h3><p class="meta">From the boundary you drew in Site Layout. Approximate, not a survey.</p><dl class="stage1-basis-grid">${rows.map(([label,value])=>`<div class="stage1-basis-item"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl></div>`
+  return `<div class="card stage2-site-boundaries" style="margin-top:18px"><h3>Site boundaries</h3><p class="meta">From the boundary you drew in Site Layout. Approximate, not a survey.</p>${rows.length?`<dl class="stage1-basis-grid">${rows.map(([label,value])=>`<div class="stage1-basis-item"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`:'<p class="meta">No boundary drawn yet.</p>'}</div>`
 }
 // Documents and evidence: every upload with what was read from it, the evidence notices and the not-matching detail.
 function stage2DocumentsMarkup(p){

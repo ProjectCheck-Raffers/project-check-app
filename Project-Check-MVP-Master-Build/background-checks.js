@@ -786,8 +786,7 @@ function pcBackgroundChecksMarkup(p, options) {
   let html = '<div class="card pc-bg-card" id="stage2BackgroundChecks" style="margin-top:18px"><span class="pill">Stage 2 · Quotation only</span><h3>Background checks on your confirmed design</h3>';
   // 1) Boundary
   if (bg.boundaryDistances) {
-    html += '<h4>Distance to boundary</h4><ul class="pc-bg-boundary">' + Object.keys(bg.boundaryDistances).map(k => '<li>Elevation ' + e(k) + ': ' + (bg.boundaryDistances[k] == null ? 'not measured' : 'approx. ' + e(bg.boundaryDistances[k].toFixed(1)) + ' m to the nearest marked boundary') + '</li>').join('') + '</ul>';
-    html += boundaryFlags.map(f => flag(f.level, '<b>' + e(PC_BG_BOUNDARY_NOTE) + '</b> Elevation ' + e(f.elevation) + ' is approx. ' + e(f.distance.toFixed(1)) + ' m from the boundary (under 1 m).')).join('');
+    html += boundaryFlags.map(f => flag(f.level, '<b>' + e(PC_BG_BOUNDARY_NOTE) + '</b> Elevation ' + e(f.elevation) + ' is within 1 m of the boundary.')).join('');
   }
   // 2) Fire exits
   const fire = bg.fireExits;
