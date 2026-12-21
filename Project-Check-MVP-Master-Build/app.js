@@ -1754,9 +1754,15 @@ ${stage2RegsFindingsBlock(p)}
 ${stage2SolutionsMarkup(p)}
 ${stage2NationNoteMarkup(p)}
 <p class="meta">Guide only – confirm with Building Control.</p></div>
+${stage2FireExitGuidanceMarkup(p)}
 ${stage2PlanningChecksMarkup(p)}
 <div class="stage1-confirmation stage2-guidance-notes" style="display:grid;gap:16px;margin-top:16px">${stage2EnvelopeNotesMarkup(p)}${stage2SiteNotesMarkup(p)}</div>
 ${stage2WindSnowMarkup(p)}`
+}
+// Fire exits and escape routes (Stage 2 only): UK-nation travel-distance guidance from stage2-content.js. Guide only.
+function stage2FireExitGuidanceMarkup(p){
+  if(typeof S2C_FIRE_EXIT_GUIDANCE==='undefined'||typeof s2cFireExitGuidanceLines!=='function')return '';
+  return `<div class="card stage2-guidance stage2-fire-exit-guidance" id="stage2FireExitGuidance" style="margin-top:18px"><h3>${esc(S2C_FIRE_EXIT_GUIDANCE.heading)}</h3>${s2cLinesHtml(s2cFireExitGuidanceLines(planningProjectNation(p)),esc)}<p class="meta">Guide only – confirm with Building Control.</p></div>`
 }
 // Your planning checks (Stage 2 only): text from stage2-content.js, then the existing planning decision notice upload slot.
 function stage2PlanningChecksMarkup(p){
@@ -1824,8 +1830,8 @@ function stage2SitePlanData(p){
   let lines=(Array.isArray(f.relevantBoundaries)?f.relevantBoundaries:[]).filter(l=>Array.isArray(l)&&l.length>=2&&l.every(valid));
   if(typeof pcBgBoundaryLinesClosed==='function'){try{lines=pcBgBoundaryLinesClosed(lines,origin,{x:0,y:0})}catch(e){}}
   const g=p.geometry||{},lens={front:Number(g.width)||0,back:Number(g.width)||0,left:Number(g.length)||0,right:Number(g.length)||0};
-  const fires=p.buildingDesign&&p.buildingDesign.status==='confirmed'&&p.backgroundChecks&&p.backgroundChecks.fireExits&&Array.isArray(p.backgroundChecks.fireExits.doors)?p.backgroundChecks.fireExits.doors:[];
-  const openings=[...(Array.isArray(g.doors)?g.doors:[]).filter(d=>d&&(d.type==='roller'||d.type==='personnel')).map(d=>({...d,kind:'door'})),...fires.map(d=>({...d,kind:'fire'}))].filter(d=>S2_PLAN_WALLS[d.wall]&&Number(d.width)>0).map(d=>{
+  // Only the client's confirmed Building Design doors are drawn (roller, personnel, double); no auto-generated fire exits.
+  const openings=(Array.isArray(g.doors)?g.doors:[]).filter(d=>d&&(d.type==='roller'||d.type==='personnel'||d.type==='double'||d.subtype==='double')&&d.type!=='fireExit'&&!/^FE/i.test(String(d.ref||''))).map(d=>({...d,kind:'door'})).filter(d=>S2_PLAN_WALLS[d.wall]&&Number(d.width)>0).map(d=>{
     const w=S2_PLAN_WALLS[d.wall],a=local(corners[w.from]),b=local(corners[w.to]),len=Math.hypot(b.x-a.x,b.y-a.y)||1,at=m=>{const t=Math.min(1,Math.max(0,m/(lens[d.wall]||len)));return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t}};
     return {ref:String(d.ref||''),kind:d.kind,type:d.type,wall:d.wall,p1:at(Number(d.offset)||0),p2:at((Number(d.offset)||0)+Number(d.width))}
   });
@@ -1838,17 +1844,27 @@ function stage2SitePlanColoursText(p){
 function stage2SitePlanMarkup(p){
   const head='<h3>Site plan for your planning agent</h3>';
   if(!stage2SitePlanData(p))return `<div class="card s2-siteplan" style="margin-top:18px">${head}<p class="meta">Complete your Site Layout to see your site plan here.</p><div class="actions"><button class="btn secondary" onclick="route('siteLayout','${esc(p.id)}')">Open Site Layout</button></div></div>`;
-  return `<div class="card s2-siteplan" style="margin-top:18px">${head}<p class="meta">${esc(stage2SitePlanColoursText(p))}</p><canvas id="s2SitePlanCanvas" width="1200" height="800" role="img" aria-label="Site plan showing the building outline, walls A to D, doors, boundary and site entrance"></canvas><p class="meta" id="s2SitePlanStatus"></p><div class="actions"><button class="btn green" onclick="stage2SitePlanDownload('png')">Download PNG</button><button class="btn secondary" onclick="stage2SitePlanDownload('pdf')">Download PDF</button></div><p style="margin-top:12px">Your planning agent uses this with your building design to prepare the elevations and planning statement.</p><p class="meta" style="font-size:12px">Satellite imagery is for reference only. Your planning agent should confirm the red line boundary on an OS-based location plan.</p></div>`
+  return `<div class="card s2-siteplan" style="margin-top:18px">${head}<p class="meta">This is an indicative briefing plan for your planning agent. It shows the existing site context and the doors in your confirmed Building Design. It is not a formal scaled OS submission plan.</p><p class="meta">${esc(stage2SitePlanColoursText(p))}</p><canvas id="s2SitePlanCanvas" width="1200" height="800" role="img" aria-label="Indicative site plan showing the existing site context, the building outline, walls A to D, the doors in your confirmed Building Design, boundary and site entrance"></canvas><p class="meta" id="s2SitePlanStatus"></p><div class="actions"><button class="btn green" onclick="stage2SitePlanDownload('png')">Download PNG</button><button class="btn secondary" onclick="stage2SitePlanDownload('pdf')">Download PDF</button></div><p style="margin-top:12px">Your planning agent uses this with your building design to prepare the elevations and planning statement.</p><p class="meta" style="font-size:12px">Satellite imagery is for reference only. Your planning agent should confirm the red line boundary on an OS-based location plan.</p></div>`
 }
-function stage2SitePlanTiles(data,W,H,ppm,cx,cy){
-  // Esri World Imagery tiles drawn into the plan; any tile that fails is simply left out.
-  const mLat=111320,mLng=Math.max(1,111320*Math.cos(data.origin.lat*Math.PI/180)),lat0=data.origin.lat+cy/mLat,lng0=data.origin.lng+cx/mLng;
+const S2_PLAN_NO_BACKGROUND='Background map unavailable — supply a measured/OS site plan.';
+// Esri World Imagery tiles for a plan centred on lat0/lng0 at ppm pixels per metre, drawn into a W x H canvas (north up).
+// If the grid would need more than 36 tiles the zoom steps down (lower resolution) instead of dropping the background. A tile that fails is left out.
+// limit (optional) = {lat,lng,zoom}: only cover the area a saved map view showed, still placed in the plan's own coordinates.
+function stage2SitePlanTilesAt(lat0,lng0,W,H,ppm,limit){
+  const mLat=111320,mLng=Math.max(1,111320*Math.cos(lat0*Math.PI/180));
+  let west=lng0-(W/2)/ppm/mLng,east=lng0+(W/2)/ppm/mLng,north=lat0+(H/2)/ppm/mLat,south=lat0-(H/2)/ppm/mLat;
+  if(limit){
+    const mpp=40075016.686*Math.cos(limit.lat*Math.PI/180)/(256*2**limit.zoom),hw=(limit.w||W)*mpp/2/mLng,hh=(limit.h||H)*mpp/2/mLat;
+    west=Math.max(west,limit.lng-hw);east=Math.min(east,limit.lng+hw);south=Math.max(south,limit.lat-hh);north=Math.min(north,limit.lat+hh);
+    if(west>=east||south>=north)return Promise.resolve([])
+  }
   let z=1;while(z<19&&256*2**z/(40075016.686*Math.cos(lat0*Math.PI/180))<ppm)z++;
-  const ppmZ=256*2**z/(40075016.686*Math.cos(lat0*Math.PI/180)),k=ppm/ppmZ,n=2**z;
-  const tx=lng=>(lng+180)/360*n,ty=lat=>(1-Math.log(Math.tan(lat*Math.PI/180)+1/Math.cos(lat*Math.PI/180))/Math.PI)/2*n;
-  const west=lng0-(W/2)/ppm/mLng,east=lng0+(W/2)/ppm/mLng,north=lat0+(H/2)/ppm/mLat,south=lat0-(H/2)/ppm/mLat;
-  const x0=Math.floor(tx(west)),x1=Math.floor(tx(east)),y0=Math.floor(ty(north)),y1=Math.floor(ty(south)),jobs=[];
+  let k,n,x0,x1,y0,y1;
+  const tx=(lng,nn)=>(lng+180)/360*nn,ty=(lat,nn)=>(1-Math.log(Math.tan(lat*Math.PI/180)+1/Math.cos(lat*Math.PI/180))/Math.PI)/2*nn;
+  const setZ=()=>{k=ppm/(256*2**z/(40075016.686*Math.cos(lat0*Math.PI/180)));n=2**z;x0=Math.floor(tx(west,n));x1=Math.floor(tx(east,n));y0=Math.floor(ty(north,n));y1=Math.floor(ty(south,n))};
+  setZ();while(z>1&&(x1-x0+1)*(y1-y0+1)>36){z--;setZ()}
   if((x1-x0+1)*(y1-y0+1)>36)return Promise.resolve([]);
+  const jobs=[];
   for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
     const lng=x/n*360-180,lat=Math.atan(Math.sinh(Math.PI*(1-2*y/n)))*180/Math.PI;
     jobs.push(new Promise(resolve=>{
@@ -1860,6 +1876,29 @@ function stage2SitePlanTiles(data,W,H,ppm,cx,cy){
   }
   return Promise.all(jobs).then(list=>list.filter(Boolean))
 }
+function stage2SitePlanTiles(data,W,H,ppm,cx,cy){
+  const mLat=111320,mLng=Math.max(1,111320*Math.cos(data.origin.lat*Math.PI/180));
+  return stage2SitePlanTilesAt(data.origin.lat+cy/mLat,data.origin.lng+cx/mLng,W,H,ppm)
+}
+// Fallback: the saved Site Layout map view (centre and zoom). Tiles are always north up, so any saved bearing is fine; a rotated view covers the bounding box of the rotated W x H view.
+function stage2SitePlanSavedViewTiles(p,data,W,H,ppm,cx,cy){
+  const v=projectFacts(p).siteLayoutMapView,c=v&&v.center,zoom=Number(v&&v.zoom),bearing=Number(v&&v.bearing)||0,rad=bearing*Math.PI/180,ac=Math.abs(Math.cos(rad)),as=Math.abs(Math.sin(rad));
+  if(!c||!Number.isFinite(Number(c.lat))||!Number.isFinite(Number(c.lng))||!Number.isFinite(zoom))return Promise.resolve([]);
+  const mLat=111320,mLng=Math.max(1,111320*Math.cos(data.origin.lat*Math.PI/180));
+  return stage2SitePlanTilesAt(data.origin.lat+cy/mLat,data.origin.lng+cx/mLng,W,H,ppm,{lat:Number(c.lat),lng:Number(c.lng),zoom:Math.max(1,Math.min(22,zoom)),w:W*ac+H*as,h:W*as+H*ac})
+}
+// A saved snapshot image (if one ever exists) is cover-fitted behind the overlay, centred. It has no georeferencing.
+function stage2SitePlanSnapshotUrl(p){
+  const f=projectFacts(p),a=f.confirmedSiteLayout,b=f.siteLayoutMapView;
+  return (a&&typeof a.imageDataUrl==='string'&&a.imageDataUrl)||(b&&typeof b.imageDataUrl==='string'&&b.imageDataUrl)||''
+}
+function stage2SitePlanLoadImage(url){
+  return new Promise(resolve=>{const img=new Image(),timer=setTimeout(()=>resolve(null),8000);img.onload=()=>{clearTimeout(timer);resolve(img)};img.onerror=()=>{clearTimeout(timer);resolve(null)};img.src=url})
+}
+function stage2SitePlanSnapshotTiles(img,W,H){
+  const iw=Number(img.naturalWidth||img.width)||W,ih=Number(img.naturalHeight||img.height)||H,s=Math.max(W/iw,H/ih);
+  return [{img,dx:(W-iw*s)/2,dy:(H-ih*s)/2,size:iw*s,w:iw*s,h:ih*s,snapshot:true}]
+}
 function stage2SitePlanDraw(canvas,data,tiles){
   const ctx=canvas.getContext('2d'),W=canvas.width,H=canvas.height,u=W/36;
   const pts=[...data.corners,...data.boundaries.flat(),...(data.entrance?[data.entrance]:[])],xs=pts.map(q=>q.x),ys=pts.map(q=>q.y);
@@ -1867,7 +1906,7 @@ function stage2SitePlanDraw(canvas,data,tiles){
   const ppm=Math.min(W/spanX,H/spanY),X=q=>W/2+(q.x-cx)*ppm,Y=q=>H/2-(q.y-cy)*ppm;
   return {ppm,X,Y,cx,cy,paint(tileList){
     ctx.fillStyle='#eef2ef';ctx.fillRect(0,0,W,H);
-    (tileList||[]).forEach(t=>ctx.drawImage(t.img,t.dx,t.dy,t.size+.6,t.size+.6));
+    (tileList||[]).forEach(t=>t.snapshot?ctx.drawImage(t.img,t.dx,t.dy,t.w,t.h):ctx.drawImage(t.img,t.dx,t.dy,t.size+.6,t.size+.6));
     const text=(s,x,y,size,color,align)=>{ctx.font=`bold ${size}px Arial,sans-serif`;ctx.textAlign=align||'center';ctx.textBaseline='middle';ctx.lineJoin='round';ctx.lineWidth=size/4;ctx.strokeStyle='#fff';ctx.strokeText(s,x,y);ctx.fillStyle=color;ctx.fillText(s,x,y)};
     ctx.lineCap='round';ctx.lineJoin='round';
     data.boundaries.forEach(line=>{ctx.beginPath();line.forEach((q,i)=>i?ctx.lineTo(X(q),Y(q)):ctx.moveTo(X(q),Y(q)));ctx.strokeStyle='#d9480f';ctx.lineWidth=7;ctx.stroke()});
@@ -1901,11 +1940,17 @@ function wireStage2SitePlan(p){
   const view=stage2SitePlanDraw(canvas,data),status=document.querySelector('#s2SitePlanStatus');
   stage2SitePlanState={canvas,view,tiles:[]};view.paint([]);
   if(status)status.textContent='Loading satellite background…';
-  stage2SitePlanTiles(data,canvas.width,canvas.height,view.ppm,view.cx,view.cy).then(tiles=>{
-    if(!document.body.contains(canvas))return;
-    stage2SitePlanState.tiles=tiles;view.paint(tiles);
-    if(status)status.textContent=tiles.length?'':'Satellite background is not available, so the plan is shown without it.'
-  }).catch(()=>{if(status)status.textContent='Satellite background is not available, so the plan is shown without it.'})
+  const W=canvas.width,H=canvas.height,alive=()=>document.body.contains(canvas);
+  const show=(tiles,note)=>{if(!alive())return true;stage2SitePlanState.tiles=tiles;view.paint(tiles);if(status)status.textContent=note||'';return true};
+  const fallback=()=>{
+    const url=stage2SitePlanSnapshotUrl(p),snap=url?stage2SitePlanLoadImage(url):Promise.resolve(null);
+    return snap.then(img=>img?show(stage2SitePlanSnapshotTiles(img,W,H),''):stage2SitePlanSavedViewTiles(p,data,W,H,view.ppm,view.cx,view.cy).then(t=>t.length?show(t,'Background from your saved Site Layout map view.'):false))
+  };
+  stage2SitePlanTiles(data,W,H,view.ppm,view.cx,view.cy).catch(()=>[]).then(tiles=>{
+    if(!alive())return;
+    if(tiles.length)return show(tiles,'');
+    return fallback().then(ok=>{if(!ok&&alive()&&status)status.textContent=S2_PLAN_NO_BACKGROUND})
+  }).catch(()=>{if(alive()&&status)status.textContent=S2_PLAN_NO_BACKGROUND})
 }
 function stage2SitePlanSave(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 function stage2SitePlanPdf(jpegBytes,pxW,pxH){
@@ -3453,7 +3498,7 @@ function stage2PackSections(p,parts){
     `${stage2DocumentsMarkup(p)}${parts.observations||''}${parts.next||''}`);
   // Background checks clear the saved regs results when the design is not confirmed, so they render last (after every section above has read them).
   const bg=typeof pcBackgroundChecksRender==='function'?pcBackgroundChecksRender(p):'';
-  return [planning,regs.replace('<!--s2-bg-->',bg),wind,site,cdm,uploads].join('\n')
+  return [planning,regs.replace('<!--s2-bg-->',()=>bg+stage2FireExitGuidanceMarkup(p)),wind,site,cdm,uploads].join('\n')
 }
 function stage2Summary(id){
 if(!requireUser())return;let p=getP(id);if(!p)return route('dashboard');

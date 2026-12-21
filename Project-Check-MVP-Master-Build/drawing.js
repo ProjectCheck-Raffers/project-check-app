@@ -455,7 +455,7 @@ function pcDesignLegend(geom, x, y, opts, hasFireExits) {
 
 // Indicative fire exits for project p, mapped as buildingDesignAutoFireDoors does.
 function pcDrawingFireExits(p, opts) {
-  if (opts && opts.stage1) return [];
+  if (opts && (opts.stage1 || opts.autoFireExits === false)) return [];
   if (!p || typeof pcBackgroundChecksFor !== 'function') return [];
   if (typeof pcFireExitDesignConfirmed === 'function' && !pcFireExitDesignConfirmed(p)) return [];
   let checks = null;
