@@ -257,7 +257,7 @@ test('Stage 2 summary: guidance, Site boundaries, Documents and evidence, Your p
   ctx.render();
   const html = ctx.app.innerHTML;
   ['Site boundaries', 'Documents and evidence', 'Your project team', 'What your risks mean'].forEach(text => assert(html.includes(text), text));
-  assert(html.includes('3.7 m (from your site map)') && html.includes('Boundary 1') && html.includes('Road'));
+  assert(!html.includes('from your site map') && !html.includes('Wall A to the') && html.includes('Site boundaries') && html.includes('Boundary 1') && html.includes('Road'));
   assert(html.includes('example-plan.pdf') && !html.includes('EXTRACTED') && html.includes('22 x 31'));
   assert(html.includes("within the 5 m limit"), "PD: " + (html.match(/stage1-pd-[^<]*/) || [""])[0]);
   const teamHtml = html.slice(html.indexOf('stage2-team-list'));
