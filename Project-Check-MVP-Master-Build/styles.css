@@ -2021,3 +2021,25 @@ body[data-page]:is([data-page="home"],[data-page="signin"],[data-page="create"])
 body[data-page]:is([data-page="home"],[data-page="signin"],[data-page="create"]) .topbar .header-quick-action{max-width:none;min-width:0;padding:0 9px;font-size:12px;white-space:nowrap}
 }
 .seo-plan .seo-budget-reassure{margin:12px 0 14px;text-align:left}
+
+/* Upload instructions beside every upload box, and the Stage 2 missing-information panel. */
+.upload-guide{margin:10px 0;padding:10px 12px;border:1px solid #d7e2da;border-radius:10px;background:#f7faf8;max-width:100%;min-width:0}
+.upload-guide-row{display:grid;grid-template-columns:130px minmax(0,1fr);gap:4px 12px;margin:0;padding:6px 0;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.upload-guide-row+.upload-guide-row{border-top:1px solid #e3ebe5}
+.upload-guide-label{font-weight:700;color:#173b27}
+.upload-guide-text{min-width:0}
+.upload-guide code{font-size:.92em;padding:0 3px;background:#e9f0ec;border-radius:4px}
+.stage2-uploads-panel{margin:14px 0;padding:14px;border:1px solid #cfe0d5;border-radius:12px;background:#fff;max-width:100%;min-width:0;overflow-wrap:anywhere}
+.stage2-uploads-panel h3{margin:0 0 6px}
+.s2up-group{margin-top:14px}
+.s2up-group h4{margin:0 0 4px;font-size:16px}
+.s2up-intro{margin:0 0 6px}
+.s2up-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.s2up-item{padding:9px 11px;border:1px solid #e3ebe5;border-radius:9px;background:#f7faf8}
+.s2up-item .meta{margin:3px 0 0}
+.s2up-badge{display:inline-block;padding:1px 8px;border-radius:999px;background:#e2f1e8;color:#14532d;font-size:12px;font-weight:700;white-space:nowrap;vertical-align:middle}
+.s2up-covered{margin-top:12px}
+@media(max-width:600px){
+.upload-guide-row{grid-template-columns:minmax(0,1fr);gap:2px}
+.stage2-uploads-panel{padding:12px}
+}
