@@ -2335,3 +2335,115 @@ Carried forward unchanged from the previous nightly record and not re-checked by
 ### Note
 
 This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
+
+## Nightly continuity record – 2026-12-22
+
+### Date and stopping point
+
+22 December 2026, recorded by the GitHub Actions workflow `nightly-continuity.yml` (run 50935520147). The current stopping point visible in the repository is as follows.
+
+Live `approved` HEAD when this run read the branch is `df88d7c7e910e329c26d96831dda85f00ebd2928` ("Stage 2: keep site boundary measurements in the background only (#45)", 21 December 2026 17:15 Europe/London). The last non-continuity commit on `approved` within the fetched history is `df88d7c7e910e329c26d96831dda85f00ebd2928` ("Stage 2: keep site boundary measurements in the background only (#45)", 21 December 2026 17:15 Europe/London).
+
+Commits on `approved` in the 24 hours before this run:
+
+- `df88d7c7e910e329c26d96831dda85f00ebd2928` ("Stage 2: keep site boundary measurements in the background only (#45)", ProjectCheck-Raffers)
+- `12d1a6a49ddbd3ed1bcb95c528013f32240de829` ("Merge pull request #44 from ProjectCheck-Raffers/header-nav-21dec", ProjectCheck-Raffers)
+- `e4052dd72d6ffd89d50ea029db2146cf422a8966` ("Header navigation: Home, Pricing, Stage 2 and Sign in/Sign out in the top bar; Stage 2 in the phone menu", ProjectCheck-Raffers)
+- `b6a8d9a77f1f29dd2ffce95de2e11a2dc6249128` ("Merge pull request #43 from ProjectCheck-Raffers/upload-guidance-stage2-21dec", ProjectCheck-Raffers)
+- `c2ec3e217361f01aae89263bd60d65312b27fb0b` ("Upload instructions, accepted-formats guide & Stage 2 missing-info uploads panel", ProjectCheck-Raffers)
+- `40574bd497ed973e506ce620bf10722481b07c98` ("Merge pull request #42 from ProjectCheck-Raffers/upload-hardening-compression-21dec", ProjectCheck-Raffers)
+- `5854cecb7ebe328e1677d608080a1f28d2d5eb1d` ("docs(continuity): nightly continuity record – 2026-12-21 [skip ci]", github-actions[bot])
+- `c02cf76054c07cb6ed16d0486f9b97679db67aa2` ("Upload hardening: shared file-type and magic-byte checks, browser photo compression to 2 MB, UUID storage paths, forced downloads", ProjectCheck-Raffers)
+
+Pull requests closed or merged in the same 24 hours:
+
+- PR #45, "Stage 2: keep site boundary measurements in the background only": merged (merge commit `df88d7c7e910e329c26d96831dda85f00ebd2928`) at 2026-12-21T17:15:27Z.
+- PR #44, "Header navigation: Home, Pricing, Stage 2 and Sign in/Sign out in the top bar": merged (merge commit `12d1a6a49ddbd3ed1bcb95c528013f32240de829`) at 2026-12-21T16:28:48Z.
+- PR #43, "Upload instructions, accepted-formats guide & dynamic Stage 2 missing-info uploads panel": merged (merge commit `b6a8d9a77f1f29dd2ffce95de2e11a2dc6249128`) at 2026-12-21T15:39:48Z.
+- PR #42, "Upload hardening and photo compression (21 Dec)": merged (merge commit `40574bd497ed973e506ce620bf10722481b07c98`) at 2026-12-21T07:30:49Z.
+
+This run has no access to private chats, so any Project Check work outside GitHub cannot be determined from the repository.
+
+### Live-verified approved HEAD
+
+`df88d7c7e910e329c26d96831dda85f00ebd2928` on `approved` ("Stage 2: keep site boundary measurements in the background only (#45)", 21 December 2026 17:15 Europe/London), read live from GitHub immediately before this entry was written.
+
+### Open PRs
+
+Read live: 2 open PR(s); none touched by this record. Check-run results were not read by this run.
+
+PR #46, "Stage 2 site plan: keep satellite background, confirmed doors only, UK-nation fire exit guidance", head `fix-stage2-site-plan-21dec` (`ccba4d6385b3043ae2aad2b6a04e57c786b57db0`), base `approved` (`df88d7c7e910e329c26d96831dda85f00ebd2928`); created 21 December 2026 18:10 Europe/London, last updated 21 December 2026 18:10 Europe/London; open, not draft, unmerged; not touched.
+
+PR #23, "Read uploaded drawings and show the client what was found (includes #21 and #22)", head `drawing-reading-16dec` (`b212330a5141c7b7912882001dc32e507fbbb937`), base `approved` (`c4a9c9814dab20cff98e782295e121629e28da57`); created 16 December 2026 15:11 Europe/London, last updated 17 December 2026 14:08 Europe/London; open, not draft, unmerged; not touched.
+
+### Unresolved blockers
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+- None recorded in the previous nightly record.
+
+### Note
+
+This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
