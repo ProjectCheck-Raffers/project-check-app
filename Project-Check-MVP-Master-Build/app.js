@@ -1407,7 +1407,7 @@ function yourProjectUploadPanel(p,have){
   const prompts=[...have.filter(id=>id!=='none'),'sitePlan','sitePhotos','serviceDrawings'];
   const files=id=>(p.evidence||[]).filter(entry=>entry.uploadFor===id);
   return `<h2>Upload what you have</h2><p class="meta">${uploadsLabel(p,'Stage 1')}. Your files are kept with your project and checked in the background.</p>${uploadTipsHTML()}
-<div class="your-project-upload-list stage1-evidence-list">${prompts.map(id=>`<div class="stage1-evidence-row your-project-upload-row"><div><strong>${esc(YOUR_PROJECT_UPLOADS[id])}</strong>${files(id).length?`<p class="meta">${files(id).length} file${files(id).length===1?'':'s'} added</p>${yourProjectUploadStatus(p,id,files(id))}`:''}</div><button type="button" class="btn secondary" data-yp-upload="${id}">Upload</button></div>`).join('')}</div>
+<div class="your-project-upload-list stage1-evidence-list">${prompts.map(id=>`<div class="stage1-evidence-row your-project-upload-row"><div><strong>${esc(YOUR_PROJECT_UPLOADS[id])}</strong>${files(id).length?`<p class="meta">${files(id).length} file${files(id).length===1?'':'s'} added</p><ul class="your-project-upload-files">${files(id).map(entry=>`<li><span>${esc(entry.name)}</span><button type="button" class="btn secondary document-delete" data-yp-delete="${p.evidence.indexOf(entry)}" aria-label="Delete ${esc(entry.name)}">Delete</button></li>`).join('')}</ul>${yourProjectUploadStatus(p,id,files(id))}`:''}</div><button type="button" class="btn secondary" data-yp-upload="${id}">Upload</button></div>`).join('')}</div>
 <input id="ypUploadInput" type="file" accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" hidden><p id="ypUploadStatus" role="status" aria-live="polite"></p>`
 }
 function yourProjectMarkup(p){
@@ -1450,6 +1450,13 @@ function yourProject(id){
       // Keep what has been answered so far before the upload refreshes the panel.
       yourProjectApply(p,yourProjectCollect(root));save();
       target=button.dataset.ypUpload;input.value='';input.click()
+    });
+    uploads.querySelectorAll('[data-yp-delete]').forEach(button=>button.onclick=()=>{
+      yourProjectApply(p,yourProjectCollect(root));save();
+      deleteProjectDocumentEntry(p.id,Number(button.dataset.ypDelete),{onDone:entry=>{
+        uploads.innerHTML=yourProjectUploadPanel(p,yourProjectCollect(root).alreadyHave);wireUploads();
+        uploadNote(uploads.querySelector('#ypUploadStatus'),'Deleted '+entry.name+'.')
+      }})
     });
     input.onchange=()=>{const before=(p.evidence||[]).length;uploadProjectFiles(p,input,()=>{(p.evidence||[]).slice(before).forEach(entry=>{entry.uploadFor=target});save();uploads.innerHTML=yourProjectUploadPanel(p,yourProjectCollect(root).alreadyHave);wireUploads()},uploads.querySelector('#ypUploadStatus'))};
   };
@@ -2156,7 +2163,7 @@ function projectDocuments(id){
 if(!requireUser())return;const p=getP(id);if(!p)return route('dashboard');const docs=p.evidence||[],returnRoute=projectDocumentsReturnRoute||"stage1Workspace";
 app.innerHTML=`<div class="container customer-area project-management-page">${projectJourneyNav(p,"documents",returnRoute)}<div class="customer-heading"><div><div class="eyebrow">Project Documents</div><h1>${esc(p.name)}</h1><p class="meta">Upload and review the drawings and supporting evidence supplied for this project.</p></div></div>
 <section class="card document-upload-card"><div><h2>Upload documents</h2><p class="meta">Upload anything you have for this project. You do not need to classify or interpret it. DWG files can be downloaded and opened in CAD software; online preview is not available.</p>${uploadTipsHTML()}<div id="projectStage2Guidance">${stage2UploadsUnlocked(p)?stage2GuidancePanelHTML(p):''}</div><p id="projectDocumentUploadStatus" role="status" aria-live="polite"></p></div><label class="btn green" for="projectDocumentFiles">Choose files</label><p class="meta">${uploadsLabel(p,p.stage1Complete?p.stage:'Stage 1')}</p><input id="projectDocumentFiles" type="file" multiple accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" hidden></section>
-<section class="card management-card"><div class="document-register-heading"><div><h2>Your uploaded documents</h2><p class="meta">${docs.length} document(s) recorded</p></div><label class="field document-filter"><span>Document type</span><select id="documentDiscipline"><option>All disciplines</option><option>Architectural</option><option>Civils</option><option>Structural</option><option>Fire</option><option>Other</option></select></label></div>${docs.length?`<div class="document-table-wrap"><table class="document-register"><thead><tr><th>Document</th><th>Added</th><th>Discipline</th><th>Status</th><th>Actions</th></tr></thead><tbody>${docs.map((e,index)=>`<tr data-discipline="${esc(e.discipline||"Other")}"><td><strong>${esc(e.name)}</strong><small>Revision ${esc(e.revision||"1")}</small></td><td>${new Date(e.at).toLocaleDateString("en-GB")}</td><td><select class="document-discipline" id="documentDisciplineRow${index}" aria-label="Discipline for ${esc(e.name)}">${DOCUMENT_DISCIPLINES.map(d=>`<option ${(e.discipline||"Other")===d?"selected":""}>${d}</option>`).join("")}</select></td><td><span class="pill">${esc(e.documentStatus||"Current")}</span></td><td><div class="document-actions"><button class="btn secondary" type="button" onclick="viewProjectDocument('${p.id}',${index})">Download</button><label class="btn secondary" for="replaceDocument${index}">Replace</label><input id="replaceDocument${index}" type="file" accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" hidden></div><small class="document-reading-status">${esc(documentReadingText(e))}</small></td></tr>`).join('')}</tbody></table><p class="meta document-filter-empty" id="documentFilterEmpty" hidden>No documents in this discipline. Change the filter or set a document's discipline in the list.</p></div>`:`<div class="document-empty"><h3>No documents uploaded yet</h3><p class="meta">Use Choose files above when drawings or supporting information are available.</p></div>`}</section>
+<section class="card management-card"><div class="document-register-heading"><div><h2>Your uploaded documents</h2><p class="meta">${docs.length} document(s) recorded</p></div><label class="field document-filter"><span>Document type</span><select id="documentDiscipline"><option>All disciplines</option><option>Architectural</option><option>Civils</option><option>Structural</option><option>Fire</option><option>Other</option></select></label></div>${docs.length?`<div class="document-table-wrap"><table class="document-register"><thead><tr><th>Document</th><th>Added</th><th>Discipline</th><th>Status</th><th>Actions</th></tr></thead><tbody>${docs.map((e,index)=>`<tr data-discipline="${esc(e.discipline||"Other")}"><td><strong>${esc(e.name)}</strong><small>Revision ${esc(e.revision||"1")}</small></td><td>${new Date(e.at).toLocaleDateString("en-GB")}</td><td><select class="document-discipline" id="documentDisciplineRow${index}" aria-label="Discipline for ${esc(e.name)}">${DOCUMENT_DISCIPLINES.map(d=>`<option ${(e.discipline||"Other")===d?"selected":""}>${d}</option>`).join("")}</select></td><td><span class="pill">${esc(e.documentStatus||"Current")}</span></td><td><div class="document-actions"><button class="btn secondary" type="button" onclick="viewProjectDocument('${p.id}',${index})">Download</button><label class="btn secondary" for="replaceDocument${index}">Replace</label><input id="replaceDocument${index}" type="file" accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" hidden><button class="btn secondary document-delete" type="button" aria-label="Delete ${esc(e.name)}" onclick="deleteProjectDocumentEntry('${p.id}',${index})">Delete</button></div><small class="document-reading-status">${esc(documentReadingText(e))}</small></td></tr>`).join('')}</tbody></table><p class="meta document-filter-empty" id="documentFilterEmpty" hidden>No documents in this discipline. Change the filter or set a document's discipline in the list.</p></div>`:`<div class="document-empty"><h3>No documents uploaded yet</h3><p class="meta">Use Choose files above when drawings or supporting information are available.</p></div>`}</section>
 <div class="actions"><button class="btn secondary" onclick="returnFromProjectDocuments('${p.id}')">${returnRoute==="stage1Confirm"?"Back to Project Summary":"Back to project"}</button></div></div>`;
 // Stage 2 guidance only for unlocked projects. If the billing check is not cached yet, ask once and fill the panel in.
 if(p.stage1Complete&&!stage2UploadsUnlocked(p))stage2AccessCheck().then(()=>{const host=document.querySelector('#projectStage2Guidance');if(host&&!host.innerHTML&&stage2UploadsUnlocked(p))host.innerHTML=stage2GuidancePanelHTML(p)});
@@ -2203,6 +2210,23 @@ docs.forEach((entry,index)=>{
   finally{projectDocuments(id);if(failure)uploadNote(document.querySelector('#projectDocumentUploadStatus'),failure,document.querySelector('#projectDocumentFiles'))}
  };
 });
+}
+function deleteProjectDocumentEntry(id,index,opts){
+ const p=getP(id),entry=p?.evidence?.[index];if(!entry)return;
+ if(!confirm('Delete "'+entry.name+'" from this project?'))return;
+ p.evidence.splice(index,1);
+ // Stored copy is removed in the background; a failure there never blocks the project record.
+ if(entry.storagePath&&window.ProjectCheckPlatform?.enabled&&typeof ProjectCheckPlatform.deleteProjectDocument==='function'){
+  try{Promise.resolve(ProjectCheckPlatform.deleteProjectDocument(p.id,entry)).catch(()=>{})}catch(error){}
+ }
+ p.history=p.history||[];p.history.push({at:now(),text:'Project document deleted: '+entry.name});
+ if(typeof buildProjectEvidenceLedger==='function')buildProjectEvidenceLedger(p);
+ if(typeof buildStage2Findings==='function')buildStage2Findings(p);
+ if(typeof buildStage3Actions==='function')buildStage3Actions(p);
+ save();
+ if(opts&&typeof opts.onDone==='function')return opts.onDone(entry);
+ projectDocuments(p.id);
+ uploadNote(document.querySelector('#projectDocumentUploadStatus'),'Deleted '+entry.name+'.')
 }
 async function viewProjectDocument(id,index){
  const p=getP(id),entry=p?.evidence?.[index];if(!entry)return;

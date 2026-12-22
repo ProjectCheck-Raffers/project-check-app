@@ -227,6 +227,21 @@ async function uploadProjectDocument(projectId,file){
  ({error}=await client.from("project_events").insert({project_id:projectId,actor_id:user.id,event_type:"document.uploaded",payload:{name:name,type:contentType,size:upload.size}}));assert(error);
  return path;
 }
+async function deleteProjectDocument(projectId,entry){
+ // Never throws: the project record is already updated by the caller, so a storage problem must not block it.
+ try{
+  if(!enabled||!entry||!entry.storagePath)return {removed:false};
+  const {data:{session:cs}}=await client.auth.getSession();if(!cs)return {removed:false};
+  const {data:{user}}=await client.auth.getUser();if(!user)return {removed:false};
+  const prefix=user.id+"/"+projectId+"/";
+  const paths=[entry.storagePath,...(Array.isArray(entry.versions)?entry.versions.map(v=>v&&v.storagePath):[])].filter(path=>typeof path==="string"&&path.startsWith(prefix));
+  const unique=[...new Set(paths)];
+  if(!unique.length)return {removed:false};
+  const {error:re}=await client.storage.from("project-documents").remove(unique);assert(re);
+  const {error:de}=await client.from("documents").delete().in("storage_path",unique).eq("owner_id",user.id);assert(de);
+  return {removed:true,count:unique.length};
+ }catch(error){console.warn("Stored document could not be removed",error);return {removed:false}}
+}
 async function projectDocumentUrl(projectId,entry){
  if(!enabled)throw new Error("Platform is not configured");
  const {data:{session:cs},error:cse}=await client.auth.getSession();assert(cse);if(!cs)throw new Error("Sign in required");const {data:{user},error:ue}=await client.auth.getUser();assert(ue);if(!user)throw new Error("Sign in required");
@@ -243,5 +258,5 @@ async function projectDocumentUrl(projectId,entry){
  const {data,error}=signed;assert(error);
  return data.signedUrl;
 }
-window.ProjectCheckPlatform={projectDocumentUrl,enabled,client,turnstileSiteKey,mfaStatus,mfaEnroll,mfaVerifyEnrollment,mfaCancelEnrollment,mfaUnenroll,mfaNeedsChallenge,mfaChallengeVerify,signIn,requestPasswordReset,updatePassword,signUp,signOut,hydrateState,captureState,deleteProject,uploadProjectDocument};
+window.ProjectCheckPlatform={projectDocumentUrl,enabled,client,turnstileSiteKey,mfaStatus,mfaEnroll,mfaVerifyEnrollment,mfaCancelEnrollment,mfaUnenroll,mfaNeedsChallenge,mfaChallengeVerify,signIn,requestPasswordReset,updatePassword,signUp,signOut,hydrateState,captureState,deleteProject,deleteProjectDocument,uploadProjectDocument};
 })();
