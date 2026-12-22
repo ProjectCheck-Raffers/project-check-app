@@ -424,6 +424,38 @@ function s2cCdmLines(isNI, trades) {
   lines.push({ kind: 'text', label: 'Source', text: cdm.source });
   return lines;
 }
+// ---- Fire exits and escape routes (Stage 2 only) -----------------------------------------------------------------------------
+// Travel-distance guidance by UK nation. Guide only. Never used in Stage 1. No site boundary measurements are given.
+var S2C_FIRE_EXIT_GUIDANCE = {
+  heading: 'Fire exits and escape routes',
+  intro: 'How far people have to walk to reach a final exit (the travel distance) decides whether the doors in your Building Design are enough. It depends on the internal layout, any racking and how many people are inside. Get professional support from your building designer or fire engineer, then Building Control (Building Standards in Scotland), or ask for a fire strategy.',
+  byNation: {
+    'England': 'Approved Document B Volume 2, normal-risk general storage and industrial use with fewer than 60 people: 25 m where escape is in one direction only, and 45 m where escape is available in more than one direction. If the internal racking or layout is not yet confirmed, the travel distance is assessed at two-thirds of the direct distance.',
+    'Wales': 'Approved Document B Volume 2, normal-risk general storage and industrial use with fewer than 60 people: 25 m where escape is in one direction only, and 45 m where escape is available in more than one direction. If the internal racking or layout is not yet confirmed, the travel distance is assessed at two-thirds of the direct distance.',
+    'Scotland': 'Non-domestic Technical Handbook, Standard 2.9: general storage (Class 2) and factories: 18 m in one direction and 45 m in more than one direction. Hazardous storage (Class 1): 15 m and 32 m.',
+    'Northern Ireland': 'Technical Booklet E: confirm the exact travel-distance limits with Building Control.'
+  },
+  people: 'A warehouse is often occupied by only a small number of staff. Give your designer the most people who will be inside at once.',
+  exitsHeading: 'Where the final exits go',
+  exits: [
+    'Every final exit must open outwards at least 90 degrees onto a clear, unobstructed route to a place of safety.',
+    'Avoid placing a door where there is only tight clearance beside a boundary, retaining wall or existing building, because the door may not be able to open.',
+    'Share the existing buildings around your site, any tight access strips, and lorry and forklift routes in a live yard early with your designers and contractors, so escape routes do not come out into vehicle traffic or a dead end.'
+  ],
+  uploadHeading: 'Need info',
+  upload: 'Where the site context or the internal layout is missing, upload an existing site plan or a topographical or laser survey, or an internal racking or layout drawing. Until then this stays marked Need info.'
+};
+function s2cFireExitGuidanceLines(nation) {
+  var c = S2C_FIRE_EXIT_GUIDANCE, lines = [];
+  lines.push({ kind: 'text', label: '', text: c.intro });
+  if (nation && c.byNation[nation]) lines.push({ kind: 'text', label: nation, text: c.byNation[nation] });
+  else { lines.push({ kind: 'label', text: 'Travel distance by nation' }); S2C_NATIONS.forEach(function (n) { lines.push({ kind: 'bullet', text: n + ': ' + c.byNation[n] }); }); }
+  lines.push({ kind: 'text', label: '', text: c.people });
+  lines.push({ kind: 'label', text: c.exitsHeading });
+  c.exits.forEach(function (text) { lines.push({ kind: 'bullet', text: text }); });
+  lines.push({ kind: 'text', label: c.uploadHeading, text: c.upload });
+  return lines;
+}
 function s2cLinesHtml(lines, esc) {
   var html = '', open = false;
   var close = function () { if (open) { html += '</ul>'; open = false; } };
@@ -436,4 +468,4 @@ function s2cLinesHtml(lines, esc) {
   close();
   return html;
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = { S2C_WIND_SNOW: S2C_WIND_SNOW, S2C_SOLUTIONS: S2C_SOLUTIONS, s2cSolutionLines: s2cSolutionLines, s2cCdmLines: s2cCdmLines, S2C_UPLOAD_PROMPTS: S2C_UPLOAD_PROMPTS, S2C_PLANNING_CHECKS: S2C_PLANNING_CHECKS, s2cPlanningChecksLines: s2cPlanningChecksLines };
+if (typeof module !== 'undefined' && module.exports) module.exports = { S2C_WIND_SNOW: S2C_WIND_SNOW, S2C_SOLUTIONS: S2C_SOLUTIONS, s2cSolutionLines: s2cSolutionLines, s2cCdmLines: s2cCdmLines, S2C_UPLOAD_PROMPTS: S2C_UPLOAD_PROMPTS, S2C_PLANNING_CHECKS: S2C_PLANNING_CHECKS, s2cPlanningChecksLines: s2cPlanningChecksLines, S2C_FIRE_EXIT_GUIDANCE: S2C_FIRE_EXIT_GUIDANCE, s2cFireExitGuidanceLines: s2cFireExitGuidanceLines };

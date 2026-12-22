@@ -791,21 +791,13 @@ function pcBackgroundChecksMarkup(p, options) {
   // 2) Fire exits
   const fire = bg.fireExits;
   if (fire) {
-    const doors = fire.doors || [];
-    html += '<h4 id="quotationFireExits">Indicative fire exits</h4><p class="pc-fire-exit-note"><b>' + e(PC_FIRE_EXIT_NOTE) + '</b></p>';
-    if (doors.length) {
-      html += '<div class="svg-wrap">' + pcFireExitPlanSVG(p, fire) + '</div>';
-      html += '<p>' + doors.length + ' indicative fire exit' + (doors.length === 1 ? '' : 's') + ' — 32 m rule: one fire exit every ' + PC_FIRE_EXIT_MAX_TRAVEL + ' m around the perimeter.</p>';
-      html += '<ul class="pc-fire-exit-list">' + doors.map(d => '<li><b>' + e(d.ref) + '</b> — ' + e(PC_FIRE_EXIT_WALL_LABEL[d.wall] || d.wall) + ', approx. ' + e(String(d.offset)) + ' m from the left-hand corner viewed from outside, ' + e(String(d.width)) + ' m single fire-exit door</li>').join('') + '</ul>';
-    } else {
-      html += flag('amber', e(fire.reason || 'No indicative fire exits could be placed.'));
-    }
-    html += '<p class="meta">Customer personnel doors, double doors and roller doors are not counted as fire exits.</p>';
+    // Auto-generated indicative fire exits are not shown to clients (they stay in the saved background data only).
+    html += '<h4 id="quotationFireExits">Fire exits</h4><p>Fire exits: see \'Fire exits and escape routes\' for the travel-distance guidance for your nation. Your building designer or fire engineer confirms the final exits.</p>';
   }
   // 3) Other flags
   if ((bg.otherFlags || []).length) html += '<h4>Other flags</h4>' + bg.otherFlags.map(f => flag(f.level || 'amber', e(f.text))).join('');
   html += '<p class="meta pc-bg-racking"><b>Note:</b> ' + e(bg.rackingNote || PC_BG_RACKING_NOTE) + ' Full compartmentation and space separation are not calculated.</p>';
-  if (typeof buildingDrawingSVG === 'function') html += '<details class="pc-fire-exit-drawing"' + (opts.drawingOpen ? ' open' : '') + '><summary>Preliminary plan &amp; elevations (customer openings)</summary><div class="svg-wrap">' + buildingDrawingSVG(p) + '</div></details>';
+  if (typeof buildingDrawingSVG === 'function') html += '<details class="pc-fire-exit-drawing"' + (opts.drawingOpen ? ' open' : '') + '><summary>Preliminary plan &amp; elevations (customer openings)</summary><div class="svg-wrap">' + buildingDrawingSVG(p, { autoFireExits: false }) + '</div></details>';
   return html + '</div>';
 }
 
