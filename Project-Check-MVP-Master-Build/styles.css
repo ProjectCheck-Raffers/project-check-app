@@ -2054,3 +2054,13 @@ a.brand{text-decoration:none;color:var(--ink)}
 .topbar-nav a[aria-current="page"]::after{content:"";position:absolute;left:0;right:0;bottom:2px;height:2px;border-radius:2px;background:#08752a}
 .drawer-nav a[data-drawer-route][aria-current="page"]{background:#eaf6ed;color:#0b6f2d}
 @media(max-width:768px){.topbar-nav{display:none}}
+
+/* Document delete */
+.document-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.document-delete{color:#a12a2a;border-color:#d9aaaa}
+.document-delete:hover,.document-delete:focus-visible{color:#fff;background:#a12a2a;border-color:#a12a2a}
+.document-delete:focus-visible{outline:2px solid #a12a2a;outline-offset:2px}
+.your-project-upload-files{list-style:none;margin:6px 0;padding:0;display:grid;gap:6px}
+.your-project-upload-files li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-width:0}
+.your-project-upload-files li span{flex:1 1 140px;min-width:0;overflow-wrap:anywhere}
+.your-project-upload-files .document-delete{flex:none;min-height:36px;padding:6px 12px}
