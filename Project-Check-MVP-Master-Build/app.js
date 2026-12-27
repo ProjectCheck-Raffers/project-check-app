@@ -1479,6 +1479,7 @@ function yourProject(id){
 // Built from the existing findings (runStage1Risks p.risks1, stage1RegsFindings, stage1PermittedDevelopment) plus the
 // Your project answers. Names only: no figures, distances, sources, explanations or solutions. Stage 2 has the detail.
 const STAGE1_REPORT_GROUPS=[['planning','Your planning risks'],['fire','Your fire risks'],['regs','Your building regulations risks'],['groundworks','Your groundworks risks'],['hs','Your health and safety duties'],['notMatching','Not matching'],['needInfo','Need info']];
+const STAGE1_UNREAD_TEXT='Need info – your uploaded drawings could not be checked against your answers.';
 const STAGE1_BOUNDARY_FAULT_LINE='Fire spread to the boundary';
 const STAGE1_BOUNDARY_FIRE_RULES=['B_BOUNDARY','B_BOUNDARY_1M'];
 const STAGE1_GET_SUPPORT='Get professional support';
@@ -1596,6 +1597,11 @@ function stage1ReportLines(p){
     lines.push({kind:'heading',text:title,key});
     if(groups[key].length)groups[key].forEach(name=>lines.push({kind:'risk',text:name,lock:STAGE1_ITEM_LOCKS[name]||''}));
     else lines.push({kind:'none',text:'None from your answers.'});
+    // Stage 1 shows only this generic line for drawings that could not be read: no figures (those are Stage 2).
+    if(key==='needInfo'&&uploadReadingOn()&&window.drawingReading&&drawingReading.hasUnreadDrawings(p)){
+      if(!groups[key].length)lines.pop();
+      lines.push({kind:'none',text:STAGE1_UNREAD_TEXT})
+    }
   });
   lines.push({kind:'heading',text:'What next'});
   lines.push({kind:'decide',text:STAGE1_DECIDE_TEXT});
@@ -1805,7 +1811,7 @@ function stage2WindSnowLines(p,onScreen){
 }
 function stage2WindSnowMarkup(p){
   const c=S2C_WIND_SNOW,wind=typeof buildingDesignWindLoad==='function'?buildingDesignWindLoad(p):null;
-  return `<div class="card stage2-wind-snow" style="margin-top:18px"><h3>${esc(c.heading)}</h3><h4>${esc(c.checklistHeading)}</h4>${!stage2WindSnowDocs(p).length?`<p><span class="pill">${esc(c.emptyStatus)}</span></p>`:''}<div class="s2-callout" role="note"><strong>${esc(c.highlightHeading)}</strong><p>${esc(c.highlight)}</p><p class="s2-caveat">${esc(c.caveat)}</p></div>${s2cLinesHtml(stage2WindSnowLines(p,true),esc)}<div id="s2WindSnowSlot">${stage2UploadSlot(p,'windSnowFigures',"Your supplier's wind and snow figures",'PDF, DOCX, DOC, RTF, DWG, PNG or JPG',c.emptyButton)}</div><p id="s2WindSnowStatus" role="status" aria-live="polite" class="meta"></p>${Number.isFinite(wind)&&wind>=.85?`<p class="meta">Steel grid spacing in the fire-exit check: ${esc(c.gridRuleLabel)}.</p>`:''}</div>`
+  return `<div class="card stage2-wind-snow" style="margin-top:18px"><h3>${esc(c.heading)}</h3><h4>${esc(c.checklistHeading)}</h4>${!stage2WindSnowDocs(p).length?`<p><span class="pill">${esc(c.emptyStatus)}</span></p>`:''}<div class="s2-callout" role="note"><strong>${esc(c.highlightHeading)}</strong><p>${esc(c.highlight)}</p><p class="s2-caveat">${esc(c.caveat)}</p></div>${s2cLinesHtml(stage2WindSnowLines(p,true),esc)}<div id="s2WindSnowSlot">${stage2UploadSlot(p,'windSnowFigures',"Your supplier's wind and snow figures",'PDF, DOCX, DOC, RTF, DWG, PNG or JPG',c.emptyButton)}</div><p id="s2WindSnowStatus" role="status" aria-live="polite" class="meta"></p>${drawingReadingHost(p,'windSnowFigures')}${Number.isFinite(wind)&&wind>=.85?`<p class="meta">Steel grid spacing in the fire-exit check: ${esc(c.gridRuleLabel)}.</p>`:''}</div>`
 }
 function wireStage2WindSnow(p){
   const host=document.querySelector('#s2WindSnowSlot');if(!host)return;
@@ -1988,10 +1994,38 @@ function stage2BoundariesMarkup(p){
   return `<div class="card stage2-site-boundaries" style="margin-top:18px"><h3>Site boundaries</h3><p class="meta">From the boundary you drew in Site Layout. Approximate, not a survey.</p>${rows.length?`<dl class="stage1-basis-grid">${rows.map(([label,value])=>`<div class="stage1-basis-item"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`:'<p class="meta">No boundary drawn yet.</p>'}</div>`
 }
 // Documents and evidence: every upload with what was read from it, the evidence notices and the not-matching detail.
+// ---- Upload reading (feature flag, off by default) ---------------------------------------------------------------------------
+// Reading itself lives in drawing-reading.js: every PDF, PNG, JPG or DWG upload is read once, after it is stored, and shown in the
+// "From your drawings" panel beside the client's own answers. That panel and the "What we spotted" card are Stage 2 only; Stage 1
+// shows only a generic "Need info" line. Pointers only: a reading never fills an answer. The Stage 2 site-feature pointers
+// (drain cover, pylon, railway, trees) come from the same single call and are stored as entry.reading.
+function uploadReadingOn(){return Boolean((window.PROJECT_CHECK_PLATFORM_CONFIG||{}).uploadReading===true)}
+function drawingReadingHost(p,tag){return typeof drawingReadingHostHtml==='function'?drawingReadingHostHtml(p,tag):''}
+const STAGE2_SPOTTED_ITEMS=[
+  ['drainCoverOrManhole','Drain covers or manholes','Drain cover or manhole spotted - get professional support'],
+  ['pylonOrOverheadLine','Pylons or overhead lines','Overhead line or pylon near your building - get professional support. HSE guidance GS6 says to manage the risk for any work within 10 m of an overhead line, measured at ground level from below the nearest wire. Ask the line owner about safe clearance.'],
+  ['railwayLine','Railway lines','Railway near your site - get professional support'],
+  ['trees','Trees','Trees spotted - get professional support']
+];
+function stage2SpottedMarkup(p){
+  if(!uploadReadingOn())return '';
+  const docs=(p.evidence||[]).filter(e=>e&&e.reading&&Array.isArray(e.reading.pages));
+  const rows=STAGE2_SPOTTED_ITEMS.map(([key,label,advice])=>{
+    const names=docs.filter(e=>e.reading.pages.some(pg=>pg&&pg[key]==='seen')).map(e=>e.name||'Upload');
+    return `<li class="stage2-spotted-item"><b>${esc(label)}:</b> ${names.length?`Spotted in ${names.map(esc).join(', ')}. ${esc(advice)}`:'Need info'}</li>`
+  }).join('');
+  return `<div class="card stage2-spotted" style="margin-top:18px"><h3>What we spotted in your uploads</h3><p class="meta">These are pointers only. Your uploads cross-check your answers and never fill them in, and something not spotted does not mean it is not there.</p><ul class="stage2-spotted-list" style="margin:8px 0 0 18px;padding:0">${rows}</ul></div>`
+}
+// One plain line under an uploaded file once its drawing reading has finished (Stage 2 only). Never shows figures.
+function drawingFileStatusLine(d){
+  const dr=d&&d.drawingReading;
+  if(!uploadReadingOn()||!window.drawingReading||!dr||!['done','nothing','failed'].includes(dr.status))return '';
+  return `<p class="meta">${esc(drawingReading.plainFileStatus(d))}</p>`
+}
 function stage2DocumentsMarkup(p){
   const docs=(p.evidence||[]).filter(entry=>entry&&entry.stage!=='Quotation'),records=Array.isArray(p.evidenceRecords)?p.evidenceRecords:[],notices=stage1ConfirmationEvidenceNotices(p);
   const readings=doc=>records.filter(r=>r&&r.source_file===doc.name&&stage1HasValue(r.extracted_value)).slice(0,8);
-  const doc=d=>`<article class="confirmation-document"><div><strong>${esc(d.name||'Project document')}</strong><p class="meta">${esc(d.uploadFor&&YOUR_PROJECT_UPLOADS[d.uploadFor]?YOUR_PROJECT_UPLOADS[d.uploadFor]+' · ':'')}${esc(String(d.documentType||d.discipline||'Project document').replace(/_/g,' '))} · ${esc(clientDocStatusText(d))}</p>${readings(d).length?`<ul class="stage2-readings">${readings(d).map(r=>`<li>${esc(String(r.subject||'').replace(/_/g,' '))}: ${esc(r.extracted_value)}${r.source_page_or_section?` <span class="meta">(${esc(r.source_page_or_section)})</span>`:''}</li>`).join('')}</ul>`:''}</div><button class="btn secondary journey-edit" onclick="viewProjectDocument('${p.id}',${p.evidence.indexOf(d)})">Download</button></article>`;
+  const doc=d=>`<article class="confirmation-document"><div><strong>${esc(d.name||'Project document')}</strong><p class="meta">${esc(d.uploadFor&&YOUR_PROJECT_UPLOADS[d.uploadFor]?YOUR_PROJECT_UPLOADS[d.uploadFor]+' · ':'')}${esc(String(d.documentType||d.discipline||'Project document').replace(/_/g,' '))} · ${esc(clientDocStatusText(d))}</p>${drawingFileStatusLine(d)}${readings(d).length?`<ul class="stage2-readings">${readings(d).map(r=>`<li>${esc(String(r.subject||'').replace(/_/g,' '))}: ${esc(r.extracted_value)}${r.source_page_or_section?` <span class="meta">(${esc(r.source_page_or_section)})</span>`:''}</li>`).join('')}</ul>`:''}</div><button class="btn secondary journey-edit" onclick="viewProjectDocument('${p.id}',${p.evidence.indexOf(d)})">Download</button></article>`;
   const notice=n=>`<article class="confirmation-evidence-notice"><strong>${esc(n.label)}</strong><p>${n.type==='conflict'?`Not matching: your documents say something different from your answer`:'Your documents suggest'}${n.value?`: <b>${esc(n.value)}</b>`:''}</p><p class="meta">Source: ${esc(n.source)}${n.where?` · ${esc(n.where)}`:''}</p></article>`;
   return `<div class="card stage1-confirmation stage2-documents" style="margin-top:18px"><h3>Documents and evidence</h3><p class="meta">${docs.length} document${docs.length===1?'':'s'} uploaded. What we read from them is shown under each one; your own answers are kept separately.</p>
 <div class="confirmation-document-list">${docs.length?docs.map(doc).join(''):'<p class="meta">No documents uploaded yet.</p>'}</div>
@@ -2130,7 +2164,7 @@ async function uploadProjectFiles(p,input,refresh,status,opts){
  const files=[...input.files];if(!files.length)return;
  const guard=window.UploadGuard;
  const evidenceBefore=(p.evidence||[]).length;
- const notes=[];
+ const notes=[],toRead=[];
  const room=uploadKey(stage)?Math.max(0,UPLOAD_LIMIT-uploadsUsed(p,stage)):Infinity;
  if(!room){uploadNote(status,UPLOAD_LIMIT_MSG,input);input.value='';return}
  input.disabled=true;uploadNote(status,'Uploading documents\u2026',input);
@@ -2148,7 +2182,7 @@ async function uploadProjectFiles(p,input,refresh,status,opts){
    const before=p.evidence.length;
    // The stored (possibly compressed) file is what gets uploaded; the untouched original is what is read.
    await addEvidenceFiles(p,[prep.original],stage,'Project document uploaded',m=>notes.push(m),[{name:prep.name,size:prep.file.size,type:prep.contentType}]);
-   if(p.evidence.length>before){accepted++;if(path){p.evidence[before].storagePath=path;save()}}
+   if(p.evidence.length>before){accepted++;if(path){p.evidence[before].storagePath=path;save()}toRead.push({entry:p.evidence[before],file:prep.original})}
   }
  }catch(error){notes.push(error.message||'Document upload failed. Please try again.')}
  finally{
@@ -2156,7 +2190,9 @@ async function uploadProjectFiles(p,input,refresh,status,opts){
   const unreadable=(p.evidence||[]).slice(evidenceBefore).some(entry=>/\.(doc|rtf)$/i.test(entry.name||'')&&entry.extractionStatus==='EXTRACTION_FAILED');
   if(unreadable)notes.push('This file is saved with your project, but its text could not be read automatically.');
   refresh();
-  uploadNote(status,notes.join(' '),input)
+  uploadNote(status,notes.join(' '),input);
+  // Reading starts only now: each file is stored (a DWG is fetched by its storagePath) and any upload tag is set. Each file is read once.
+  if(window.drawingReading)toRead.forEach(item=>drawingReading.start(p,item.entry,item.file))
  }
 }
 function projectDocuments(id){
@@ -2200,12 +2236,13 @@ docs.forEach((entry,index)=>{
    const result=typeof extractEvidenceText==='function'?await extractEvidenceText(prep.original):{text:null,status:'UNSUPPORTED',note:''};
    const path=await ProjectCheckPlatform.uploadProjectDocument(p.id,prep.file);
    const {versions=[],...previous}=entry;
-   p.evidence[index]={...entry,name:prep.name,size:prep.file.size,type:prep.contentType,at:now(),storagePath:path,revision:String((Number(entry.revision)||1)+1),versions:[...versions,previous],extractedText:result.text,extractionStatus:result.status,extractionNote:result.note||''};
+   p.evidence[index]={...entry,name:prep.name,size:prep.file.size,type:prep.contentType,at:now(),storagePath:path,revision:String((Number(entry.revision)||1)+1),versions:[...versions,previous],extractedText:result.text,extractionStatus:result.status,extractionNote:result.note||'',drawingReading:undefined,reading:undefined};
    p.history.push({at:now(),text:'Document revision added: '+prep.name});
    if(typeof buildProjectEvidenceLedger==='function')buildProjectEvidenceLedger(p);
    if(typeof buildStage2Findings==='function')buildStage2Findings(p);
    if(typeof buildStage3Actions==='function')buildStage3Actions(p);
    save();
+   if(window.drawingReading)drawingReading.start(p,p.evidence[index],prep.original);
   }catch(error){failure=error.message||'Document replacement failed. The existing record was retained.'}
   finally{projectDocuments(id);if(failure)uploadNote(document.querySelector('#projectDocumentUploadStatus'),failure,document.querySelector('#projectDocumentFiles'))}
  };
@@ -3344,7 +3381,7 @@ async function startStage2(id){
   route('stage2Summary',id)
 }
 function stage2EvidencePanelHTML(p){
-return `<div class="actions"><label class="btn secondary" for="s2files" style="display:inline-block">Upload files</label></div><input type="file" id="s2files" multiple accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" style="display:none"><p class="meta">${uploadsLabel(p,p.stage)}</p><p class="meta" id="s2UploadNote" role="status" aria-live="polite"></p>${uploadTipsHTML()}${stage2GuidancePanelHTML(p)}<p class="meta">${p.evidence.length?`${p.evidence.length} file(s) recorded for this project: ${p.evidence.map(e=>esc(e.name)).join(', ')}`:'No files uploaded yet for this project.'}</p>`
+return `<div class="actions"><label class="btn secondary" for="s2files" style="display:inline-block">Upload files</label></div><input type="file" id="s2files" multiple accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" style="display:none"><p class="meta">${uploadsLabel(p,p.stage)}</p><p class="meta" id="s2UploadNote" role="status" aria-live="polite"></p>${uploadTipsHTML()}${stage2GuidancePanelHTML(p)}<p class="meta">${p.evidence.length?`${p.evidence.length} file(s) recorded for this project: ${p.evidence.map(e=>esc(e.name)).join(', ')}`:'No files uploaded yet for this project.'}</p>${drawingReadingHost(p)}`
 }
 function wireStage2EvidenceUpload(p){
 let inp=document.querySelector('#s2files');if(!inp)return;
@@ -3519,7 +3556,7 @@ function stage2PackSections(p,parts){
   const cdm=stage2PackSection('05','cdm','Client Health & Safety Duties','Your duties as the client, who to appoint, buried services and overhead lines.',
     `<div class="card stage2-project-team">${stage2CdmBlockMarkup(p)}</div><div class="s2-sub s2-team">${stage2TeamBlockMarkup(p)}</div>`);
     const uploads=stage2PackSection('06','uploads','Uploads & Quote Checks','Uploaded drawings, supplier quotes, decision notices and what we read from them.',
-    `${stage2DocumentsMarkup(p)}${parts.observations||''}${parts.next||''}`);
+    `${stage2DocumentsMarkup(p)}${drawingReadingHost(p)}${stage2SpottedMarkup(p)}${parts.observations||''}${parts.next||''}`);
   // Background checks clear the saved regs results when the design is not confirmed, so they render last (after every section above has read them).
   const bg=typeof pcBackgroundChecksRender==='function'?pcBackgroundChecksRender(p):'';
   return [planning,regs.replace('<!--s2-bg-->',()=>bg+stage2FireExitGuidanceMarkup(p)),wind,site,cdm,uploads].join('\n')
