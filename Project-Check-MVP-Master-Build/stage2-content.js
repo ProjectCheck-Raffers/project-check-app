@@ -276,7 +276,7 @@ var S2C_PLANNING_CHECKS = {
       'Pick your colours (for example RAL colours) and finishes before you apply, so your planning agent has everything to submit without visiting the site.'
     ] },
     { title: 'Drainage', lines: [
-      'Use one drainage layout for both planning and Approved Document H (drainage and waste disposal). Have it drawn before you submit, and check it against your answer on underground services and drainage.',
+      'Use one drainage layout for both planning and Approved Document H in England and Wales, Technical Handbook Section 3 in Scotland, or Technical Booklet N in Northern Ireland. Have it drawn before you submit, and check it against your answer on underground services and drainage.',
       'Ask what your council and drainage authority expect.'
     ] },
     { title: 'Surveys, levels and ground', lines: [
@@ -433,7 +433,7 @@ var S2C_FIRE_EXIT_GUIDANCE = {
     'England': 'Approved Document B Volume 2, normal-risk general storage and industrial use with fewer than 60 people: 25 m where escape is in one direction only, and 45 m where escape is available in more than one direction. If the internal racking or layout is not yet confirmed, the travel distance is assessed at two-thirds of the direct distance.',
     'Wales': 'Approved Document B Volume 2, normal-risk general storage and industrial use with fewer than 60 people: 25 m where escape is in one direction only, and 45 m where escape is available in more than one direction. If the internal racking or layout is not yet confirmed, the travel distance is assessed at two-thirds of the direct distance.',
     'Scotland': 'Non-domestic Technical Handbook, Standard 2.9: general storage (Class 2) and factories: 18 m in one direction and 45 m in more than one direction. Hazardous storage (Class 1): 15 m and 32 m.',
-    'Northern Ireland': 'Technical Booklet E: confirm the exact travel-distance limits with Building Control.'
+    'Northern Ireland': 'Technical Booklet E (Table 2.3), normal-risk industrial and storage use: 25 m where escape is in one direction only, and 45 m where escape is available in more than one direction. Confirm any other use or risk class, and the exact limits for your layout, with Building Control.'
   },
   people: 'A warehouse is often occupied by only a small number of staff. Give your designer the most people who will be inside at once.',
   exitsHeading: 'Where the final exits go',
@@ -456,6 +456,12 @@ function s2cFireExitGuidanceLines(nation) {
   lines.push({ kind: 'text', label: c.uploadHeading, text: c.upload });
   return lines;
 }
+// ---- Tall buildings and boundary-close steel frames (Stage 2 only) -----------------------------------------------------------
+// Plain guidance card. Never used in Stage 1. No site boundary measurements are given.
+var S2C_TALL_BOUNDARY_FRAMES = {
+  heading: 'Tall buildings and boundary-close steel frames',
+  text: 'Building tight to a site boundary or over 18 m high triggers stricter fire rules across the UK (England, Wales, Scotland and Northern Ireland). A wall sitting tight to a boundary usually needs fire-resisting construction and fire protection to the steel columns supporting it, alongside fire-rated roof coverings where required. Taller buildings can also trigger stricter external wall material rules and fire-service access requirements. Get professional support from your structural engineer, supplier and Building Control (or Building Standards in Scotland) before finalising the frame and cladding.'
+};
 function s2cLinesHtml(lines, esc) {
   var html = '', open = false;
   var close = function () { if (open) { html += '</ul>'; open = false; } };
@@ -468,4 +474,4 @@ function s2cLinesHtml(lines, esc) {
   close();
   return html;
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = { S2C_WIND_SNOW: S2C_WIND_SNOW, S2C_SOLUTIONS: S2C_SOLUTIONS, s2cSolutionLines: s2cSolutionLines, s2cCdmLines: s2cCdmLines, S2C_UPLOAD_PROMPTS: S2C_UPLOAD_PROMPTS, S2C_PLANNING_CHECKS: S2C_PLANNING_CHECKS, s2cPlanningChecksLines: s2cPlanningChecksLines, S2C_FIRE_EXIT_GUIDANCE: S2C_FIRE_EXIT_GUIDANCE, s2cFireExitGuidanceLines: s2cFireExitGuidanceLines };
+if (typeof module !== 'undefined' && module.exports) module.exports = { S2C_WIND_SNOW: S2C_WIND_SNOW, S2C_SOLUTIONS: S2C_SOLUTIONS, s2cSolutionLines: s2cSolutionLines, s2cCdmLines: s2cCdmLines, S2C_UPLOAD_PROMPTS: S2C_UPLOAD_PROMPTS, S2C_PLANNING_CHECKS: S2C_PLANNING_CHECKS, s2cPlanningChecksLines: s2cPlanningChecksLines, S2C_FIRE_EXIT_GUIDANCE: S2C_FIRE_EXIT_GUIDANCE, s2cFireExitGuidanceLines: s2cFireExitGuidanceLines, S2C_TALL_BOUNDARY_FRAMES: S2C_TALL_BOUNDARY_FRAMES };

@@ -1768,6 +1768,7 @@ ${stage2SolutionsMarkup(p)}
 ${stage2NationNoteMarkup(p)}
 <p class="meta">Guide only – confirm with Building Control.</p></div>
 ${stage2FireExitGuidanceMarkup(p)}
+${stage2TallBoundaryFramesMarkup(p)}
 ${stage2PlanningChecksMarkup(p)}
 <div class="stage1-confirmation stage2-guidance-notes" style="display:grid;gap:16px;margin-top:16px">${stage2EnvelopeNotesMarkup(p)}${stage2SiteNotesMarkup(p)}</div>
 ${stage2WindSnowMarkup(p)}`
@@ -1776,6 +1777,11 @@ ${stage2WindSnowMarkup(p)}`
 function stage2FireExitGuidanceMarkup(p){
   if(typeof S2C_FIRE_EXIT_GUIDANCE==='undefined'||typeof s2cFireExitGuidanceLines!=='function')return '';
   return `<div class="card stage2-guidance stage2-fire-exit-guidance" id="stage2FireExitGuidance" style="margin-top:18px"><h3>${esc(S2C_FIRE_EXIT_GUIDANCE.heading)}</h3>${s2cLinesHtml(s2cFireExitGuidanceLines(planningProjectNation(p)),esc)}<p class="meta">Guide only – confirm with Building Control.</p></div>`
+}
+// Tall buildings and boundary-close steel frames (Stage 2 only): one plain guidance card from stage2-content.js.
+function stage2TallBoundaryFramesMarkup(p){
+  if(typeof S2C_TALL_BOUNDARY_FRAMES==='undefined')return '';
+  return `<div class="card stage2-guidance stage2-tall-boundary-frames" id="stage2TallBoundaryFrames" style="margin-top:18px"><h3>${esc(S2C_TALL_BOUNDARY_FRAMES.heading)}</h3><p>${esc(S2C_TALL_BOUNDARY_FRAMES.text)}</p><p class="meta">Guide only – confirm with Building Control.</p></div>`
 }
 // Your planning checks (Stage 2 only): text from stage2-content.js, then the existing planning decision notice upload slot.
 function stage2PlanningChecksMarkup(p){
@@ -3559,7 +3565,7 @@ function stage2PackSections(p,parts){
     `${stage2DocumentsMarkup(p)}${drawingReadingHost(p)}${stage2SpottedMarkup(p)}${parts.observations||''}${parts.next||''}`);
   // Background checks clear the saved regs results when the design is not confirmed, so they render last (after every section above has read them).
   const bg=typeof pcBackgroundChecksRender==='function'?pcBackgroundChecksRender(p):'';
-  return [planning,regs.replace('<!--s2-bg-->',()=>bg+stage2FireExitGuidanceMarkup(p)),wind,site,cdm,uploads].join('\n')
+  return [planning,regs.replace('<!--s2-bg-->',()=>bg+stage2FireExitGuidanceMarkup(p)+stage2TallBoundaryFramesMarkup(p)),wind,site,cdm,uploads].join('\n')
 }
 function stage2Summary(id){
 if(!requireUser())return;let p=getP(id);if(!p)return route('dashboard');
@@ -4027,7 +4033,7 @@ if(!requireUser())return;let p=getP(id);if(!p)return;
 const fireExitCard=typeof pcBackgroundChecksRender==='function'?pcBackgroundChecksRender(p):'';
 app.innerHTML=`<div class="container"><div class="pagehead"><div><div class="eyebrow">Supplier comparison</div><h1>Supplier quotations</h1><p class="meta">${esc(p.name)}</p></div><div class="actions"><button class="btn secondary" onclick="route('stage2Summary','${esc(id)}')">Back to Stage 2</button><button class="btn secondary" onclick="route('project','${esc(id)}')">Project workspace</button></div></div>
 <div class="grid2"><div class="card"><h3>Add a quotation you already have</h3><div class="field"><label>Supplier</label><input id="qsupplier" placeholder="Supplier name"></div><div class="grid2"><div class="field"><label>Quoted price (£)</label><input id="qprice" type="number" step="1"></div><div class="field"><label>Lead time</label><input id="qlead" placeholder="e.g. 12 weeks"></div></div><div class="field"><label>What is included / excluded?</label><textarea id="qscope" placeholder="Main scope, exclusions, assumptions, optional items"></textarea></div><div class="field"><label>Quotation file</label><input id="qfile" type="file" accept=".pdf,.docx,.doc,.rtf">${uploadTipsHTML({quotation:true})}</div><button class="btn green" id="addQuoteBtn" onclick="addQuote('${esc(id)}')">Add quotation</button><p id="quoteStatus" role="status" aria-live="polite"></p></div>
-<div class="card"><span class="pill">Three suppliers</span><h3>Request three suitable quotations</h3><p>Ask for three quotations from three different suitable building suppliers.</p><p class="meta quote-building-only">${QUOTE_BUILDING_ONLY_NOTE}</p>${budgetQuoteNoteLine(p)}${p.supplierRequest?`<div class="banner green"><b>We have your request</b><div class="meta">We will be in touch about supplier quotations. ${new Date(p.supplierRequest.at).toLocaleString("en-GB")}</div></div>`:`<button class="btn green" onclick="requestThreeSuppliers('${esc(id)}')">Request 3 quotations</button>`}</div></div>
+<div class="card"><span class="pill">Three suppliers</span><h3>Request three suitable quotations</h3><p>Ask for three quotations from three different suitable building suppliers.</p><p class="meta quote-building-only">${QUOTE_BUILDING_ONLY_NOTE}</p>${budgetQuoteNoteLine(p)}${p.supplierRequest?`<div class="banner green"><b>We have your request</b><div class="meta">Your quotation request is saved in your project workspace. ${new Date(p.supplierRequest.at).toLocaleString("en-GB")}</div></div>`:`<button class="btn green" onclick="requestThreeSuppliers('${esc(id)}')">Request 3 quotations</button>`}</div></div>
 ${fireExitCard}
 <div class="card" style="margin-top:18px"><h3>Quotation comparison</h3>${p.quotes.length?`<table><thead><tr><th>Supplier</th><th>Price</th><th>Lead time</th><th>Scope / exclusions</th><th>File</th></tr></thead><tbody>${p.quotes.map(q=>`<tr><td>${esc(q.supplier)}</td><td>${q.price?`£${Number(q.price).toLocaleString()}`:'—'}</td><td>${esc(q.lead||'—')}</td><td>${esc(q.scope||'—')}</td><td class="quote-file-cell">${quoteFileCell(p,q,id)}</td></tr>`).join('')}</tbody></table>`:`<p class="meta">No quotations recorded yet.</p>`}</div></div>`
 }
@@ -4405,9 +4411,9 @@ terms:['Business Terms & Conditions (draft)','The draft business terms and condi
 privacy:['Privacy Policy','How Project Check handles your personal information.']
 };
 const NOT_FOUND_META=['Page not found','Page not found.'];
-const SITE_ORIGIN='https://project-check-app.vercel.app';
+const SITE_ORIGIN='https://www.projectcheck.co.uk';
 // The static pricing.html names this address as its canonical; keep the app in step with it.
-const PRICING_CANONICAL='https://project-check-app.vercel.app/pricing';
+const PRICING_CANONICAL='https://www.projectcheck.co.uk/pricing';
 const HOME_FAQ=[
 ["Can a prefabricated building go on my existing yard?","Prefabricated steel and aluminium buildings, extensions and canopies bolt to the surface, so they can often sit on a suitable existing base, such as a yard, lorry park or loading bay. That only works if the base suits the building."],
 ["What are the hidden costs of a prefabricated building?","You get a supplier quote and you're told to buy. Months later, the extra work turns up. Hidden costs can include your planning, your base, your fire risks, power, water and drains, your design and your duties as the client. Project Check shows which of these apply to your site."],

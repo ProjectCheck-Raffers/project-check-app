@@ -49,6 +49,7 @@ module.exports=async function uploadReading(request,response){
   if(request.method!=='POST')return R.sendError(response,405,'Method not allowed. Use POST.',{Allow:'POST'});
   const auth=await R.verifyUser(request);
   if(!auth.ok)return R.sendError(response,auth.status,auth.status===401?'Sign in required':'Not available');
+  if(!(await R.gateStage2(auth.userId,response)))return;
   const wait=rateCheck(request);
   if(wait)return R.sendError(response,429,'Too many requests. Please try again shortly.',{'Retry-After':String(wait)});
   let body=request.body;
