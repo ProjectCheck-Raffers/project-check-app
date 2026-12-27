@@ -42,6 +42,29 @@ async function verifyUser(request){
   }catch(e){logFail('auth',errInfo(e));return {ok:false,status:401}}
 }
 
+// Paid Stage 2 gate. The caller's own plan row (public.subscriptions, written only by the Stripe webhook) is read with the
+// service role, the same check as api/stage2-access.js: active, not paused, not cancelled. While Stripe is not configured
+// the app is in preview mode and access is allowed, as it is there. Returns { ok:true } or { ok:false, status }.
+async function requireStage2Entitlement(userId){
+  if(!process.env.STRIPE_SECRET_KEY||!process.env.STRIPE_PRICE_ID)return {ok:true,preview:true};
+  const base=String(process.env.SUPABASE_URL||'').replace(/\/+$/,''),key=process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if(!userId)return {ok:false,status:403};
+  if(!base||!key){logFail('entitlement','SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY not set');return {ok:false,status:503}}
+  try{
+    const res=await fetch(base+'/rest/v1/subscriptions?user_id=eq.'+encodeURIComponent(userId)+'&select=active,paused,cancelled&limit=1',{headers:{apikey:key,Authorization:'Bearer '+key},signal:AbortSignal.timeout(10000)});
+    if(!res.ok){logFail('entitlement','supabase status='+res.status);return {ok:false,status:503}}
+    const rows=await res.json(),row=Array.isArray(rows)?rows[0]:null;
+    return row&&row.active===true&&!row.paused&&!row.cancelled?{ok:true}:{ok:false,status:403};
+  }catch(e){logFail('entitlement',errInfo(e));return {ok:false,status:503}}
+}
+// Sends the 403 (or 503 when the plan could not be checked) and returns false when the user may not use the reading routes.
+async function gateStage2(userId,response){
+  const gate=await requireStage2Entitlement(userId);
+  if(gate.ok)return true;
+  sendError(response,gate.status,gate.status===403?'Stage 2 access is needed for drawing reading':'Could not check your plan. Please try again.');
+  return false;
+}
+
 const geminiKey=()=>String(process.env.GEMINI_API_KEY||'').trim();
 // 'gemini-direct' when GEMINI_API_KEY is set (takes priority), else 'gateway'.
 const readingProvider=()=>geminiKey()?'gemini-direct':'gateway';
@@ -245,4 +268,4 @@ const RULES='Rules: read only what is written or dimensioned on the drawing. Nev
 +'Set isDrawing to false for a photograph, a letter or a page that is not a building drawing. '
 +'drainCoverOrManhole, pylonOrOverheadLine, railwayLine and trees: "seen" only when clearly visible, "not_seen" when you can see the page and it is not there, "unclear" otherwise.';
 
-module.exports={GATEWAY_URL,DEFAULT_MODEL,FACT_KEYS,featureOn,modelName,logFail,errInfo,verifyUser,gatewayToken,gatewayChat,readingProvider,toGeminiParts,makeRateLimiter,sendError,parseJson,sanitiseReading,sanitiseFact,sanitiseDoor,forceLowConfidence,SCHEMA_TEXT,RULES,SITE_KEYS};
+module.exports={GATEWAY_URL,DEFAULT_MODEL,FACT_KEYS,featureOn,modelName,logFail,errInfo,verifyUser,requireStage2Entitlement,gateStage2,gatewayToken,gatewayChat,readingProvider,toGeminiParts,makeRateLimiter,sendError,parseJson,sanitiseReading,sanitiseFact,sanitiseDoor,forceLowConfidence,SCHEMA_TEXT,RULES,SITE_KEYS};

@@ -130,3 +130,55 @@ test('pure server modules load and export', () => {
   assert.ok(D !== undefined);
   assert.strictEqual(typeof require('../api/upload-reading.js'), 'function');
 });
+
+// ---- Paid Stage 2 gate on the reading routes (fetch and env are faked; no network) ----
+async function withPlan(row, run, opts) {
+  const keep = { fetch: global.fetch, env: Object.assign({}, process.env) };
+  Object.assign(process.env, { PROJECT_CHECK_UPLOAD_READING: 'on', STRIPE_SECRET_KEY: 'k', STRIPE_PRICE_ID: 'p', SUPABASE_URL: 'https://example.supabase.co', SUPABASE_PUBLISHABLE_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'svc' });
+  if (opts && opts.preview) { delete process.env.STRIPE_SECRET_KEY; delete process.env.STRIPE_PRICE_ID; }
+  const calls = [];
+  global.fetch = async (url) => {
+    calls.push(String(url));
+    if (/\/auth\/v1\/user$/.test(url)) return { ok: true, status: 200, json: async () => ({ id: 'user-1' }) };
+    if (/\/rest\/v1\/subscriptions/.test(url)) return { ok: true, status: 200, json: async () => (row ? [row] : []) };
+    throw new Error('unexpected fetch ' + url);
+  };
+  try { return await run(calls); } finally { global.fetch = keep.fetch; process.env = keep.env; }
+}
+function fakeRes() {
+  const r = { code: 0, headers: {}, body: '', setHeader(k, v) { r.headers[k] = v; }, status(c) { r.code = c; return r; }, send(b) { r.body = b; return r; }, json(b) { r.body = JSON.stringify(b); return r; }, end() { return r; } };
+  return r;
+}
+const authed = { method: 'POST', headers: { authorization: 'Bearer abcdefghijklmnop', 'x-forwarded-for': '203.0.113.9' }, body: { name: 'a.png', dataUrl: 'data:image/png;base64,AAAA' } };
+
+test('requireStage2Entitlement: only active, unpaused, uncancelled plans pass', async () => {
+  const R = require('../api/_reading.js');
+  const good = await withPlan({ active: true, paused: false, cancelled: false }, () => R.requireStage2Entitlement('user-1'));
+  assert.strictEqual(good.ok, true);
+  for (const row of [null, { active: false, paused: false, cancelled: false }, { active: true, paused: true, cancelled: false }, { active: true, paused: false, cancelled: true }]) {
+    const r = await withPlan(row, () => R.requireStage2Entitlement('user-1'));
+    assert.deepStrictEqual([r.ok, r.status], [false, 403], JSON.stringify(row));
+  }
+});
+
+test('upload-reading and drawing-dwg return 403 JSON for a free user, and the AI is never reached', async () => {
+  for (const file of ['../api/upload-reading.js', '../api/drawing-dwg.js']) {
+    const handler = require(file);
+    const res = fakeRes();
+    await withPlan({ active: false, paused: false, cancelled: false }, (calls) => handler(authed, res).then(() => {
+      assert.strictEqual(res.code, 403, file);
+      assert.match(JSON.parse(res.body).error, /Stage 2/);
+      assert.ok(calls.every((u) => !/gemini|ai-gateway/.test(u)));
+    }));
+  }
+});
+
+test('an entitled user passes the gate (upload-reading goes on to the 400 body check, not 403)', async () => {
+  const handler = require('../api/upload-reading.js');
+  const res = fakeRes();
+  await withPlan({ active: true, paused: false, cancelled: false }, () => handler(Object.assign({}, authed, { body: {} }), res));
+  assert.strictEqual(res.code, 400);
+  const dwg = require('../api/drawing-dwg.js'), res2 = fakeRes();
+  await withPlan({ active: true, paused: false, cancelled: false }, () => dwg(Object.assign({}, authed, { body: {} }), res2));
+  assert.strictEqual(res2.code, 400);
+});
