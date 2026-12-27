@@ -1,5 +1,12 @@
 {
   "functions": {
+    "api/upload-reading.js": {
+      "maxDuration": 60
+    },
+    "api/drawing-dwg.js": {
+      "maxDuration": 120,
+      "includeFiles": "api/_dwg/**"
+    },
     "api/site-constraints.js": {
       "maxDuration": 30
     },

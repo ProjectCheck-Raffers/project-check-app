@@ -258,5 +258,20 @@ async function projectDocumentUrl(projectId,entry){
  const {data,error}=signed;assert(error);
  return data.signedUrl;
 }
-window.ProjectCheckPlatform={projectDocumentUrl,enabled,client,turnstileSiteKey,mfaStatus,mfaEnroll,mfaVerifyEnrollment,mfaCancelEnrollment,mfaUnenroll,mfaNeedsChallenge,mfaChallengeVerify,signIn,requestPasswordReset,updatePassword,signUp,signOut,hydrateState,captureState,deleteProject,deleteProjectDocument,uploadProjectDocument};
+// Drawing reading: the signed-in user's access token (sent as a Bearer token to /api/upload-reading and /api/drawing-dwg),
+// and a short-lived signed link to a stored file (always a download link, like every other signed link here; the server fetches it, nothing is shown in the page).
+async function accessToken(){
+ if(!enabled)return "";
+ const {data:{session}}=await client.auth.getSession();
+ return session?.access_token||"";
+}
+async function storedFileSignedUrl(path,seconds=120){
+ if(!enabled)throw new Error("Platform is not configured");
+ const {data:{user},error:ue}=await client.auth.getUser();assert(ue);if(!user)throw new Error("Sign in required");
+ if(!path||!String(path).startsWith(user.id+"/"))throw new Error("File does not belong to this account.");
+ const safeName="drawing";
+ const {data,error}=await client.storage.from("project-documents").createSignedUrl(path,seconds,{download:safeName});assert(error);
+ return data.signedUrl;
+}
+window.ProjectCheckPlatform={accessToken,storedFileSignedUrl,projectDocumentUrl,enabled,client,turnstileSiteKey,mfaStatus,mfaEnroll,mfaVerifyEnrollment,mfaCancelEnrollment,mfaUnenroll,mfaNeedsChallenge,mfaChallengeVerify,signIn,requestPasswordReset,updatePassword,signUp,signOut,hydrateState,captureState,deleteProject,deleteProjectDocument,uploadProjectDocument};
 })();
