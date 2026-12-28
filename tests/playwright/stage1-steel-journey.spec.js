@@ -82,7 +82,7 @@ test('new steel project uses two questions and retains map order and edited fact
   await page.locator('#psSiteEvidence').selectOption('No');
   await page.locator('#saveProjectSettings').click();
   await expect(page.getByText('Other temperature requirement — 1.5°C')).toBeVisible();
-  await openFromDrawer(page,'Initial Questions','stage1');
+  await openFromDrawer(page,'Your project','stage1');
   await expect(page.getByRole('list',{name:'Stage 1 questions'}).getByRole('listitem')).toHaveCount(2);
   await expect(page.getByText('Will the building be heated?')).toHaveCount(0);
   await expect(page.getByText('What is currently on the area where the building will sit?')).toHaveCount(0);
@@ -127,7 +127,7 @@ test('existing project preserves old answers and uses the current steel options'
   await page.goto('/#projectSettings/'+existingId);
   await expect(page.locator('#psTemperatureCondition')).toHaveValue('Ambient working temperature — heated');
   await expect(page.locator('#psExistingBase')).toHaveValue('Tarmac or asphalt');
-  await openFromDrawer(page,'Initial Questions','stage1');
+  await openFromDrawer(page,'Your project','stage1');
   await expect(page.getByText('Stage 1 · Question 2 of 2')).toBeVisible();
   await page.getByRole('button',{name:'Back',exact:true}).click();
   await expect(page.locator('#answer')).toHaveValue('0');
@@ -152,7 +152,7 @@ for(const [width,height] of [[390,844],[430,932],[768,1024],[1024,768],[1440,900
     const pages=[
       ['Project Overview','stage1Workspace','h1','Project Mount'],
       ['Project Details','projectSettings','h1','Edit project details'],
-      ['Initial Questions','stage1','.q-content h2','vehicle doors'],
+      ['Your project','stage1','.q-content h2','vehicle doors'],
       ['Project Documents','projectDocuments','h1','Project Mount'],
       ['Project Summary','stage1Confirm','h1','Check what we already know'],
       ['Site Layout','siteLayout','h1','Position your building'],
@@ -261,7 +261,7 @@ for(const [width,height] of [[390,844],[768,1024],[1440,900]]){
     await expectBothRecords();
     await openFromDrawer(page,'Stage 1 Free Report','stage1Summary');
     await expectBothRecords();
-    await openFromDrawer(page,'Initial Questions','stage1');
+    await openFromDrawer(page,'Your project','stage1');
     await page.getByRole('button',{name:'Edit vehicle door requirements'}).click();
     await expect(page.locator('#answer')).toHaveValue('1');
     await page.getByRole('button',{name:'Save & continue'}).click();

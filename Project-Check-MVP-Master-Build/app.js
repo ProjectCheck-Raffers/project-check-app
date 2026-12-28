@@ -171,21 +171,23 @@ PC_LOGO_DATA_URL=await new Promise((resolve,reject)=>{let reader=new FileReader(
 }catch(e){/* logo asset optional at runtime; title block/PDF fall back to text only */}
 }
 loadLogoDataUrl();
-// Loads the approved illustrative industrial-building reference image
-// (assets/project-check-building-reports.png, unaltered) once as a data URI so
-// downloadReport() can embed it in the Stage 1/2 PDF alongside the on-screen report.
-// Falls back to no image (never a substitute) if the asset can't be loaded.
-let PC_BUILDING_REPORT_DATA_URL=null;
-async function loadBuildingReportDataUrl(){
+// Compact copies of the approved logo and the illustrative industrial-building reference image, used only inside the
+// Stage 1/2 PDF. The full-size PNG files (2190 x 1574 and 1536 x 1024) were embedded uncompressed by jsPDF and made the
+// Board Sign-Off PDF 17.8 MB; these JPEGs (assets/*-pdf.jpg) keep it well under 1 MB. The full-size logo stays for the drawing title block.
+// Each falls back to no image (never a substitute) if the asset can't be loaded.
+let PC_BUILDING_REPORT_DATA_URL=null,PC_LOGO_PDF_DATA_URL=null;
+async function loadPdfImageDataUrl(path){
 try{
-let res=await fetch('assets/project-check-building-reports.png');
-// fetch() only rejects on network failure, not on HTTP error status — an ok check
-// is required or a 404/500 response body would otherwise be read as if it were
-// the image and embedded as a broken/garbage data URI.
-if(!res.ok)return;
+let res=await fetch(path);
+// fetch() only rejects on network failure, not on HTTP error status, so check ok: a 404/500 body must not be embedded as an image.
+if(!res.ok)return null;
 let blob=await res.blob();
-PC_BUILDING_REPORT_DATA_URL=await new Promise((resolve,reject)=>{let reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob)})
-}catch(e){/* reference image optional at runtime; PDF simply omits it */}
+return await new Promise((resolve,reject)=>{let reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob)})
+}catch(e){return null}
+}
+async function loadBuildingReportDataUrl(){
+PC_LOGO_PDF_DATA_URL=await loadPdfImageDataUrl('assets/project-check-logo-pdf.jpg');
+PC_BUILDING_REPORT_DATA_URL=await loadPdfImageDataUrl('assets/project-check-building-reports-pdf.jpg');
 }
 loadBuildingReportDataUrl();
 const SITE_SHELL_ROUTES=new Set(["home","signin","create","createProject","dashboard","project","projectSettings","projectDocuments","stage1Workspace","stage1","yourProject","stage1Summary","stage1Confirm","siteLayout","buildingLayout","stage2","stage2Summary","stage2Report","quotes","quotationSummary","pricing","profile","profileEdit","terms","privacy","contact"]);
@@ -283,7 +285,7 @@ journey.innerHTML=`
 }
 
 function syncAuth(){
-const on=!!state.user,parts=(location.hash.slice(1)||"home").split("/"),r=parts[0],id=parts[1],authenticatedPage=["createProject","dashboard","project","projectSettings","projectDocuments","stage1Workspace","stage1Confirm","siteLayout","buildingLayout","profile","profileEdit"].includes(r);
+const on=!!state.user;document.body.dataset.signedIn=on?"true":"false";const parts=(location.hash.slice(1)||"home").split("/"),r=parts[0],id=parts[1],authenticatedPage=["createProject","dashboard","project","projectSettings","projectDocuments","stage1Workspace","stage1Confirm","siteLayout","buildingLayout","profile","profileEdit"].includes(r);
 const included=SITE_SHELL_ROUTES.has(r),quick=document.querySelector("#quickActionBtn"),projectsButton=document.querySelector("#projectsBtn"),profileButton=document.querySelector("#profileBtn");
 document.querySelector("#siteNavActions").hidden=!included;
 const drawerContact=document.querySelector("#drawerContact");if(drawerContact)drawerContact.hidden=!CONTACT_ENQUIRIES_ON;
@@ -313,7 +315,34 @@ let mfaPending=false;
 let sessionRestoring=Boolean(window.ProjectCheckPlatform?.enabled)&&!stage1ReviewRequested;
 const PUBLIC_ROUTES_NO_WAIT=['home','signin','create','terms','privacy','contact','pricing'];
 function routeWaitsForSession(r,restoring){return Boolean(restoring)&&!PUBLIC_ROUTES_NO_WAIT.includes(r)}
-async function restorePlatformSession(){if(!sessionRestoring)return;try{let remote=await ProjectCheckPlatform.hydrateState();if(remote.mfaRequired){mfaPending=true;state.user=null;state.users=[];state.projects=[];save()}else if(remote.user){state.user=remote.user;state.users=remote.users;state.projects=remote.projects;save()}}catch(e){console.error('Project Check: session restore failed',e)}finally{sessionRestoring=false;syncAuth();render()}}
+// Opens the "Choose a new password" panel. Used for the PASSWORD_RECOVERY event and for ?recovery=1 / type=recovery links.
+function openPasswordReset(){
+if(document.querySelector('.modal #authPanelReset'))return;
+if(/type=recovery|access_token=/.test(location.hash))try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+authModal('reset');
+}
+async function restorePlatformSession(){
+if(!sessionRestoring)return;
+const platform=window.ProjectCheckPlatform;
+try{
+// A recovery link signs the user in, but they must set a new password first, so the normal signed-in view stays closed.
+if(platform.isRecovering?.()){state.user=null;state.users=[];state.projects=[];save();return}
+let remote=await platform.hydrateState();
+if(platform.isRecovering?.()){state.user=null;state.users=[];state.projects=[];save();return}
+if(remote.mfaRequired){mfaPending=true;state.user=null;state.users=[];state.projects=[];save()}else if(remote.user){state.user=remote.user;state.users=remote.users;state.projects=remote.projects;save()}
+}catch(e){console.error('Project Check: session restore failed',e)}
+finally{
+sessionRestoring=false;syncAuth();
+if(platform.isRecovering?.()){render();openPasswordReset();return}
+const current=(location.hash.slice(1)||'').split('/')[0];
+// The sign-in and create-account pages are already on screen. Drawing them again here wiped what the visitor had typed
+// and swallowed their first click on "Sign in". A visitor who is now signed in (e.g. after the confirmation link) goes to My Projects.
+if(['signin','create'].includes(current)&&!state.user&&!mfaPending)return;
+if(['signin','create'].includes(current)&&state.user)return route('dashboard');
+render();
+}
+}
+window.ProjectCheckPlatform?.onPasswordRecovery?.(()=>{if(!sessionRestoring)openPasswordReset()});
 setTimeout(restorePlatformSession,0);
 // Approved Four-Icon Set (2026-08-30): all four CHECK/UNDERSTAND/DECIDE/
 // MOVE FORWARD icons now use the owner's approved reference image
@@ -486,6 +515,8 @@ function turnstileWidgets(root){
   reset(slotId){const w=widgets[slotId];if(!w)return;w.token='';try{if(w.id!==null&&window.turnstile)window.turnstile.reset(w.id)}catch(e){}}
  };
 }
+// Email and message handed from the create-account page to the sign-in page (see goSignin inside authModal).
+let authCarry=null;
 function authModal(initialPanel='signin',embedded=false){
 if(['signin','create'].includes(initialPanel)&&!embedded){route(initialPanel);return;}
 let previousBodyOverflow=document.body.style.overflow;if(!embedded)document.body.style.overflow='hidden';
@@ -494,6 +525,7 @@ const journeyHtml=HOMEPAGE_JOURNEY.map(j=>`<div class="journey-step"><div class=
 d.innerHTML=`<div class="card auth-modal">
 <div class="auth-main">
 <div class="auth-modal-header"><img class="auth-logo" src="assets/project-check-logo.png" alt="Project Check — Know before you build."><button type="button" class="auth-close" id="authClose" aria-label="Close">&times;</button></div>
+<div class="auth-banner" id="authBanner"><p class="form-status" id="authStatus" role="status" hidden></p><p class="form-error" id="authError" role="alert" hidden></p><div class="auth-resend" id="authResendRow" hidden><button type="button" class="btn outline-green full" id="resendConfirmBtn">Resend confirmation email</button></div></div>
 <div class="auth-panel" id="authPanelSignin">
 <div class="auth-intro"><span class="auth-badge">Secure sign in</span><h2>Welcome back</h2><p class="meta auth-center">Sign in to continue your Project Check.</p></div>
 <button class="btn green full" id="adminQuickBtn" hidden aria-hidden="true" tabindex="-1">Admin</button>
@@ -507,12 +539,12 @@ ${turnstileKey()?'<div class="turnstile-slot" id="siTurnstile"></div>':''}
 </div>
 <div class="auth-panel" id="authPanelRecovery" style="display:none">
 <div class="auth-intro"><span class="auth-badge">Secure recovery</span><h2>Reset your password</h2><p class="meta auth-center">Enter your business email and we will send you a secure reset link.</p></div>
-<div class="field"><label>Business email</label><input id="recoveryEmail" type="email" autocomplete="email" placeholder="name@company.com"></div>
+<div class="field"><label for="recoveryEmail">Business email</label><input id="recoveryEmail" type="email" autocomplete="email" placeholder="name@company.com"></div>
 <button class="btn green full" id="requestRecoveryBtn">Send reset link</button>
 <p class="auth-switch"><button type="button" class="linklike" id="cancelRecovery">Return to sign in</button></p>
 </div>
 <div class="auth-panel" id="authPanelReset" style="display:none">
-<div class="auth-intro"><span class="auth-badge">Secure recovery</span><h2>Choose a new password</h2><p class="meta auth-center">Use at least 8 characters. Your password is sent securely and is never stored by Project Check.</p></div>
+<div class="auth-intro"><span class="auth-badge">Secure recovery</span><h2>Choose a new password</h2><p class="meta auth-center">${PASSWORD_RULE_TEXT} Your password is sent securely and is never stored by Project Check.</p></div>
 <div class="field"><label>New password</label><div class="password-field"><input id="resetPass" type="password" autocomplete="new-password" placeholder="Enter a new password"><button type="button" class="pw-toggle" data-target="resetPass" aria-label="Show password">${AUTH_EYE_ICON}</button></div></div>
 <div class="field"><label>Confirm new password</label><div class="password-field"><input id="resetPassConfirm" type="password" autocomplete="new-password" placeholder="Enter it again"><button type="button" class="pw-toggle" data-target="resetPassConfirm" aria-label="Show password">${AUTH_EYE_ICON}</button></div></div>
 <button class="btn green full" id="resetPasswordBtn">Save new password</button>
@@ -558,7 +590,10 @@ footer.innerHTML='<img src="assets/project-check-banner-logo.png" alt="Project C
 app.appendChild(footer);
 }else document.body.appendChild(d);
 // Customer registration stays visible on the secure test platform. The existing\n// Create a free account control opens the established registration panel.
-d.querySelector('#authClose').onclick=()=>closeAuthModal(d,previousBodyOverflow);
+d.querySelector('#authClose').onclick=()=>{
+// Closing the reset form without a new password must not leave the recovery link's session signed in.
+if(d.querySelector('#authPanelReset').style.display==='block'){const platform=window.ProjectCheckPlatform;if(platform?.enabled){platform.clearRecovery();platform.signOut().catch(e=>console.error('Project Check: sign out failed',e))}const clean=new URL(location.href);clean.searchParams.delete('recovery');try{history.replaceState({},'',clean.pathname+clean.search)}catch(e){}}
+closeAuthModal(d,previousBodyOverflow)};
 // Accessible show/hide password toggle (2026-09-10): a real <button>, so
 // Enter/Space already activate it via this same click handler with no
 // extra keydown wiring needed. Swaps the icon AND the aria-label together
@@ -574,7 +609,14 @@ btn.innerHTML=reveal?AUTH_EYE_OFF_ICON:AUTH_EYE_ICON;
 });
 const turnstile=turnstileWidgets(d);
 let afterMfa=null;
-const showPanel=which=>{['Signin','Recovery','Reset','Create','Mfa'].forEach(name=>{d.querySelector('#authPanel'+name).style.display=which===name.toLowerCase()?'block':'none'});if(which==='signin')turnstile.render('siTurnstile');if(which==='create')turnstile.render('caTurnstile');if(which==='mfa'){const c=d.querySelector('#mfaCode');setTimeout(()=>c.focus(),0)}};
+// On-page messages (no pop-ups). status = role="status", error = role="alert"; both stay until the next action.
+const statusEl=d.querySelector('#authStatus'),errorEl=d.querySelector('#authError'),resendRow=d.querySelector('#authResendRow'),resendBtn=d.querySelector('#resendConfirmBtn');
+let resendEmail='';
+const clearBanner=()=>{statusEl.hidden=true;errorEl.hidden=true;resendRow.hidden=true;statusEl.textContent='';errorEl.textContent=''};
+const showBanner=(el,text,resend)=>{clearBanner();el.textContent=text;el.hidden=false;resendRow.hidden=!resend;try{el.scrollIntoView({block:'nearest'})}catch(e){}};
+const say=(text,resend)=>showBanner(statusEl,text,resend);
+const warn=(text,resend)=>showBanner(errorEl,text,resend);
+const showPanel=which=>{clearBanner();['Signin','Recovery','Reset','Create','Mfa'].forEach(name=>{d.querySelector('#authPanel'+name).style.display=which===name.toLowerCase()?'block':'none'});if(which==='signin')turnstile.render('siTurnstile');if(which==='create')turnstile.render('caTurnstile');if(which==='mfa'){const c=d.querySelector('#mfaCode');setTimeout(()=>c.focus(),0)}};
 const finishSignIn=async()=>{const remote=await ProjectCheckPlatform.hydrateState();if(remote.mfaRequired){showMfaStep(null);return}if(!remote.user)throw new Error('Sign in failed.');mfaPending=false;state.user=remote.user;state.users=remote.users;state.projects=remote.projects;save();closeAuthModal(d,previousBodyOverflow);syncAuth();route('dashboard')};
 const showMfaStep=(next,message)=>{afterMfa=next||finishSignIn;mfaPending=true;const c=d.querySelector('#mfaCode'),er=d.querySelector('#mfaError');c.value='';er.hidden=!message;er.textContent=message||'';showPanel('mfa')};
 const mfaCancel=async()=>{try{await ProjectCheckPlatform.signOut()}catch(e){console.error('Project Check: sign out failed',e)}mfaPending=false;state.user=null;state.users=[];state.projects=[];save();syncAuth();d.querySelector('#mfaCode').value='';d.querySelector('#mfaError').hidden=true;showPanel('signin')};
@@ -592,64 +634,90 @@ d.querySelector('#mfaVerifyBtn').onclick=async()=>{
 const passInput=d.querySelector('#caPass'),passLive=d.querySelector('#caPassLive');
 passInput.addEventListener('input',()=>{const v=passInput.value;if(!v){passLive.textContent='';passLive.className='pw-live';return}const problem=passwordProblem(v);passLive.textContent=problem||'Looks good.';passLive.className='pw-live '+(problem?'pw-live-warn':'pw-live-ok')});
 d.querySelector('#showCreate').onclick=()=>embedded?route('create'):showPanel('create');
-d.querySelector('#showSignin').onclick=()=>embedded?route('signin'):showPanel('signin');
+// Moves to the sign-in form with the email filled in, and an optional on-page message. The embedded sign-in page is a separate
+// screen, so the email and message are handed over through authCarry and picked up when it is drawn.
+const goSignin=(email,message,resend)=>{
+ if(embedded){authCarry={email,message,resend};route('signin');return}
+ if(email)d.querySelector('#siEmail').value=email;
+ showPanel('signin');
+ if(message)say(message,resend);
+ resendEmail=email||'';
+};
+d.querySelector('#showSignin').onclick=()=>goSignin(d.querySelector('#caEmail').value.trim().toLowerCase());
 d.querySelector('#showRecovery').onclick=()=>{d.querySelector('#recoveryEmail').value=d.querySelector('#siEmail').value.trim().toLowerCase();showPanel('recovery')};
-d.querySelector('#cancelRecovery').onclick=()=>showPanel('signin');
+d.querySelector('#cancelRecovery').onclick=()=>goSignin(d.querySelector('#recoveryEmail').value.trim().toLowerCase());
 d.querySelector('#requestRecoveryBtn').onclick=async()=>{
- const email=d.querySelector('#recoveryEmail').value.trim().toLowerCase();
- if(!email)return alert('Enter your business email.');
- if(!window.ProjectCheckPlatform?.enabled)return alert('Secure password recovery is unavailable.');
- try{await ProjectCheckPlatform.requestPasswordReset(email);alert('If a Project Check account exists for that email, a secure reset link has been sent.');showPanel('signin')}catch(e){alert(e.message||'Password recovery could not be started. Please try again.')}
+ const btn=d.querySelector('#requestRecoveryBtn'),email=d.querySelector('#recoveryEmail').value.trim().toLowerCase();
+ if(!email)return warn('Enter your business email.');
+ if(!window.ProjectCheckPlatform?.enabled)return warn('Secure password recovery is unavailable.');
+ btn.disabled=true;
+ try{await ProjectCheckPlatform.requestPasswordReset(email);goSignin(email,'If a Project Check account exists for '+email+', a secure reset link has been sent. Open it, choose a new password, then sign in.')}catch(e){warn(e.message||'Password recovery could not be started. Please try again.')}
+ finally{btn.disabled=false}
 };
 d.querySelector('#resetPasswordBtn').onclick=async()=>{
- const password=d.querySelector('#resetPass').value,confirmation=d.querySelector('#resetPassConfirm').value;
- if(password.length<8)return alert('Use a password of at least 8 characters.');
- if(password!==confirmation)return alert('The passwords do not match.');
- if(!window.ProjectCheckPlatform?.enabled)return alert('Secure password recovery is unavailable.');
+ const btn=d.querySelector('#resetPasswordBtn'),password=d.querySelector('#resetPass').value,confirmation=d.querySelector('#resetPassConfirm').value;
+ const problem=passwordProblem(password);
+ if(problem)return warn(PASSWORD_RULE_TEXT+' '+problem);
+ if(password!==confirmation)return warn('The passwords do not match.');
+ if(!window.ProjectCheckPlatform?.enabled)return warn('Secure password recovery is unavailable.');
+ btn.disabled=true;
  try{
   if(await ProjectCheckPlatform.mfaNeedsChallenge()){showMfaStep(()=>d.querySelector('#resetPasswordBtn').onclick());return}
   await ProjectCheckPlatform.updatePassword(password);
   const cleanUrl=new URL(location.href);cleanUrl.searchParams.delete('recovery');cleanUrl.hash='';history.replaceState({},'',cleanUrl.pathname+cleanUrl.search);
   await finishSignIn();
- }catch(e){alert(e.message||'Your password could not be updated. Please request a new reset link.')}
+ }catch(e){warn(e.message||'Your password could not be updated. Please request a new reset link.')}
+ finally{btn.disabled=false}
+};
+resendBtn.onclick=async()=>{
+ const email=(resendEmail||d.querySelector('#siEmail').value||d.querySelector('#caEmail').value).trim().toLowerCase();
+ if(!email)return warn('Enter your business email first.',true);
+ if(!window.ProjectCheckPlatform?.enabled)return warn('Secure account access is unavailable.');
+ const captchaToken=turnstile.token('siTurnstile');
+ if(turnstileKey()&&!captchaToken)return warn('Please complete the security check below, then press Resend again.',true);
+ resendBtn.disabled=true;
+ try{try{await ProjectCheckPlatform.resendConfirmation(email,captchaToken||undefined)}finally{turnstile.reset('siTurnstile')}say('We have sent another confirmation email to '+email+'. Check your inbox and spam folder.',true)}
+ catch(e){warn(e.message||'The confirmation email could not be sent. Please try again.',true)}
+ finally{resendBtn.disabled=false}
 };
 showPanel(initialPanel==='reset'?'reset':(mfaPending&&window.ProjectCheckPlatform?.enabled&&initialPanel==='signin'?'mfa':initialPanel));
 afterMfa=null;
+if(authCarry){const c=authCarry;authCarry=null;if(c.email){d.querySelector('#siEmail').value=c.email;resendEmail=c.email}if(c.message)say(c.message,c.resend)}
 d.querySelector('#adminQuickBtn').onclick=async()=>{
-if(!window.ProjectCheckPlatform?.enabled)return alert('Secure platform access is unavailable.');
+if(!window.ProjectCheckPlatform?.enabled)return warn('Secure platform access is unavailable.');
 try{
 let remote=await ProjectCheckPlatform.hydrateState();
 if(remote.mfaRequired){showMfaStep(null);return}
-if(!remote.user)return alert('Sign in normally once on this device to activate CEO Admin Access.');
-if(!remote.user.isCeo)return alert('This account is not authorised for CEO Admin Access.');
+if(!remote.user)return warn('Sign in normally once on this device to activate CEO Admin Access.');
+if(!remote.user.isCeo)return warn('This account is not authorised for CEO Admin Access.');
 state.user=remote.user;state.users=remote.users;state.projects=remote.projects;save();closeAuthModal(d,previousBodyOverflow);syncAuth();route('dashboard')
-}catch(e){alert(e.message||'CEO Admin Access failed. Sign in normally once to renew this device session.')}
+}catch(e){warn(e.message||'CEO Admin Access failed. Sign in normally once to renew this device session.')}
 };
 d.querySelector('#signinBtn').onclick=async()=>{
 let email=d.querySelector('#siEmail').value.trim().toLowerCase(),pass=d.querySelector('#siPass').value;
-if(!email||!pass)return alert('Enter your business email and password.');
+if(!email||!pass)return warn('Enter your business email and password.');
 if(window.ProjectCheckPlatform?.enabled){
  const captchaToken=turnstile.token('siTurnstile');
- if(turnstileKey()&&!captchaToken)return alert('Please complete the security check.');
+ if(turnstileKey()&&!captchaToken)return warn('Please complete the security check.');
  try{
   try{await ProjectCheckPlatform.signIn(email,pass,captchaToken||undefined)}finally{turnstile.reset('siTurnstile')}
   if(await ProjectCheckPlatform.mfaNeedsChallenge()){d.querySelector('#siPass').value='';showMfaStep(null);return}
   await finishSignIn();
- }catch(e){alert(e.message||'Sign in failed.')}
+ }catch(e){const msg=e.message||'Sign in failed.';if(/not confirmed/i.test(msg)){resendEmail=email;warn('Your email is not confirmed yet. Open the confirmation email we sent, or resend it below.',true)}else warn(msg)}
  return;
 }
 let u=state.users.find(x=>x.email===email);
-if(!u)return alert('No Project Check account was found for that email. Use "Create a free account" below to get started.');
-if(u.pass!==undefined){if(u.pass!==pass)return alert('Incorrect password.');let salt=randomSaltHex();u.salt=salt;u.passHash=await hashPassword(pass,salt);delete u.pass}
-else if(await hashPassword(pass,u.salt)!==u.passHash)return alert('Incorrect password.');
+if(!u)return warn('No Project Check account was found for that email. Use "Create a free account" below to get started.');
+if(u.pass!==undefined){if(u.pass!==pass)return warn('Incorrect password.');let salt=randomSaltHex();u.salt=salt;u.passHash=await hashPassword(pass,salt);delete u.pass}
+else if(await hashPassword(pass,u.salt)!==u.passHash)return warn('Incorrect password.');
 state.user={id:u.id,email:u.email};save();closeAuthModal(d,previousBodyOverflow);syncAuth();route('dashboard')};
 d.querySelector('#createBtn').onclick=async()=>{
 let name=d.querySelector('#caName').value.trim(),company=d.querySelector('#caCompany').value.trim(),companyAddress=d.querySelector('#caCompanyAddress').value.trim(),email=d.querySelector('#caEmail').value.trim().toLowerCase(),pass=d.querySelector('#caPass').value;
-if(!name||!company||!companyAddress)return alert('Enter your full name, company name and company address.');
-if(!email||!d.querySelector('#caEmail').checkValidity())return alert('Enter a valid business email.');
-{const problem=passwordProblem(pass);if(problem)return alert(PASSWORD_RULE_TEXT+' '+problem)}
+if(!name||!company||!companyAddress)return warn('Enter your full name, company name and company address.');
+if(!email||!d.querySelector('#caEmail').checkValidity())return warn('Enter a valid business email.');
+{const problem=passwordProblem(pass);if(problem)return warn(PASSWORD_RULE_TEXT+' '+problem)}
 const reusableTestEmail=["newcustomer@test.co.uk","testcustomer@test.co.uk"].includes(email);
-if(!reusableTestEmail&&state.users.find(x=>x.email===email))return alert('An account already exists for that email. Use "Sign in" instead.');
+if(!reusableTestEmail&&state.users.find(x=>x.email===email))return warn('An account already exists for that email. Use "Sign in" instead.');
 // Mobile number changed back to REQUIRED (2026-09-10, the owner's explicit
 // instruction) — supersedes the 2026-08-30 Account Gate Final Correction,
 // which had made it optional. The <input required> attribute above gives
@@ -657,13 +725,13 @@ if(!reusableTestEmail&&state.users.find(x=>x.email===email))return alert('An acc
 // check is the actual gate on the button's own click handler (a plain
 // button, not a <form> submit, so `required` alone would not block it).
 let mobile=d.querySelector('#caMobile').value.trim();
-if(!mobile)return alert('Enter your mobile number.');
-if(!d.querySelector('#caTerms').checked)return alert('Please accept the Terms & Conditions to continue.');
+if(!mobile)return warn('Enter your mobile number.');
+if(!d.querySelector('#caTerms').checked)return warn('Please accept the Terms & Conditions to continue.');
 let marketingConsent=d.querySelector('#caMarketing').checked;
 if(window.ProjectCheckPlatform?.enabled){
  const captchaToken=turnstile.token('caTurnstile');
- if(turnstileKey()&&!captchaToken)return alert('Please complete the security check.');
- try{let result;try{result=await ProjectCheckPlatform.signUp({email,password:pass,name,company,companyAddress,mobile,marketingConsent,captchaToken:captchaToken||undefined})}finally{turnstile.reset('caTurnstile')}if(!result.session){alert('Account created. Check your business email to confirm the account, then sign in.');if(embedded)route('signin');else showPanel('signin');return}await finishSignIn()}catch(e){alert(e.message||'Account creation failed.')}
+ if(turnstileKey()&&!captchaToken)return warn('Please complete the security check.');
+ try{let result;try{result=await ProjectCheckPlatform.signUp({email,password:pass,name,company,companyAddress,mobile,marketingConsent,captchaToken:captchaToken||undefined})}finally{turnstile.reset('caTurnstile')}if(!result.session){goSignin(email,'Account created. We have sent a confirmation email to '+email+'. Open it to confirm your account, then sign in.',true);return}await finishSignIn()}catch(e){warn(e.message||'Account creation failed.')}
  return;
 }
 let salt=randomSaltHex(),u={id:crypto.randomUUID(),email,name,company,companyAddress,mobile,salt,passHash:await hashPassword(pass,salt),termsAcceptedAt:now(),marketingConsent};
@@ -1674,9 +1742,24 @@ function budgetQuoteCardMarkup(p){
   const projectKeys=['On the area now','Heated or unheated','Mezzanine','Postcode area'];
   const needProject=missing.some(k=>projectKeys.includes(k)&&k!=='Postcode area'),needDesign=missing.some(k=>!projectKeys.includes(k)),needDetails=missing.includes('Postcode area');
   const fix=missing.length?`<p class="budget-quote-missing"><b>Add the missing details in your project first</b></p><div class="actions">${needProject?`<button type="button" class="btn secondary" onclick="route('yourProject','${id}')">Open Your project</button>`:''}${needDesign?`<button type="button" class="btn secondary" onclick="route('buildingLayout','${id}')">Open Building Design</button>`:''}${needDetails?`<button type="button" class="btn secondary" onclick="route('projectSettings','${id}')">Open project details</button>`:''}</div>`:'';
-  return `<section class="card budget-quote-card" style="margin-top:18px">${head}<h3>What we send</h3>${rows(details)}<p class="meta">Colours are not included. We do not send your name, company, project name or address.</p>${warn}${fix}<div class="actions"><button type="button" class="btn green" ${missing.length?'disabled':''} onclick="requestBudgetQuotes('${id}')">Request 3 free budget quotes</button></div></section>`
+  return `<section class="card budget-quote-card" style="margin-top:18px">${head}<h3>What we send</h3>${rows(details)}<p class="meta">Colours are not included. We do not send your name, company, project name or address.</p>${warn}${fix}<div class="actions"><button type="button" class="btn green" ${missing.length?'disabled':''} onclick="confirmBudgetQuotes('${id}')">Request 3 free budget quotes</button></div></section>`
 }
 const BUDGET_QUOTE_SYNC_NOTE='Your request is saved on this device, but we could not save it to your account yet. Please check your connection and sign in again if asked. It will be sent again the next time you save.';
+// Shows exactly what will be shared and only sends the request once the customer confirms. Never lists a name, company or address.
+function confirmBudgetQuotes(id){
+  const p=getP(id);if(!p||p.budgetQuoteRequest||document.querySelector('#budgetQuoteConfirm'))return;
+  const details=budgetQuoteDetails(p);if(Object.values(details).includes('Not added'))return;
+  const opener=document.activeElement,overflow=document.body.style.overflow;
+  const d=document.createElement('div');d.className='modal';d.id='budgetQuoteConfirm';
+  d.innerHTML=`<div class="card" role="dialog" aria-modal="true" aria-labelledby="bqConfirmH" aria-describedby="bqConfirmP"><h2 id="bqConfirmH">Share these details with three suppliers?</h2><p id="bqConfirmP">We will send only the details below to three suitable building suppliers so they can give you a rough budget quote.</p><dl class="budget-quote-list">${Object.entries(details).map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><p class="meta"><b>Not shared:</b> your name, company, project name or address. Only the postcode area above is sent.</p><div class="actions"><button type="button" class="btn secondary" id="bqCancel">Cancel</button><button type="button" class="btn green" id="bqConfirm">Yes, request 3 quotes</button></div></div>`;
+  const close=()=>{document.body.style.overflow=overflow;d.remove();document.removeEventListener('keydown',onKey);if(opener&&opener.isConnected)opener.focus()};
+  const onKey=e=>{if(e.key==='Escape')close();else if(e.key==='Tab'){const items=[...d.querySelectorAll('button')];const first=items[0],last=items[items.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}};
+  document.body.style.overflow='hidden';document.body.appendChild(d);document.addEventListener('keydown',onKey);
+  d.addEventListener('click',e=>{if(e.target===d)close()});
+  d.querySelector('#bqCancel').onclick=close;
+  d.querySelector('#bqConfirm').onclick=async()=>{d.querySelector('#bqConfirm').disabled=true;close();await requestBudgetQuotes(id)};
+  d.querySelector('#bqConfirm').focus();
+}
 async function requestBudgetQuotes(id){
   const p=getP(id);if(!p||p.budgetQuoteRequest)return;
   const details=budgetQuoteDetails(p);if(Object.values(details).includes('Not added'))return;
@@ -2540,7 +2623,7 @@ for(let idx=Math.max(0,startIdx);idx<questions.length;idx++){
 const question=questions[idx];
 if(!stage1QuestionAnswered(p,question))return moveStage1(id,idx);
 }
-// 12 Dec 2026: no Initial Questions are left; the journey continues on the Your project page.
+// 12 Dec 2026: no Your project are left; the journey continues on the Your project page.
 return route("yourProject",id)
 }
 function continueStage1(id){
@@ -4236,7 +4319,7 @@ doc.setDrawColor(168,216,170);doc.setLineWidth(1);doc.rect(10,10,190,277);
 // Approved Project Check logo (assets/project-check-logo.png, unaltered, 1:1) in the
 // PDF header. Falls back to plain text only — never a redrawn substitute — if the
 // asset has not finished loading when the customer clicks download.
-if(PC_LOGO_DATA_URL){doc.addImage(PC_LOGO_DATA_URL,'PNG',left,y,22,22);y+=26}
+if(PC_LOGO_PDF_DATA_URL){doc.addImage(PC_LOGO_PDF_DATA_URL,'JPEG',left,y,22,22,'pc-logo','FAST');y+=26}
 else{add('PROJECT CHECK',20,true,8);add('Know before you build',11,true,7)}
 doc.setDrawColor(210);doc.line(left,y,192,y);y+=8;
 add(`Project: ${p.name}`,12,true,7);
@@ -4254,7 +4337,7 @@ try{
 add('Illustrative reference image of a modern industrial/warehouse-style building — shown for general context only, not a depiction of your specific proposed building.',8,false,4.6);
 let refW=80,refH=refW*1024/1536;
 if(y+refH>270){doc.addPage();y=18}
-doc.addImage(PC_BUILDING_REPORT_DATA_URL,'PNG',left,y,refW,refH);y+=refH+8
+doc.addImage(PC_BUILDING_REPORT_DATA_URL,'JPEG',left,y,refW,refH,'pc-reference','FAST');y+=refH+8
 }catch(e){/* optional reference image only — a malformed data URI must not abort the whole report */}
 }
 const RETIRED_ANSWER_KEYS=['regsFireAccessElevations','regsFireAccessWidth'];
@@ -4273,7 +4356,7 @@ heading('PRELIMINARY BUILDING ILLUSTRATION');
 add('Preliminary Stage 1 illustration only. Not a construction or fabrication drawing.',8,false,5);
 let imgW=174,imgH=imgW*533/1000;
 if(y+imgH>270){doc.addPage();y=18}
-doc.addImage(img,'PNG',left,y,imgW,imgH);y+=imgH+6
+doc.addImage(img,'PNG',left,y,imgW,imgH,'pc-illustration','FAST');y+=imgH+6
 }catch(e){}
 }
 reportLines.slice(decideAt).forEach(printLine);
@@ -4534,7 +4617,7 @@ document.querySelectorAll(':is(.home-footer nav,.sitefooter-primary) button:is([
 // question-to-question flow, which calls stage1(id) directly and never
 // goes through render() for its own internal steps.
 window.scrollTo(0,0)}
-window.route=route;window.refreshSiteChecks=refreshSiteChecks;window.startStage2=startStage2;window.unlockStage2=unlockStage2;window.stage1SummaryDoorSelect=stage1SummaryDoorSelect;window.quotationSummary=quotationSummary;window.authModal=authModal;window.newProject=newProject;window.uploadDrawings=uploadDrawings;window.moveStage1=moveStage1;window.saveStage1=saveStage1;window.confirmStage1Evidence=confirmStage1Evidence;window.correctStage1Evidence=correctStage1Evidence;window.moveStage2=moveStage2;window.saveStage2=saveStage2;window.addQuote=addQuote;window.requestThreeSuppliers=requestThreeSuppliers;window.downloadReport=downloadReport;
+window.route=route;window.refreshSiteChecks=refreshSiteChecks;window.startStage2=startStage2;window.unlockStage2=unlockStage2;window.stage1SummaryDoorSelect=stage1SummaryDoorSelect;window.quotationSummary=quotationSummary;window.authModal=authModal;window.newProject=newProject;window.uploadDrawings=uploadDrawings;window.moveStage1=moveStage1;window.saveStage1=saveStage1;window.confirmStage1Evidence=confirmStage1Evidence;window.correctStage1Evidence=correctStage1Evidence;window.moveStage2=moveStage2;window.saveStage2=saveStage2;window.addQuote=addQuote;window.requestThreeSuppliers=requestThreeSuppliers;window.downloadReport=downloadReport;window.confirmBudgetQuotes=confirmBudgetQuotes;
 window.doorReview=doorReview;window.selectDoor=selectDoor;window.moveDoor=moveDoor;window.changeDoorWall=changeDoorWall;window.addDoor=addDoor;window.removeDoor=removeDoor;window.confirmDoors=confirmDoors;
 async function initializeStage1Review(){
   try {
@@ -4560,5 +4643,6 @@ if(typeof loadRegsRules==='function')loadRegsRules().then(rules=>{if(rules&&/^st
 if(stage1ReviewRequested)initializeStage1Review();
 else {
   render();
-  if(new URLSearchParams(location.search).get('recovery')==='1')setTimeout(()=>authModal('reset'),0);
+  // A recovery link (?recovery=1 or type=recovery in the hash) always opens the "Choose a new password" form.
+  if(window.ProjectCheckPlatform?.enabled?window.ProjectCheckPlatform.isRecovering?.():new URLSearchParams(location.search).get('recovery')==='1')setTimeout(openPasswordReset,0);
 }
