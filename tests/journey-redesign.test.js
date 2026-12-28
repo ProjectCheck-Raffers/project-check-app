@@ -876,7 +876,8 @@ test('Live fix: refresh waits for the stored session before any protected route 
   assert.strictEqual(ctx.routeWaitsForSession('dashboard', false), false);
   const src = read('app.js');
   assert(/if\(routeWaitsForSession\(r,sessionRestoring\)\)\{app\.replaceChildren\(\);return\}/.test(src), 'render gate');
-  assert(/finally\{sessionRestoring=false;syncAuth\(\);render\(\)\}/.test(src), 'render after restore, success or not');
+  // Batch 1: the sign-in/create pages already on screen are not drawn again (that swallowed the first click on Sign in); every other route is.
+  assert(/finally\{\s*sessionRestoring=false;syncAuth\(\);[\s\S]*?\n\s*render\(\);\s*\}\s*\}/.test(src), 'render after restore, success or not');
   assert(/persistSession:true,autoRefreshToken:true/.test(read('platform.js')));
 });
 

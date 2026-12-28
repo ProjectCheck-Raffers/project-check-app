@@ -37,7 +37,7 @@ test('drawer shows the approved project journey and locked Stage 2 only',async({
  const drawer=page.locator('#siteDrawer');
  await expect(drawer.locator('#drawerProjectName')).toHaveText('Example Project');
  await expect(drawer.getByRole('button',{name:/Project Overview/})).toHaveAttribute('aria-current','page');
- await expect(drawer.getByRole('button',{name:/Initial Questions/})).toBeVisible();
+ await expect(drawer.getByRole('button',{name:/Your project/})).toBeVisible();
  await expect(drawer.getByRole('button',{name:/Project Documents/})).toBeVisible();
  await expect(drawer.getByRole('button',{name:/Project Summary/})).toBeVisible();
  await expect(drawer.getByRole('button',{name:/Site Layout/})).toBeVisible();

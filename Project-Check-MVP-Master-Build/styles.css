@@ -2084,3 +2084,14 @@ a.brand{text-decoration:none;color:var(--ink)}
   .drawing-reading-table td::before{content:attr(data-label);flex:none;font-weight:600;color:var(--muted);text-align:left}
   .drawing-reading-doors{text-align:left}
 }
+
+/* Auth messages: on-page status and error banners replace pop-ups (sign up, resend, password reset). */
+.form-status{margin:10px 0 0;padding:9px 12px;border-radius:9px;background:#e8f5ec;color:#0b5d27;font-size:14px}
+.form-status[hidden]{display:none}
+.auth-banner{margin:0 0 6px}
+.auth-resend{margin-top:10px}
+.auth-resend[hidden]{display:none}
+
+/* The full top navigation shows from 769px, so a signed-out visitor does not also need the phone menu button.
+   Signed-in pages keep it: the menu holds the project steps. */
+@media(min-width:769px){body:not([data-signed-in="true"]) .menu-button{display:none!important}}

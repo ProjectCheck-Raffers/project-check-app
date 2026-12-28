@@ -56,6 +56,24 @@ function chronologicalChanges(previous,next){
  }
  return events;
 }
+// ---- Password recovery ----
+// The recovery link lands on /?recovery=1 (or carries type=recovery in the URL hash). The link also signs the
+// user in with a recovery session, so the app must show the "Choose a new password" form first and never open
+// the normal signed-in view. Read the URL now: Supabase clears the hash once it has used it.
+function urlLooksLikeRecovery(){
+ try{
+  const q=new URLSearchParams(window.location.search),h=new URLSearchParams(window.location.hash.replace(/^#/,""));
+  return q.get("recovery")==="1"||q.get("type")==="recovery"||h.get("type")==="recovery";
+ }catch(e){return false}
+}
+let recoveryPending=urlLooksLikeRecovery();
+const recoveryListeners=new Set();
+function announceRecovery(){recoveryPending=true;recoveryListeners.forEach(fn=>{try{fn()}catch(e){console.error("Project Check: recovery handler failed",e)}})}
+// Never await Supabase calls inside this callback (it can deadlock the auth lock); it only raises a flag.
+if(client)client.auth.onAuthStateChange(event=>{if(event==="PASSWORD_RECOVERY")setTimeout(announceRecovery,0)});
+function isRecovering(){return recoveryPending}
+function clearRecovery(){recoveryPending=false}
+function onPasswordRecovery(fn){recoveryListeners.add(fn);return()=>recoveryListeners.delete(fn)}
 const turnstileSiteKey=typeof cfg.turnstileSiteKey==="string"?cfg.turnstileSiteKey.trim():"";
 async function signIn(email,password,captchaToken){
  if(!enabled)throw new Error("Platform is not configured");
@@ -126,26 +144,33 @@ async function mfaChallengeVerify(code){
 }
 async function requestPasswordReset(email){
  if(!enabled)throw new Error("Platform is not configured");
- const redirectTo=new URL(window.location.href);redirectTo.search="";redirectTo.hash="";redirectTo.searchParams.set("recovery","1");
- const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:redirectTo.toString()});assert(error);
+ const redirectTo=new URL("/?recovery=1",window.location.origin).toString();
+ const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo});assert(error);
 }
 async function updatePassword(password){
  if(!enabled)throw new Error("Platform is not configured");
  const {data:{session},error:se}=await client.auth.getSession();assert(se);if(!session)throw new Error("This password recovery link is invalid or has expired.");
- const {data,error}=await client.auth.updateUser({password});assert(error);return data.user;
+ const {data,error}=await client.auth.updateUser({password});assert(error);recoveryPending=false;return data.user;
 }
 async function signUp({email,password,name,company,companyAddress,mobile,marketingConsent,captchaToken}){
 if(!enabled)throw new Error("Platform is not configured");
 email=String(email||"").trim().toLowerCase();
 const metadata={full_name:name,company_name:company,company_address:companyAddress,mobile_number:mobile,marketing_consent:Boolean(marketingConsent)};
 
-const signUpOptions={data:metadata};if(captchaToken)signUpOptions.captchaToken=captchaToken;
+const signUpOptions={data:metadata,emailRedirectTo:window.location.origin};if(captchaToken)signUpOptions.captchaToken=captchaToken;
 const {data,error}=await client.auth.signUp({email,password,options:signUpOptions});assert(error);
 const identities=data.user?.identities;
 if(!data.user||!Array.isArray(identities)||identities.length===0){clearPendingProfile();throw new Error("This email is already linked to an account. Sign in instead, then update your details in Profile & Settings.")}
 rememberPendingProfile({userId:data.user.id,email,name,company,companyAddress,mobile});
-if(data.session){const {error:pe}=await client.from("profiles").upsert(profileFromUser(data.user,{email,name,company,companyAddress,mobile}));assert(pe);clearPendingProfile()}
+if(data.session){const {error:pe}=await client.from("profiles").upsert(profileFromUser(data.user,{email,name,company,companyAddress,mobile}),{onConflict:"id"});assert(pe);clearPendingProfile()}
 return data;
+}
+async function resendConfirmation(email,captchaToken){
+ if(!enabled)throw new Error("Platform is not configured");
+ email=String(email||"").trim().toLowerCase();
+ if(!email)throw new Error("Enter your business email.");
+ const options={emailRedirectTo:window.location.origin};if(captchaToken)options.captchaToken=captchaToken;
+ const {error}=await client.auth.resend({type:"signup",email,options});assert(error);
 }
 async function signOut(){if(enabled){const {error}=await client.auth.signOut();assert(error)}}
 async function hydrateState(){
@@ -155,14 +180,20 @@ async function hydrateState(){
  if(await mfaNeedsChallenge())return {enabled:true,user:null,users:[],projects:[],mfaRequired:true};
  let {data:profile,error:pe}=await client.from("profiles").select("*").eq("id",user.id).maybeSingle();assert(pe);
  const pending=pendingProfileFor(user),registration=profileFromUser(user,pending);
- if(!profile){profile=registration;const {error:ie}=await client.from("profiles").insert(profile);assert(ie)}
- else{
+ if(!profile){
+  // Idempotent: a second hydrate (session restore racing the confirmation sign-in, or a second tab)
+  // must never hit HTTP 409 on profiles_pkey. A row that already exists is left untouched, then re-read.
+  const {error:ie}=await client.from("profiles").upsert(registration,{onConflict:"id",ignoreDuplicates:true});assert(ie);
+  const {data:existing,error:ee}=await client.from("profiles").select("*").eq("id",user.id).maybeSingle();assert(ee);
+  profile=existing||registration;
+ }
+ {
   // Auth metadata belongs to this exact signed-in user and is the source
   // recorded during registration/profile updates. Prefer it (and the
   // short-lived matching pending registration record) over a stale profile
   // row so details from an earlier test/customer can never win by fallback.
   const repaired={...profile,full_name:hasText(registration.full_name)?registration.full_name:profile.full_name,company_name:hasText(registration.company_name)?registration.company_name:profile.company_name,company_address:hasText(registration.company_address)?registration.company_address:(profile.company_address||""),business_email:hasText(registration.business_email)?registration.business_email:profile.business_email,mobile_number:hasText(registration.mobile_number)?registration.mobile_number:profile.mobile_number};
-  if(repaired.full_name!==profile.full_name||repaired.company_name!==profile.company_name||repaired.company_address!==(profile.company_address||"")||repaired.business_email!==profile.business_email||repaired.mobile_number!==profile.mobile_number){repaired.updated_at=new Date().toISOString();const {is_admin:_ignoredAdmin,...repairedWrite}=repaired;const {error:ue}=await client.from("profiles").upsert(repairedWrite);assert(ue);profile=repaired}
+  if(repaired.full_name!==profile.full_name||repaired.company_name!==profile.company_name||repaired.company_address!==(profile.company_address||"")||repaired.business_email!==profile.business_email||repaired.mobile_number!==profile.mobile_number){repaired.updated_at=new Date().toISOString();const {is_admin:_ignoredAdmin,...repairedWrite}=repaired;const {error:ue}=await client.from("profiles").upsert(repairedWrite,{onConflict:"id"});assert(ue);profile=repaired}
  }
  if(hasText(profile.full_name)&&hasText(profile.company_name)&&hasText(profile.business_email)&&hasText(profile.mobile_number))clearPendingProfile();
  const {data:rows,error:re}=await client.from("projects").select("project_data").eq("owner_id",user.id).order("created_at",{ascending:true});assert(re);
@@ -176,7 +207,7 @@ async function captureState(state){
  const {data:{session:cs},error:cse}=await client.auth.getSession();assert(cse);if(!cs)return {enabled:true,synced:false,reason:"signed-out"};const {data:{user},error:ue}=await client.auth.getUser();if(ue&&(ue.name==="AuthSessionMissingError"||/session missing/i.test(ue.message||"")))return {enabled:true,synced:false,reason:"signed-out"};assert(ue);if(!user)return {enabled:true,synced:false,reason:"signed-out"};
  const rawCurrent=JSON.parse(JSON.stringify(state)),current={...rawCurrent,user:rawCurrent.user?.id===user.id?rawCurrent.user:{id:user.id,email:user.email},users:(rawCurrent.users||[]).filter(item=>item.id===user.id),projects:(rawCurrent.projects||[]).filter(project=>project.owner===user.id)},previous=lastSnapshot?JSON.parse(lastSnapshot):null;
  const account=(state.users||[]).find(u=>u.id===state.user?.id)||{};
- let {error}=await client.from("profiles").upsert(profileFromUser(user,account));assert(error);
+ let {error}=await client.from("profiles").upsert(profileFromUser(user,account),{onConflict:"id"});assert(error);
  const metadata=user.user_metadata||{},metadataChanged=(hasText(account.name)&&account.name!==metadata.full_name)||(hasText(account.company)&&account.company!==metadata.company_name)||(hasText(account.companyAddress)&&account.companyAddress!==metadata.company_address)||(hasText(account.mobile)&&account.mobile!==metadata.mobile_number);
  if(metadataChanged){const {error:me}=await client.auth.updateUser({data:{full_name:account.name||"",company_name:account.company||"",company_address:account.companyAddress||"",mobile_number:account.mobile||""}});assert(me);clearPendingProfile()}
  // Only upsert projects that have actually changed since the last snapshot.
@@ -273,5 +304,5 @@ async function storedFileSignedUrl(path,seconds=120){
  const {data,error}=await client.storage.from("project-documents").createSignedUrl(path,seconds,{download:safeName});assert(error);
  return data.signedUrl;
 }
-window.ProjectCheckPlatform={accessToken,storedFileSignedUrl,projectDocumentUrl,enabled,client,turnstileSiteKey,mfaStatus,mfaEnroll,mfaVerifyEnrollment,mfaCancelEnrollment,mfaUnenroll,mfaNeedsChallenge,mfaChallengeVerify,signIn,requestPasswordReset,updatePassword,signUp,signOut,hydrateState,captureState,deleteProject,deleteProjectDocument,uploadProjectDocument};
+window.ProjectCheckPlatform={accessToken,storedFileSignedUrl,projectDocumentUrl,enabled,client,turnstileSiteKey,mfaStatus,mfaEnroll,mfaVerifyEnrollment,mfaCancelEnrollment,mfaUnenroll,mfaNeedsChallenge,mfaChallengeVerify,signIn,requestPasswordReset,updatePassword,isRecovering,clearRecovery,onPasswordRecovery,signUp,resendConfirmation,signOut,hydrateState,captureState,deleteProject,deleteProjectDocument,uploadProjectDocument};
 })();
