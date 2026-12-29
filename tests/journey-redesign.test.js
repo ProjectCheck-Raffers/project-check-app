@@ -337,16 +337,15 @@ test('Stage 1 screens and report carry none of the removed wording; fire exits o
   STAGE1_BANNED.forEach(re => assert(!re.test(report), `report: ${re}`));
   ['Fire spread to the boundary', 'Guidance only, not professional advice.'].forEach(text => assert(report.includes(text), text));
   assert(!/Building regulations exemption|Accessible access \(Part M\)/.test(report));
-  // The drawing under the report: indicative fire exits and the FE key show as in Stage 2; no roof frame or steel grid figures.
+  // The free report drawing (stage1:true) never carries the indicative fire exits or FE key; no roof frame or steel grid figures.
   p2.geometry = ctx.buildGeometry(p2);
   const draw = ctx.buildingDrawingSVG(p2, { stage1: true });
   assert(draw.length > 0 && !/Roof frames|>B1 /.test(draw), 'Stage 1 drawing');
   const full = ctx.buildingDrawingSVG(p2);
-  // Indicative fire exits now show in Stage 1 exactly as in Stage 2 (symbols and the FE key only).
-  assert.strictEqual(/FE Fire exit/.test(draw), /FE Fire exit/.test(full), 'Stage 1 fire exit key matches Stage 2');
+  assert(!/FE Fire exit/.test(draw), 'free report drawing has no fire exit key');
   p2.buildingDesign = { status: 'confirmed' };
-  const fe = ctx.pcDrawingFireExits(p2);
-  if (fe.length) assert(/FE Fire exit/.test(ctx.buildingDrawingSVG(p2, { stage1: true })), 'Stage 1 shows fire exits');
+  assert.strictEqual(ctx.pcDrawingFireExits(p2, { stage1: true }).length, 0, 'free report never draws fire exits');
+  assert(!/FE Fire exit/.test(ctx.buildingDrawingSVG(p2, { stage1: true })), 'free report drawing stays without fire exits');
   assert(/Roof frames/.test(full), 'Stage 2 drawing keeps the frames');
   // Building Design (Stage 1): no roller-door warning, no steel grid or wind line.
   assert.strictEqual(ctx.buildingDesignStage1Only({ stage1Complete: false }), true);

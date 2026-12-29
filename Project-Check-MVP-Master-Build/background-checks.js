@@ -4,9 +4,12 @@
 // Building Design is confirmed and are shown on the Stage 2 design summary
 // (#quotationSummary), the Stage 2 summary and the Quotations page. From 29 Dec
 // 2026 the indicative fire exits (industrial only) are ALSO drawn on the Building
-// Design plan and elevations once the design is confirmed, with the short note
-// PC_FIRE_EXIT_NOTE, and are removed when Edit Building Design is clicked. They are
-// never shown on Stage 1 pages, the free report or Site Layout.
+// Design plan and elevations once the design is confirmed, and on the Stage 2
+// drawings (the card below, the Doors & drawing review and any other non-Stage 1
+// buildingDrawingSVG call), each with the short note PC_FIRE_EXIT_NOTE shown only
+// when exits are drawn. They are removed when Edit Building Design is clicked.
+// They are never in the free Stage 1 report or its PDF (buildingDrawingSVG with
+// stage1:true) or on Site Layout.
 //
 // 1) Distance to boundary — per wall (Elevation A–D, as Building Design), minimum
 //    segment-to-segment distance from the saved footprint corners to the user-drawn
@@ -794,13 +797,17 @@ function pcBackgroundChecksMarkup(p, options) {
   // 2) Fire exits
   const fire = bg.fireExits;
   if (fire) {
-    // Auto-generated indicative fire exits are not shown to clients (they stay in the saved background data only).
+    // The indicative exits are drawn on the plan and elevations below (with PC_FIRE_EXIT_NOTE); the text here is guidance only.
     html += '<h4 id="quotationFireExits">Fire exits</h4><p>Fire exits: see \'Fire exits and escape routes\' for the travel-distance guidance for your nation. Your building designer or fire engineer confirms the final exits.</p>';
   }
   // 3) Other flags
   if ((bg.otherFlags || []).length) html += '<h4>Other flags</h4>' + bg.otherFlags.map(f => flag(f.level || 'amber', e(f.text))).join('');
   html += '<p class="meta pc-bg-racking"><b>Note:</b> ' + e(bg.rackingNote || PC_BG_RACKING_NOTE) + ' Full compartmentation and space separation are not calculated.</p>';
-  if (typeof buildingDrawingSVG === 'function') html += '<details class="pc-fire-exit-drawing"' + (opts.drawingOpen ? ' open' : '') + '><summary>Preliminary plan &amp; elevations (customer openings)</summary><div class="svg-wrap">' + buildingDrawingSVG(p, { autoFireExits: false }) + '</div></details>';
+  if (typeof buildingDrawingSVG === 'function') {
+    const drawFn = typeof buildingDrawingForScreen === 'function' ? buildingDrawingForScreen : buildingDrawingSVG;
+    const drawn = typeof pcDrawingFireExits === 'function' && pcDrawingFireExits(p, {}).length > 0;
+    html += '<details class="pc-fire-exit-drawing"' + (opts.drawingOpen ? ' open' : '') + '><summary>' + (drawn ? 'Preliminary plan &amp; elevations (openings and indicative fire exits)' : 'Preliminary plan &amp; elevations (customer openings)') + '</summary><div class="svg-wrap">' + drawFn(p, {}) + '</div>' + (drawn ? '<p class="meta pc-fire-exit-note">' + e(PC_FIRE_EXIT_NOTE) + '</p>' : '') + '</details>';
+  }
   return html + '</div>';
 }
 
