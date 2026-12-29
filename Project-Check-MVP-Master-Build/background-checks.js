@@ -40,7 +40,7 @@ var PC_FIRE_EXIT_CORNER_CLEARANCE = 1.0;
 var PC_FIRE_EXIT_SNAP_TOLERANCE = 1.5; // column-snap tolerance: gaps up to 33.5 m on a ~5 m bay grid
 var PC_FIRE_EXIT_COLUMN_CLEARANCE = 0.4; // 0.3 m clear of an indicative 0.2 m column (0.1 m half-width)
 var PC_FIRE_EXIT_DOOR_WIDTH = 1.0;
-var PC_BG_CHECKS_VERSION = 'bg-checks-20261114';
+var PC_BG_CHECKS_VERSION = 'bg-checks-20261229';
 var PC_FIRE_EXIT_NOTE = 'Indicative fire exits for quotation only. Final positions depend on internal layout and full fire strategy.';
 var PC_BG_RACKING_NOTE = 'Internal racking, partitions and fit-out are not modelled. Distances are straight-line, so real travel routes around racking may be longer. Review once racking/layout documents are uploaded.';
 var PC_BG_BOUNDARY_NOTE = 'Wall close to boundary — check fire protection.';
@@ -76,6 +76,12 @@ var PC_FIRE_EXIT_PD_NOTE = 'Fire exits can double as personnel doors. Indicative
 // at p.buildingDesign.fireExitRollerSides = { [rollerDoorId]: 'left'|'right' }.
 // It survives Edit (the fire exits are deleted, the preference is kept).
 function pcFireExitRollerSides(p) { const s = p && p.buildingDesign && p.buildingDesign.fireExitRollerSides; return s && typeof s === 'object' ? s : {}; }
+// Client side choice for exits that are NOT beside a roller door, stored at
+// p.buildingDesign.fireExitBaySides = { ['<wall>:<bay>']: 'left'|'right' } (bay is
+// zero-based inside the key, e.g. 'left:3'; shown to the client as bay 4). Like
+// the roller choice it survives Edit (exits deleted, preference kept).
+function pcFireExitBayKey(wall, bay) { return wall + ':' + bay; }
+function pcFireExitBaySides(p) { const s = p && p.buildingDesign && p.buildingDesign.fireExitBaySides; return s && typeof s === 'object' ? s : {}; }
 function pcFireExitPersonnelOption(p) { return Boolean(p && p.facts && p.facts.personnelDoorsAsFireExits === true); }
 // Unconfirmed preview for the option: only the roller-adjacent fire doors,
 // derived live from the current geometry (never stored).
@@ -248,7 +254,8 @@ function pcFireExitPlace(width, length, openings, options) {
         if (cols.some(k => k > offset - 1e-9 && k < offset + doorWidth + 1e-9)) return;
         if (pcFireExitBlocked(wall, offset, offset + doorWidth, openings)) return;
         const pt = pcFireExitCentre(wall, offset, doorWidth, W, L);
-        candidates.push({ wall, offset, width: doorWidth, x: pt.x, y: pt.y, t: pcFireExitLoopT(pt, W, L), column: c, columnSide: side });
+        const ci = cols.indexOf(c), bay = side === 'after' ? ci : ci - 1;
+        candidates.push({ wall, offset, width: doorWidth, x: pt.x, y: pt.y, t: pcFireExitLoopT(pt, W, L), column: c, columnSide: side, bay, baySide: side === 'after' ? 'left' : 'right' });
       });
     });
   });
@@ -301,8 +308,45 @@ function pcFireExitPlace(width, length, openings, options) {
   const wallOrder = { front: 0, right: 1, back: 2, left: 3 };
   const toDoors = list => list
     .sort((a, b) => wallOrder[a.wall] - wallOrder[b.wall] || a.offset - b.offset)
-    .map((c, i) => ({ id: 'fe' + (i + 1), ref: 'FE' + (i + 1), type: 'fireExit', wall: c.wall, elevation: PC_BG_WALL_LETTER[c.wall], offset: c.offset, width: c.width, column: c.column, columnSide: c.columnSide, x: Math.round(c.x * 100) / 100, y: Math.round(c.y * 100) / 100, auto: true, ...(c.forRoller ? { forRoller: c.forRoller, forRollerId: c.forRollerId, rollerSide: c.rollerSide, rollerAdjacent: true, ...(c.rollerSidePreferred ? { rollerSidePreferred: c.rollerSidePreferred } : {}), ...(c.sideFallback ? { sideFallback: true } : {}) } : {}) }));
+    .map((c, i) => ({ id: 'fe' + (i + 1), ref: 'FE' + (i + 1), type: 'fireExit', wall: c.wall, elevation: PC_BG_WALL_LETTER[c.wall], offset: c.offset, width: c.width, column: c.column, columnSide: c.columnSide, x: Math.round(c.x * 100) / 100, y: Math.round(c.y * 100) / 100, auto: true, ...(!c.forRoller && c.bay != null ? { bay: c.bay + 1, bayKey: pcFireExitBayKey(c.wall, c.bay), baySide: c.baySide, ...(c.bayMoveBlocked ? { bayMoveBlocked: c.bayMoveBlocked } : {}), ...(c.bayPreferred ? { bayPreferred: c.bayPreferred } : {}) } : {}), ...(c.forRoller ? { forRoller: c.forRoller, forRollerId: c.forRollerId, rollerSide: c.rollerSide, rollerAdjacent: true, ...(c.rollerSidePreferred ? { rollerSidePreferred: c.rollerSidePreferred } : {}), ...(c.sideFallback ? { sideFallback: true } : {}) } : {}) }));
   const gapsOf = list => { const ts = list.map(c => c.t).sort((a, b) => a - b); return ts.map((t, k) => (k === ts.length - 1 ? ts[0] + P : ts[k + 1]) - t); };
+  // Client choice for exits NOT beside a roller door: within its current bay an
+  // exit can sit on the left or right column side (viewed from outside; left =
+  // lower offset). A move is only made when the target spot is a clear
+  // column-side candidate, does not touch another exit, and keeps every
+  // perimeter gap within the allowed 32 m limit. Otherwise the exit stays put
+  // and bayMoveBlocked records a short reason for the other side.
+  const applyBaySides = list => {
+    const prefs = opts.baySides || {}, out = list.slice();
+    const gapOk = arr => { const g = gapsOf(arr); return g.length < 2 ? true : Math.max(...g) <= allowed + 1e-9; };
+    const clash = (arr, self, cand) => arr.some((o, k) => k !== self && (o.wall === cand.wall
+      ? cand.offset < o.offset + o.width + 0.3 - 1e-9 && cand.offset + cand.width > o.offset - 0.3 + 1e-9
+      : Math.abs(o.t - cand.t) < sep - 1e-9 || Math.abs(Math.abs(o.t - cand.t) - P) < sep - 1e-9));
+    const target = (c, side) => candidates.find(k => k.wall === c.wall && k.bay === c.bay && k.baySide === side);
+    const reasonFor = (arr, idx, side) => {
+      const c = arr[idx], t = target(c, side);
+      if (!t) return 'no clear space on the ' + side + ' of this bay';
+      if (clash(arr, idx, t)) return 'another fire exit is there';
+      const trial = arr.slice(); trial[idx] = { ...t };
+      if (!gapOk(trial)) return 'it would leave more than ' + spacing + ' m between fire exits';
+      return '';
+    };
+    const startOk = gapOk(out);
+    out.forEach((c, idx) => {
+      if (c.forRoller || c.bay == null) return;
+      const want = prefs[pcFireExitBayKey(c.wall, c.bay)];
+      if (want !== 'left' && want !== 'right') return;
+      c.bayPreferred = want;
+      if (c.baySide === want || !startOk) return;
+      if (!reasonFor(out, idx, want)) out[idx] = { ...target(c, want), bayPreferred: want };
+    });
+    out.forEach((c, idx) => {
+      if (c.forRoller || c.bay == null) return;
+      const other = c.baySide === 'left' ? 'right' : 'left', why = reasonFor(out, idx, other);
+      if (why) out[idx] = { ...c, bayMoveBlocked: { [other]: why } };
+    });
+    return out;
+  };
 
   // Personnel-door option: one fire door next to each roller door first
   // (nearest clear column-side spot on the same wall), then extra exits only
@@ -334,7 +378,7 @@ function pcFireExitPlace(width, length, openings, options) {
           extras.push(candidates[pick.i]); prevT = pick.t;
         }
       }
-      const all = fixed.concat(extras), gap = Math.max(...gapsOf(all));
+      const all = applyBaySides(fixed.concat(extras)), gap = Math.max(...gapsOf(all));
       return { ...base, doors: toDoors(all), maxPerimeterGap: Math.round(gap * 10) / 10, feasible: gap <= allowed + 1e-9, perimeter: P, minimumCount: minCount, rollerAdjacentCount: fixed.length, additionalCount: extras.length };
     }
   }
@@ -343,8 +387,9 @@ function pcFireExitPlace(width, length, openings, options) {
   for (; count <= minCount + 6 && !best; count++) best = tryCount(count);
   if (!best) return { ...base, doors: [], maxPerimeterGap: null, feasible: false, reason: 'Column-side wall space does not allow a fire exit at least every 32 m (plus snap tolerance).' };
   const used = best.chosen.length;
-  const doors = toDoors(best.chosen.map(i => candidates[i]));
-  return { ...base, doors, maxPerimeterGap: Math.round(best.gap * 10) / 10, feasible: true, perimeter: P, minimumCount: minCount, countIncreased: used > minCount, ...(opts.rollerAdjacent ? { rollerAdjacentCount: 0, additionalCount: doors.length } : {}) };
+  const chosenList = applyBaySides(best.chosen.map(i => candidates[i]));
+  const doors = toDoors(chosenList);
+  return { ...base, doors, maxPerimeterGap: Math.round(Math.max(...gapsOf(chosenList)) * 10) / 10, feasible: true, perimeter: P, minimumCount: minCount, countIncreased: used > minCount, ...(opts.rollerAdjacent ? { rollerAdjacentCount: 0, additionalCount: doors.length } : {}) };
 }
 
 // For each roller door, the clear column-side spot on the same wall nearest the
@@ -520,7 +565,7 @@ function pcBgSourceFingerprint(p) {
     PC_BG_CHECKS_VERSION, Number(g.width) || 0, Number(g.length) || 0, Number(g.eaveHeight) || 0, doors,
     (p.buildingDesign && p.buildingDesign.sourceFingerprint) || '', (p.buildingDesign && p.buildingDesign.confirmedAt) || '',
     fp.center || null, fp.corners || null, Number(fp.angle) || 0, facts.siteBoundaryStatus || '', facts.relevantBoundaries || null,
-    facts.buildingUse || facts.use || '', facts.buildingType || '', facts.personnelDoorsAsFireExits === true, pcFireExitRollerSides(p)
+    facts.buildingUse || facts.use || '', facts.buildingType || '', facts.personnelDoorsAsFireExits === true, pcFireExitRollerSides(p), pcFireExitBaySides(p)
   ]));
 }
 
@@ -579,7 +624,7 @@ function pcFireExitRefresh(p) {
   let fireExits = null;
   if (industrial) {
     const rollerAdjacent = pcFireExitPersonnelOption(p);
-    const placement = pcFireExitPlace(g.width, g.length, g.doors || [], { columns: pcBgColumns(p), rollerAdjacent, rollerSides: pcFireExitRollerSides(p) });
+    const placement = pcFireExitPlace(g.width, g.length, g.doors || [], { columns: pcBgColumns(p), rollerAdjacent, rollerSides: pcFireExitRollerSides(p), baySides: pcFireExitBaySides(p) });
     fireExits = {
       rule: '32 m rule: one fire exit every 32 m around the perimeter',
       limit: placement.limit || PC_FIRE_EXIT_MAX_TRAVEL, maxPerimeterGap: placement.maxPerimeterGap,

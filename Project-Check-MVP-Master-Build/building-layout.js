@@ -1540,6 +1540,9 @@ function buildingDesignToggleFireInfo(){
 // choice is stored at p.buildingDesign.fireExitRollerSides and placement re-runs.
 function buildingDesignFireExitSideControls(state,p){
   if(!state.locked||state.editingConfirmed||buildingDesignStage1Only(p))return '';
+  return buildingDesignRollerSideMarkup()+buildingDesignBaySideMarkup()
+}
+function buildingDesignRollerSideMarkup(){
   const doors=buildingDesignAutoFireDoors().filter(door=>door.rollerAdjacent&&door.forRollerId);
   if(!doors.length)return '';
   return '<div class="bd-fire-side-controls" id="buildingDesignFireExitSides"><strong>Fire exit beside each roller door</strong>'+doors.map(door=>{
@@ -1548,6 +1551,45 @@ function buildingDesignFireExitSideControls(state,p){
     return '<div class="bd-fire-side-row" data-fire-exit="'+esc(door.ref)+'"><span>'+label+(door.sideFallback?' <em>(no room on the '+esc(door.rollerSidePreferred)+')</em>':'')+'</span><div class="bd-bay-side-controls">'+button('left','Left of roller')+button('right','Right of roller')+'</div></div>'
   }).join('')+'</div>'
 }
+// Other fire exits (not beside a roller door, e.g. placed by the 32 m rule): each
+// can sit on the left or right of its bay (viewed from outside, left = lower
+// offset). Shown under the same rule as the roller controls. The choice is stored
+// at p.buildingDesign.fireExitBaySides keyed by wall + bay; a side that is blocked
+// (no clear space, another exit, or the 32 m gap rule) is disabled with a reason.
+function buildingDesignBaySideMarkup(){
+  const doors=buildingDesignAutoFireDoors().filter(door=>!door.rollerAdjacent&&door.bayKey);
+  if(!doors.length)return '';
+  return '<div class="bd-fire-side-controls" id="buildingDesignFireExitBaySides"><strong>Other fire exits</strong>'+doors.map(door=>{
+    const label=esc(door.ref)+' · Elevation '+esc(door.elevation)+' · bay '+esc(door.bay);
+    const button=(side,text)=>{
+      const why=(door.bayMoveBlocked&&door.bayMoveBlocked[side])||'',on=door.baySide===side;
+      return '<button type="button" class="btn secondary'+(on?' is-active':'')+'" aria-pressed="'+on+'" data-fire-bay-side="'+side+'" data-bay-key="'+esc(door.bayKey)+'"'+(why?' disabled title="Not available: '+esc(why)+'"':'')+' onclick="buildingDesignSetFireExitBaySide(\''+esc(door.bayKey)+'\',\''+side+'\')">'+text+'</button>'
+    };
+    const reasons=['left','right'].map(side=>door.bayMoveBlocked&&door.bayMoveBlocked[side]?'Not available on the '+side+': '+door.bayMoveBlocked[side]+'.':'').filter(Boolean).join(' ');
+    return '<div class="bd-fire-side-row" data-fire-exit="'+esc(door.ref)+'" data-bay-key="'+esc(door.bayKey)+'"><span>'+label+(reasons?' <em class="bd-fire-side-why">'+esc(reasons)+'</em>':'')+'</span><div class="bd-bay-side-controls">'+button('left','Left of bay')+button('right','Right of bay')+'</div></div>'
+  }).join('')+'</div>'
+}
+function buildingDesignSetFireExitBaySide(bayKey,side){
+  const state=activeBuildingDesign;
+  if(!state||!state.locked||state.editingConfirmed||(side!=='left'&&side!=='right'))return;
+  const p=getP(state.projectId);
+  if(!p||!p.buildingDesign||buildingDesignStage1Only(p)||typeof pcFireExitRefresh!=='function')return;
+  const before=buildingDesignAutoFireDoors().find(item=>item.bayKey===bayKey);
+  if(!before||(before.bayMoveBlocked&&before.bayMoveBlocked[side]))return;
+  const previous=p.buildingDesign.fireExitBaySides;
+  p.buildingDesign.fireExitBaySides={...(previous||{}),[bayKey]:side};
+  const checks=pcFireExitRefresh(p);
+  const door=((checks&&checks.fireExits&&checks.fireExits.doors)||[]).find(item=>item.bayKey===bayKey);
+  if(!door||door.baySide!==side){
+    // The placement refused the move: keep the stored choice as it was.
+    if(previous)p.buildingDesign.fireExitBaySides=previous;else delete p.buildingDesign.fireExitBaySides;
+    pcFireExitRefresh(p);
+    state.announcement=before.ref+' stays on the '+before.baySide+' of its bay.'
+  }else state.announcement=door.ref+' moved to the '+side+' of bay '+door.bay+'.';
+  save();
+  buildingDesignRenderInteractive()
+}
+window.buildingDesignSetFireExitBaySide=buildingDesignSetFireExitBaySide;
 function buildingDesignSetFireExitSide(rollerId,side){
   const state=activeBuildingDesign;
   if(!state||!state.locked||state.editingConfirmed||(side!=='left'&&side!=='right'))return;
