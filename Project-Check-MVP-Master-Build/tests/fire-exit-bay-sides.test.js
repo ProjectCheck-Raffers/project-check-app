@@ -158,7 +158,7 @@ test('the choice is in the fingerprint and survives Edit (exits deleted, prefere
   assert.ok(!p.geometry.doors.some(d => d.type === 'fireExit'), 'never stored in geometry.doors');
 });
 
-// ---- Visibility: identical to the roller controls (buildingDesignStage1Only + locked + not editing) ----
+// ---- Visibility: identical to the roller controls (locked + not editing; no Stage 1 requirement, 29 Dec 2026) ----
 function uiWith(project, state) {
   const ui = sandbox();
   vm.runInContext(read('background-checks.js') + '\n' + read('building-layout.js') + '\n;this.ui={buildingDesignFireExitSideControls,buildingDesignRollerSideMarkup,buildingDesignBaySideMarkup,setActive:(s,p)=>{activeBuildingDesign=s;getP=()=>p;save=()=>{};buildingDesignSourceGeometry=()=>({geometry:p.geometry,dimensionsChanged:false});buildingDesignFingerprint=()=>null}}', ui);
@@ -173,12 +173,12 @@ test('bay controls show exactly where the roller controls show', () => {
   rollerOn.facts.personnelDoorsAsFireExits = true;
   const cases = [
     { name: 'confirmed, stage 1 complete', p: rollerOn, state: { projectId: 'p1', locked: true }, show: true },
-    { name: 'stage 1 incomplete', p: Object.assign(project({}), { stage1Complete: false }), state: { projectId: 'p1', locked: true }, show: false },
+    { name: 'confirmed, stage 1 incomplete', p: Object.assign(project({}), { stage1Complete: false }), state: { projectId: 'p1', locked: true }, show: true },
     { name: 'editing confirmed design', p: project({}), state: { projectId: 'p1', locked: false, editingConfirmed: true }, show: false },
     { name: 'unconfirmed', p: project({}), state: { projectId: 'p1', locked: false }, show: false }
   ];
   cases.forEach(c => {
-    if (c.p === rollerOn) c.p.facts.personnelDoorsAsFireExits = true;
+    if (c.show) c.p.facts.personnelDoorsAsFireExits = true;
     const u = uiWith(c.p, c.state);
     const html = u.buildingDesignFireExitSideControls(c.state, c.p);
     assert.strictEqual(html.includes('buildingDesignFireExitBaySides'), c.show, c.name + ': bay controls');
@@ -217,8 +217,34 @@ test('the handler moves a free exit, refuses a blocked one, and keeps the stored
   assert.strictEqual(p.buildingDesign.fireExitBaySides[free.bayKey], flip(free), 'ignored while editing');
 });
 
+test('both control sets move and save with the design confirmed and Stage 1 incomplete, without completing Stage 1', () => {
+  const p = Object.assign(project({}), { stage1Complete: false });
+  p.geometry.width = 50; p.geometry.length = 100;
+  p.facts.personnelDoorsAsFireExits = true; // roller-adjacent exits need this client option
+  const state = { projectId: 'p1', locked: true };
+  let saves = 0;
+  const ui = sandbox();
+  vm.runInContext(read('background-checks.js') + '\n' + read('building-layout.js') + '\n;this.h={bay:buildingDesignSetFireExitBaySide,roller:buildingDesignSetFireExitSide,doors:buildingDesignAutoFireDoors,go:(s,p,n)=>{activeBuildingDesign=s;getP=()=>p;save=n;buildingDesignRenderInteractive=()=>{};buildingDesignSourceGeometry=()=>({geometry:p.geometry,dimensionsChanged:false});buildingDesignFingerprint=()=>null}}', ui);
+  ui.h.go(state, p, () => { saves++; });
+  const flip = s => (s === 'left' ? 'right' : 'left');
+  const free = ui.h.doors().find(d => d.bayKey && !d.bayMoveBlocked);
+  ui.h.bay(free.bayKey, flip(free.baySide));
+  assert.strictEqual(p.buildingDesign.fireExitBaySides[free.bayKey], flip(free.baySide), 'bay choice saved');
+  const roller = ui.h.doors().find(d => d.rollerAdjacent && d.forRollerId);
+  assert.ok(roller, 'roller-adjacent exit present');
+  ui.h.roller(roller.forRollerId, flip(roller.rollerSide));
+  assert.ok(p.buildingDesign.fireExitRollerSides[roller.forRollerId], 'roller choice saved');
+  assert.ok(saves >= 2, 'saved');
+  assert.strictEqual(p.stage1Complete, false, 'Stage 1 not marked complete');
+  assert.ok(!p.geometry.doors.some(d => d.type === 'fireExit'), 'never stored in geometry.doors');
+  state.editingConfirmed = true;
+  const n = saves;
+  ui.h.roller(roller.forRollerId, roller.rollerSide);
+  assert.strictEqual(saves, n, 'roller move ignored while editing');
+});
+
 test('cache-bust query strings are bumped and no banned wording is used', () => {
   assert.match(read('index.html'), /background-checks\.js\?v=fire-exits-20261229d/);
-  assert.match(read('index.html'), /building-layout\.js\?v=fire-exits-20261229c/);
+  assert.match(read('index.html'), /building-layout\.js\?v=fire-exits-20261229d/);
   assert.doesNotMatch(read('building-layout.js'), /Stuart|RAMS|first-time buyers|text-searchable/);
 });

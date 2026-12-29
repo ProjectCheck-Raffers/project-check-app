@@ -1538,8 +1538,11 @@ function buildingDesignToggleFireInfo(){
 // Confirmed design: each indicative fire exit beside a roller door can sit on the
 // left or right of that roller door (viewed from outside) — nowhere else. The
 // choice is stored at p.buildingDesign.fireExitRollerSides and placement re-runs.
+// Founder rule, 29 Dec 2026: both control sets (roller and bay) show as soon as the
+// design is confirmed (not while editing), whether or not Stage 1 is complete;
+// moving an exit never marks Stage 1 complete.
 function buildingDesignFireExitSideControls(state,p){
-  if(!state.locked||state.editingConfirmed||buildingDesignStage1Only(p))return '';
+  if(!state.locked||state.editingConfirmed)return '';
   return buildingDesignRollerSideMarkup()+buildingDesignBaySideMarkup()
 }
 function buildingDesignRollerSideMarkup(){
@@ -1553,7 +1556,8 @@ function buildingDesignRollerSideMarkup(){
 }
 // Other fire exits (not beside a roller door, e.g. placed by the 32 m rule): each
 // can sit on the left or right of its bay (viewed from outside, left = lower
-// offset). Shown under the same rule as the roller controls. The choice is stored
+// offset). Shown under the same rule as the roller controls (confirmed, not editing,
+// no Stage 1 requirement). The choice is stored
 // at p.buildingDesign.fireExitBaySides keyed by wall + bay; a side that is blocked
 // (no clear space, another exit, or the 32 m gap rule) is disabled with a reason.
 function buildingDesignBaySideMarkup(){
@@ -1573,7 +1577,7 @@ function buildingDesignSetFireExitBaySide(bayKey,side){
   const state=activeBuildingDesign;
   if(!state||!state.locked||state.editingConfirmed||(side!=='left'&&side!=='right'))return;
   const p=getP(state.projectId);
-  if(!p||!p.buildingDesign||buildingDesignStage1Only(p)||typeof pcFireExitRefresh!=='function')return;
+  if(!p||!p.buildingDesign||typeof pcFireExitRefresh!=='function')return;
   const before=buildingDesignAutoFireDoors().find(item=>item.bayKey===bayKey);
   if(!before||(before.bayMoveBlocked&&before.bayMoveBlocked[side]))return;
   const previous=p.buildingDesign.fireExitBaySides;
