@@ -318,7 +318,7 @@ test('cache-bust version is the same on every page for every changed script and 
   for (const html of pages) assert.ok(!html.includes(old), 'old version left behind');
   for (const html of pages) {
     for (const file of ['building-layout.css', 'drawing.js', 'background-checks.js', 'site-layout.js', 'building-layout.js', 'regs-checker/checker.js', 'stage2-content.js', 'app.js']) {
-      assert.ok(html.includes(file + '?v=heat-20261229b'), file);
+      assert.ok(html.includes(file + '?v=bd-help-20261229c'), file);
     }
   }
 });

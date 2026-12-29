@@ -248,8 +248,8 @@ test('both control sets move and save with the design confirmed and Stage 1 inco
 });
 
 test('cache-bust query strings are bumped and no banned wording is used', () => {
-  assert.match(read('index.html'), /background-checks\.js\?v=heat-20261229b/);
-  assert.match(read('index.html'), /building-layout\.js\?v=heat-20261229b/);
+  assert.match(read('index.html'), /background-checks\.js\?v=bd-help-20261229c/);
+  assert.match(read('index.html'), /building-layout\.js\?v=bd-help-20261229c/);
   assert.doesNotMatch(read('building-layout.js'), /Stuart|RAMS|first-time buyers|text-searchable/);
 });
 
