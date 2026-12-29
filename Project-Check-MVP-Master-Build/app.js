@@ -196,7 +196,7 @@ let drawerReturnFocus=null;
 // cannot be reached (direct URL, menu or buttons) until one is drawn; render() sends the client back to Site Layout.
 // Projects that already completed Stage 1 are never locked. Old "skipped" projects go back to drawing.
 const STAGE1_BOUNDARY_GATED_ROUTES=['buildingLayout','stage1Confirm','stage1Summary'];
-const STAGE1_BOUNDARY_REQUIRED_MESSAGE='Draw your site boundary on the map to continue.';
+const STAGE1_BOUNDARY_REQUIRED_MESSAGE='Please finish your boundary all the way round and click your first point to close it.';
 let siteLayoutGateMessage='';
 function stage1SiteBoundaryDrawn(p){
   const f=(p&&p.facts)||{};

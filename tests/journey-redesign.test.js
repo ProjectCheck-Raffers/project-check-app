@@ -167,7 +167,7 @@ test('Boundary guard: Building Design, Project Summary and the report send the c
     ctx.location.hash = `#${r}/${ID}`;
     ctx.render();
     assert.strictEqual(ctx.location.hash, `siteLayout/${ID}`, r);
-    assert.strictEqual(ctx.run('siteLayoutGateMessage'), 'Draw your site boundary on the map to continue.');
+    assert.strictEqual(ctx.run('siteLayoutGateMessage'), 'Please finish your boundary all the way round and click your first point to close it.');
     ctx.run("siteLayoutGateMessage=''");
   }
   // A drawn boundary opens them; a completed Stage 1 is never locked.
@@ -189,7 +189,7 @@ test('Site Layout: confirming with no boundary is blocked; a drawn boundary and 
   ctx.refreshSiteLayoutBoundaryUI = () => {};
   ctx.run('activeSiteLayoutBuildingConfirmed=true;activeSiteLayoutBoundaries=[];activeSiteLayoutBoundaryDraft=[];');
   ctx.confirmSiteLayout(ID);
-  assert.strictEqual(status, 'Draw your site boundary on the map to continue.');
+  assert.strictEqual(status, 'Please finish your boundary all the way round and click your first point to close it.');
   assert.notStrictEqual(p.facts.siteLayoutStatus, 'confirmed');
   ctx.run(`activeSiteLayoutBoundaries=[${JSON.stringify(LINE)}];`);
   ctx.confirmSiteLayout(ID);
