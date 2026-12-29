@@ -106,7 +106,7 @@ test('summary matches the drawn bays on each wall and lists sizes, doors and fir
   c.h.confirm();
   const html = c.h.summary(p), d = c.h.summaryData(p);
   assert.match(html, /Full design summary/);
-  assert.match(html, /100\.0 m long × 50\.0 m wide/);
+  assert.match(html, /50\.0 m wide × 100\.0 m long/);
   const cols = vm.runInContext('pcBgColumns', c)(p);
   d.bays.forEach(b => assert.strictEqual(b.count, cols[b.wall].length - 1, 'bay count from drawn columns on ' + b.wall));
   const r = d.rollers[0];
@@ -181,11 +181,11 @@ test('saving the design drops any full-design lock', () => {
 
 test('cache-bust strings for the changed files', () => {
   ['index.html', 'stage-2.html'].forEach(f => {
-    assert.match(read(f), /building-layout\.css\?v=fire-exits-20261229o/);
-    assert.match(read(f), /building-layout\.js\?v=fire-exits-20261229o/);
-    assert.match(read(f), /background-checks\.js\?v=fire-exits-20261229o/);
-    assert.match(read(f), /drawing\.js\?v=fire-exits-20261229o/);
-    assert.match(read(f), /app\.js\?v=fire-exits-20261229o/);
+    assert.match(read(f), /building-layout\.css\?v=heat-20261229a/);
+    assert.match(read(f), /building-layout\.js\?v=heat-20261229a/);
+    assert.match(read(f), /background-checks\.js\?v=heat-20261229a/);
+    assert.match(read(f), /drawing\.js\?v=heat-20261229a/);
+    assert.match(read(f), /app\.js\?v=heat-20261229a/);
   });
 });
 

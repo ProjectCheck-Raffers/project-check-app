@@ -210,7 +210,7 @@ var S2C_WIND_SNOW = {
   askHeading: 'What to ask your building supplier for',
   ask: [
     'The design wind load and design snow load they have used, and the standards they designed to.',
-    'Confirmation that the loads are for your site location (postcode sector at tender, full address once appointed) and your final building sizes (length, width, eaves height, roof pitch).',
+    'Confirmation that the loads are for your site location (postcode sector at tender, full address once appointed) and your final building sizes (width, length, eaves height, roof pitch).',
     'Confirmation of any snow drift allowance if the building is near or joined to another building.',
     'The wind rating of the roller doors and other doors they are supplying.',
     'Their structural calculations and the reaction (support load) documents for the base design.'
@@ -224,7 +224,7 @@ var S2C_WIND_SNOW = {
   emptyStatus: 'Waiting for supplier calculations',
   emptyLine: "Upload the supplier's structural calculations to see the loads they used.",
   emptyButton: 'Upload supplier calculations',
-  cardLabels: ['Peak velocity pressure qp (kN/m²) — confirm not qb or wall pressure', 'Wind basis: terrain used (country / town)', 'Roof snow load s (kN/m²) — note ground snow sk if shown', 'Snow drift allowed for', 'Building sizes used (length, width, eaves height, roof pitch)', 'Site used in the calculations', 'Standards stated', 'Roller door wind rating', 'Reaction (support load) documents included'],
+  cardLabels: ['Peak velocity pressure qp (kN/m²) — confirm not qb or wall pressure', 'Wind basis: terrain used (country / town)', 'Roof snow load s (kN/m²) — note ground snow sk if shown', 'Snow drift allowed for', 'Building sizes used (width, length, eaves height, roof pitch)', 'Site used in the calculations', 'Standards stated', 'Roller door wind rating', 'Reaction (support load) documents included'],
   notRead: 'Not read yet – ask your supplier to confirm',
   footer: 'Guidance refers to BS EN 1991-1-3 and BS EN 1991-1-4 with the UK National Annexes. Project Check does not calculate or verify structural loads; final design loads are confirmed by the building supplier or structural engineer.',
   checklistHeading: 'Wind & Snow supplier tender checklist and side-by-side quote load check',

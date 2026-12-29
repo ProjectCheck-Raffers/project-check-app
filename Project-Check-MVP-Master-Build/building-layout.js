@@ -1165,6 +1165,12 @@ function buildingDesignFullSummaryData(p){
   const bays=['front','right','back','left'].map(wall=>({wall,elevation:letters[wall],count:Math.max(0,(Array.isArray(columns[wall])?columns[wall].length:0)-1)}));
   return {length:Number(g.length)||0,width:Number(g.width)||0,eave:Number(g.eaveHeight)||0,bays,rollers,others,fires}
 }
+// The heating level from Your project (projectHeatingSummary in app.js), so every summary of the building says the same thing.
+function buildingDesignHeatingText(p){
+  if(typeof projectHeatingSummary!=='function')return '';
+  const facts=typeof projectFacts==='function'?projectFacts(p):(p&&p.facts)||{};
+  return projectHeatingSummary(facts||{})
+}
 function buildingDesignFullSummaryMarkup(p){
   if(!buildingDesignFullDesignLocked(p))return '';
   const d=buildingDesignFullSummaryData(p);
@@ -1172,7 +1178,8 @@ function buildingDesignFullSummaryMarkup(p){
   const size=door=>door.width&&door.height?' · '+door.width.toFixed(1)+' m × '+door.height.toFixed(1)+' m':'';
   const place=door=>'Elevation '+door.elevation+(door.bay?' · '+door.bay:'');
   return '<section class="bd-full-summary" id="buildingDesignFullSummary" aria-label="Full design summary"><h2>Full design summary</h2>'+
-    '<dl><div><dt>Building size</dt><dd>'+esc(d.length.toFixed(1)+' m long × '+d.width.toFixed(1)+' m wide'+(d.eave?' · eaves '+d.eave.toFixed(1)+' m':''))+'</dd></div>'+
+    '<dl><div><dt>Building size</dt><dd>'+esc(d.width.toFixed(1)+' m wide × '+d.length.toFixed(1)+' m long'+(d.eave?' · eaves '+d.eave.toFixed(1)+' m':''))+'</dd></div>'+
+    (buildingDesignHeatingText(p)?'<div><dt>Heating</dt><dd>'+esc(buildingDesignHeatingText(p))+'</dd></div>':'')+
     '<div><dt>Bays</dt><dd>'+d.bays.map(b=>esc('Elevation '+b.elevation+': '+b.count+(b.count===1?' bay':' bays'))).join(' · ')+'</dd></div></dl>'+
     '<h3>Roller doors ('+d.rollers.length+')</h3>'+(d.rollers.length?'<ul>'+d.rollers.map(door=>item(door.ref+' · '+place(door)+size(door))).join('')+'</ul>':'<p>None.</p>')+
     '<h3>Other doors ('+d.others.length+')</h3>'+(d.others.length?'<ul>'+d.others.map(door=>item(door.ref+' · '+door.kind+' · '+place(door)+size(door))).join('')+'</ul>':'<p>None.</p>')+
@@ -2233,7 +2240,7 @@ function buildingLayout(id){
   }
   const source=buildingDesignSourceGeometry(p),geometry=source.geometry;
   if(!(Number(geometry.width)>0&&Number(geometry.length)>0&&Number(geometry.eaveHeight)>0)){
-    app.innerHTML='<main class="container stage1-workspace building-design-gate">'+projectJourneyNav(p,'buildingLayout','stage1Workspace')+'<section class="stage1-tech-card"><div class="eyebrow">Stage 1 · Building Design</div><h1>Building dimensions required</h1><p>Add the building length, width and eaves height in Project Overview before opening Building Design.</p><button type="button" class="btn green" onclick="route(\'stage1Workspace\',\''+esc(p.id)+'\')">Back to Project Overview</button></section></main>';
+    app.innerHTML='<main class="container stage1-workspace building-design-gate">'+projectJourneyNav(p,'buildingLayout','stage1Workspace')+'<section class="stage1-tech-card"><div class="eyebrow">Stage 1 · Building Design</div><h1>Building dimensions required</h1><p>Add the building width, length and eaves height in Project Overview before opening Building Design.</p><button type="button" class="btn green" onclick="route(\'stage1Workspace\',\''+esc(p.id)+'\')">Back to Project Overview</button></section></main>';
     return
   }
   const saved=p.buildingDesign||{},fingerprint=buildingDesignFingerprint(p,geometry),sourceMatches=!saved.sourceFingerprint||saved.sourceFingerprint===fingerprint;
@@ -2256,7 +2263,7 @@ function buildingLayout(id){
   buildingDesignSelectFirstDoor();
   activeBuildingDesign.baseline.selectedDoorId=activeBuildingDesign.selectedDoorId;
   app.innerHTML='<main class="building-design-page">'+projectJourneyNav(p,'buildingLayout','siteLayout')+
-    '<header class="bd-page-header"><div><div class="bd-breadcrumb">'+esc(p.name)+' / Stage 1 / Building Design</div><h1>Design your building</h1><p>Position doors on the correct elevation, check the dimensions, then confirm the preliminary design.</p></div><dl class="bd-project-facts"><div><dt>'+esc(p.name)+'</dt><dd>'+esc(buildingDesignAddress(p))+'</dd><span>'+Number(geometry.length).toFixed(1)+' m × '+Number(geometry.width).toFixed(1)+' m · Eaves height '+Number(geometry.eaveHeight).toFixed(1)+' m'+(roofPitch?' · Roof pitch '+buildingDesignRound(roofPitch,1)+'°':'')+' · Indicative ridge '+Number(geometry.ridgeHeight).toFixed(2)+' m</span></div></dl></header>'+
+    '<header class="bd-page-header"><div><div class="bd-breadcrumb">'+esc(p.name)+' / Stage 1 / Building Design</div><h1>Design your building</h1><p>Position doors on the correct elevation, check the dimensions, then confirm the preliminary design.</p></div><dl class="bd-project-facts"><div><dt>'+esc(p.name)+'</dt><dd>'+esc(buildingDesignAddress(p))+'</dd><span>'+Number(geometry.width).toFixed(1)+' m wide × '+Number(geometry.length).toFixed(1)+' m long · Eaves height '+Number(geometry.eaveHeight).toFixed(1)+' m'+(roofPitch?' · Roof pitch '+buildingDesignRound(roofPitch,1)+'°':'')+' · Indicative ridge '+Number(geometry.ridgeHeight).toFixed(2)+' m'+(buildingDesignHeatingText(p)?' · Heating: '+esc(buildingDesignHeatingText(p)):'')+'</span></div></dl></header>'+
     (source.dimensionsChanged?'<div class="bd-source-warning">Project dimensions or roof pitch changed after the last saved geometry. This design has been refreshed from the current project facts and must be reviewed again.</div>':'')+
     buildingDesignSiteReferenceMarkup()+'<div class="building-design-grid"><section class="bd-workspace" aria-label="Building drawing workspace"><div id="buildingDesignTabs" class="bd-view-tabs" role="toolbar" aria-label="Drawing views"></div><div class="bd-canvas-shell"><div id="buildingDesignCanvas" class="bd-canvas"></div></div><p id="buildingDesignFireNote" class="bd-fire-note" role="note" hidden></p><div class="bd-workspace-footer"><p>Drag an opening along the elevation or enter exact dimensions in the control panel.</p><div><button id="buildingDesignUndo" type="button" class="btn secondary" onclick="buildingDesignUndo()">Undo</button><button id="buildingDesignRedo" type="button" class="btn secondary" onclick="buildingDesignRedo()">Redo</button><button type="button" class="btn secondary" onclick="buildingDesignFitView()">Fit view</button><span class="bd-zoom-controls"><button type="button" aria-label="Zoom out" onclick="buildingDesignZoom(-.1)">−</button><b id="buildingDesignZoom">100%</b><button type="button" aria-label="Zoom in" onclick="buildingDesignZoom(.1)">＋</button></span><button id="buildingDesignResetButton" type="button" class="btn secondary" '+(activeBuildingDesign.locked?'disabled':'')+' onclick="buildingDesignReset()">Reset</button></div></div></section><aside id="buildingDesignControls" class="bd-controls" aria-label="Building controls"></aside></div><div id="buildingDesignPhoneFire" class="bd-phone-only"></div>'+
     (projectIsSteelFreeStanding(facts)?'<div id="buildingDesignRollerComparison"></div>':'')+

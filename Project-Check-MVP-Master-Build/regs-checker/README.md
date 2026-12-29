@@ -77,3 +77,7 @@ The old separate Stage 1 check files were moved in here. Rules with `"reportSect
 | `MAP_NOT_CONFIRMED` | Building position not confirmed = `needInfoPosition`; site boundary not confirmed = `needInfoBoundary`. Need info only, one line each. |
 
 Dropped as duplicates: the old close-boundary flag (covered by `B_BOUNDARY`, `B_BOUNDARY_1M`, `B_BOUNDARY_FIRERATED_QUOTE`, `A_FRAME_BOUNDARY`), the old heated-building flag (`L_ENERGY`, `L_2027_HEATED`) and the old services/drainage flag (folded into the `H_DRAINAGE_QUOTE` note). The browser loads `rules.json` as soon as `checker.js` loads; the Stage 1 report redraws once if it was opened before the rules arrived. Default roller door sizes now live in `building-layout.js` (`pcDoorSizeDefault`).
+
+## Heating input (29 Dec 2026)
+
+The checker reads `heatingLevel` (from the Your project page): `not-heated` and `frost-protection` count as unheated (exempt), `kept-warm` and `fully-heated` as heated, `temperature-controlled` as other temperature. With no valid level it maps only an explicitly stored `temperatureCondition` ("Ambient storage — unheated", or "Other temperature requirement" with a saved `requiredTemperatureC`); anything else, including an old `heated` Yes or No on its own, is need info.

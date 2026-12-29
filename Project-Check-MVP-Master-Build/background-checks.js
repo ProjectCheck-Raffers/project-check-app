@@ -673,7 +673,7 @@ function pcFireExitDesignConfirmed(p) {
 // ---- 3) Other flags ----
 function pcBgOtherFlags(p) {
   const g = p.geometry || {}, W = Number(g.width) || 0, L = Number(g.length) || 0, flags = [];
-  if (W > PC_BG_LARGE_BUILDING_M || L > PC_BG_LARGE_BUILDING_M) flags.push({ kind: 'large-building', level: 'amber', text: PC_BG_ADDITIONAL_EXITS_NOTE + ' The building is ' + L + ' m × ' + W + ' m (over ' + PC_BG_LARGE_BUILDING_M + ' m).' });
+  if (W > PC_BG_LARGE_BUILDING_M || L > PC_BG_LARGE_BUILDING_M) flags.push({ kind: 'large-building', level: 'amber', text: PC_BG_ADDITIONAL_EXITS_NOTE + ' The building is ' + W + ' m wide × ' + L + ' m long (over ' + PC_BG_LARGE_BUILDING_M + ' m).' });
   const doors = (Array.isArray(g.doors) ? g.doors : []).filter(d => d && d.type !== 'window');
   ['front', 'right', 'back', 'left'].forEach(wall => {
     const len = pcFireExitWallLength(wall, W, L);

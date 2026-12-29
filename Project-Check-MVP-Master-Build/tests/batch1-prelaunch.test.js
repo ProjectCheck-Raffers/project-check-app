@@ -151,7 +151,7 @@ test('budget quote button asks for confirmation and lists what is shared', () =>
   assert.match(fn, /Not shared:<\/b> your name, company, project name or address/);
   assert.match(fn, /#bqConfirm'\)\.onclick=async\(\)=>\{[^}]*requestBudgetQuotes\(id\)/);
   const details = app.slice(app.indexOf('function budgetQuoteDetails'), app.indexOf('function budgetQuoteCardMarkup'));
-  for (const label of ['Length', 'Roller doors', 'Personnel doors', 'Heated or unheated', 'On the area now', 'Mezzanine', 'Postcode area']) assert.ok(details.includes(`'${label}'`), label);
+  for (const label of ['Width', 'Length', 'Roller doors', 'Personnel doors', 'Heating', 'On the area now', 'Mezzanine', 'Postcode area']) assert.ok(details.includes(`'${label}'`), label);
   assert.ok(!/p\.name|customerName|user\.|company/i.test(details), 'no name or company in shared details');
   assert.ok((details.match(/p\.address/g) || []).length === 1 && details.includes('extractProjectPostcode(p.address)'), 'address only feeds the postcode area');
 });

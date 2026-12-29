@@ -21,10 +21,16 @@
   function fill(t, v) { return String(t || '').replace(/\{(\w+)\}/g, function (m, k) { return v && v[k] !== undefined ? v[k] : m; }); }
   function r1(n) { return Math.round(n * 10) / 10; }
 
-  // Same fallback as projectTemperatureCondition in app.js
+  // Same mapping as projectTemperatureCondition in app.js (heating level, 29 Dec 2026).
+  // Not heated and Frost protection only = unheated (exempt). Kept warm and Fully heated = heated. Temperature-controlled = other temperature.
+  // Without a valid heatingLevel an older project maps only from an explicitly stored temperatureCondition ("Ambient storage \u2014 unheated",
+  // or "Other temperature requirement" with a saved number). Anything else (including an old heated Yes / No) has no answer, so it needs info.
+  var HEATING_LEVEL_CONDITION = { 'not-heated': UNHEATED, 'frost-protection': UNHEATED, 'kept-warm': HEATED, 'fully-heated': HEATED, 'temperature-controlled': OTHER_TEMP };
   function temperatureCondition(f) {
-    if (f.temperatureCondition) return f.temperatureCondition;
-    return ({ Yes: 'Ambient working temperature \u2014 heated', No: 'Ambient storage \u2014 unheated', 'Not sure': 'Not sure yet' })[f.heated] || '';
+    if (f.heatingLevel && Object.prototype.hasOwnProperty.call(HEATING_LEVEL_CONDITION, f.heatingLevel)) return HEATING_LEVEL_CONDITION[f.heatingLevel];
+    if (f.temperatureCondition === UNHEATED) return UNHEATED;
+    if (f.temperatureCondition === OTHER_TEMP && num(f.requiredTemperatureC) !== null) return OTHER_TEMP;
+    return '';
   }
 
   // "How long do you need the building?" (Your project, 12 Dec 2026). Only "28 days or less" is a known short period;

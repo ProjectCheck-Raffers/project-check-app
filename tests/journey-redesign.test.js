@@ -58,7 +58,7 @@ function baseProject(extra = {}) {
   }, extra);
 }
 function answered(facts = {}) {
-  return Object.assign({ buildingDuration: 'Permanent', hazardous: 'No', peopleOver60: 'No', heated: 'No', mezzanine: 'No', adjacentExistingBuilding: 'No — stands clear of other buildings', base: 'Concrete slab', services: 'No', siteInUseDuringBuild: 'No', alreadyHave: ['none'] }, facts);
+  return Object.assign({ buildingDuration: 'Permanent', hazardous: 'No', peopleOver60: 'No', heatingLevel: 'not-heated', heated: 'No', mezzanine: 'No', adjacentExistingBuilding: 'No — stands clear of other buildings', base: 'Concrete slab', services: 'No', siteInUseDuringBuild: 'No', alreadyHave: ['none'] }, facts);
 }
 function withBoundary(facts) { return Object.assign(facts, { siteLayoutStatus: 'confirmed', siteBoundaryStatus: 'confirmed', buildingPositionStatus: 'confirmed', relevantBoundaries: [LINE], relevantBoundaryTypes: ['Road'], buildingDesignStatus: 'confirmed' }); }
 // A finished Stage 1 with boundary fire findings, a planning result that has boundary reasons and an uploaded document.
@@ -91,11 +91,11 @@ test('Your project page: items 3-12 in plain English, upload prompts, no removed
   const p = baseProject(); ctx.setProjects([p]);
   const html = ctx.yourProjectMarkup(p);
   ['How long do you need the building?', 'Will anything flammable or hazardous be stored or used inside?', 'Will a lot of people be inside at the busiest time?',
-    'Will the building be heated?', 'Is a mezzanine or upper floor planned?', 'Will it link to, or sit close to, an existing building?', 'What is on the area now?',
+    'How will the building be heated?', 'Is a mezzanine or upper floor planned?', 'Will it link to, or sit close to, an existing building?', 'What is on the area now?',
     'Are there any underground services or overhead power lines near where the building will go?', 'Will your business keep working on site during the build?',
     'What do you already have?', 'Planning decision', 'Building Control approval', 'None yet', 'Site photos', 'Service drawings'].forEach(text => assert(html.includes(text), text));
   ['28 days or less', 'Up to 1 year', 'Permanent'].forEach(text => assert(html.includes(text), text));
-  [/temperature/i, /°C/, /existing surface if it proves suitable/i, /drawings, surveys/i, /Who is the building for/i, /agricultur/i, /first-time buyer/i].forEach(re => assert(!re.test(html), String(re)));
+  [/Will the building be heated/, /existing surface if it proves suitable/i, /drawings, surveys/i, /Who is the building for/i, /agricultur/i, /first-time buyer/i].forEach(re => assert(!re.test(html), String(re)));
   // Upload prompts follow the ticked items.
   const panel = ctx.yourProjectUploadPanel(p, ['planningDecision', 'civils']);
   assert(panel.includes('Your planning decision') && panel.includes('Your civils quote or drawings') && !panel.includes('Your Building Control approval'));
@@ -109,7 +109,7 @@ test('Your project page: follow-ups only after Yes, and the answers are required
   assert(/id="yp_mezzanineUse_wrap" hidden/.test(html));
   assert(/id="yp_adjacentKind_wrap" hidden/.test(html));
   assert.strictEqual(ctx.yourProjectMissing(p).length, 10);
-  ctx.yourProjectApply(p, { buildingDuration: 'Permanent', hazardous: 'No', peopleOver60: 'No', heated: 'Yes', mezzanine: 'Yes', mezzanineUse: 'Storage', adjacentExisting: 'Yes', adjacentKind: '', base: 'Tarmac / asphalt', services: 'Not sure', siteInUseDuringBuild: 'No', alreadyHave: ['none'] });
+  ctx.yourProjectApply(p, { buildingDuration: 'Permanent', hazardous: 'No', peopleOver60: 'No', heatingLevel: 'fully-heated', mezzanine: 'Yes', mezzanineUse: 'Storage', adjacentExisting: 'Yes', adjacentKind: '', base: 'Tarmac / asphalt', services: 'Not sure', siteInUseDuringBuild: 'No', alreadyHave: ['none'] });
   assert.deepStrictEqual(Array.from(ctx.yourProjectMissing(p)), ['Does it link to it, or sit close to it?']);
   html = ctx.yourProjectMarkup(p);
   assert(!/id="yp_mezzanineUse_wrap" hidden/.test(html) && /value="Storage"/.test(html));
@@ -134,8 +134,10 @@ test('Your project: old saved values load; heated drives the old temperature fac
   // The old saved answer carried a figure; it loads onto the same choice without it.
   assert(/<option value="Yes — sits close to an existing building" selected>/.test(html));
   assert(!/within about 1 m/.test(html));
-  ctx.yourProjectApply(p, { heated: 'Yes' });
-  assert.strictEqual(p.facts.temperatureCondition, 'Ambient working temperature — heated');
+  ctx.yourProjectApply(p, { heatingLevel: 'fully-heated' });
+  assert.strictEqual(p.facts.temperatureCondition, undefined, 'the old condition is removed so it cannot override the level');
+  assert.strictEqual(p.facts.heated, 'Yes');
+  assert.strictEqual(ctx.projectTemperatureCondition(p.facts), 'Ambient working temperature — heated');
   // Regs checker inputs: hazardous stands in for "what will be stored"; "28 days or less" gives 28 days.
   const facts = { regsNation: 'England', buildingUse: 'Warehousing and general storage', buildingType: 'Free-standing building', width: 20, length: 30, height: 6 };
   const travel = f => CHECKER.runChecks({ facts: f, geometry: { width: 20, length: 30, eaveHeight: 6, doors: [] } }, RULES, { includeUnapproved: true }).find(x => x.ruleId === 'B_TRAVEL');
@@ -387,7 +389,7 @@ test('Report status: "STAGE 1 COMPLETE" only when nothing is still needed', () =
   const clean = ctx.stage1ReportStatus(p);
   assert.strictEqual(ctx.stage1RiskGroups(p).needInfo.length + ctx.stage1RiskGroups(p).notMatching.length, 0);
   assert(/Stage 1 complete/.test(clean));
-  p.facts.heated = 'Not sure';
+  delete p.facts.heatingLevel; delete p.facts.heated;
   assert.strictEqual(ctx.stage1ReportStatus(p), 'Stage 1 – still needed · Free report');
 });
 
@@ -413,10 +415,10 @@ test('Every Stage 1 answer saves and shows on the Project Summary; Not sure is n
   const ctx = loadApp();
   const p = baseProject(); ctx.setProjects([p]);
   Object.assign(p.facts, withBoundary({ regsNation: 'England' }));
-  const all = { buildingDuration: 'Up to 1 year', hazardous: 'Yes', peopleOver60: 'Yes', heated: 'Yes', mezzanine: 'Yes', mezzanineUse: 'Storage', adjacentExisting: 'Yes', adjacentKind: 'Yes — links or joins to an existing building', base: 'Hardcore / stone', services: 'Yes', siteInUseDuringBuild: 'Yes', alreadyHave: ['civils', 'buildingControl'] };
+  const all = { buildingDuration: 'Up to 1 year', hazardous: 'Yes', peopleOver60: 'Yes', heatingLevel: 'fully-heated', mezzanine: 'Yes', mezzanineUse: 'Storage', adjacentExisting: 'Yes', adjacentKind: 'Yes — links or joins to an existing building', base: 'Hardcore / stone', services: 'Yes', siteInUseDuringBuild: 'Yes', alreadyHave: ['civils', 'buildingControl'] };
   ctx.yourProjectApply(p, all);
   const rows = Object.fromEntries(Array.from(ctx.yourProjectAnswerRows(p), r => Array.from(r)));
-  assert.strictEqual(rows['Will the building be heated?'], 'Yes');
+  assert.strictEqual(rows['How will the building be heated?'], 'Fully heated');
   assert.strictEqual(rows['Will anything flammable or hazardous be stored or used inside?'], 'Yes');
   assert.strictEqual(rows['Will a lot of people be inside at the busiest time?'], 'Yes');
   assert.strictEqual(rows['What is on the area now?'], 'Hardcore');
@@ -426,16 +428,19 @@ test('Every Stage 1 answer saves and shows on the Project Summary; Not sure is n
   assert.strictEqual(Array.from(ctx.yourProjectMissing(p)).length, 0);
   ctx.stage1Confirm(ID);
   let html = ctx.app.innerHTML;
-  assert(/Will the building be heated\?<\/dt><dd>Yes</.test(html));
+  assert(/How will the building be heated\?<\/dt><dd>Fully heated</.test(html));
   assert(/route\('yourProject','/.test(html) && /editProjectField\('/.test(html), 'Change links back to the source pages');
   // Not sure: listed as still needed, and the "no information is missing" line is not shown.
-  ctx.yourProjectApply(p, { heated: 'Not sure' });
+  ctx.yourProjectApply(p, { mezzanine: 'Not sure' });
   ctx.stage1Confirm(ID);
   html = ctx.app.innerHTML;
   assert(!/No information is missing/.test(html), 'not sure');
-  assert(/Will the building be heated\? – you answered Not sure/.test(html));
+  assert(/Is a mezzanine or upper floor planned\? – you answered Not sure/.test(html));
+  ctx.yourProjectApply(p, { mezzanine: 'Yes', heatingLevel: '' });
+  ctx.stage1Confirm(ID);
+  assert(/Please choose: How will the building be heated\?/.test(ctx.app.innerHTML), 'heating prompt shown until a level is chosen');
   // Blank answers are listed too.
-  ctx.yourProjectApply(p, { heated: 'Yes', services: '' });
+  ctx.yourProjectApply(p, { heatingLevel: 'fully-heated', services: '' });
   ctx.stage1Confirm(ID);
   assert(!/No information is missing/.test(ctx.app.innerHTML));
 });
