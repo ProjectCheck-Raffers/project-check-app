@@ -852,7 +852,7 @@ function dashboard(){
 if(!requireUser())return;
 const ps=myProjects(),u=accountRecord()||state.user,p=ps[0]||null;
 const progress=item=>stage1WorkspaceReadiness(item);
-const status=item=>stage1Progress(item).status;
+const status=item=>item.stage2Complete?"Stage 2 complete":stage1Progress(item).status;
 const lastSaved=item=>{const dates=(item.history||[]).map(h=>Date.parse(h.at)).filter(Number.isFinite);return dates.length?`Last updated ${new Date(Math.max(...dates)).toLocaleDateString("en-GB")}`:""};
 app.innerHTML=`<div class="container customer-area workspace-dashboard" data-customer-workspace>
 <section class="workspace-progress card">
