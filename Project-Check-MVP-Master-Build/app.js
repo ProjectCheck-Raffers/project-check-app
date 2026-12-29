@@ -858,13 +858,13 @@ app.innerHTML=`<div class="container customer-area workspace-dashboard" data-cus
 <section class="workspace-progress card">
 <div class="workspace-title-row"><div><div class="eyebrow">Customer workspace</div><h1>My Projects</h1><p class="workspace-stage">${p?"Welcome back":"Welcome"}, ${esc((u.name||"").split(" ")[0]||"there")}</p></div></div>
 ${p?`<h2 class="dashboard-active-name">${esc(p.name)}</h2><div class="stage-progress" aria-label="Stage 1 progress: ${progress(p)} percent"><span style="width:${progress(p)}%"></span></div><div class="workspace-progress-label"><span>Stage 1 progress · ${progress(p)}%</span><strong>${status(p)}</strong></div>${stage1ProgressRemaining(p)}<ol class="dashboard-journey" aria-label="Your project journey">${["Check","Understand","Decide","Move forward"].map((name,i)=>`<li ${i===(p.stage2Complete?2:p.stage1Complete?1:0)?'aria-current="step"':""}><span>${i+1}</span>${name}</li>`).join("")}</ol>`:`<p class="meta">Your customer workspace is ready. Create your first project when you have its name, building use and site location.</p><button class="btn secondary" onclick="newProject()">Create project</button>`}</section>
-${p?`<section class="card dashboard-next"><div class="eyebrow">Your next step</div><h2>Continue your project check</h2><p>Review your saved project details, edit anything that has changed and upload drawings you already have. Then continue when you are ready.</p><button class="btn green" onclick="route('stage1Workspace','${p.id}')">Open project overview</button></section>`:""}
+${p?`<section class="card dashboard-next"><div class="eyebrow">Your next step</div><h2>Continue your project check</h2><p>Review your saved project details and edit anything that has changed. Then continue when you are ready.</p><button class="btn green" onclick="route('stage1Workspace','${p.id}')">Open project overview</button></section>`:""}
 <section class="workspace-section"><div class="eyebrow">Your projects</div>${ps.length?`<div class="actions dashboard-new-project"><button type="button" class="btn green" id="dashStartNew" onclick="newProject()">Start a new project</button></div>`:""}<div class="project-list">${ps.length?ps.map(function(item){return `<article class="project-summary card"><div><h2>${esc(item.name||"Untitled project")}</h2><p>${esc(item.address||"Site address not added")}</p><p class="meta">${lastSaved(item)}</p><p class="project-file-count">${(item.evidence||[]).length} project document(s)</p></div><div class="project-summary-actions"><strong>${status(item)} · Stage 1: ${progress(item)}%</strong><button type="button" class="btn secondary" onclick="route('stage1Workspace','${item.id}')">Open project</button></div></article>`}).join(""):`<article class="project-summary project-summary-empty card"><div><h2>No projects yet</h2><p>Your first project will appear here after you create it.</p></div><button class="btn green" onclick="newProject()">Create project</button></article>`}</div></section>
-<details class="card dashboard-guide"><summary>Stage 1 guide <span>View guide</span></summary><ol><li><strong>Check your project details.</strong> Open your Project Overview and use Edit to update your building information.</li><li><strong>Add any drawings you have.</strong> Upload drawings or supporting information from Project Overview. You can add them later if they are not ready.</li><li><strong>Continue Stage 1.</strong> Answer the Your project questions, then use Site Layout to position the building and draw your site boundary.</li></ol></details></div><footer class="home-footer"><img src="assets/project-check-banner-logo.png" alt="Project Check — Know before you build."><nav aria-label="Account footer"><button data-route="home">Home</button><button data-route="pricing">Pricing</button><button data-route="signin">Sign in</button></nav><span></span><div class="home-footer-legal"><div></div><small>© 2026 Project Check</small></div></footer>`;
+<details class="card dashboard-guide"><summary>Stage 1 guide <span>View guide</span></summary><ol><li><strong>Check your project details.</strong> Open your Project Overview and use Edit to update your building information.</li><li><strong>Design your building.</strong> Use Building Design to add your doors and confirm the design.</li><li><strong>Continue Stage 1.</strong> Answer the Your project questions, then use Site Layout to position the building and draw your site boundary.</li></ol></details></div><footer class="home-footer"><img src="assets/project-check-banner-logo.png" alt="Project Check — Know before you build."><nav aria-label="Account footer"><button data-route="home">Home</button><button data-route="pricing">Pricing</button><button data-route="signin">Sign in</button></nav><span></span><div class="home-footer-legal"><div></div><small>© 2026 Project Check</small></div></footer>`;
 }
 function projectBriefModal(existingId,openUpload,embedded=false){
 if(!requireUser())return;if(existingId)return route('projectDocuments',existingId);const account=accountRecord()||{};let d=document.createElement('div');d.className=embedded?'create-project-screen':'modal';
-d.innerHTML=`<div class="card project-flow-modal"><div class="project-flow-head"><img src="assets/project-check-banner-logo.png" alt="Project Check — Know before you build."><button class="auth-close" id="npClose" aria-label="Close">&times;</button></div><div class="project-flow-intro"><div class="eyebrow">New project</div><h2>Start with the project</h2><p class="meta">Add the main facts first. Drawings can be added from Project Documents after the project is created.</p></div>
+d.innerHTML=`<div class="card project-flow-modal"><div class="project-flow-head"><img src="assets/project-check-banner-logo.png" alt="Project Check — Know before you build."><button class="auth-close" id="npClose" aria-label="Close">&times;</button></div><div class="project-flow-intro"><div class="eyebrow">New project</div><h2>Start with the project</h2><p class="meta">Add the main facts first. You can change them later.</p></div>
 <div id="briefFields"><div class="field"><label for="npName">Project name</label><input id="npName" placeholder="Enter your project name"></div><div class="field"><label for="npRole">Your role in this project</label><input id="npRole" placeholder="e.g. Managing Director, Facilities Manager or Project Manager"><p class="field-note">Use the role you have on this project. You can change it later.</p></div><div class="field"><label for="npUse">Building use</label><select id="npUse"><option value="">Select building use</option><option>Warehousing and general storage</option><option>Distribution and logistics</option><option>Manufacturing or factory use</option><option>Workshop or vehicle repair</option><option>Vehicle or plant wash facility</option><option>Timber or materials storage</option><option>Food production or chilled storage</option><option>Spray room or process enclosure</option><option>Indoor sports or leisure use</option><option>Other industrial or commercial use</option></select></div><div class="field"><label for="npType">Building type</label><select id="npType"><option value="">Select building type</option><option>Free-standing building</option><option>Extension to an existing building</option><option>Building linked to existing premises</option><option>Loading or dispatch canopy</option><option>Covered loading bay</option><option>Service-yard canopy</option><option>Enclosed workshop or process building</option><option>Temporary or demountable building</option><option>Other building type</option></select></div><fieldset class="field project-address-choice"><legend>Is the proposed building at your company address?</legend><label><input type="radio" name="npSiteSame" value="yes"> Yes — use company address</label><label><input type="radio" name="npSiteSame" value="no"> No — enter a different site address</label><p class="field-note">Company address: ${esc(account.companyAddress||"Not added")}</p></fieldset><div class="field" id="npAddressField" hidden><label for="npAddress">Proposed building site address</label><input id="npAddress" autocomplete="street-address" placeholder="Enter the full proposed site address including postcode"><p class="field-note">This address is saved to this project and used for Site Layout.</p></div><div class="dimensions-grid"><div class="field"><label for="npWidth">Width (m)</label><input id="npWidth" type="number" min="0"></div><div class="field"><label for="npLength">Length (m)</label><input id="npLength" type="number" min="0"></div><div class="field"><label for="npHeight">Eaves height (m)</label><input id="npHeight" type="number" min="0"></div><div class="field"><label for="npPitch">Roof pitch (degrees)</label><input id="npPitch" type="number" min="${PROJECT_ROOF_PITCH_MIN}" max="${PROJECT_ROOF_PITCH_MAX}" step="0.5" value="${PROJECT_ROOF_PITCH_DEFAULT}"><p class="field-note">Minimum 5° · standard 10° · maximum 22°.</p></div></div><p class="project-ridge-preview" aria-live="polite"><span>Calculated ridge height</span> <strong id="npRidge">Add width and eaves height</strong></p></div>
 <div class="actions"><button class="btn secondary" id="npCancel">Cancel</button><button class="btn green" id="npCreate">Create project</button></div></div>`;if(embedded){app.replaceChildren(d);const footer=document.createElement('footer');footer.className='home-footer';footer.innerHTML="<img src=\"assets/project-check-banner-logo.png\" alt=\"Project Check — Know before you build.\"><nav aria-label=\"Account footer\"><button data-route=\"home\">Home</button><button data-route=\"signin\">Sign in</button></nav><span></span><div class=\"home-footer-legal\"><div></div><small>© 2026 Project Check</small></div>";app.appendChild(footer)}else document.body.appendChild(d);
 const close=()=>{if(embedded)route('dashboard');else d.remove()};d.querySelector('#npClose').onclick=close;d.querySelector('#npCancel').onclick=close;
@@ -1582,18 +1582,9 @@ function yourProjectSelect(id,options,value,extra=''){
   const known=options.some(([v])=>v===value),list=value&&!known?[[value,value],...options]:options;
   return `<select id="${id}"${extra}><option value="">Choose…</option>${list.map(([v,text])=>`<option value="${esc(v)}"${v===value?' selected':''}>${esc(text)}</option>`).join('')}</select>`
 }
-// Stage 1 per-slot status: never any readings, values or text from the file. Site photos are not read.
-function yourProjectUploadStatus(p,id,list){
-  if(id==='sitePhotos'||!list.length)return '';
-  const unreadable=list.some(entry=>!projectDocReadable(entry,p));
-  return `<p class="meta your-project-upload-status">${unreadable?esc(CLIENT_DOC_UNREADABLE_TEXT):"Uploaded – we'll name any problems we find"}</p>`
-}
-function yourProjectUploadPanel(p,have){
-  const prompts=[...have.filter(id=>id!=='none'),'sitePlan','sitePhotos','serviceDrawings'];
-  const files=id=>(p.evidence||[]).filter(entry=>entry.uploadFor===id);
-  return `<h2>Upload what you have</h2><p class="meta">${uploadsLabel(p,'Stage 1')}. Your files are kept with your project and checked in the background.</p>${uploadTipsHTML()}
-<div class="your-project-upload-list stage1-evidence-list">${prompts.map(id=>`<div class="stage1-evidence-row your-project-upload-row"><div><strong>${esc(YOUR_PROJECT_UPLOADS[id])}</strong>${files(id).length?`<p class="meta">${files(id).length} file${files(id).length===1?'':'s'} added</p><ul class="your-project-upload-files">${files(id).map(entry=>`<li><span>${esc(entry.name)}</span><button type="button" class="btn secondary document-delete" data-yp-delete="${p.evidence.indexOf(entry)}" aria-label="Delete ${esc(entry.name)}">Delete</button></li>`).join('')}</ul>${yourProjectUploadStatus(p,id,files(id))}`:''}</div><button type="button" class="btn secondary" data-yp-upload="${id}">Upload</button></div>`).join('')}</div>
-<input id="ypUploadInput" type="file" accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" hidden><p id="ypUploadStatus" role="status" aria-live="polite"></p>`
+// 29 Dec 2026: uploads only happen in Stage 2, so the Stage 1 "Upload what you have" panel is replaced by one line.
+function yourProjectUploadPanel(){
+  return `<h2>Your documents</h2>${stage1UploadsNoteHTML()}`
 }
 function yourProjectMarkup(p){
   const field=item=>{
@@ -1613,7 +1604,7 @@ ${projectJourneyNav(p,"yourProject","stage1Workspace")}
 <section class="stage1-technical-header"><div><div class="eyebrow">Stage 1 · Your project</div><h1>Your project</h1><p>A few plain questions about your building and site. Where a question offers Not sure, choose it if you do not know. The heating question needs a choice from its list.</p></div></section>
 <section class="stage1-tech-card your-project-questions" aria-label="Your project questions"><div class="profile-form">${YOUR_PROJECT_ITEMS.map(field).join('')}</div></section>
 <section class="stage1-tech-card your-project-have" aria-labelledby="ypHaveTitle"><h2 id="ypHaveTitle">What do you already have?</h2><p class="meta">Tick all that apply.</p><div class="your-project-have-list" style="display:grid;gap:4px">${YOUR_PROJECT_HAVE.map(([id,text])=>`<label class="your-project-tick" style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" name="yp_have" value="${id}"${have.includes(id)?' checked':''} style="width:20px;height:20px;flex:none"> ${esc(text)}</label>`).join('')}</div></section>
-<section class="stage1-tech-card your-project-uploads" id="ypUploads" aria-label="Upload what you have">${yourProjectUploadPanel(p,have)}</section>
+<section class="stage1-tech-card your-project-uploads" id="ypUploads" aria-label="Your documents">${yourProjectUploadPanel()}</section>
 <section class="stage1-workspace-action"><div><div class="eyebrow">Next</div><h2>Site Layout</h2><p>Place your building and draw your site boundary on the map.</p></div><button type="button" class="btn green" id="ypSave">Save and continue to Site Layout</button></section>
 </main>`
 }
@@ -1628,31 +1619,13 @@ function yourProject(id){
   if(!requireUser())return;const p=getP(id);if(!p)return route('dashboard');
   document.body.dataset.page='yourProject';
   app.innerHTML=yourProjectMarkup(p);
-  const root=app,uploads=root.querySelector('#ypUploads');
+  const root=app;
   root.querySelectorAll('[data-yp-follow]').forEach(select=>select.addEventListener('change',()=>{const wrap=root.querySelector('#'+select.dataset.ypFollow);if(!wrap)return;const show=select.value===(select.dataset.ypWhen||'Yes');wrap.hidden=!show;wrap.style.display=show?'':'none';if(!show)wrap.querySelectorAll('select,input').forEach(el=>{el.value=''})}));
   const ticks=[...root.querySelectorAll('input[name="yp_have"]')];
-  const wireUploads=()=>{
-    const input=uploads.querySelector('#ypUploadInput');let target='';
-    uploads.querySelectorAll('[data-yp-upload]').forEach(button=>button.onclick=()=>{
-      // Keep what has been answered so far before the upload refreshes the panel.
-      yourProjectApply(p,yourProjectCollect(root));save();
-      target=button.dataset.ypUpload;input.value='';input.click()
-    });
-    uploads.querySelectorAll('[data-yp-delete]').forEach(button=>button.onclick=()=>{
-      yourProjectApply(p,yourProjectCollect(root));save();
-      deleteProjectDocumentEntry(p.id,Number(button.dataset.ypDelete),{onDone:entry=>{
-        uploads.innerHTML=yourProjectUploadPanel(p,yourProjectCollect(root).alreadyHave);wireUploads();
-        uploadNote(uploads.querySelector('#ypUploadStatus'),'Deleted '+entry.name+'.')
-      }})
-    });
-    input.onchange=()=>{const before=(p.evidence||[]).length;uploadProjectFiles(p,input,()=>{(p.evidence||[]).slice(before).forEach(entry=>{entry.uploadFor=target});save();uploads.innerHTML=yourProjectUploadPanel(p,yourProjectCollect(root).alreadyHave);wireUploads()},uploads.querySelector('#ypUploadStatus'))};
-  };
   ticks.forEach(box=>box.addEventListener('change',()=>{
     if(box.checked&&box.value==='none')ticks.forEach(other=>{if(other!==box)other.checked=false});
     else if(box.checked)ticks.forEach(other=>{if(other.value==='none')other.checked=false});
-    uploads.innerHTML=yourProjectUploadPanel(p,yourProjectCollect(root).alreadyHave);wireUploads()
   }));
-  wireUploads();
   root.querySelector('#ypSave').onclick=()=>{
     yourProjectApply(p,yourProjectCollect(root));
     const missing=yourProjectMissing(p);
@@ -1767,10 +1740,8 @@ function stage1RiskGroups(p){
   if(projectHeatingNeedsHseRisk(f))add('hs',HEATING_HSE_RISK_LINE);
   if(yes('services'))add('hs','Site services and overhead lines');
   if(yes('siteInUseDuringBuild'))add('hs','Keeping your site safe while you keep working');else if(unsure('siteInUseDuringBuild'))add('needInfo','Whether your business keeps working on site');
-  if(stage1HasUploadedConditions(p))add('planning',STAGE1_CONDITIONS_LINE);
-  stage1NotMatchingAreas(p).forEach(area=>add('notMatching',area));
-  // Filenames are the customer's own, so these lines skip the Stage 2 wording filter and can never be dropped silently.
-  stage1UnreadableFileNames(p).forEach(name=>{const line=stage1UnreadableLine(name);if(!groups.needInfo.includes(line))groups.needInfo.push(line)});
+  // 29 Dec 2026: uploads only happen in Stage 2, so the Stage 1 report no longer depends on uploaded files
+  // (uploaded conditions, "Not matching" against documents, unreadable files). Those are shown in Stage 2.
   return groups
 }
 // "Stage 1 complete" only when nothing is still needed; otherwise "Stage 1 – still needed".
@@ -1786,11 +1757,6 @@ function stage1ReportLines(p){
     lines.push({kind:'heading',text:title,key});
     if(groups[key].length)groups[key].forEach(name=>lines.push({kind:'risk',text:name,lock:STAGE1_ITEM_LOCKS[name]||''}));
     else lines.push({kind:'none',text:'None from your answers.'});
-    // Stage 1 shows only this generic line for drawings that could not be read: no figures (those are Stage 2).
-    if(key==='needInfo'&&uploadReadingOn()&&window.drawingReading&&drawingReading.hasUnreadDrawings(p)){
-      if(!groups[key].length)lines.pop();
-      lines.push({kind:'none',text:STAGE1_UNREAD_TEXT})
-    }
   });
   lines.push({kind:'heading',text:'What next'});
   lines.push({kind:'decide',text:STAGE1_DECIDE_TEXT});
@@ -2373,6 +2339,19 @@ function stage2UploadsUnlocked(p){
   const hit=stage2AccessCached();
   return Boolean(p.stage1Complete&&hit&&hit.result&&hit.result.allowed===true)
 }
+// 29 Dec 2026: uploads only happen in Stage 2. Uploads open once Stage 1 is complete and Stage 2 is open for this project:
+// Stage 2 completed, the Stage 2 preview opened, a Stage 2 page (already past the Stage 2 access check), or a paid plan confirmed by the access check.
+// Before Stage 1 is complete, or while the check is unknown, uploads stay closed.
+const STAGE1_UPLOADS_IN_STAGE2='Got drawings or planning documents? You can upload them in Stage 2 for us to check.';
+function stage2UploadsOpen(p){
+  if(!p||!p.stage1Complete)return false;
+  if(p.stage2Complete||stage2PreviewActive(p.id))return true;
+  // On a Stage 2 page the route itself has already passed the Stage 2 access check.
+  if(['stage2','stage2Summary','stage2Report','quotes'].includes((location.hash.slice(1)||'').split('/')[0]))return true;
+  const hit=stage2AccessCached();
+  return Boolean(hit&&hit.result&&hit.result.configured===true&&hit.result.allowed===true)
+}
+function stage1UploadsNoteHTML(){return `<p class="meta stage1-uploads-in-stage2">${STAGE1_UPLOADS_IN_STAGE2}</p>`}
 // Writes a plain-text note into a status line that survives re-renders (looked up again by id). Never uses alert():
 // if the page has no status line, an inline role="status" line is found or created next to the input (or at the top of the page).
 function uploadNote(status,message,anchor){
@@ -2388,6 +2367,8 @@ function uploadNote(status,message,anchor){
  if(live)live.textContent=message||''
 }
 async function uploadProjectFiles(p,input,refresh,status,opts){
+ // Uploads only in Stage 2: nothing is stored or read while Stage 2 is not open.
+ if(!stage2UploadsOpen(p)){input.value='';uploadNote(status,STAGE1_UPLOADS_IN_STAGE2,input);return}
  const stage=(opts&&opts.stage)||(p.stage1Complete?p.stage:'Stage 1');
  const files=[...input.files];if(!files.length)return;
  const guard=window.UploadGuard;
@@ -2424,10 +2405,10 @@ async function uploadProjectFiles(p,input,refresh,status,opts){
  }
 }
 function projectDocuments(id){
-if(!requireUser())return;const p=getP(id);if(!p)return route('dashboard');const docs=p.evidence||[],returnRoute=projectDocumentsReturnRoute||"stage1Workspace";
-app.innerHTML=`<div class="container customer-area project-management-page">${projectJourneyNav(p,"documents",returnRoute)}<div class="customer-heading"><div><div class="eyebrow">Project Documents</div><h1>${esc(p.name)}</h1><p class="meta">Upload and review the drawings and supporting evidence supplied for this project.</p></div></div>
-<section class="card document-upload-card"><div><h2>Upload documents</h2><p class="meta">Upload anything you have for this project. You do not need to classify or interpret it. DWG files can be downloaded and opened in CAD software; online preview is not available.</p>${uploadTipsHTML()}<div id="projectStage2Guidance">${stage2UploadsUnlocked(p)?stage2GuidancePanelHTML(p):''}</div><p id="projectDocumentUploadStatus" role="status" aria-live="polite"></p></div><label class="btn green" for="projectDocumentFiles">Choose files</label><p class="meta">${uploadsLabel(p,p.stage1Complete?p.stage:'Stage 1')}</p><input id="projectDocumentFiles" type="file" multiple accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" hidden></section>
-<section class="card management-card"><div class="document-register-heading"><div><h2>Your uploaded documents</h2><p class="meta">${docs.length} document(s) recorded</p></div><label class="field document-filter"><span>Document type</span><select id="documentDiscipline"><option>All disciplines</option><option>Architectural</option><option>Civils</option><option>Structural</option><option>Fire</option><option>Other</option></select></label></div>${docs.length?`<div class="document-table-wrap"><table class="document-register"><thead><tr><th>Document</th><th>Added</th><th>Discipline</th><th>Status</th><th>Actions</th></tr></thead><tbody>${docs.map((e,index)=>`<tr data-discipline="${esc(e.discipline||"Other")}"><td><strong>${esc(e.name)}</strong><small>Revision ${esc(e.revision||"1")}</small></td><td>${new Date(e.at).toLocaleDateString("en-GB")}</td><td><select class="document-discipline" id="documentDisciplineRow${index}" aria-label="Discipline for ${esc(e.name)}">${DOCUMENT_DISCIPLINES.map(d=>`<option ${(e.discipline||"Other")===d?"selected":""}>${d}</option>`).join("")}</select></td><td><span class="pill">${esc(e.documentStatus||"Current")}</span></td><td><div class="document-actions"><button class="btn secondary" type="button" onclick="viewProjectDocument('${p.id}',${index})">Download</button><label class="btn secondary" for="replaceDocument${index}">Replace</label><input id="replaceDocument${index}" type="file" accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" hidden><button class="btn secondary document-delete" type="button" aria-label="Delete ${esc(e.name)}" onclick="deleteProjectDocumentEntry('${p.id}',${index})">Delete</button></div><small class="document-reading-status">${esc(documentReadingText(e))}</small></td></tr>`).join('')}</tbody></table><p class="meta document-filter-empty" id="documentFilterEmpty" hidden>No documents in this discipline. Change the filter or set a document's discipline in the list.</p></div>`:`<div class="document-empty"><h3>No documents uploaded yet</h3><p class="meta">Use Choose files above when drawings or supporting information are available.</p></div>`}</section>
+if(!requireUser())return;const p=getP(id);if(!p)return route('dashboard');const docs=p.evidence||[],returnRoute=projectDocumentsReturnRoute||"stage1Workspace",uploadsOpen=stage2UploadsOpen(p);
+app.innerHTML=`<div class="container customer-area project-management-page">${projectJourneyNav(p,"documents",returnRoute)}<div class="customer-heading"><div><div class="eyebrow">Project Documents</div><h1>${esc(p.name)}</h1><p class="meta">${uploadsOpen?'Upload and review':'Review'} the drawings and supporting evidence supplied for this project.</p></div></div>
+${uploadsOpen?`<section class="card document-upload-card"><div><h2>Upload documents</h2><p class="meta">Upload anything you have for this project. You do not need to classify or interpret it. DWG files can be downloaded and opened in CAD software; online preview is not available.</p>${uploadTipsHTML()}<div id="projectStage2Guidance">${stage2UploadsUnlocked(p)?stage2GuidancePanelHTML(p):''}</div><p id="projectDocumentUploadStatus" role="status" aria-live="polite"></p></div><label class="btn green" for="projectDocumentFiles">Choose files</label><p class="meta">${uploadsLabel(p,p.stage1Complete?p.stage:'Stage 1')}</p><input id="projectDocumentFiles" type="file" multiple accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" hidden></section>`:`<section class="card document-upload-card document-upload-closed"><div><h2>Documents</h2>${stage1UploadsNoteHTML()}<p id="projectDocumentUploadStatus" role="status" aria-live="polite"></p></div></section>`}
+<section class="card management-card"><div class="document-register-heading"><div><h2>Your uploaded documents</h2><p class="meta">${docs.length} document(s) recorded</p></div><label class="field document-filter"><span>Document type</span><select id="documentDiscipline"><option>All disciplines</option><option>Architectural</option><option>Civils</option><option>Structural</option><option>Fire</option><option>Other</option></select></label></div>${docs.length?`<div class="document-table-wrap"><table class="document-register"><thead><tr><th>Document</th><th>Added</th><th>Discipline</th><th>Status</th><th>Actions</th></tr></thead><tbody>${docs.map((e,index)=>`<tr data-discipline="${esc(e.discipline||"Other")}"><td><strong>${esc(e.name)}</strong><small>Revision ${esc(e.revision||"1")}</small></td><td>${new Date(e.at).toLocaleDateString("en-GB")}</td><td><select class="document-discipline" id="documentDisciplineRow${index}" aria-label="Discipline for ${esc(e.name)}">${DOCUMENT_DISCIPLINES.map(d=>`<option ${(e.discipline||"Other")===d?"selected":""}>${d}</option>`).join("")}</select></td><td><span class="pill">${esc(e.documentStatus||"Current")}</span></td><td><div class="document-actions"><button class="btn secondary" type="button" onclick="viewProjectDocument('${p.id}',${index})">Download</button>${uploadsOpen?`<label class="btn secondary" for="replaceDocument${index}">Replace</label><input id="replaceDocument${index}" type="file" accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" hidden>`:''}<button class="btn secondary document-delete" type="button" aria-label="Delete ${esc(e.name)}" onclick="deleteProjectDocumentEntry('${p.id}',${index})">Delete</button></div><small class="document-reading-status">${esc(documentReadingText(e))}</small></td></tr>`).join('')}</tbody></table><p class="meta document-filter-empty" id="documentFilterEmpty" hidden>No documents in this discipline. Change the filter or set a document's discipline in the list.</p></div>`:`<div class="document-empty"><h3>No documents uploaded yet</h3><p class="meta">${uploadsOpen?'Use Choose files above when drawings or supporting information are available.':'Documents you upload in Stage 2 will be listed here.'}</p></div>`}</section>
 <div class="actions"><button class="btn secondary" onclick="returnFromProjectDocuments('${p.id}')">${returnRoute==="stage1Confirm"?"Back to Project Summary":"Back to project"}</button></div></div>`;
 // Stage 2 guidance only for unlocked projects. If the billing check is not cached yet, ask once and fill the panel in.
 if(p.stage1Complete&&!stage2UploadsUnlocked(p))stage2AccessCheck().then(()=>{const host=document.querySelector('#projectStage2Guidance');if(host&&!host.innerHTML&&stage2UploadsUnlocked(p))host.innerHTML=stage2GuidancePanelHTML(p)});
@@ -2451,10 +2432,14 @@ docs.forEach((entry,index)=>{
 });
 applyDocumentFilter();
 const input=document.querySelector('#projectDocumentFiles');
-input.onchange=()=>uploadProjectFiles(p,input,()=>projectDocuments(id),document.querySelector('#projectDocumentUploadStatus'));
+if(input)input.onchange=()=>uploadProjectFiles(p,input,()=>projectDocuments(id),document.querySelector('#projectDocumentUploadStatus'));
+// Stage 1 is complete but the Stage 2 access check is not cached yet: check once and re-draw if Stage 2 is open.
+if(p.stage1Complete&&!uploadsOpen&&!stage2AccessCached())stage2AccessCheck().then(()=>{if(stage2UploadsOpen(p)&&(location.hash||'').startsWith('#projectDocuments/'+id))projectDocuments(id)});
 docs.forEach((entry,index)=>{
- document.querySelector('#replaceDocument'+index).onchange=async event=>{
+ const replaceInput=document.querySelector('#replaceDocument'+index);if(!replaceInput)return;
+ replaceInput.onchange=async event=>{
   const file=event.target.files[0];if(!file)return;
+  if(!stage2UploadsOpen(p)){event.target.value='';return}
   event.target.disabled=true;let failure='';
   try{
    if(!window.UploadGuard)throw new Error('Upload checks did not load. Please refresh the page and try again.');
@@ -2875,14 +2860,13 @@ function stage1Workspace(id){
 if(!requireUser())return;let p=getP(id);if(!p)return route("dashboard");
 document.body.dataset.page="stage1Workspace";
 const facts=projectFacts(p),pitch=projectRoofPitch(p),ridge=projectRidgeHeight(p),readiness=stage1WorkspaceReadiness(p);
-const documents=(p.evidence||[]).filter(item=>item.stage==="Stage 1");
 const projectLocation=p.address||"";
 const basisComplete=[facts.role,facts.buildingUse,facts.buildingType,p.address,facts.length,facts.width,facts.height].every(value=>value!==undefined&&value!==null&&String(value).trim()!=="");
 const source=(label,type="customer")=>`<span class="stage1-source stage1-source--${type}"><span aria-hidden="true"></span>${label}</span>`;
 const basisItem=(label,value,sourceLabel="Customer entered",type="customer",wide=false)=>`<div class="stage1-basis-item${wide?" stage1-basis-wide":""}"><dt>${label}</dt><dd>${value}</dd>${source(sourceLabel,type)}${label==="Project documents"?`<button class="btn secondary" onclick="route('projectDocuments','${p.id}')">View all documents</button>`:label==="Heating"?`<button class="btn secondary journey-edit" aria-label="Edit heating" onclick="route('yourProject','${p.id}')">Edit</button>`:`<button class="btn secondary journey-edit" aria-label="${type==="calculated"?"Edit dimensions":`Edit ${label.toLowerCase()}`}" onclick="editProjectField('${p.id}','${({"Role in project":"psRole","Building use":"psUse","Building type":"psType","Proposed building site address":"psAddress","Length":"psLength","Clear span / width":"psWidth","Eaves height":"psHeight","Roof pitch":"psPitch","Calculated ridge height":"psWidth"})[label]}')">Edit</button>`}</div>`;
 app.innerHTML=`<main class="container stage1-workspace">
 ${projectJourneyNav(p,"overview")}
-<section class="stage1-technical-header" aria-labelledby="stage1WorkspaceTitle"><div><div class="eyebrow">Stage 1 · Your project overview</div><h1 id="stage1WorkspaceTitle">${esc(p.name)}</h1><p>Check your details below. You can edit them or upload documents here, then continue to Your project.</p></div><span class="pill">${stage1Progress(p).status}</span></section>
+<section class="stage1-technical-header" aria-labelledby="stage1WorkspaceTitle"><div><div class="eyebrow">Stage 1 · Your project overview</div><h1 id="stage1WorkspaceTitle">${esc(p.name)}</h1><p>Check your details below. You can edit them, then continue to Your project.</p></div><span class="pill">${stage1Progress(p).status}</span></section>
 <section class="stage1-readiness-card" aria-label="Stage 1 progress"><div class="stage1-readiness-row"><div><span>Stage 1 progress</span><strong>${readiness}%</strong></div><p>${stage1Progress(p).status}</p></div><div class="progressbar stage1-readiness-progress" aria-hidden="true"><span style="width:${readiness}%"></span></div>${stage1ProgressRemaining(p)}</section>
 <section class="stage1-source-legend" aria-label="Information sources">${source("Customer entered")}${source("Drawing evidence","drawing")}${source("Calculated","calculated")}</section>
 <section class="stage1-tech-card" aria-labelledby="projectBasisTitle"><div class="stage1-section-heading"><span>01</span><div><h2 id="projectBasisTitle">Your project details</h2><p>Use Edit beside a detail to change it. Your changes return here automatically.</p></div><button class="btn secondary" onclick="route('projectSettings','${p.id}')">Edit project details</button></div>
@@ -2897,19 +2881,16 @@ ${basisItem("Eaves height",projectMeasure(facts.height))}
 ${basisItem("Roof pitch",`${pitch}°`,"Customer selected")}
 ${basisItem("Calculated ridge height",ridge===null?"Add width and eaves height":`${ridge.toFixed(2)} m`,"Calculated","calculated")}
 ${basisItem("Heating",esc(projectHeatingSummary(facts)))}
-${basisItem("Project documents",`${stage1EvidenceCount(p)} file${stage1EvidenceCount(p)===1?"":"s"}`,"Document register","drawing")}
 </dl></section>
-<section class="stage1-tech-card" aria-labelledby="evidenceReceivedTitle"><div class="stage1-section-heading"><span>02</span><div><h2 id="evidenceReceivedTitle">Your documents</h2><p>Upload drawings or supporting information here. Select Download to save a copy of a file.</p></div><button class="btn secondary" onclick="route('projectDocuments','${p.id}')">View all documents</button></div>
-<button type="button" class="btn secondary" onclick="document.querySelector('#workspaceDocumentFiles').click()">Upload documents here</button><input id="workspaceDocumentFiles" type="file" multiple accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" hidden><p id="workspaceUploadStatus" role="status" aria-live="polite"></p><p class="meta">${uploadsLabel(p,p.stage1Complete?p.stage:'Stage 1')}. DWG files open in CAD software after downloading.</p>${uploadTipsHTML()}<div class="stage1-evidence-list">${documents.length?documents.map((document,index)=>`<article class="stage1-evidence-row"><div><strong>${esc(document.name||`Project document ${index+1}`)}</strong>${source("Drawing evidence","drawing")}</div><button class="btn secondary" onclick="viewProjectDocument('${p.id}',${p.evidence.indexOf(document)})">Download</button></article>`).join(""):`<div class="stage1-empty-evidence"><p>No Stage 1 drawings have been uploaded yet.</p></div>`}</div></section>
+<section class="stage1-tech-card stage1-documents-note" aria-labelledby="evidenceReceivedTitle"><div class="stage1-section-heading"><span>02</span><div><h2 id="evidenceReceivedTitle">Your documents</h2>${stage1UploadsNoteHTML()}</div><button class="btn secondary" onclick="route('projectDocuments','${p.id}')">View all documents</button></div>
+${(p.evidence||[]).length?`<div class="stage1-evidence-list">${(p.evidence||[]).filter(item=>item&&item.stage!=='Quotation').map((document,index)=>`<article class="stage1-evidence-row"><div><strong>${esc(document.name||`Project document ${index+1}`)}</strong>${source("Drawing evidence","drawing")}</div><button class="btn secondary" onclick="viewProjectDocument('${p.id}',${p.evidence.indexOf(document)})">Download</button></article>`).join("")}</div>`:''}</section>
 <section class="stage1-tech-card" aria-labelledby="initialChecksTitle"><div class="stage1-section-heading"><span>03</span><div><h2 id="initialChecksTitle">Initial project checks</h2><p>Early checks based only on the information currently available.</p></div></div>
 <div class="stage1-check-list">
 <article class="stage1-check-row ${basisComplete?"is-ready":"needs-input"}"><span aria-hidden="true"></span><div><strong>Project details ${basisComplete?"ready":"need information"}</strong><p>${basisComplete?"Use, type, location and dimensions are carried forward without re-entry.":"Use the Edit buttons above to add your missing details."}</p></div></article>
 <article class="stage1-check-row ${ridge===null?"needs-input":"is-ready"}"><span aria-hidden="true"></span><div><strong>Roof height estimate</strong><p>${ridge===null?"Add the width and eaves height to calculate the ridge height.":`Your ridge height is calculated from your width, eaves height and roof pitch.`}</p></div></article>
 </div></section>
-<section class="stage1-workspace-action"><div><div class="eyebrow">Ready for the next step?</div><h2>Next: Your project</h2><p>A few plain questions about your building and site, and a place to upload what you already have.</p></div><button class="btn green" onclick="route('yourProject','${p.id}')">Continue to Your project</button></section>
+<section class="stage1-workspace-action"><div><div class="eyebrow">Ready for the next step?</div><h2>Next: Your project</h2><p>A few plain questions about your building and site.</p></div><button class="btn green" onclick="route('yourProject','${p.id}')">Continue to Your project</button></section>
 </main>`;
-const upload=document.querySelector('#workspaceDocumentFiles');
-upload.onchange=()=>uploadProjectFiles(p,upload,()=>stage1Workspace(id),document.querySelector('#workspaceUploadStatus'));
 }
 
 function stage1ConfirmationOutstanding(p){
@@ -2998,7 +2979,7 @@ function stage1NotMatchingAreas(p){return [...new Set(stage1ConfirmationEvidence
 function stage1ConfirmMarkup(p){
 const facts=projectFacts(p),account=accountRecord()||state.user||{},ridge=projectRidgeHeight(p);
 const notSure=yourProjectAnswerRows(p).filter(([,value])=>value==='Not sure').map(([label])=>`${label} – you answered Not sure`);
-const outstanding=[...new Set([...stage1SteelReportGaps(p),...stage1RegsMissingInfo(p),...notSure,...stage1UnreadableFileNames(p).map(stage1UnreadableLine)])],notMatching=stage1NotMatchingAreas(p);
+const outstanding=[...new Set([...stage1SteelReportGaps(p),...stage1RegsMissingInfo(p),...notSure])],notMatching=[];
 const changeLink=(label,onclick)=>`<button type="button" class="btn secondary journey-edit" onclick="${onclick}" aria-label="Change ${esc(label)}">Change</button>`;
 const tag=(label,type="customer")=>`<span class="stage1-source stage1-source--${type}"><span aria-hidden="true"></span>${esc(label)}</span>`;
 const missing='<span class="confirmation-missing">Still required</span>';

@@ -7,7 +7,8 @@ const doc = (name, discipline) => ({ name, at: '2026-11-01T10:00:00Z', size: 10,
 const project = {
   id, owner: user.id, name: 'Documents Test Project', address: '1 Test Road, SW1A 1AA',
   facts: { buildingType: 'Free-standing building', length: '24', width: '15', height: '5' },
-  stage: 'Stage 1', stage2: {}, quotes: [], history: [], downloads: { s1: 0, s2: 0 },
+  // 29 Dec 2026: uploads only happen in Stage 2, so the Choose files button is checked with Stage 2 open.
+  stage: 'Stage 2', stage1Complete: true, stage2Complete: true, stage2: {}, quotes: [], history: [], downloads: { s1: 0, s2: 0 },
   evidence: [doc('arch.pdf', 'Architectural'), doc('civ.pdf', 'Civils'), doc('struct.pdf', 'Structural'), doc('fire.pdf', 'Fire'), doc('other.pdf', 'Other'), doc('nodisc.pdf')],
 };
 
@@ -60,4 +61,19 @@ test('a document discipline can be set, persists, and the active filter updates'
   await page.selectOption('#documentDisciplineRow1', 'Other');
   expect(await visibleNames(page)).toEqual([]);
   await expect(page.locator('#documentFilterEmpty')).toBeVisible();
+});
+
+test('Stage 1 Project Documents has no Choose files button and points to Stage 2', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.route('**/platform-config.js?*', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
+  const stage1 = { ...project, stage: 'Stage 1', stage1Complete: false, stage2Complete: false };
+  await page.addInitScript(({ key, user, project }) => {
+    localStorage.setItem(key, JSON.stringify({ user, users: [user], projects: [project] }));
+  }, { key: KEY, user, project: stage1 });
+  await page.goto('/#projectDocuments/' + id);
+  await page.waitForSelector('#documentDiscipline');
+  await expect(page.locator('label[for=projectDocumentFiles]')).toHaveCount(0);
+  await expect(page.locator('input[type=file]')).toHaveCount(0);
+  await expect(page.getByText('Got drawings or planning documents? You can upload them in Stage 2 for us to check.')).toBeVisible();
+  expect(await visibleNames(page)).toHaveLength(6);
 });
