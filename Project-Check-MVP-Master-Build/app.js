@@ -1306,8 +1306,12 @@ function stage1RollerOpeningComparison(p,drawing=p.geometry){
   const facts=projectFacts(p);
   const derived=stage1RollerFactsAreGeometryCopy(facts);
   const requested=!derived&&Array.isArray(facts.rollerDoors)?facts.rollerDoors.filter(Boolean):[];
-  const count=!derived&&stage1HasValue(facts.rollerCount)?String(facts.rollerCount):'Not recorded';
+  let count=!derived&&stage1HasValue(facts.rollerCount)?String(facts.rollerCount):'Not recorded';
   const drawn=Array.isArray(drawing?.doors)?drawing.doors.filter(door=>door?.type==='roller'):null;
+  // A count recorded from the saved layout (or missing on a layout saved before that) follows the drawing, so it cannot go stale.
+  // A customer-entered count (including an explicit 0) is never replaced.
+  let layoutDerived=false;
+  if(drawn&&p.buildingDesign&&((!derived&&p.buildingDesign.rollerCountFromLayout)||(count==='Not recorded'&&!derived&&p.buildingDesign.status))){count=String(drawn.length);layoutDerived=true}
   const needsReview=[];
   const comparable=door=>Number(door.width)>0&&Number(door.height)>0&&stage1HasValue(door.access);
   const key=door=>JSON.stringify([Number(door.width),Number(door.height),String(door.access).trim().toLowerCase()]);
@@ -1329,7 +1333,7 @@ function stage1RollerOpeningComparison(p,drawing=p.geometry){
       needsReview.push('The roller-door clear sizes or access types differ between the requirements and the drawing.');
     }
   }
-  return {requested,count,drawn,needsReview,derived};
+  return {requested,count,drawn,needsReview,derived,layoutDerived};
 }
 function stage1RollerOpeningDetails(door){
   const width=Number(door.width)>0?`${door.width} m`:'width not recorded';

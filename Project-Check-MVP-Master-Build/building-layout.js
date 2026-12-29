@@ -858,18 +858,25 @@ function buildingDesignSaveModel(status){
   p.geometry.original=original;
   if(typeof sanitizeDoorIds==='function')sanitizeDoorIds(p.geometry);
   if(typeof sanitizeDoorSources==='function')sanitizeDoorSources(p.geometry);
+  let layoutRollerCount=false;
   buildingDesignSanitizeSkylights(p.geometry);
   buildingDesignSanitizeSolarArrays(p.geometry);
-  // Steel free-standing saves skip syncing so customer requirements are kept; a copy that only
-  // mirrored an earlier drawing is refreshed so it cannot go stale.
+  // Steel free-standing saves keep customer requirements. A copy that only mirrored an earlier drawing is
+  // refreshed so it cannot go stale. With no customer-entered count, the layout's roller-door count is
+  // recorded (flagged rollerCountFromLayout) and kept in step on later saves, including down to 0.
   const steelFree=projectIsSteelFreeStanding(buildingDesignProjectFacts(p));
-  if(typeof syncFactsFromGeometry==='function'){
-    if(!steelFree)syncFactsFromGeometry(p);
-    else if(typeof stage1RollerFactsAreGeometryCopy==='function'&&stage1RollerFactsAreGeometryCopy(buildingDesignProjectFacts(p))){
+  if(!steelFree){
+    if(typeof syncFactsFromGeometry==='function')syncFactsFromGeometry(p);
+  }else{
+    const facts=p.facts=p.facts||{};
+    if(typeof syncFactsFromGeometry==='function'&&typeof stage1RollerFactsAreGeometryCopy==='function'&&stage1RollerFactsAreGeometryCopy(buildingDesignProjectFacts(p))){
       // personnelDoors is a customer answer, so only the roller facts are refreshed.
-      const hadPersonnel=Object.prototype.hasOwnProperty.call(p.facts,'personnelDoors'),personnel=p.facts.personnelDoors;
+      const hadPersonnel=Object.prototype.hasOwnProperty.call(facts,'personnelDoors'),personnel=facts.personnelDoors;
       syncFactsFromGeometry(p);
       if(hadPersonnel)p.facts.personnelDoors=personnel;else delete p.facts.personnelDoors;
+    }else if(!stage1HasValue(facts.rollerCount)||p.buildingDesign?.rollerCountFromLayout){
+      facts.rollerCount=String(p.geometry.doors.filter(door=>door.type==='roller').length);
+      layoutRollerCount=true
     }
   }
   const timestamp=now();
@@ -885,6 +892,7 @@ function buildingDesignSaveModel(status){
       gableBaySpacing:buildingDesignRound(buildingDesignBayInfo(p.geometry,'front').spacing,2),
       indicative:true
     },
+    ...(layoutRollerCount?{rollerCountFromLayout:true}:{}),
     lastView:state.view,selectedDoorId:state.selectedDoorId,updatedAt:timestamp,
     confirmedAt:status==='confirmed'?timestamp:(p.buildingDesign?.confirmedAt||null),
     sourceSiteLayoutConfirmedAt:buildingDesignProjectFacts(p).siteLayoutConfirmedAt||null
@@ -1606,7 +1614,7 @@ const BD_ROLLER_COUNT_DIFF='The roller-door count differs between the requiremen
 const BD_ROLLER_DRAWING_GAP='Some drawing roller doors are missing a clear size or access type.';
 const BD_ROLLER_MISMATCH='The roller-door clear sizes or access types differ between the requirements and the drawing.';
 function buildingDesignRollerBoxData(project,drawing){
-  const {requested,count,drawn,needsReview,derived}=stage1RollerOpeningComparison(project,drawing);
+  const {requested,count,drawn,needsReview,derived,layoutDerived}=stage1RollerOpeningComparison(project,drawing);
   const drawnList=drawn||[];
   const comparable=door=>Number(door.width)>0&&Number(door.height)>0&&stage1HasValue(door.access);
   const key=door=>JSON.stringify([Number(door.width),Number(door.height),String(door.access).trim().toLowerCase()]);
@@ -1620,12 +1628,12 @@ function buildingDesignRollerBoxData(project,drawing){
     if(requirement&&drawingDoor&&has(BD_ROLLER_MISMATCH)&&comparable(requirement)&&comparable(drawingDoor)&&key(requirement)!==key(drawingDoor))notes.push('The clear size or access type differs between this requirement and the drawing.');
     if(has(BD_ROLLER_COUNT_DIFF)&&requirement&&!drawingDoor)notes.push('This requirement is not shown on the drawing.');
     if(has(BD_ROLLER_COUNT_DIFF)&&drawingDoor&&!requirement)notes.push('This drawing door has no matching customer requirement.');
-    const label=requirement&&drawingDoor?requirementName+' / '+drawingName:requirement?requirementName+' (not drawn)':derived?drawingName:drawingName+' (no requirement)';
+    const label=requirement&&drawingDoor?requirementName+' / '+drawingName:requirement?requirementName+' (not drawn)':(derived||(layoutDerived&&!requested.length))?drawingName:drawingName+' (no requirement)';
     return {index,requirement,drawingDoor,requirementName,drawingName,label,notes};
   });
   const perDoor=[BD_ROLLER_REQUIREMENT_GAP,BD_ROLLER_GEOMETRY_COPY,BD_ROLLER_DRAWING_GAP,BD_ROLLER_MISMATCH];
   const globalNotes=needsReview.filter(note=>!perDoor.includes(note));
-  return {requested,count,drawn,needsReview,derived,pairs,globalNotes,toCheck:pairs.filter(pair=>pair.notes.length).length};
+  return {requested,count,drawn,needsReview,derived,layoutDerived,pairs,globalNotes,toCheck:pairs.filter(pair=>pair.notes.length).length};
 }
 function buildingDesignRollerDoorFacts(door,emptyText){
   if(!door)return '<p class="bd-roller-empty">'+esc(emptyText)+'</p>';
@@ -1644,7 +1652,8 @@ function buildingDesignRollerBoxMarkup(project,drawing,drawingLabel,open,selecte
   const data=buildingDesignRollerBoxData(project,drawing);
   const index=data.pairs[selectedIndex]?selectedIndex:0;
   const flagged=data.toCheck>0||data.globalNotes.length>0;
-  const summary=['Roller doors'].concat(data.derived?[]:[data.count==='Not recorded'?'required not recorded':data.count+' required'],[data.drawn?data.drawn.length+' drawn':'drawing not recorded']);
+  const hideRequired=data.derived||(data.layoutDerived&&!data.requested.length);
+  const summary=['Roller doors'].concat(hideRequired?[]:[data.count==='Not recorded'?'required not recorded':data.count+' required'],[data.drawn?data.drawn.length+' drawn':'drawing not recorded']);
   if(data.toCheck)summary.push(data.toCheck+' to check');
   else if(data.globalNotes.length)summary.push('needs checking');
   return '<section class="bd-roller-section" aria-label="Roller doors"><details class="bd-roller-box'+(flagged?' has-checks':'')+'"'+(open?' open':'')+'><summary><span class="bd-roller-summary-text">'+esc(summary.join(' · '))+'</span>'+(flagged?'<span class="bd-roller-badge" aria-hidden="true">!</span>':'')+'</summary><div class="bd-roller-body">'+
