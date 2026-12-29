@@ -93,13 +93,16 @@ test('Your project page: items 3-12 in plain English, upload prompts, no removed
   ['How long do you need the building?', 'Will anything flammable or hazardous be stored or used inside?', 'Will a lot of people be inside at the busiest time?',
     'How will the building be heated?', 'Is a mezzanine or upper floor planned?', 'Will it link to, or sit close to, an existing building?', 'What is on the area now?',
     'Are there any underground services or overhead power lines near where the building will go?', 'Will your business keep working on site during the build?',
-    'What do you already have?', 'Planning decision', 'Building Control approval', 'None yet', 'Site photos', 'Service drawings'].forEach(text => assert(html.includes(text), text));
+    'What do you already have?', 'Planning decision', 'Building Control approval', 'None yet'].forEach(text => assert(html.includes(text), text));
+  // 29 Dec 2026: uploads only happen in Stage 2, so the Stage 1 upload prompts are gone.
+  ['Site photos', 'Service drawings', 'Upload what you have', 'type="file"'].forEach(text => assert(!html.includes(text), text));
+  assert(html.includes('Got drawings or planning documents? You can upload them in Stage 2 for us to check.'));
   ['28 days or less', 'Up to 1 year', 'Permanent'].forEach(text => assert(html.includes(text), text));
   [/Will the building be heated/, /existing surface if it proves suitable/i, /drawings, surveys/i, /Who is the building for/i, /agricultur/i, /first-time buyer/i].forEach(re => assert(!re.test(html), String(re)));
-  // Upload prompts follow the ticked items.
-  const panel = ctx.yourProjectUploadPanel(p, ['planningDecision', 'civils']);
-  assert(panel.includes('Your planning decision') && panel.includes('Your civils quote or drawings') && !panel.includes('Your Building Control approval'));
-  assert(/Uploads \(0\/2\)/.test(panel), 'existing per-stage upload limit');
+  // The old upload panel is now one line pointing to Stage 2.
+  const panel = ctx.yourProjectUploadPanel();
+  assert(panel.includes('Got drawings or planning documents? You can upload them in Stage 2 for us to check.'));
+  assert(!/type="file"|data-yp-upload|Uploads \(/.test(panel), 'no Stage 1 upload control');
 });
 
 test('Your project page: follow-ups only after Yes, and the answers are required', () => {
@@ -212,8 +215,9 @@ test('Project Summary: answers and sizes only, one not-matching line per area', 
   assert(/Eaves height/.test(html) && /Calculated ridge height/.test(html) && /What is on the area now\?/.test(html));
   [/example-plan\.pdf/, /EXTRACTED/, /Evidence needing confirmation/, /Documents and evidence/, /page 2/, />22</, /3\.7/, /0\.6/, /Site boundaries/, /Boundary 1/].forEach(re => assert(!re.test(html), String(re)));
   const matches = html.match(/Not matching – we will go through this in Stage 2\./g) || [];
-  assert.strictEqual(matches.length, 1, 'one line for the one area (Building size)');
-  assert(/<strong>Building size<\/strong>/.test(html));
+  // 29 Dec 2026: uploads only happen in Stage 2, so the Stage 1 Project Summary no longer compares answers with documents.
+  assert.strictEqual(matches.length, 0, 'no document comparison in Stage 1');
+  assert(!/<strong>Building size<\/strong>/.test(html));
   assert(/Open Stage 1 Free Report/.test(html) && /Back to Building Design/.test(html));
 });
 
@@ -309,7 +313,9 @@ test('Stage 1 screens name risks only: envelope and site observations moved to S
     ctx.render();
     const html = stripSvg(ctx.app.innerHTML);
     assert(html.length > 0, r);
-    [...detail, /28-day limit/, /in Stage 2/].forEach(re => assert(!re.test(html), `${r}: ${re}`));
+    // 29 Dec 2026: the one agreed Stage 1 line about uploads in Stage 2 is allowed; any other "in Stage 2" wording is still caught.
+    const checked = html.split('Got drawings or planning documents? You can upload them in Stage 2 for us to check.').join('');
+    [...detail, /28-day limit/, /in Stage 2/].forEach(re => assert(!re.test(checked), `${r}: ${re}`));
   }
   const src = read('site-layout.js') + read('building-layout.js');
   assert(!/stage1SteelEnvelopeMarkup|stage1SteelSiteMarkup/.test(src), 'not on Site Layout or Building Design');

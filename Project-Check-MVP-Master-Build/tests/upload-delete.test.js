@@ -89,8 +89,10 @@ function setup(platform, evidence) {
 }
 const names = p => p.evidence.map(e => e.name);
 
-test('Project Documents shows Download, Replace and Delete for each file', () => {
+test('Project Documents shows Download, Replace and Delete for each file once Stage 2 is open', () => {
   const { ctx, p } = setup();
+  // 29 Dec 2026: uploads (and Replace) only happen in Stage 2.
+  p.stage1Complete = true; p.stage2Complete = true; p.stage = 'Stage 2';
   ctx.run(`projectDocuments("${ID}")`);
   const html = ctx.app.innerHTML;
   assert.strictEqual((html.match(/class="btn secondary document-delete"/g) || []).length, 3);
@@ -144,30 +146,29 @@ test('a failing or throwing platform delete does not stop the removal', async ()
   }
 });
 
-test('Your project panel lists files with Delete buttons and deletes only the targeted file', () => {
-  const calls = [];
-  const { ctx, p } = setup({ enabled: true, deleteProjectDocument: async (...a) => { calls.push(a); } });
-  const panel = ctx.run(`yourProjectUploadPanel(state.projects[0],["sitePlan"])`);
-  assert(panel.includes('class="your-project-upload-files"'));
-  assert(panel.includes('data-yp-delete="0"') && panel.includes('data-yp-delete="1"'));
-  assert(!panel.includes('data-yp-delete="2"'), 'files not tied to a slot are not listed');
-  assert(panel.includes('aria-label="Delete photo-b.png"'));
-
-  // Wire the real page: uploads panel is found by id and re-rendered after deletion.
+test('Your project panel no longer offers uploads or deletes, and keeps earlier files stored', () => {
+  // 29 Dec 2026: uploads only happen in Stage 2. Files uploaded earlier in Stage 1 stay stored.
+  const { ctx, p } = setup({ enabled: true, deleteProjectDocument: async () => {} });
+  const panel = ctx.run('yourProjectUploadPanel()');
+  assert(panel.includes('Got drawings or planning documents? You can upload them in Stage 2 for us to check.'));
+  assert(!panel.includes('data-yp-delete') && !panel.includes('data-yp-upload') && !panel.includes('type="file"'));
   ctx.run(`yourProject("${ID}")`);
   const uploads = ctx.app.querySelector('#ypUploads');
-  const before = uploads.innerHTML;
-  assert(before.includes('data-yp-delete="1"'));
-  const buttons = uploads.querySelectorAll('[data-yp-delete]');
-  const target = buttons.find(b => b.dataset.ypDelete === '1');
-  assert.strictEqual(typeof target.onclick, 'function');
-  ctx.confirmAnswer = false; target.onclick();
+  assert(uploads.innerHTML.includes('Got drawings or planning documents? You can upload them in Stage 2 for us to check.'));
+  assert(!uploads.innerHTML.includes('type="file"'));
   assert.deepStrictEqual(names(p), ['plan-a.pdf', 'photo-b.png', 'old-c.pdf']);
-  ctx.confirmAnswer = true; target.onclick();
-  assert.deepStrictEqual(names(p), ['plan-a.pdf', 'old-c.pdf']);
-  assert(!uploads.innerHTML.includes('photo-b.png'));
-  assert(uploads.innerHTML.includes('plan-a.pdf'));
-  assert.strictEqual(calls.length, 1);
+});
+
+test('Project Documents in Stage 1 lists earlier files with Download and Delete, but no upload or Replace', () => {
+  const { ctx, p } = setup();
+  ctx.run(`projectDocuments("${ID}")`);
+  const html = ctx.app.innerHTML;
+  assert(!html.includes('type="file"'), 'no file input in Stage 1');
+  assert(!html.includes('>Replace<'));
+  assert(html.includes('Got drawings or planning documents? You can upload them in Stage 2 for us to check.'));
+  assert.strictEqual((html.match(/>Download</g) || []).length, 3);
+  assert.strictEqual((html.match(/class="btn secondary document-delete"/g) || []).length, 3);
+  assert.deepStrictEqual(names(p), ['plan-a.pdf', 'photo-b.png', 'old-c.pdf']);
 });
 
 test('upload counter is untouched by deletion and the cap code is unchanged', () => {

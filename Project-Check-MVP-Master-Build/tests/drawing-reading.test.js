@@ -112,7 +112,8 @@ test('Stage 1 pages never contain the figures panel; Stage 2 pages do', () => {
     assert.match(body(name), /drawingReadingHost/, name + ' should host the panel');
   });
   assert.match(body('stage2PackSections'), /stage2SpottedMarkup/);
-  assert.match(body('stage1ReportLines'), /STAGE1_UNREAD_TEXT/);
+  // 29 Dec 2026: uploads only happen in Stage 2, so the Stage 1 report no longer reports unread uploads.
+  assert.doesNotMatch(body('stage1ReportLines'), /STAGE1_UNREAD_TEXT/);
   assert.match(app, /const STAGE1_UNREAD_TEXT='Need info – your uploaded drawings could not be checked against your answers\.'/);
 });
 
