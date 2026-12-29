@@ -217,12 +217,13 @@ test('3) fire exit guidance covers all four nations and the Stage 2 pack carries
   assert(card.includes('Fire exits and escape routes') && !/32 m/.test(card), card);
 });
 
-test('3b) Stage 2 drawings show the indicative fire exits and note; free Stage 1 drawing never does', () => {
+test('3b) every drawing shows the indicative fire exits; the free Stage 1 drawing shows them too, with no Stage 2 guidance', () => {
   const ctx = loadApp(), p = project('England'); p.geometry.eaveHeight = 6; ctx.setProjects([p]);
   const doorsBefore = JSON.stringify(p.geometry.doors);
   ctx.__bg = { boundaryDistances: { A: 3.7, B: 0.6, C: 41.3, D: 27.9 }, fireExits: { doors: [{ ref: 'FE1', wall: 'left', offset: 5, width: 1 }, { ref: 'FE3', wall: 'back', offset: 12, width: 1 }], reason: '' }, otherFlags: [] };
   ctx.run('pcBackgroundChecksFor = function () { return __bg; }; pcFireExitDesignConfirmed = function () { return true; }');
-  const NOTE = 'Indicative fire exits for quotation only. Final positions depend on internal layout and full fire strategy.';
+  const NOTE = 'Indicative fire exit, final positions depend on internal layout and fire strategy';
+  assert.strictEqual(ctx.PC_FIRE_EXIT_NOTE, NOTE, 'the one agreed wording');
   // Confirmed: the card drawing shows the exits, the key, the note and the updated label.
   const card = ctx.pcBackgroundChecksMarkup(p);
   assert(card.includes('pc-fire-exit-drawing') && card.includes('<svg'), 'drawing present in card');
@@ -236,11 +237,11 @@ test('3b) Stage 2 drawings show the indicative fire exits and note; free Stage 1
   assert(!p.geometry.doors.some(d => d.type === 'fireExit'));
   // Stage 2 doors review drawing (default options) shows them too.
   assert(ctx.buildingDrawingSVG(p).includes('FE Fire exit'));
-  // Free Stage 1 report and PDF drawing (stage1:true) never show them.
-  assert.strictEqual(ctx.pcDrawingFireExits(p, { stage1: true }).length, 0);
+  // Free Stage 1 report and PDF drawing (stage1:true) match Building Design: same exits and bay labels; only the "Roof frames" caption is left out.
+  assert.strictEqual(ctx.pcDrawingFireExits(p, { stage1: true }).length, 2);
   const free = ctx.buildingDrawingSVG(p, { stage1: true });
-  assert(!free.includes('FE Fire exit') && !/data-fire-exit/.test(free) && !free.includes('FE1'));
-  assert(!ctx.buildingDrawingForScreen(p, { stage1: true }).includes('FE Fire exit'));
+  assert(free.includes('FE Fire exit') && free.includes('>FE1<') && free.includes('>FE3<') && !/Roof frames/.test(free) && />B1 [\d.]+ m</.test(free));
+  assert(ctx.buildingDrawingForScreen(p, { stage1: true }).includes('FE Fire exit'));
   // Not confirmed (or after Edit Building Design): no exits, no note, old label.
   ctx.run('pcFireExitDesignConfirmed = function () { return false; }');
   const off = ctx.pcBackgroundChecksMarkup(p);

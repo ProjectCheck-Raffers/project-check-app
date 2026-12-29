@@ -149,6 +149,16 @@ function buildingDesignBayInfo(geometry,wall){
 function buildingDesignBayLabel(door,geometry){
   if(!door)return '—';
   const info=buildingDesignBayInfo(geometry,door.wall);
+  if(['personnel','window'].includes(door.type)&&buildingDesignIsGableWall(door.wall)){
+    // Personnel doors and windows on a gable: name the bay the drawn gable posts put the opening in
+    // (label only, the opening itself is not moved).
+    const cols=buildingDesignGableColumnPositions(geometry,door.wall,info).map(c=>c.metres),centre=(Number(door.offset)||0)+(Number(door.width)||0)/2;
+    if(cols.length>=2){
+      let index=cols.length-2;
+      for(let i=0;i<cols.length-1;i++){if(centre<cols[i+1]-1e-9){index=i;break}}
+      return 'B'+(index+1)
+    }
+  }
   if(['personnel','window'].includes(door.type)&&Number.isInteger(Number(door.bayIndex))){
     return 'B'+(buildingDesignClamp(Number(door.bayIndex),0,info.count-1)+1)
   }
@@ -995,9 +1005,12 @@ function buildingDesignSvgGrid(){
 }
 // Gable bays may exceed the 6 m maximum by this much (metres) before an extra post is added.
 const BUILDING_DESIGN_GABLE_BAY_TOLERANCE=.1;
-function buildingDesignGableColumnPositions(geometry,wall,bay){
-  const wallLength=buildingDesignWallLength(geometry,wall);
-  if(!buildingDesignIsSteelProject(buildingDesignCurrent()?.project))return Array.from({length:bay.count+1},(_,index)=>({metres:index*bay.spacing,adjusted:false}));
+// project (optional): the project the gable belongs to. Reports, summaries and the fire-exit
+// placement pass it so they never depend on which project Building Design has open (or on a
+// reload with none open); Building Design itself leaves it out and uses its active project.
+function buildingDesignGableColumnPositions(geometry,wall,bay,project){
+  const wallLength=buildingDesignWallLength(geometry,wall),owner=project||buildingDesignCurrent()?.project;
+  if(!buildingDesignIsSteelProject(owner))return Array.from({length:bay.count+1},(_,index)=>({metres:index*bay.spacing,adjusted:false}));
   const rollerSpans=geometry.doors.filter(door=>door.wall===wall&&door.type==='roller').map(door=>({start:buildingDesignClamp(Number(door.offset)||0,0,wallLength),end:buildingDesignClamp((Number(door.offset)||0)+(Number(door.width)||0),0,wallLength)})).sort((a,b)=>a.start-b.start);
   const rollers=rollerSpans.reduce((merged,span)=>{
     const previous=merged[merged.length-1];
@@ -1022,7 +1035,7 @@ function buildingDesignGableColumnPositions(geometry,wall,bay){
   // cannot match without many extra posts simply keeps its own count.
   gaps.forEach(gap=>{
     gap.span=gap.end-gap.start;
-    gap.count=Math.max(1,buildingDesignGridForLength(Math.max(0,gap.span-BUILDING_DESIGN_GABLE_BAY_TOLERANCE)).count)
+    gap.count=Math.max(1,buildingDesignGridForLength(Math.max(0,gap.span-BUILDING_DESIGN_GABLE_BAY_TOLERANCE),owner).count)
   });
   const ownCounts=gaps.map(gap=>gap.count);
   gaps.forEach((gap,index)=>{

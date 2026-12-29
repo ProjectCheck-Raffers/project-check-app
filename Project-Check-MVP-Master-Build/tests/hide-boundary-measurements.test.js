@@ -118,7 +118,10 @@ test('d) Background checks card: no boundary metre figures, warning kept', () =>
     assert(html.includes('Background checks on your confirmed design'));
     assert(!html.includes('m to the nearest marked boundary') && !html.includes('Distance to boundary'));
     assert(!/approx\. [\d.]+ m/.test(html.replace(/approx\. [\d.]+ m from the left-hand corner/g, '')));
-    assert(!html.includes('0.6') && !html.includes('3.7') && !html.includes('41.3'));
+    // Drawing coordinates (SVG tags and attributes) are not boundary figures, but any text written inside a drawing
+    // (labels, captions) is kept and checked, so a boundary figure drawn as text would still fail.
+    const text = html.replace(/<svg[\s\S]*?<\/svg>/g, svg => svg.replace(/<[^>]*>/g, ' '));
+    assert(!text.includes('0.6') && !text.includes('3.7') && !text.includes('41.3'));
     assert(html.includes('Wall close to boundary') && html.includes('Elevation B is within 1 m of the boundary.'));
   });
 });

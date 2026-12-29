@@ -337,16 +337,15 @@ test('Stage 1 screens and report carry none of the removed wording; fire exits o
   STAGE1_BANNED.forEach(re => assert(!re.test(report), `report: ${re}`));
   ['Fire spread to the boundary', 'Guidance only, not professional advice.'].forEach(text => assert(report.includes(text), text));
   assert(!/Building regulations exemption|Accessible access \(Part M\)/.test(report));
-  // The free report drawing (stage1:true) never carries the indicative fire exits or FE key; no roof frame or steel grid figures.
+  // The free report drawing (stage1:true) matches Building Design: unconfirmed design shows no fire exits or FE key; no roof frame or steel grid figures.
   p2.geometry = ctx.buildGeometry(p2);
   const draw = ctx.buildingDrawingSVG(p2, { stage1: true });
-  assert(draw.length > 0 && !/Roof frames|>B1 /.test(draw), 'Stage 1 drawing');
+  assert(draw.length > 0 && !/Roof frames/.test(draw) && />B1 [\d.]+ m</.test(draw), 'Stage 1 drawing: bay labels, no Roof frames caption');
   const full = ctx.buildingDrawingSVG(p2);
-  assert(!/FE Fire exit/.test(draw), 'free report drawing has no fire exit key');
-  p2.buildingDesign = { status: 'confirmed' };
-  assert.strictEqual(ctx.pcDrawingFireExits(p2, { stage1: true }).length, 0, 'free report never draws fire exits');
-  assert(!/FE Fire exit/.test(ctx.buildingDrawingSVG(p2, { stage1: true })), 'free report drawing stays without fire exits');
-  assert(/Roof frames/.test(full), 'Stage 2 drawing keeps the frames');
+  assert(!/FE Fire exit/.test(draw), 'unconfirmed design: free report drawing has no fire exit key');
+  assert.strictEqual(ctx.pcDrawingFireExits(p2, { stage1: true }).length, 0, 'unconfirmed design: no fire exits');
+  assert(/Roof frames/.test(full), 'Stage 2 drawing keeps the frames caption');
+  assert.deepStrictEqual(draw.match(/>B\d+ [\d.]+ m</g), full.match(/>B\d+ [\d.]+ m</g), 'Stage 1 and Stage 2 drawings carry the same bay labels');
   // Building Design (Stage 1): no roller-door warning, no steel grid or wind line.
   assert.strictEqual(ctx.buildingDesignStage1Only({ stage1Complete: false }), true);
   assert.strictEqual(ctx.buildingDesignStage1Only({ stage1Complete: true }), false);
@@ -945,8 +944,11 @@ test('29 Dec: no Building Design fire exits before confirmation, after Edit Buil
   assert.strictEqual(ctx2.run('buildingDesignAutoFireDoors()').length, 0, 'non-industrial');
   assert(!/bd-auto-fire-door/.test(ctx2.run('buildingDesignPlanSvg()')));
 });
-test('29 Dec: Stage 1 report drawing never carries the indicative fire exits', () => {
+test('29 Dec: Stage 1 report drawing carries the same indicative fire exits as Building Design (superseding commit 1a63aa1)', () => {
   const ctx = loadApp();
   const p = confirmedDesign(ctx);
-  assert.strictEqual(ctx.pcDrawingFireExits(p, { stage1: true }).length, 0);
+  const onPage = ctx.run('buildingDesignAutoFireDoors()');
+  const drawn = ctx.pcDrawingFireExits(p, { stage1: true });
+  assert(drawn.length > 0);
+  assert.strictEqual(JSON.stringify(drawn.map(d => [d.ref, d.wall, d.offset])), JSON.stringify(onPage.map(d => [d.ref, d.wall, d.offset])));
 });

@@ -4,12 +4,14 @@
 // Building Design is confirmed and are shown on the Stage 2 design summary
 // (#quotationSummary), the Stage 2 summary and the Quotations page. From 29 Dec
 // 2026 the indicative fire exits (industrial only) are ALSO drawn on the Building
-// Design plan and elevations once the design is confirmed, and on the Stage 2
-// drawings (the card below, the Doors & drawing review and any other non-Stage 1
-// buildingDrawingSVG call), each with the short note PC_FIRE_EXIT_NOTE shown only
-// when exits are drawn. They are removed when Edit Building Design is clicked.
-// They are never in the free Stage 1 report or its PDF (buildingDrawingSVG with
-// stage1:true) or on Site Layout.
+// Design plan and elevations once the design is confirmed, and, so every drawing
+// matches Building Design, on every other drawing of the building: the free Stage 1
+// report and its PDF illustration, this card, the Doors & drawing review and the
+// Stage 2 site plan. All use pcDrawingFireExits (drawing.js), each with the one note
+// PC_FIRE_EXIT_NOTE shown only when exits are drawn. They are removed when Edit
+// Building Design is clicked, and never drawn for an unconfirmed design. The free
+// Stage 1 drawing shows only the exits, doors and that note (no guidance, no 32 m
+// rule, no controls). Site Layout does not draw the building's doors.
 //
 // 1) Distance to boundary — per wall (Elevation A–D, as Building Design), minimum
 //    segment-to-segment distance from the saved footprint corners to the user-drawn
@@ -40,8 +42,11 @@ var PC_FIRE_EXIT_CORNER_CLEARANCE = 1.0;
 var PC_FIRE_EXIT_SNAP_TOLERANCE = 1.5; // column-snap tolerance: gaps up to 33.5 m on a ~5 m bay grid
 var PC_FIRE_EXIT_COLUMN_CLEARANCE = 0.4; // 0.3 m clear of an indicative 0.2 m column (0.1 m half-width)
 var PC_FIRE_EXIT_DOOR_WIDTH = 1.0;
-var PC_BG_CHECKS_VERSION = 'bg-checks-20261229b';
-var PC_FIRE_EXIT_NOTE = 'Indicative fire exits for quotation only. Final positions depend on internal layout and full fire strategy.';
+// Bumped whenever placement inputs change (gable post spacing, grid rule), so saved projects that are
+// not locked recalculate. Saved Left/Right choices and a locked full-design snapshot are kept.
+var PC_BG_CHECKS_VERSION = 'bg-checks-20261229c';
+// The one fire-exit label, used under every drawing that shows fire exits (29 Dec 2026).
+var PC_FIRE_EXIT_NOTE = 'Indicative fire exit, final positions depend on internal layout and fire strategy';
 var PC_BG_RACKING_NOTE = 'Internal racking, partitions and fit-out are not modelled. Distances are straight-line, so real travel routes around racking may be longer. Review once racking/layout documents are uploaded.';
 var PC_BG_BOUNDARY_NOTE = 'Wall close to boundary — check fire protection.';
 var PC_BG_ADDITIONAL_EXITS_NOTE = 'May need additional exits.';
@@ -221,21 +226,19 @@ function pcBgColumns(p) {
   const g = p && p.geometry, W = Number(g && g.width) || 0, L = Number(g && g.length) || 0;
   if (!(W > 0 && L > 0) || typeof buildingDesignGridForLength !== 'function') return pcFireExitDefaultColumns(W, L);
   const out = {};
-  // buildingDesignGableColumnPositions reads the active Building Design project;
-  // point it at this project for the duration of the call.
-  let swapped = false, previous = null;
+  // The same grid the Building Design page and every drawing use (no Stage 2 wind rule), with this
+  // project passed explicitly, so the posts the exits sit beside are the posts that are drawn,
+  // whichever project (or none) Building Design has open.
   try {
-    if (typeof activeBuildingDesign !== 'undefined' && (!activeBuildingDesign || activeBuildingDesign.projectId !== p.id)) { previous = activeBuildingDesign; activeBuildingDesign = { projectId: p.id }; swapped = true; }
     ['front', 'right', 'back', 'left'].forEach(wall => {
-      const len = pcFireExitWallLength(wall, W, L), bay = buildingDesignGridForLength(len, p, { stage2: true });
+      const len = pcFireExitWallLength(wall, W, L), bay = buildingDesignGridForLength(len, p);
       const gable = wall === 'front' || wall === 'back';
       const positions = gable && typeof buildingDesignGableColumnPositions === 'function'
-        ? buildingDesignGableColumnPositions({ ...g, doors: Array.isArray(g.doors) ? g.doors : [] }, wall, bay).map(c => Number(c.metres))
+        ? buildingDesignGableColumnPositions({ ...g, doors: Array.isArray(g.doors) ? g.doors : [] }, wall, bay, p).map(c => Number(c.metres))
         : Array.from({ length: bay.count + 1 }, (_, i) => i * bay.spacing);
       out[wall] = positions.map(m => Math.round(m * 1000) / 1000);
     });
   } catch (e) { return pcFireExitDefaultColumns(W, L); }
-  finally { if (swapped) activeBuildingDesign = previous; }
   return out;
 }
 
@@ -890,7 +893,7 @@ function pcBackgroundChecksMarkup(p, options) {
   if (typeof buildingDrawingSVG === 'function') {
     const drawFn = typeof buildingDrawingForScreen === 'function' ? buildingDrawingForScreen : buildingDrawingSVG;
     const drawn = typeof pcDrawingFireExits === 'function' && pcDrawingFireExits(p, {}).length > 0;
-    html += '<details class="pc-fire-exit-drawing"' + (opts.drawingOpen ? ' open' : '') + '><summary>' + (drawn ? 'Preliminary plan &amp; elevations (openings and indicative fire exits)' : 'Preliminary plan &amp; elevations (customer openings)') + '</summary><div class="svg-wrap">' + drawFn(p, {}) + '</div>' + (drawn ? '<p class="meta pc-fire-exit-note">' + e(PC_FIRE_EXIT_NOTE) + '</p>' : '') + '</details>';
+    html += '<details class="pc-fire-exit-drawing"' + (opts.drawingOpen ? ' open' : '') + '><summary>' + (drawn ? 'Preliminary plan &amp; elevations (openings and indicative fire exits)' : 'Preliminary plan &amp; elevations (customer openings)') + '</summary><div class="svg-wrap">' + drawFn(p, {}) + '</div>' + (typeof pcDrawingFireNoteHtml === 'function' ? pcDrawingFireNoteHtml(p, {}) : '') + '</details>';
   }
   return html + '</div>';
 }

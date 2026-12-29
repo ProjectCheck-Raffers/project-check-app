@@ -182,8 +182,10 @@ function pcDesignLegendNarrow(geom, x, y, hasFireExits) {
 const PC_NARROW = { W: 270, label: 9, capTitle: 9.5, capSub: 8.5, capBlock: 36 };
 const PC_GRID = { row1Y: 64, row2Y: 264, maxH: 148, maxW: 230, cols: [44, 300, 560] };
 
-// opts.stage1: the Stage 1 report and PDF. Names risks only, so no roof frame or steel grid figures are drawn.
-// Indicative fire exits (FE1, FE2 ...) are Stage 2 only: they are never drawn when opts.stage1 is set.
+// opts.stage1: the Stage 1 report and PDF. Draws the same bays, frame lines and bay labels as Building Design; only the extra "Roof frames" caption is left out.
+// Doors and the confirmed design's indicative fire exits (FE1, FE2 ...) ARE drawn, exactly as on Building
+// Design (founder rule 29 Dec 2026: every drawing matches the Building Design page); nothing else is added.
+// opts.designProject: the real saved project when p is a modified copy (see buildingDrawingSVG).
 // On-screen drawings: stacked phone layout at narrow widths. Not used for the PDF.
 function pcIsNarrowScreen() {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 640px)').matches;
@@ -196,7 +198,9 @@ function buildingDrawingSVG(p, opts) {
   if (!w || !l || !h) return '';
   if (geom.structureType === 'canopy') return renderCanopyDrawingSVG(p, geom);
   const design = pcReportDesignGeometry(p, geom);
-  return renderStandardDrawingSVG(p, design, opts || {});
+  // opts.designProject: the real saved project, when the caller passes a modified copy of it (the Stage 1
+  // report overrides a few facts). Fire exits, bays and gable posts always come from the real project.
+  return renderStandardDrawingSVG((opts && opts.designProject) || p, design, opts || {});
 }
 
 // ---- One source with Building Design (building-layout.js) ----
@@ -260,7 +264,8 @@ function pcBayInfo(p, geom, wall) {
     try { if (buildingDesignFingerprint(p, geom) === p.buildingDesign.sourceFingerprint) return { count: savedCount, spacing: len / savedCount }; } catch (e) { /* fall through */ }
   }
   if (typeof buildingDesignGridForLength === 'function') {
-    try { const g = buildingDesignGridForLength(len, p, { stage2: true }); if (g && g.count >= 1) return { count: g.count, spacing: len / g.count }; } catch (e) { /* fall through */ }
+    // Same rule as the Building Design page (no Stage 2 wind rule), so unsaved designs draw the same bays.
+    try { const g = buildingDesignGridForLength(len, p); if (g && g.count >= 1) return { count: g.count, spacing: len / g.count }; } catch (e) { /* fall through */ }
   }
   const count = Math.max(1, Math.round(len / 5.2));
   return { count, spacing: len / count };
@@ -268,7 +273,9 @@ function pcBayInfo(p, geom, wall) {
 function pcColumnPositions(p, geom, wall) {
   const bay = pcBayInfo(p, geom, wall);
   if ((wall === 'front' || wall === 'back') && typeof buildingDesignGableColumnPositions === 'function') {
-    try { const cols = buildingDesignGableColumnPositions(geom, wall, bay); if (Array.isArray(cols) && cols.length >= 2) return cols; } catch (e) { /* fall through */ }
+    // p is passed so the posts are those of THIS project, not of whichever project Building Design has open
+    // (or none, after a reload).
+    try { const cols = buildingDesignGableColumnPositions(geom, wall, bay, p); if (Array.isArray(cols) && cols.length >= 2) return cols; } catch (e) { /* fall through */ }
   }
   return Array.from({ length: bay.count + 1 }, (_, i) => ({ metres: i * bay.spacing, adjusted: false }));
 }
@@ -349,7 +356,15 @@ function pcDesignPlanPanel(p, geom, fireExits, slotX, slotY, maxW, maxH, opts) {
   const x = slotX + (maxW - pw) / 2 + (nw ? 0 : 6), y = slotY + (maxH - ph) / 2 + 4, f = n => n.toFixed(1);
   let frames = '';
   const lengthBay = pcBayInfo(p, geom, 'right');
-  for (let i = 1; i < lengthBay.count && !opts.stage1; i++) { const xx = x + pw * i / lengthBay.count; frames += `<line x1="${f(xx)}" y1="${f(y)}" x2="${f(xx)}" y2="${f(y + ph)}" stroke="${PC_GREEN}" stroke-width=".6" stroke-dasharray="2,1.5"/>`; }
+  for (let i = 1; i < lengthBay.count; i++) { const xx = x + pw * i / lengthBay.count; frames += `<line x1="${f(xx)}" y1="${f(y)}" x2="${f(xx)}" y2="${f(y + ph)}" stroke="${PC_GREEN}" stroke-width=".6" stroke-dasharray="2,1.5"/>`; }
+  // Gable posts on the plan edges (front on the right, back on the left), as on the Building Design plan.
+  {
+    const W = Number(geom.width) || 1, tick = nw ? 6 : 8;
+    ['back', 'front'].forEach(wall => pcColumnPositions(p, geom, wall).slice(1, -1).forEach(c => {
+      const yy = wall === 'back' ? y + ph * (1 - c.metres / W) : y + ph * c.metres / W, x1 = wall === 'back' ? x : x + pw - tick;
+      frames += `<line x1="${f(x1)}" y1="${f(yy)}" x2="${f(x1 + tick)}" y2="${f(yy)}" stroke="${PC_GREEN}" stroke-width="${c.adjusted ? .9 : .6}"/>`;
+    }));
+  }
   const openings = geom.doors.concat(fireExits);
   const lanes = pcPlanLanes(openings, geom, x, y, pw, ph, nw);
   const order = { window: 0, personnel: 1, double: 1, fire: 1, roller: 2 };
@@ -417,7 +432,7 @@ function pcDesignElevationPanel(p, geom, view, fireExits, slotX, slotY, maxW, ma
   const roof = gable
     ? `<path d="M ${f(x0)} ${f(yEave)} L ${f((x0 + x1) / 2)} ${f(ridgeY)} L ${f(x1)} ${f(yEave)} Z" fill="#e3f1e6" stroke="${PC_GREEN}" stroke-width=".9"/>`
     : `<path d="M ${f(x0)} ${f(yEave)} L ${f(x0 + inset)} ${f(ridgeY)} L ${f(x1 - inset)} ${f(ridgeY)} L ${f(x1)} ${f(yEave)} Z" fill="#e3f1e6" stroke="${PC_GREEN}" stroke-width=".9"/>`;
-  const cols = opts.stage1 ? [] : pcColumnPositions(p, geom, wall);
+  const cols = pcColumnPositions(p, geom, wall);
   let bays = '';
   cols.forEach((c, i) => {
     const x = x0 + dw * c.metres / len, edge = i === 0 || i === cols.length - 1;
@@ -453,15 +468,26 @@ function pcDesignLegend(geom, x, y, opts, hasFireExits) {
     <text x="${x}" y="${y + 24}" font-size="5.5" fill="${PC_DIM}">${pcEscXml(roofLine)}</text></g>`;
 }
 
-// Indicative fire exits for project p, mapped as buildingDesignAutoFireDoors does.
+// Indicative fire exits for project p, mapped as buildingDesignAutoFireDoors does (same source:
+// the project's stored checks, including its Left/Right choices and any locked full-design
+// snapshot). Used by EVERY drawing, free Stage 1 included. [] when the design is unconfirmed or
+// being edited, or the building is not industrial. Never written into geometry.doors.
 function pcDrawingFireExits(p, opts) {
-  if (opts && (opts.stage1 || opts.autoFireExits === false)) return [];
+  if (opts && opts.autoFireExits === false) return [];
+  p = (opts && opts.designProject) || p;
   if (!p || typeof pcBackgroundChecksFor !== 'function') return [];
   if (typeof pcFireExitDesignConfirmed === 'function' && !pcFireExitDesignConfirmed(p)) return [];
+  const before = (p.backgroundChecks && p.backgroundChecks.sourceFingerprint) || null;
   let checks = null;
   try { checks = pcBackgroundChecksFor(p); } catch (e) { return []; }
+  if (((checks && checks.sourceFingerprint) || null) !== before && typeof save === 'function') save();
   return ((checks && checks.fireExits && checks.fireExits.doors) || [])
     .map(d => ({ ...d, type: 'fireExit', height: Number(d.height) || 2.1 }));
+}
+// The one fire-exit note, as HTML, for under any on-screen drawing; '' when no exits are drawn.
+function pcDrawingFireNoteHtml(p, opts) {
+  if (typeof PC_FIRE_EXIT_NOTE !== 'string' || !pcDrawingFireExits(p, opts || {}).length) return '';
+  return `<p class="meta pc-fire-exit-note">${pcEscXml(PC_FIRE_EXIT_NOTE)}</p>`;
 }
 // ---- STANDARD BUILDING: Plan + Elevations A/B/C/D, matching the Building Design
 // page views (building-layout.js) and read from the same confirmed geometry ----

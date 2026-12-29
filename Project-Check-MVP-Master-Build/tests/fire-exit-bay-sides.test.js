@@ -249,8 +249,8 @@ test('both control sets move and save with the design confirmed and Stage 1 inco
 });
 
 test('cache-bust query strings are bumped and no banned wording is used', () => {
-  assert.match(read('index.html'), /background-checks\.js\?v=fire-exits-20261229i/);
-  assert.match(read('index.html'), /building-layout\.js\?v=fire-exits-20261229j/);
+  assert.match(read('index.html'), /background-checks\.js\?v=fire-exits-20261229k/);
+  assert.match(read('index.html'), /building-layout\.js\?v=fire-exits-20261229k/);
   assert.doesNotMatch(read('building-layout.js'), /Stuart|RAMS|first-time buyers|text-searchable/);
 });
 
@@ -326,5 +326,5 @@ test('saved choices follow their bay when bay numbers move, and never collide', 
 });
 
 test('old saved projects recompute: the checks version changed, so stored fingerprints no longer match', () => {
-  assert.match(read('background-checks.js'), /PC_BG_CHECKS_VERSION = 'bg-checks-20261229b'/);
+  assert.match(read('background-checks.js'), /PC_BG_CHECKS_VERSION = 'bg-checks-20261229c'/);
 });

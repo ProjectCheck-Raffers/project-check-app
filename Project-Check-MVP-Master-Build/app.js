@@ -1942,12 +1942,15 @@ function stage2SitePlanData(p){
   let lines=(Array.isArray(f.relevantBoundaries)?f.relevantBoundaries:[]).filter(l=>Array.isArray(l)&&l.length>=2&&l.every(valid));
   if(typeof pcBgBoundaryLinesClosed==='function'){try{lines=pcBgBoundaryLinesClosed(lines,origin,{x:0,y:0})}catch(e){}}
   const g=p.geometry||{},lens={front:Number(g.width)||0,back:Number(g.width)||0,left:Number(g.length)||0,right:Number(g.length)||0};
-  // Only the client's confirmed Building Design doors are drawn (roller, personnel, double); no auto-generated fire exits.
-  const openings=(Array.isArray(g.doors)?g.doors:[]).filter(d=>d&&(d.type==='roller'||d.type==='personnel'||d.type==='double'||d.subtype==='double')&&d.type!=='fireExit'&&!/^FE/i.test(String(d.ref||''))).map(d=>({...d,kind:'door'})).filter(d=>S2_PLAN_WALLS[d.wall]&&Number(d.width)>0).map(d=>{
+  // The client's confirmed Building Design doors (roller, personnel, double) plus the confirmed design's indicative fire exits
+  // (pcDrawingFireExits, the same source and FE labels as Building Design; none while unconfirmed or being edited).
+  // Fire exits are only read for drawing here, never stored in geometry.doors.
+  const fireExits=typeof pcDrawingFireExits==='function'?pcDrawingFireExits(p,{}).map(d=>({...d,kind:'fire'})):[];
+  const openings=(Array.isArray(g.doors)?g.doors:[]).filter(d=>d&&(d.type==='roller'||d.type==='personnel'||d.type==='double'||d.subtype==='double')&&d.type!=='fireExit'&&!/^FE/i.test(String(d.ref||''))).map(d=>({...d,kind:'door'})).concat(fireExits).filter(d=>S2_PLAN_WALLS[d.wall]&&Number(d.width)>0).map(d=>{
     const w=S2_PLAN_WALLS[d.wall],a=local(corners[w.from]),b=local(corners[w.to]),len=Math.hypot(b.x-a.x,b.y-a.y)||1,at=m=>{const t=Math.min(1,Math.max(0,m/(lens[d.wall]||len)));return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t}};
     return {ref:String(d.ref||''),kind:d.kind,type:d.type,wall:d.wall,p1:at(Number(d.offset)||0),p2:at((Number(d.offset)||0)+Number(d.width))}
   });
-  return {corners:corners.map(local),walls:['front','right','back','left'].map(k=>({letter:S2_PLAN_WALLS[k].letter,a:local(corners[S2_PLAN_WALLS[k].from]),b:local(corners[S2_PLAN_WALLS[k].to])})).sort((x,y)=>x.letter<y.letter?-1:1),boundaries:lines.map(l=>l.map(local)),entrance:valid(f.siteEntrance)?local(f.siteEntrance):null,openings,origin}
+  return {fireNote:fireExits.length&&typeof PC_FIRE_EXIT_NOTE==='string'?PC_FIRE_EXIT_NOTE:'',corners:corners.map(local),walls:['front','right','back','left'].map(k=>({letter:S2_PLAN_WALLS[k].letter,a:local(corners[S2_PLAN_WALLS[k].from]),b:local(corners[S2_PLAN_WALLS[k].to])})).sort((x,y)=>x.letter<y.letter?-1:1),boundaries:lines.map(l=>l.map(local)),entrance:valid(f.siteEntrance)?local(f.siteEntrance):null,openings,origin}
 }
 function stage2SitePlanColoursText(p){
   const c=(p.buildingDesign&&p.buildingDesign.colours)||{},wall=String(c.wall||'').trim(),roof=String(c.roof||'').trim();
@@ -1956,7 +1959,7 @@ function stage2SitePlanColoursText(p){
 function stage2SitePlanMarkup(p){
   const head='<h3>Site plan for your planning agent</h3>';
   if(!stage2SitePlanData(p))return `<div class="card s2-siteplan" style="margin-top:18px">${head}<p class="meta">Complete your Site Layout to see your site plan here.</p><div class="actions"><button class="btn secondary" onclick="route('siteLayout','${esc(p.id)}')">Open Site Layout</button></div></div>`;
-  return `<div class="card s2-siteplan" style="margin-top:18px">${head}<p class="meta">This is an indicative briefing plan for your planning agent. It shows the existing site context and the doors in your confirmed Building Design. It is not a formal scaled OS submission plan.</p><p class="meta">${esc(stage2SitePlanColoursText(p))}</p><canvas id="s2SitePlanCanvas" width="1200" height="800" role="img" aria-label="Indicative site plan showing the existing site context, the building outline, walls A to D, the doors in your confirmed Building Design, boundary and site entrance"></canvas><p class="meta" id="s2SitePlanStatus"></p><div class="actions"><button class="btn green" onclick="stage2SitePlanDownload('png')">Download PNG</button><button class="btn secondary" onclick="stage2SitePlanDownload('pdf')">Download PDF</button></div><p style="margin-top:12px">Your planning agent uses this with your building design to prepare the elevations and planning statement.</p><p class="meta" style="font-size:12px">Satellite imagery is for reference only. Your planning agent should confirm the red line boundary on an OS-based location plan.</p></div>`
+  return `<div class="card s2-siteplan" style="margin-top:18px">${head}<p class="meta">This is an indicative briefing plan for your planning agent. It shows the existing site context and the doors in your confirmed Building Design. It is not a formal scaled OS submission plan.</p><p class="meta">${esc(stage2SitePlanColoursText(p))}</p><canvas id="s2SitePlanCanvas" width="1200" height="800" role="img" aria-label="Indicative site plan showing the existing site context, the building outline, walls A to D, the doors in your confirmed Building Design, boundary and site entrance"></canvas><p class="meta" id="s2SitePlanStatus"></p>${typeof pcDrawingFireNoteHtml==='function'?pcDrawingFireNoteHtml(p,{}):''}<div class="actions"><button class="btn green" onclick="stage2SitePlanDownload('png')">Download PNG</button><button class="btn secondary" onclick="stage2SitePlanDownload('pdf')">Download PDF</button></div><p style="margin-top:12px">Your planning agent uses this with your building design to prepare the elevations and planning statement.</p><p class="meta" style="font-size:12px">Satellite imagery is for reference only. Your planning agent should confirm the red line boundary on an OS-based location plan.</p></div>`
 }
 const S2_PLAN_NO_BACKGROUND='Background map unavailable — supply a measured/OS site plan.';
 // Esri World Imagery tiles for a plan centred on lat0/lng0 at ppm pixels per metre, drawn into a W x H canvas (north up).
@@ -2050,7 +2053,7 @@ function wireStage2SitePlan(p){
   const aspect=(Math.max(40,(Math.max(...ys)-Math.min(...ys))*1.3))/(Math.max(40,(Math.max(...xs)-Math.min(...xs))*1.3));
   canvas.height=Math.round(canvas.width*Math.min(1,Math.max(.6,aspect)));
   const view=stage2SitePlanDraw(canvas,data),status=document.querySelector('#s2SitePlanStatus');
-  stage2SitePlanState={canvas,view,tiles:[]};view.paint([]);
+  stage2SitePlanState={canvas,view,tiles:[],fireNote:data.fireNote||''};view.paint([]);
   if(status)status.textContent='Loading satellite background…';
   const W=canvas.width,H=canvas.height,alive=()=>document.body.contains(canvas);
   const show=(tiles,note)=>{if(!alive())return true;stage2SitePlanState.tiles=tiles;view.paint(tiles);if(status)status.textContent=note||'';return true};
@@ -2083,7 +2086,13 @@ function stage2SitePlanPdf(jpegBytes,pxW,pxH){
 }
 function stage2SitePlanDownload(kind){
   const st=stage2SitePlanState;if(!st||!document.body.contains(st.canvas))return;
-  const c=st.canvas;
+  let c=st.canvas;
+  // Exported image/PDF carry the same one-line note as the page whenever fire exits are drawn.
+  if(st.fireNote&&document.createElement){
+    const out=document.createElement('canvas');out.width=c.width;out.height=c.height;
+    const x=out.getContext&&out.getContext('2d');
+    if(x){const u=c.width/36;x.drawImage(c,0,0);x.font=`bold ${u*.5}px Arial,sans-serif`;x.textAlign='left';x.textBaseline='middle';x.lineWidth=u*.12;x.strokeStyle='#fff';x.fillStyle='#0c263b';x.strokeText(st.fireNote,u*.5,u*.5);x.fillText(st.fireNote,u*.5,u*.5);c=out}
+  }
   if(kind==='png')return c.toBlob(b=>b&&stage2SitePlanSave(b,'site-plan.png'),'image/png');
   const bin=atob(c.toDataURL('image/jpeg',.92).split(',')[1]),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
   stage2SitePlanSave(stage2SitePlanPdf(bytes,c.width,c.height),'site-plan.pdf')
@@ -3317,12 +3326,16 @@ document.body.dataset.page='stage1-shell';
 ensureSiteChecks(p);
 // 12 Dec 2026: risk names only, grouped (stage1ReportMarkup), then the preliminary illustration and the DECIDE block.
 // No figures, distances, sources, explanations, solutions, envelope/site observations, foundation advice or door comparisons.
-const drawing=buildingDrawingForScreen({...p,facts:{...p.facts,structure:stage1KnownValue(p,"structure"),use:stage1KnownValue(p,"use")}},{stage1:true});
+// 29 Dec 2026: the illustration matches the Building Design page (doors, and the confirmed design's indicative fire exits
+// with their one neutral note). designProject is the real project, so fire exits, bays and gable posts are its own.
+const stage1DrawingOpts={stage1:true,designProject:p};
+const drawing=buildingDrawingForScreen({...p,facts:{...p.facts,structure:stage1KnownValue(p,"structure"),use:stage1KnownValue(p,"use")}},stage1DrawingOpts);
+const drawingNote=drawing&&typeof pcDrawingFireNoteHtml==='function'?pcDrawingFireNoteHtml(p,stage1DrawingOpts):'';
 app.innerHTML=`<div class="container stage1-report"><div class="pagehead"><div class="workspace-identity"><img class="workspace-logo" src="assets/project-check-logo.png" alt="Project Check — Know before you build."><div><div class="eyebrow">${stage1ReportStatus(p)}</div><h1>Project Check — Stage 1 Free Report</h1><p class="meta">${esc(p.name)} · ${esc(p.address)}</p></div></div><button class="btn secondary" onclick="route('project','${esc(id)}')">Project workspace</button></div>
 <p class="meta">The risks we found from your answers. Each one is a name only.</p>
 <p class="meta stage1-guidance-only">Guidance only, not professional advice.</p>
 ${stage1ReportMarkup(p)}
-${drawing?`<div class="card" style="margin-top:18px"><h3>Preliminary building illustration</h3><p class="meta">Preliminary Stage 1 illustration only, based on the sizes you gave — not a construction or fabrication drawing.</p><div class="svg-wrap">${drawing}</div></div>`:''}
+${drawing?`<div class="card" style="margin-top:18px"><h3>Preliminary building illustration</h3><p class="meta">Preliminary Stage 1 illustration only, based on the sizes you gave — not a construction or fabrication drawing.</p><div class="svg-wrap">${drawing}</div>${drawingNote}</div>`:''}
 ${stage1CompareMarkup()}
 ${stage1OptionsMarkup(p)}${budgetQuoteCardMarkup(p)}</div>`
 }
@@ -4257,7 +4270,7 @@ let p=getP(id);if(!p)return;
 const geom=p.geometry,issues=validateGeometry(geom),sel=geom.doors.find(d=>d.id===doorReviewSelected)||null,svg=buildingDrawingForScreen(p);
 app.innerHTML=`<div class="container"><div class="pagehead"><div><div class="eyebrow">Stage 2 · Doors & drawing review</div><h1>${esc(p.name)}</h1><p class="meta">Generate → review → adjust → confirm → regenerate.</p></div><button class="btn secondary" onclick="route('project','${esc(id)}')">Save & exit</button></div>
 ${justConfirmed?'<div class="banner green"><b>Confirmed.</b><div class="meta">Door positions are saved. Every plan and elevation view now reflects this project geometry.</div></div>':''}
-<div class="card"><div class="svg-wrap">${svg||'<p class="meta">Add width, length and eaves height in Stage 1 to generate a drawing.</p>'}</div>${svg&&typeof pcDrawingFireExits==='function'&&pcDrawingFireExits(p,{}).length&&typeof PC_FIRE_EXIT_NOTE==='string'?`<p class="meta pc-fire-exit-note">${esc(PC_FIRE_EXIT_NOTE)}</p>`:''}</div>
+<div class="card"><div class="svg-wrap">${svg||'<p class="meta">Add width, length and eaves height in Stage 1 to generate a drawing.</p>'}</div>${svg&&typeof pcDrawingFireNoteHtml==='function'?pcDrawingFireNoteHtml(p,{}):''}</div>
 <div class="card" style="margin-top:16px"><h3>Basic geometry check</h3><p class="meta">Basic geometric check only — not a structural, fire or Building Regulations check.</p><div id="geomIssues">${renderGeomIssues(issues)}</div></div>
 <div class="card" style="margin-top:16px"><h3>Doors</h3><div class="actions" style="margin-bottom:12px"><button class="btn secondary" onclick="addDoor('${esc(id)}','roller')">+ Add roller door</button><button class="btn secondary" onclick="addDoor('${esc(id)}','personnel')">+ Add personnel door</button></div>
 <div class="door-list">${geom.doors.map(d=>`<div class="door-list-row ${d.id===doorReviewSelected?'selected':''}" onclick="selectDoor('${esc(id)}','${d.id}')"><div><strong>${esc(doorLabel(d))}</strong><div class="meta" id="doorMeta-${d.id}">${esc(wallName(d.wall))} wall · ${d.offset} m from left-hand corner · ${d.width} m wide${d.type==='roller'?` × ${d.height} m high (${esc(d.access||'access not set')})`:''}</div></div><button class="btn secondary small" onclick="event.stopPropagation();removeDoor('${esc(id)}','${d.id}')">Remove</button></div>`).join('')||'<p class="meta">No doors recorded yet.</p>'}</div></div>
@@ -4358,7 +4371,10 @@ const reportLines=stage1ReportLines(p),decideAt=reportLines.findIndex(line=>line
 const printLine=line=>{if(line.kind==='heading')heading(line.text.toUpperCase());else add(line.kind==='risk'?`• ${line.text}`:line.text,9,line.kind==='decide',5.6)};
 reportLines.slice(0,decideAt).forEach(printLine);
 let pdfProject={...p,facts:{...p.facts,structure:stage1KnownValue(p,"structure"),use:stage1KnownValue(p,"use")}};
-let svg=buildingDrawingSVG(pdfProject,{stage1:true});
+// Same drawing code and source as the report page and Building Design: one wide sheet (plan + elevations A–D with the
+// doors and the confirmed design's indicative fire exits). There is no separate 3D view anywhere in the app.
+const pdfDrawingOpts={stage1:true,designProject:p};
+let svg=buildingDrawingSVG(pdfProject,pdfDrawingOpts);
 if(svg){
 try{
 let img=await svgToPngDataUrl(svg,1000,533);
@@ -4367,6 +4383,7 @@ add('Preliminary Stage 1 illustration only. Not a construction or fabrication dr
 let imgW=174,imgH=imgW*533/1000;
 if(y+imgH>270){doc.addPage();y=18}
 doc.addImage(img,'PNG',left,y,imgW,imgH,'pc-illustration','FAST');y+=imgH+6
+if(typeof pcDrawingFireExits==='function'&&pcDrawingFireExits(p,pdfDrawingOpts).length&&typeof PC_FIRE_EXIT_NOTE==='string')add(PC_FIRE_EXIT_NOTE,8,false,5)
 }catch(e){}
 }
 reportLines.slice(decideAt).forEach(printLine);
