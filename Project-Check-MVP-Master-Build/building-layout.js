@@ -152,6 +152,17 @@ function buildingDesignBayLabel(door,geometry){
   if(['personnel','window'].includes(door.type)&&Number.isInteger(Number(door.bayIndex))){
     return 'B'+(buildingDesignClamp(Number(door.bayIndex),0,info.count-1)+1)
   }
+  if(buildingDesignIsGableWall(door.wall)){
+    // Gable roller doors: use the same gable post positions as the elevation drawing.
+    const cols=buildingDesignGableColumnPositions(geometry,door.wall,info).map(c=>c.metres),from=Number(door.offset)||0,to=from+(Number(door.width)||0),n=cols.length-1;
+    if(n>=1){
+      let a=0,b=n-1;
+      for(let i=0;i<n;i++){if(cols[i+1]>from+.01){a=i;break}}
+      for(let i=n-1;i>=0;i--){if(cols[i]<to-.01){b=i;break}}
+      b=Math.max(a,b);
+      return a===b?'B'+(a+1):'B'+(a+1)+'–B'+(b+1)
+    }
+  }
   const start=buildingDesignClamp(Math.floor((Number(door.offset)||0)/info.spacing)+1,1,info.count);
   const end=buildingDesignClamp(Math.ceil(((Number(door.offset)||0)+(Number(door.width)||0))/info.spacing),start,info.count);
   return start===end?'B'+start:'B'+start+'–B'+end
@@ -982,6 +993,8 @@ function buildingDesignSvgGrid(){
   for(let y=0;y<=480;y+=60)output+='<line x1="0" y1="'+y+'" x2="900" y2="'+y+'" class="bd-grid-line"/>';
   return output
 }
+// Gable bays may exceed the 6 m maximum by this much (metres) before an extra post is added.
+const BUILDING_DESIGN_GABLE_BAY_TOLERANCE=.1;
 function buildingDesignGableColumnPositions(geometry,wall,bay){
   const wallLength=buildingDesignWallLength(geometry,wall);
   if(!buildingDesignIsSteelProject(buildingDesignCurrent()?.project))return Array.from({length:bay.count+1},(_,index)=>({metres:index*bay.spacing,adjusted:false}));
@@ -1002,13 +1015,14 @@ function buildingDesignGableColumnPositions(geometry,wall,bay){
   });
   if(cursor<wallLength-.001)gaps.push({start:cursor,end:wallLength});
   // Each gap is divided evenly using the normal grid rule (about 5 m bays, never
-  // over 6 m), measured with a few mm of tolerance so 12.0001 m is not treated as
-  // over 12 m. Gaps on either side of a (nearly) centred door, within 1 m of each
+  // over 6 m), measured with BUILDING_DESIGN_GABLE_BAY_TOLERANCE (0.1 m) so a gap
+  // of 12.01 m is not treated as over 12 m and hundredths of a metre never add posts.
+  // Gaps on either side of a (nearly) centred door, within 1 m of each
   // other in length, take the same bay count so the two sides match. A gap that
   // cannot match without many extra posts simply keeps its own count.
   gaps.forEach(gap=>{
     gap.span=gap.end-gap.start;
-    gap.count=Math.max(1,buildingDesignGridForLength(Math.max(0,gap.span-.006)).count)
+    gap.count=Math.max(1,buildingDesignGridForLength(Math.max(0,gap.span-BUILDING_DESIGN_GABLE_BAY_TOLERANCE)).count)
   });
   const ownCounts=gaps.map(gap=>gap.count);
   gaps.forEach((gap,index)=>{
@@ -1533,7 +1547,7 @@ function buildingDesignRenderControls(){
   const openingNavigation=buildingDesignFindOpeningMarkup();
   const bearing=view.wall?buildingDesignWallBearing(view.wall):buildingDesignBearing(Number(facts.buildingFootprint?.angle)||0);
   const windowUnavailable=Boolean(view.wall&&!['right','left'].includes(view.wall)),planView=!view.wall,selectedOpening=buildingDesignSelectedDoor(),deleteOpeningDisabled=state.locked||!selectedOpening||selectedOpening.type==='skylight'||selectedOpening.type==='solar',deleteSkylightDisabled=state.locked||!selectedOpening||selectedOpening.type!=='skylight',deleteSolarDisabled=state.locked||!selectedOpening||selectedOpening.type!=='solar';
-  host.innerHTML='<div class="eyebrow">Building controls</div><div class="bd-controls-title"><div><h2>'+esc(view.label)+'</h2><p>'+esc(view.side)+(view.wall?' · '+buildingDesignBayInfo(state.geometry,view.wall).count+' bays':'')+'</p></div>'+(state.locked?'<span class="bd-locked-badge">Confirmed</span>':'')+'</div>'+
+  host.innerHTML='<div class="eyebrow">Building controls</div><div class="bd-controls-title"><div><h2>'+esc(view.label)+'</h2><p>'+esc(view.side)+(view.wall?' · '+(buildingDesignIsGableWall(view.wall)?buildingDesignGableColumnPositions(state.geometry,view.wall,buildingDesignBayInfo(state.geometry,view.wall)).length-1:buildingDesignBayInfo(state.geometry,view.wall).count)+' bays':'')+'</p></div>'+(state.locked?'<span class="bd-locked-badge">Confirmed</span>':'')+'</div>'+
     (planView
       ?'<div class="bd-add-label">Add a roof opening</div><div class="bd-add-buttons is-plan"><button type="button" class="btn green" '+(state.locked?'disabled':'')+' onclick="buildingDesignAddSkylight()">＋ Skylight</button><button type="button" class="bd-delete bd-delete-placement" '+(deleteSkylightDisabled?'disabled':'')+' onclick="buildingDesignDeleteDoor()">Delete skylight</button></div><p class="bd-opening-guidance">Skylights are available in Plan view only and sit between the indicative structural roof frames.</p>'+
         '<div class="bd-add-label">Add solar panels</div><div class="bd-add-buttons is-plan"><button type="button" class="btn green" '+(state.locked?'disabled':'')+' onclick="buildingDesignAddSolarArray()">＋ Solar panels</button><button type="button" class="btn secondary bd-fill-solar" '+(state.locked?'disabled':'')+' onclick="buildingDesignFillRoofSolar()">Fill roof with solar</button><button type="button" class="bd-delete bd-delete-placement" '+(deleteSolarDisabled?'disabled':'')+' onclick="buildingDesignDeleteDoor()">Delete solar array</button></div><p class="bd-opening-guidance">Each click fills the next free roof bay with a solar array, between the roof frames and clear of the skylight rows. Drag an array to snap it to another free bay, or use Fill roof with solar to fill every free bay.</p>'

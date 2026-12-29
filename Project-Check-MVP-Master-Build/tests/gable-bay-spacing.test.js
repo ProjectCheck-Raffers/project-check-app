@@ -67,7 +67,25 @@ test('50 m gable with 5 m doors at 8 m and 30 m keeps about 5 m bays', () => {
 });
 test('nearly centred door (11.98 m, 5.98 m wide) gives matching sides', () => {
   const w = widths(30, [roller('front', 11.98, 5.98)], 'front');
-  assert.strictEqual(w.length, 7);
-  assert.ok(Math.abs(w[0] - w[6]) < 0.1 && Math.abs(w[1] - w[5]) < 0.1 && Math.abs(w[2] - w[4]) < 0.1);
-  assert.ok(Math.max(...w) <= 6.01);
+  assert.strictEqual(w.length, 5);
+  assert.ok(Math.abs(w[0] - w[4]) < 0.1 && Math.abs(w[1] - w[3]) < 0.1);
+  assert.ok(Math.max(...w) <= 6.1);
 });
+for (const wall of ['front', 'back']) {
+  test(wall + ' gable: 11.99 m start, 6 m door in 30 m gives 6,6,door,6,6 (not 4,4,4)', () => {
+    const w = widths(30, [roller(wall, 11.99, 6)], wall);
+    assert.strictEqual(w.length, 5);
+    assert.ok(w.every((x, i) => Math.abs(x - 6) < 0.05), 'bays ' + w);
+    assert.strictEqual(JSON.stringify(w.map(x => x.toFixed(1))), '["6.0","6.0","6.0","6.0","6.0"]');
+    assert.ok(Math.abs(w[2] - 6) < 1e-6, 'door bay unchanged');
+  });
+  test(wall + ' gable: exactly centred 12 m start, 6 m door gives 6,6,door,6,6', () => {
+    assert.strictEqual(JSON.stringify(widths(30, [roller(wall, 12, 6)], wall)), '[6,6,6,6,6]');
+  });
+  test(wall + ' gable: clearly off-centre door (8 m start) stays even per side, within 6.1 m', () => {
+    const w = widths(30, [roller(wall, 8, 6)], wall);
+    assert.ok(Math.max(...w) <= 6.1);
+    assert.ok(Math.abs(w.reduce((a, b) => a + b, 0) - 30) < 0.01);
+    assert.ok(w.length > 5, 'left 8 m and right 16 m gaps need more posts than the centred case');
+  });
+}
