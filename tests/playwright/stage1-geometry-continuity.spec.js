@@ -27,7 +27,7 @@ function seedConfirmedFootprintProject(projectId, userId, widthIdx) {
       created: new Date().toISOString(),
       facts: {
         name: 'Tester', role: 'Manager', address: 'Test Site', structure: 'Free-standing building',
-        use: 'Storage', heated: 'No', width: '24', length: '40', height: '6', clearSpan: 'Yes',
+        use: 'Storage', heated: 'No', heatingLevel: 'not-heated', width: '24', length: '40', height: '6', clearSpan: 'Yes',
         base: 'Concrete', level: 'Yes', services: 'No', closeBoundary: 'No',
         rollerCount: '0', personnelDoors: '1', programme: '3–6 months',
         buildingPositionStatus: 'confirmed', addressConfirmedOnly: false,

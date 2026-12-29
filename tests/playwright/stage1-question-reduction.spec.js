@@ -5,9 +5,9 @@
 // from the sequential customer-facing Stage 1 array (app.js's
 // stage1Questions[]) — 'name', 'role', 'width', 'length', 'height' —
 // reducing it from 17 to 12. This is the permanent regression guard for
-// that specific change: exactly 7 questions, correct surviving order,
+// that specific change: exactly 6 questions, correct surviving order,
 // the five removed questions' wording never appears in the sequential
-// flow, correct "Question X of 7" labelling throughout, and the visual
+// flow, correct "Question X of 6" labelling throughout, and the visual
 // header treatment (locked separately — see stage1-question-header.spec.js)
 // is unaffected.
 //
@@ -34,10 +34,13 @@ const REMOVED_QUESTION_WORDING = [
   'When do you expect to need the building?',
   // Retired 2026-11-14 (Stage 1 clear-span page removed):
   'Do you need the building to be completely clear inside, without internal columns?',
+  // Retired 2026-12-29 (one heating question only, on Your project):
+  'Will the building be heated?',
+  'How will the building be heated?',
 ];
 
 test.describe('Stage 1 Question Reduction — 17 -> 12', () => {
-  test('exactly 7 questions, correct order, no removed questions, correct labels throughout', async ({ page }) => {
+  test('exactly 6 questions, correct order, no removed questions, correct labels throughout', async ({ page }) => {
     await page.setViewportSize({ width: 1536, height: 900 });
     await h.signUpAndReachDashboard(page, `s1reduction-${Date.now()}@test.com`);
     await h.createLegacyAssessmentProject(page, 'Stage1 Reduction Test');
@@ -49,17 +52,18 @@ test.describe('Stage 1 Question Reduction — 17 -> 12', () => {
       'Where is the proposed building site?',
       'What type of structure are you considering?',
       'What will the building be used for?',
-      'Will the building be heated?',
+      // 29 Dec 2026: "Will the building be heated?" is gone from this sequence. "How will the building be heated?"
+      // (five levels, facts.heatingLevel) is asked once, on the Your project page, and is guarded in REMOVED_QUESTION_WORDING below.
       'How many vehicle doors do you expect to need?',
       'How many personnel doors do you expect to need?',
       'What is currently on the area where the building will sit?',
     ];
-    expect(expectedOrder.length, 'this test itself must enumerate exactly 7 questions').toBe(7);
+    expect(expectedOrder.length, 'this test itself must enumerate exactly 6 questions').toBe(6);
 
     for (let i = 0; i < expectedOrder.length; i++) {
       await page.evaluate(({ id, idx }) => { sessionStorage.setItem('s1q_' + id, idx); stage1(id); }, { id: projectId, idx: i });
       await page.waitForSelector('#answer');
-      await expect(page.locator('.eyebrow')).toContainText(`Question ${i + 1} of 7`);
+      await expect(page.locator('.eyebrow')).toContainText(`Question ${i + 1} of 6`);
       await expect(page.locator('.q-content h2')).toHaveText(expectedOrder[i]);
       for (const removed of REMOVED_QUESTION_WORDING) {
         expect(await page.locator('body').innerText()).not.toContain(removed);
@@ -67,7 +71,7 @@ test.describe('Stage 1 Question Reduction — 17 -> 12', () => {
     }
   });
 
-  test('the removed questions do not appear anywhere across the full 7-question journey (Back/forward included)', async ({ page }) => {
+  test('the removed questions do not appear anywhere across the full 6-question journey (Back/forward included)', async ({ page }) => {
     await h.signUpAndReachDashboard(page, `s1reduction-back-${Date.now()}@test.com`);
     await h.createLegacyAssessmentProject(page, 'Stage1 Reduction Back Test');
     await h.openLegacyStage1(page);
@@ -116,12 +120,12 @@ test.describe('Stage 1 Question Reduction — 17 -> 12', () => {
     await page.waitForSelector('#answer');
     const projectId = await page.evaluate(() => location.hash.split('/')[1]);
 
-    await page.evaluate(({ id }) => { sessionStorage.setItem('s1q_' + id, 9); stage1(id); }, { id: projectId }); // Q10 of 7
+    await page.evaluate(({ id }) => { sessionStorage.setItem('s1q_' + id, 9); stage1(id); }, { id: projectId }); // Q10 of 6
     await page.waitForSelector('#answer');
     let width = await page.locator('.progressbar span').evaluate(el => el.style.width);
     expect(width, 'progress must not be 100% before the last question').not.toBe('100%');
 
-    await page.evaluate(({ id }) => { sessionStorage.setItem('s1q_' + id, 6); stage1(id); }, { id: projectId }); // Q7 of 7
+    await page.evaluate(({ id }) => { sessionStorage.setItem('s1q_' + id, 5); stage1(id); }, { id: projectId }); // Q6 of 6
     await page.waitForSelector('#answer');
     width = await page.locator('.progressbar span').evaluate(el => el.style.width);
     expect(width).toBe('100%');
@@ -139,7 +143,7 @@ test.describe('Stage 1 Question Reduction — 17 -> 12', () => {
     await h.signUpAndReachDashboard(page, `s1reduction-header-${Date.now()}@test.com`);
     await h.createLegacyAssessmentProject(page, 'Stage1 Reduction Header Test');
     await h.openLegacyStage1(page);
-    await page.waitForSelector('text=Question 1 of 7');
+    await page.waitForSelector('text=Question 1 of 6');
     expect(await page.locator('.topbar').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)');
   });
 });

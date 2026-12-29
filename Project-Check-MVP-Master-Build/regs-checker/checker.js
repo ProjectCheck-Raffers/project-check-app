@@ -113,6 +113,17 @@
     };
   }
 
+  // The heating level (facts.heatingLevel, "How will the building be heated?") is the one place the client answers this.
+  // When it is missing the check stays "need info" (never ok), but it adds no line of its own: the app already shows
+  // "Please choose: How will the building be heated?" and "How the building will be heated" for exactly this gap, so a
+  // second "Whether the building will be heated or cooled" line would be a duplicate. coveredBy says which answer covers it.
+  function heatingNeed(rule, measured) {
+    var e = entry(rule, NEED, measured);
+    e.needInfo = '';
+    e.coveredBy = 'heatingLevel';
+    return e;
+  }
+
   var CHECKS = {
     B_BOUNDARY: function (r, i) {
       // Distance only. The cladding fire rating is not asked; standard PIR is never treated as unprotected by default.
@@ -176,7 +187,7 @@
       var m = { heating: i.heating, services: i.services, use: i.use };
       if (i.heating === UNHEATED) return [entry(r, OK, m)];
       if (i.heating === HEATED || i.heating === OTHER_TEMP) return [entry(r, NOTE, m)];
-      var e = entry(r, NEED, m); e.needInfo = r.needInfoHeating || r.needInfo; return [e];
+      return [heatingNeed(r, m)];
     },
 
     // ---- Added rules (approved:false unless rules.json says otherwise). Fact keys are documented in README.md. ----
@@ -269,7 +280,8 @@
       return [entry(r, unknown || !i.fireWall ? NEED : OK, { nearBoundary: near, fireWall: i.fireWall })];
     },
     L_ROOFLIGHT_U_QUOTE: function (r, i) {
-      if (!i.rooflights || i.heating === 'Not sure yet' || !i.heating) return [entry(r, NEED)];
+      if (!i.rooflights) return [entry(r, NEED)];
+      if (i.heating === 'Not sure yet' || !i.heating) return [heatingNeed(r)];
       return [entry(r, i.rooflights === 'Yes' && i.heating === HEATED ? NOTE : OK)];
     },
     M_ACCESS: function (r, i) {
@@ -277,7 +289,7 @@
       return [entry(r, i.services === 'Yes' ? PROBLEM : OK, { services: i.services })];
     },
     F_CONDENSATION: function (r, i) {
-      if (i.heating !== UNHEATED) return [entry(r, i.heating ? OK : NEED)];
+      if (i.heating !== UNHEATED) return [i.heating ? entry(r, OK) : heatingNeed(r)];
       if (!i.vehiclesWet) return [entry(r, NEED)];
       return [entry(r, i.vehiclesWet === 'Yes' ? NOTE : OK)];
     },
@@ -291,7 +303,7 @@
     },
     L_2027_HEATED: function (r, i) {
       // Heated jobs only: a customer-scope note. No dates are asked.
-      if (!i.heating || i.heating === 'Not sure yet') return [entry(r, NEED)];
+      if (!i.heating || i.heating === 'Not sure yet') return [heatingNeed(r)];
       return [entry(r, i.heating === HEATED ? NOTE : OK, { heating: i.heating })];
     }
   };

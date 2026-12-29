@@ -415,7 +415,30 @@ async function measureTouchTarget(locator) {
   return box ? Math.min(box.width, box.height) : 0;
 }
 
+// Your project page (#yourProject/<id>): "How will the building be heated?" (#yp_heatingLevel, five levels, facts.heatingLevel)
+// plus the set temperature (#yp_requiredTemperatureC) for Temperature-controlled. Answers every other question with a plain
+// value so the page saves (it moves on to Site Layout). Level values: not-heated, frost-protection, kept-warm, fully-heated,
+// temperature-controlled.
+async function answerYourProject(page, projectId, { heatingLevel, temperature } = {}) {
+  await page.goto('/#yourProject/' + projectId);
+  const set = (key, value) => page.locator('#yp_' + key).selectOption(value);
+  await set('buildingDuration', 'Permanent');
+  await set('hazardous', 'No');
+  await set('peopleOver60', 'No');
+  await set('heatingLevel', heatingLevel);
+  if (heatingLevel === 'temperature-controlled') await page.locator('#yp_requiredTemperatureC').fill(String(temperature));
+  await set('mezzanine', 'No');
+  await set('adjacentExisting', 'No');
+  await set('base', 'Tarmac / asphalt');
+  await set('services', 'No');
+  await set('siteInUseDuringBuild', 'No');
+  await page.locator('input[name="yp_have"][value="none"]').check();
+  await page.locator('#ypSave').click();
+  await page.waitForURL(new RegExp('#siteLayout/' + projectId));
+}
+
 module.exports = {
+  answerYourProject,
   STAGE1_ANSWERS, STAGE2_ANSWERS, CLIENT_INPUT_DEFAULTS,
   acceptAllDialogs, assertNoUnexpectedDialogs, openSignIn, signUpAndReachDashboard, createProject, createLegacyAssessmentProject, openLegacyStage1, openLegacyDoors, answerCurrentQuestion,
   answerStage1Questions, completeStage1, submitClientInputPage, skipMapsToStage1Summary, completeStage2,

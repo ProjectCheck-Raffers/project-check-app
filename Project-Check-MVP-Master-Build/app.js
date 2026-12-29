@@ -1305,10 +1305,26 @@ function stage1PermittedDevelopment(p){
 // What the regs checker found, for the Stage 1 report and PDF. Returns null when nothing has been run.
 // Only approved rules are ever in the saved results. Customer-scope items read "get professional support",
 // missing data is listed as need info, and "no potential issues" is only said when nothing is need info.
+// Saved regs results from before 29 Dec 2026 can hold a heating need-info line of their own ("Whether the building will be heated or
+// cooled"). The heating level prompt covers that gap, so at display time every heating need-info line is dropped from saved results.
+// The result itself is untouched (unknown heating stays "need info", never ok) and other missing-info lines are kept.
+const REGS_HEATING_LINE_RULES=['L_ENERGY','L_2027_HEATED'];
+const REGS_HEATING_HALF_RULES=['L_ROOFLIGHT_U_QUOTE','F_CONDENSATION'];
+function regsSavedResults(saved){
+  return ((saved&&saved.results)||[]).map(item=>{
+    if(!item||item.result!=='need info'||!item.needInfo)return item;
+    if(REGS_HEATING_LINE_RULES.includes(item.ruleId))return Object.assign({},item,{needInfo:''});
+    if(REGS_HEATING_HALF_RULES.includes(item.ruleId)){
+      const text=String(item.needInfo).replace(/,?\s*and whether the building is heated/i,'').replace(/^whether the building is heated,\s*and w/i,'W');
+      return Object.assign({},item,{needInfo:/^whether the building is heated$/i.test(text.trim())?'':text})
+    }
+    return item
+  })
+}
 function stage1RegsFindings(p){
   const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker;
   if(!saved)return null;
-  const results=(saved.results||[]).filter(item=>item.ruleId!=='PLAN_PD');
+  const results=regsSavedResults(saved).filter(item=>item.ruleId!=='PLAN_PD');
   if(!results.length)return null;
   const withSupport=text=>/professional support/i.test(text)?text:text.replace(/[.\s]*$/,'')+' \u2013 get professional support.';
   const problems=results.filter(item=>item.result==='potential problem'&&item.scope!=='customer').map(item=>({ruleId:item.ruleId,text:item.stage1Problem,why:item.stage1WhyItMatters}));
@@ -1937,7 +1953,7 @@ function stage2PlanningStatusBlock(p){
   return `<h4>Planning</h4>${pd.status==='unknown'?'<p><strong>Planning – Need info</strong></p>':''}<p class="stage1-pd-${esc(pd.status)}">${esc(pd.text)}</p>${pd.status==='likely-pd'&&pd.ldcNote?`<p class="meta">${esc(pd.ldcNote)}</p>`:''}`
 }
 function stage2RegsFindingsBlock(p){
-  const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker,results=(saved&&saved.results)||[];
+  const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker,results=regsSavedResults(saved);
   const england=(saved&&saved.nation)==='England';
   const detail=item=>{const rule=stage2RuleInfo(item.ruleId),todo=rule.stage2Solution&&!/to write$/i.test(rule.stage2Solution)?rule.stage2Solution:'',source=england?stage2SourceText(rule):'';
     return `${item.stage1WhyItMatters?`<br>${esc(item.stage1WhyItMatters)}`:''}${todo?`<br><b>What to do:</b> ${esc(todo)}`:''}${source?`<br><span class="meta">Source: ${esc(source)} (England)</span>`:''}${item.nationNote?`<br><span class="meta">${esc(item.nationNote)}</span>`:''}`};
@@ -3734,11 +3750,12 @@ function quotationBuildingMarkup(p){
   return `<div class="card quotation-building" style="margin-top:18px"><h3>Your building</h3><dl class="budget-quote-list"><div><dt>Size</dt><dd>${esc(spec.size)}</dd></div>${spec.eavesRidge?`<div><dt>Heights</dt><dd>${esc(spec.eavesRidge)}</dd></div>`:''}<div><dt>Heating</dt><dd>${esc(spec.heating)}</dd></div></dl></div>`
 }
 function stage2StatusCounts(p){
-  const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker,results=((saved&&saved.results)||[]).filter(item=>item.ruleId!=='PLAN_PD');
+  const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker,results=regsSavedResults(saved).filter(item=>item.ruleId!=='PLAN_PD');
   const quote=item=>/QUOTE/.test(item.ruleId);
   const needInfo=new Set(results.filter(item=>item.result==='need info'&&item.needInfo).map(item=>item.needInfo));
   const checks=typeof stage1SiteCheckNames==='function'?stage1SiteCheckNames(p):{needInfo:false};
-  let need=needInfo.size+stage1UnreadableFileNames(p).length+(checks.needInfo?1:0)+(stage1PermittedDevelopment(p).status==='unknown'?1:0);
+  // The energy checks add no need-info line of their own while the heating level is missing, so the gap is counted here, once.
+  let need=needInfo.size+(projectHeatingGap(projectFacts(p))==='level'?1:0)+stage1UnreadableFileNames(p).length+(checks.needInfo?1:0)+(stage1PermittedDevelopment(p).status==='unknown'?1:0);
   return {
     action:results.filter(item=>item.result==='potential problem'&&item.scope!=='customer'&&!quote(item)).length,
     supplier:results.filter(item=>quote(item)&&item.result!=='ok'&&item.result!=='need info').length+(stage2WindSnowDocs(p).length?0:1),
@@ -3746,11 +3763,12 @@ function stage2StatusCounts(p){
     need
   }
 }
-function stage2HeaderStripMarkup(p,id){
-  const spec=stage2SpecSummary(p),nation=planningProjectNation(p),counts=stage2StatusCounts(p);
+// opts.sizeShownBelow: the Stage 2 report page already shows size and heating in its own "Your building" section, so the strip leaves them out (one place only).
+function stage2HeaderStripMarkup(p,id,opts){
+  const below=!!(opts&&opts.sizeShownBelow),spec=stage2SpecSummary(p),nation=planningProjectNation(p),counts=stage2StatusCounts(p);
   const pill=(cls,n,label)=>`<li class="s2-pill s2-pill--${cls}"><b>${n}</b><span>${label}</span></li>`;
   return `<section class="card s2-strip" aria-label="Project summary">
-<div class="s2-strip-main"><div class="s2-strip-spec"><span class="s2-label">Your building</span><strong class="s2-spec-size">${esc(spec.size)}</strong>${spec.eavesRidge?`<span class="s2-spec-line">${esc(spec.eavesRidge)}</span>`:''}${spec.detail?`<span class="s2-spec-line">${esc(spec.detail)}</span>`:''}<span class="s2-spec-line">Heating: ${esc(spec.heating)}</span><span class="s2-spec-line">${spec.postcode?`Postcode ${esc(spec.postcode)}`:'Postcode not added'}</span></div>
+<div class="s2-strip-main"><div class="s2-strip-spec"><span class="s2-label">${below?'Heights and site':'Your building'}</span>${below?'':`<strong class="s2-spec-size">${esc(spec.size)}</strong>`}${spec.eavesRidge?`<span class="s2-spec-line">${esc(spec.eavesRidge)}</span>`:''}${spec.detail?`<span class="s2-spec-line">${esc(spec.detail)}</span>`:''}${below?'':`<span class="s2-spec-line">Heating: ${esc(spec.heating)}</span>`}<span class="s2-spec-line">${spec.postcode?`Postcode ${esc(spec.postcode)}`:'Postcode not added'}</span></div>
 <div class="s2-strip-nation"><span class="s2-label">UK nation</span><span class="s2-nation s2-nation--${nation?esc(nation.toLowerCase().replace(/\s+/g,'-')):'unset'}">${esc(nation||'Not set yet')}</span></div></div>
 <ul class="s2-pills" aria-label="Status counts">${pill('action',counts.action,'Action needed')}${pill('supplier',counts.supplier,'Check with supplier')}${pill('support',counts.support,'Get professional support')}${pill('info',counts.need,'Need info')}</ul>
 <div class="s2-strip-actions actions"><button type="button" class="btn secondary" onclick="window.print()">Print</button><button type="button" class="btn green" onclick="downloadReport('${esc(id)}','s2')">Download Stage 2 PDF</button></div></section>`
@@ -4235,7 +4253,7 @@ if(planningPackReady(p))ensureSiteChecks(p);
 app.innerHTML=`<div class="container stage2-report"><div class="pagehead"><div class="workspace-identity"><img class="workspace-logo" src="assets/project-check-logo.png" alt="Project Check — Know before you build."><div><div class="eyebrow">${p.stage2Complete?'Stage 2 complete':'Stage 2 · so far'}</div><h1>Project Check — Stage 2 Report</h1><p class="meta">${esc(p.name)} · ${esc(p.address||'')}</p></div></div><button class="btn secondary" onclick="route('stage2Summary','${esc(id)}')">Back to Stage 2</button></div>
 <p class="meta stage2-guidance-only">Guidance only, not professional advice.</p>
 ${stage2PreviewBanner(id)}
-${stage2HeaderStripMarkup(p,id)}
+${stage2HeaderStripMarkup(p,id,{sizeShownBelow:true})}
 ${stage2ReportMarkup(p)}
 ${stage2SiteChecksAllMarkup(p)}
 <div class="actions" style="margin-top:18px"><button class="btn green" onclick="downloadReport('${esc(id)}','s2')">Download Stage 2 PDF</button><button class="btn secondary" onclick="route('stage2Summary','${esc(id)}')">Back to Stage 2</button></div></div>`
