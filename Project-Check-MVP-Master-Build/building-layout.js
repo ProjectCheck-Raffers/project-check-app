@@ -837,10 +837,20 @@ function buildingDesignSaveModel(status){
   p.geometry.original=original;
   if(typeof sanitizeDoorIds==='function')sanitizeDoorIds(p.geometry);
   if(typeof sanitizeDoorSources==='function')sanitizeDoorSources(p.geometry);
+  let layoutRollerCount=false;
   buildingDesignSanitizeSkylights(p.geometry);
   buildingDesignSanitizeSolarArrays(p.geometry);
   if(!projectIsSteelFreeStanding(buildingDesignProjectFacts(p))&&typeof syncFactsFromGeometry==='function'){
     syncFactsFromGeometry(p);
+  }else if(projectIsSteelFreeStanding(buildingDesignProjectFacts(p))){
+    // Free-standing steel: the customer's own roller requirements are kept as they are. Only when there is
+    // no customer-entered count is the layout's roller-door count recorded (flagged as layout-derived, so it
+    // can stay in step on later saves). facts.rollerDoors and facts.personnelDoors are never touched here.
+    const facts=p.facts=p.facts||{};
+    if(!stage1HasValue(facts.rollerCount)||p.buildingDesign?.rollerCountFromLayout){
+      facts.rollerCount=String(p.geometry.doors.filter(door=>door.type==='roller').length);
+      layoutRollerCount=true
+    }
   }
   const timestamp=now();
   p.buildingDesign={
@@ -855,6 +865,7 @@ function buildingDesignSaveModel(status){
       gableBaySpacing:buildingDesignRound(buildingDesignBayInfo(p.geometry,'front').spacing,2),
       indicative:true
     },
+    ...(layoutRollerCount?{rollerCountFromLayout:true}:{}),
     lastView:state.view,selectedDoorId:state.selectedDoorId,updatedAt:timestamp,
     confirmedAt:status==='confirmed'?timestamp:(p.buildingDesign?.confirmedAt||null),
     sourceSiteLayoutConfirmedAt:buildingDesignProjectFacts(p).siteLayoutConfirmedAt||null

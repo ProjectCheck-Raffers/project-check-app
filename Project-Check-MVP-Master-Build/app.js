@@ -1296,8 +1296,11 @@ const ROLLER_ACCESS_OPTIONS=['HGV','Van','Forklift','Other'];
 function stage1RollerOpeningComparison(p,drawing=p.geometry){
   const facts=projectFacts(p);
   const requested=Array.isArray(facts.rollerDoors)?facts.rollerDoors.filter(Boolean):[];
-  const count=stage1HasValue(facts.rollerCount)?String(facts.rollerCount):'Not recorded';
+  let count=stage1HasValue(facts.rollerCount)?String(facts.rollerCount):'Not recorded';
   const drawn=Array.isArray(drawing?.doors)?drawing.doors.filter(door=>door?.type==='roller'):null;
+  // A count recorded from the saved layout (or missing on a layout saved before that) follows the drawing, so it cannot go stale.
+  // A customer-entered count (including an explicit 0) is never replaced.
+  if(drawn&&p.buildingDesign&&(p.buildingDesign.rollerCountFromLayout||(count==='Not recorded'&&p.buildingDesign.status)))count=String(drawn.length);
   const needsReview=[];
   const comparable=door=>Number(door.width)>0&&Number(door.height)>0&&stage1HasValue(door.access);
   const key=door=>JSON.stringify([Number(door.width),Number(door.height),String(door.access).trim().toLowerCase()]);
