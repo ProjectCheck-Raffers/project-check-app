@@ -3099,3 +3099,118 @@ Carried forward unchanged from the previous nightly record and not re-checked by
 ### Note
 
 This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
+
+## Nightly continuity record – 2026-12-29
+
+### Date and stopping point
+
+29 December 2026, recorded by the GitHub Actions workflow `nightly-continuity.yml` (run 52418083621). The current stopping point visible in the repository is as follows.
+
+Live `approved` HEAD when this run read the branch is `ee2eac6a899442d99305112cedb4d612c4270722` ("Merge pull request #50 from ProjectCheck-Raffers/bug-fixes-28dec", 28 December 2026 16:17 Europe/London). The last non-continuity commit on `approved` within the fetched history is `ee2eac6a899442d99305112cedb4d612c4270722` ("Merge pull request #50 from ProjectCheck-Raffers/bug-fixes-28dec", 28 December 2026 16:17 Europe/London).
+
+Commits on `approved` in the 24 hours before this run:
+
+- `ee2eac6a899442d99305112cedb4d612c4270722` ("Merge pull request #50 from ProjectCheck-Raffers/bug-fixes-28dec", ProjectCheck-Raffers)
+- `57b09b029e8616871a38b606afd1a4be0e4b0aec` ("fix: Batch 1 pre-launch auth, PDF size, and UI bug fixes", Project Check Bot)
+
+Pull requests closed or merged in the same 24 hours:
+
+- PR #50, "Batch 1 pre-launch bug fixes (auth, reset, 409, PDF <2 MB, UI)": merged (merge commit `ee2eac6a899442d99305112cedb4d612c4270722`) at 2026-12-28T16:17:23Z.
+
+This run has no access to private chats, so any Project Check work outside GitHub cannot be determined from the repository.
+
+### Live-verified approved HEAD
+
+`ee2eac6a899442d99305112cedb4d612c4270722` on `approved` ("Merge pull request #50 from ProjectCheck-Raffers/bug-fixes-28dec", 28 December 2026 16:17 Europe/London), read live from GitHub immediately before this entry was written.
+
+### Open PRs
+
+Read live: 0 open PR(s); none touched by this record. Check-run results were not read by this run.
+
+None.
+
+### Unresolved blockers
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+- None recorded in the previous nightly record.
+
+### Note
+
+This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
