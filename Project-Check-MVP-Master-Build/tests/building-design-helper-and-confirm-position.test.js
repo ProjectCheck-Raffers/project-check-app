@@ -112,8 +112,8 @@ test('layout CSS: stack is a column under Edit on laptop and full width on phone
 test('cache-bust string updated on every page that loads the changed assets', () => {
   for (const f of ['index.html', 'stage-2.html', 'pricing.html', 'privacy.html', 'terms.html']) {
     const html = read(f);
-    assert.match(html, /building-layout\.css\?v=step-help-20261229d/, f);
-    assert.match(html, /building-layout\.js\?v=step-help-20261229d/, f);
+    assert.match(html, /building-layout\.css\?v=progress-20261229a/, f);
+    assert.match(html, /building-layout\.js\?v=progress-20261229a/, f);
     assert.doesNotMatch(html, /heat-20261229b/, f);
   }
 });

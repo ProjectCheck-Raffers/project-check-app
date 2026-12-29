@@ -392,6 +392,11 @@ test('Report status: "STAGE 1 COMPLETE" only when nothing is still needed', () =
   const p = reportProject(ctx);
   p.backgroundChecks.regsChecker.results = [];
   p.risks1 = [];
+  // 29 Dec 2026: the old fixture has no placed building or full design confirmation.
+  assert.strictEqual(ctx.stage1ReportStatus(p), 'Stage 1 – still needed · Free report');
+  p.facts.buildingFootprint = { center: { lat: 51.15, lng: -1.15 }, width: 20, length: 30, angle: 0 };
+  p.buildingDesign = { status: 'confirmed', fullDesignConfirmed: true, fullDesignFireExits: [] };
+  assert.strictEqual(ctx.stage1WorkspaceReadiness(p), 100);
   const clean = ctx.stage1ReportStatus(p);
   assert.strictEqual(ctx.stage1RiskGroups(p).needInfo.length + ctx.stage1RiskGroups(p).notMatching.length, 0);
   assert(/Stage 1 complete/.test(clean));

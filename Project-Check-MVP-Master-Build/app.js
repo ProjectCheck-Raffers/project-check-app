@@ -255,30 +255,36 @@ const startButton=document.querySelector("#drawerGuestStart");if(startButton)sta
 return;
 }
 const facts=projectFacts(p);
-const detailsComplete=[facts.role,facts.buildingUse,facts.buildingType,p.address,facts.length,facts.width,facts.height].every(stage1HasValue);
-const yourProjectLeft=yourProjectMissing(p).length,yourProjectComplete=!yourProjectLeft;
-const siteLayoutComplete=facts.siteLayoutStatus==="confirmed"&&!stage1BoundaryGateBlocks(p);
-const buildingDesignComplete=siteLayoutComplete&&facts.buildingDesignStatus==="confirmed";
+const stage1ProgressInfo=stage1Progress(p);
+const detailsComplete=stage1ProgressInfo.detailsDone;
+const yourProjectLeft=yourProjectMissing(p).length,yourProjectComplete=stage1ProgressInfo.questionsDone;
+const siteLayoutComplete=stage1ProgressInfo.siteDone;
+const buildingDesignComplete=stage1ProgressInfo.buildingDone;
 const currentKey=currentRoute==="project"?"stage1Workspace":currentRoute;
 const summaryComplete=Boolean(p.stage1SummaryConfirmed);
 const reportComplete=Boolean(p.stage1Complete);
 const steps=[
   {key:"projectSettings",label:"Project Details",done:detailsComplete,hint:"Details to add"},
   {key:"yourProject",label:"Your project",done:yourProjectComplete,hint:`${yourProjectLeft} to answer`},
-  {key:"siteLayout",label:"Site Layout",done:siteLayoutComplete,hint:"Site boundary not drawn yet"},
-  {key:"buildingLayout",label:"Building Design",done:buildingDesignComplete,hint:"Building not designed yet"},
+  {key:"siteLayout",label:"Site Layout",done:siteLayoutComplete,hint:stage1SiteBoundaryDrawn(p)?"Confirm your Site Layout":"Site boundary not drawn yet"},
+  {key:"buildingLayout",label:"Building Design",done:buildingDesignComplete,hint:facts.buildingDesignStatus==="confirmed"&&p.buildingDesign?.status==="confirmed"&&!p.buildingDesign.editing?"Confirm full design":"Building not designed yet"},
   {key:"stage1Confirm",label:"Project Summary",done:summaryComplete,hint:"Not confirmed yet"}
 ];
 steps.push({key:"stage1Summary",label:"Stage 1 Free Report",done:reportComplete,hint:"Not generated yet"});
 const doneCount=steps.filter(step=>step.done).length;
-const readiness=reportComplete?100:Math.max(0,Math.min(100,Math.round(doneCount/steps.length*100)))||0;
+const readiness=stage1ProgressInfo.percent;
 const nextKey=steps.find(step=>!step.done)?.key||"";
 document.querySelector("#drawerProjectName").textContent=p.name||"Untitled project";
-document.querySelector("#drawerProjectProgressLabel").textContent=`Stage 1 · ${readiness}% complete`;
+document.querySelector("#drawerProjectProgressLabel").textContent=`Stage 1 progress · ${readiness}% · ${stage1ProgressInfo.status}`;
 document.querySelector("#drawerProjectProgressBar").style.width=`${readiness}%`;
+if(card){
+ let drawerRemaining=document.querySelector("#drawerProjectRemaining");
+ if(!drawerRemaining){drawerRemaining=document.createElement("div");drawerRemaining.id="drawerProjectRemaining";card.appendChild(drawerRemaining)}
+ drawerRemaining.innerHTML=stage1ProgressRemaining(p)
+}
 journey.innerHTML=`
   <div class="drawer-stage-heading">Stage 1 · Initial Project Check</div>
-  ${drawerJourneyItem("Project Overview",reportComplete?"Complete":`${doneCount} of ${steps.length} steps done`,reportComplete?"complete":"pending","stage1Workspace",p.id,currentKey==="stage1Workspace")}
+  ${drawerJourneyItem("Project Overview",readiness===100?"Complete":`${doneCount} of ${steps.length} steps done`,readiness===100?"complete":"pending","stage1Workspace",p.id,currentKey==="stage1Workspace")}
   ${steps.map(step=>drawerJourneyItem(step.label,step.done?(step.status||"Complete"):step.hint,step.done?(step.tone||"complete"):"todo",step.key,p.id,currentKey===step.key,false,step.key===nextKey)).join("")}
   ${reportComplete?drawerJourneyItem("Stage 2","Open","pending","stage2Summary",p.id,currentKey==="stage2Summary"):drawerJourneyItem("Stage 2","After your free report","locked","",p.id,false,true)}
 `;
@@ -818,7 +824,7 @@ function isAdminUser(){return state.user?.isCeo===true}
 function myProjects(){return state.projects.filter(p=>p.owner===state.user?.id)}
 function firstProject(){return myProjects()[0]||null}
 function pct(p){if(p.stage2Complete)return 85;if(p.stage1Complete)return 50;return 20}
-function stage1Status(p){if(p.stage1Complete)return "Stage 1 complete";return "Stage 1 not started"}
+function stage1Status(p){return stage1Progress(p).status}
 const PROJECT_ROOF_PITCH_MIN=5;
 const PROJECT_ROOF_PITCH_MAX=22;
 const PROJECT_ROOF_PITCH_DEFAULT=10;
@@ -846,12 +852,12 @@ function dashboard(){
 if(!requireUser())return;
 const ps=myProjects(),u=accountRecord()||state.user,p=ps[0]||null;
 const progress=item=>stage1WorkspaceReadiness(item);
-const status=item=>item.stage2Complete?"Stage 2 complete":item.stage1Complete?"Stage 1 complete":progress(item)>0?"Stage 1 in progress":"Stage 1 not started";
+const status=item=>item.stage2Complete?"Stage 2 complete":stage1Progress(item).status;
 const lastSaved=item=>{const dates=(item.history||[]).map(h=>Date.parse(h.at)).filter(Number.isFinite);return dates.length?`Last updated ${new Date(Math.max(...dates)).toLocaleDateString("en-GB")}`:""};
 app.innerHTML=`<div class="container customer-area workspace-dashboard" data-customer-workspace>
 <section class="workspace-progress card">
 <div class="workspace-title-row"><div><div class="eyebrow">Customer workspace</div><h1>My Projects</h1><p class="workspace-stage">${p?"Welcome back":"Welcome"}, ${esc((u.name||"").split(" ")[0]||"there")}</p></div></div>
-${p?`<h2 class="dashboard-active-name">${esc(p.name)}</h2><div class="stage-progress" aria-label="Stage 1 progress: ${progress(p)} percent"><span style="width:${progress(p)}%"></span></div><div class="workspace-progress-label"><span>Stage 1 progress · ${progress(p)}%</span><strong>${status(p)}</strong></div><ol class="dashboard-journey" aria-label="Your project journey">${["Check","Understand","Decide","Move forward"].map((name,i)=>`<li ${i===(p.stage2Complete?2:p.stage1Complete?1:0)?'aria-current="step"':""}><span>${i+1}</span>${name}</li>`).join("")}</ol>`:`<p class="meta">Your customer workspace is ready. Create your first project when you have its name, building use and site location.</p><button class="btn secondary" onclick="newProject()">Create project</button>`}</section>
+${p?`<h2 class="dashboard-active-name">${esc(p.name)}</h2><div class="stage-progress" aria-label="Stage 1 progress: ${progress(p)} percent"><span style="width:${progress(p)}%"></span></div><div class="workspace-progress-label"><span>Stage 1 progress · ${progress(p)}%</span><strong>${status(p)}</strong></div>${stage1ProgressRemaining(p)}<ol class="dashboard-journey" aria-label="Your project journey">${["Check","Understand","Decide","Move forward"].map((name,i)=>`<li ${i===(p.stage2Complete?2:p.stage1Complete?1:0)?'aria-current="step"':""}><span>${i+1}</span>${name}</li>`).join("")}</ol>`:`<p class="meta">Your customer workspace is ready. Create your first project when you have its name, building use and site location.</p><button class="btn secondary" onclick="newProject()">Create project</button>`}</section>
 ${p?`<section class="card dashboard-next"><div class="eyebrow">Your next step</div><h2>Continue your project check</h2><p>Review your saved project details and edit anything that has changed. Then continue when you are ready.</p><button class="btn green" onclick="route('stage1Workspace','${p.id}')">Open project overview</button></section>`:""}
 <section class="workspace-section"><div class="eyebrow">Your projects</div>${ps.length?`<div class="actions dashboard-new-project"><button type="button" class="btn green" id="dashStartNew" onclick="newProject()">Start a new project</button></div>`:""}<div class="project-list">${ps.length?ps.map(function(item){return `<article class="project-summary card"><div><h2>${esc(item.name||"Untitled project")}</h2><p>${esc(item.address||"Site address not added")}</p><p class="meta">${lastSaved(item)}</p><p class="project-file-count">${(item.evidence||[]).length} project document(s)</p></div><div class="project-summary-actions"><strong>${status(item)} · Stage 1: ${progress(item)}%</strong><button type="button" class="btn secondary" onclick="route('stage1Workspace','${item.id}')">Open project</button></div></article>`}).join(""):`<article class="project-summary project-summary-empty card"><div><h2>No projects yet</h2><p>Your first project will appear here after you create it.</p></div><button class="btn green" onclick="newProject()">Create project</button></article>`}</div></section>
 <details class="card dashboard-guide"><summary>Stage 1 guide <span>View guide</span></summary><ol><li><strong>Check your project details.</strong> Open your Project Overview and use Edit to update your building information.</li><li><strong>Design your building.</strong> Use Building Design to add your doors and confirm the design.</li><li><strong>Continue Stage 1.</strong> Answer the Your project questions, then use Site Layout to position the building and draw your site boundary.</li></ol></details></div><footer class="home-footer"><img src="assets/project-check-banner-logo.png" alt="Project Check — Know before you build."><nav aria-label="Account footer"><button data-route="home">Home</button><button data-route="pricing">Pricing</button><button data-route="signin">Sign in</button></nav><span></span><div class="home-footer-legal"><div></div><small>© 2026 Project Check</small></div></footer>`;
@@ -1739,7 +1745,7 @@ function stage1RiskGroups(p){
   return groups
 }
 // "Stage 1 complete" only when nothing is still needed; otherwise "Stage 1 – still needed".
-function stage1ReportStatus(p){const groups=stage1RiskGroups(p);return groups.needInfo.filter(name=>name!==SITE_CHECKS_NEED_INFO_LINE).length||groups.notMatching.length?'Stage 1 – still needed · Free report':'Stage 1 complete · Free report'}
+function stage1ReportStatus(p){const groups=stage1RiskGroups(p);return stage1Progress(p).percent<100||groups.needInfo.filter(name=>name!==SITE_CHECKS_NEED_INFO_LINE).length||groups.notMatching.length?'Stage 1 – still needed · Free report':'Stage 1 complete · Free report'}
 // The Stage 1 report as lines, shared by the report page and the PDF so they say exactly the same.
 function stage1ReportLines(p){
   const f=projectFacts(p),ridge=projectRidgeHeight(p),lines=[];
@@ -2780,23 +2786,75 @@ const CANOPY_QUESTION_VISUAL=null; // e.g. {src:'assets/project-check-canopy-que
 function questionVisualFor(p){
 return stage1KnownValue(p,"structure")==="Canopy"?CANOPY_QUESTION_VISUAL:{src:'assets/project-check-building-questions.png',alt:'Illustration of a modern industrial building'}
 }
-function stage1WorkspaceReadiness(p){
+// 29 Dec 2026: one Stage 1 progress calculation for My Projects, the overview, the side menu and the report.
+// Project details 30%, Your Project questions 30%, Site Layout 20%, full Building Design 20%. Uploads count for nothing.
+function stage1Progress(p){
 const facts=projectFacts(p);
 const present=value=>value!==undefined&&value!==null&&String(value).trim()!=="";
 const basisValues=[facts.role,facts.buildingUse,facts.buildingType,p.address,facts.length,facts.width,facts.height,facts.roofPitch,projectRidgeHeight(p)];
-const basis=basisValues.filter(present).length;
-const basisScore=Math.round((basis/basisValues.length)*45);
-const documentScore=Math.min(stage1EvidenceCount(p),2)*5;
-// 12 Dec 2026: the question share now comes from the Your project page.
-const yourProjectTotal=YOUR_PROJECT_ITEMS.length+1,yourProjectLeft=Math.min(yourProjectTotal,yourProjectMissing(p).length);
-const checks=[
-  Boolean(p.stage1SummaryConfirmed), facts.siteLayoutStatus==='confirmed',
-  facts.siteLayoutStatus==='confirmed'&&facts.buildingDesignStatus==='confirmed'
-];
-const detailsScore=Math.round(basis/basisValues.length*35);
-const questionsScore=Math.round((yourProjectTotal-yourProjectLeft)/yourProjectTotal*40);
-return p.stage1Complete&&stage1SteelReportGaps(p).length===0?100:
-  Math.min(99,detailsScore+questionsScore+Math.round(checks.filter(Boolean).length/3*24));
+const basis=basisValues.filter(present).length,detailsLeft=basisValues.length-basis;
+// One point per Your Project question (a required follow-up makes its question incomplete), plus the required "What do you already have?" question.
+const missingQuestions=yourProjectMissing(p);
+const questionsTotal=YOUR_PROJECT_ITEMS.length+1;
+const questionsLeft=Math.min(questionsTotal,missingQuestions.length);
+const siteDone=facts.siteLayoutStatus==='confirmed'&&facts.buildingPositionStatus==='confirmed'&&Boolean(facts.buildingFootprint?.center)&&stage1SiteBoundaryDrawn(p);
+const bd=p.buildingDesign||{};
+const designDone=facts.buildingDesignStatus==='confirmed'&&bd.status==='confirmed'&&!bd.editing;
+// Canopies and other buildings without automatic fire exits do not offer "Confirm full design".
+const needsFullDesign=typeof pcFireExitIsIndustrial!=='function'||pcFireExitIsIndustrial(p);
+const buildingDone=designDone&&(!needsFullDesign||bd.fullDesignConfirmed===true);
+const remaining=[];
+if(detailsLeft)remaining.push({route:'projectSettings',label:detailsLeft+' project detail'+(detailsLeft===1?'':'s')});
+if(questionsLeft)remaining.push({route:'yourProject',label:questionsLeft+' question'+(questionsLeft===1?'':'s')+' on Your Project'});
+if(!siteDone)remaining.push({route:'siteLayout',label:'confirm your Site Layout'});
+if(!buildingDone)remaining.push({route:'buildingLayout',label:designDone?'confirm your full Building Design':'confirm your Building Design'});
+const raw=basis/basisValues.length*30+(questionsTotal-questionsLeft)/questionsTotal*30+(siteDone?20:0)+(buildingDone?20:0);
+const percent=remaining.length===0?100:Math.max(0,Math.min(99,Math.floor(raw+1e-9)));
+const status=percent===100?"Stage 1 complete":percent>0?"Stage 1 in progress":"Stage 1 not started";
+return {percent,status,remaining,detailsDone:!detailsLeft,questionsDone:!questionsLeft,siteDone,buildingDone}
+}
+function stage1WorkspaceReadiness(p){return stage1Progress(p).percent}
+function stage1ProgressRemaining(p){
+const info=stage1Progress(p);
+if(!info.remaining.length)return '';
+const id=encodeURIComponent(String(p.id||''));
+const links=info.remaining.map(item=>'<a href="#'+item.route+'/'+esc(id)+'" data-stage1-progress-route="'+item.route+'" data-project-id="'+esc(p.id)+'">'+esc(item.label)+'</a>');
+return '<p class="stage1-progress-remaining">Still to do: '+links.join(', ')+'</p>'
+}
+function stage1ChangedReportBanner(p){
+if(!p.stage1Complete||stage1Progress(p).percent===100)return '';
+return '<section class="stage1-changed-banner" role="status"><strong>Some answers have changed – finish these to update your report</strong>'+stage1ProgressRemaining(p)+'</section>'
+}
+let stage1PendingQuestion=null;
+document.addEventListener('click',e=>{
+ const link=e.target&&e.target.closest?e.target.closest('[data-stage1-progress-route]'):null;
+ if(!link)return;
+ if(e.defaultPrevented||(e.button&&e.button!==0)||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+ e.preventDefault();
+ closeSiteDrawer(false);
+ const name=link.dataset.stage1ProgressRoute,id=link.dataset.projectId;
+ stage1PendingQuestion=name==='yourProject'?id:null;
+ if(STATIC_STAGE2&&stage1PendingQuestion){try{sessionStorage.setItem('stage1PendingQuestion',id)}catch(err){}}
+ route(name,id)
+});
+function stage1FocusPendingQuestion(r,id){
+ if(!stage1PendingQuestion){try{stage1PendingQuestion=sessionStorage.getItem('stage1PendingQuestion')}catch(err){}}
+ if(!stage1PendingQuestion)return;
+ const target=stage1PendingQuestion;
+ stage1PendingQuestion=null;
+ try{sessionStorage.removeItem('stage1PendingQuestion')}catch(err){}
+ if(r!=='yourProject'||id!==target)return;
+ const p=getP(id);if(!p)return;
+ const first=yourProjectMissing(p)[0];if(!first)return;
+ let field=null;
+ YOUR_PROJECT_ITEMS.forEach(item=>{
+   if(item.label===first)field=document.querySelector('#yp_'+item.key);
+   else if(item.followUp&&item.followUp.label===first)field=document.querySelector('#yp_'+item.followUp.key)
+ });
+ if(!field&&first==='What do you already have?')field=document.querySelector('input[name="yp_have"]');
+ if(!field)return;
+ field.focus({preventScroll:true});
+ if(field.scrollIntoView)field.scrollIntoView({block:'center'});
 }
 function stage1Workspace(id){
 if(!requireUser())return;let p=getP(id);if(!p)return route("dashboard");
@@ -2808,8 +2866,8 @@ const source=(label,type="customer")=>`<span class="stage1-source stage1-source-
 const basisItem=(label,value,sourceLabel="Customer entered",type="customer",wide=false)=>`<div class="stage1-basis-item${wide?" stage1-basis-wide":""}"><dt>${label}</dt><dd>${value}</dd>${source(sourceLabel,type)}${label==="Project documents"?`<button class="btn secondary" onclick="route('projectDocuments','${p.id}')">View all documents</button>`:label==="Heating"?`<button class="btn secondary journey-edit" aria-label="Edit heating" onclick="route('yourProject','${p.id}')">Edit</button>`:`<button class="btn secondary journey-edit" aria-label="${type==="calculated"?"Edit dimensions":`Edit ${label.toLowerCase()}`}" onclick="editProjectField('${p.id}','${({"Role in project":"psRole","Building use":"psUse","Building type":"psType","Proposed building site address":"psAddress","Length":"psLength","Clear span / width":"psWidth","Eaves height":"psHeight","Roof pitch":"psPitch","Calculated ridge height":"psWidth"})[label]}')">Edit</button>`}</div>`;
 app.innerHTML=`<main class="container stage1-workspace">
 ${projectJourneyNav(p,"overview")}
-<section class="stage1-technical-header" aria-labelledby="stage1WorkspaceTitle"><div><div class="eyebrow">Stage 1 · Your project overview</div><h1 id="stage1WorkspaceTitle">${esc(p.name)}</h1><p>Check your details below. You can edit them, then continue to Your project.</p></div><span class="pill">${p.stage1Complete?"Complete":"In progress"}</span></section>
-<section class="stage1-readiness-card" aria-label="Stage 1 progress"><div class="stage1-readiness-row"><div><span>Stage 1 progress</span><strong>${readiness}%</strong></div><p>${p.stage1Complete?"Assessment complete":"Project information and answered questions"}</p></div><div class="progressbar stage1-readiness-progress" aria-hidden="true"><span style="width:${readiness}%"></span></div></section>
+<section class="stage1-technical-header" aria-labelledby="stage1WorkspaceTitle"><div><div class="eyebrow">Stage 1 · Your project overview</div><h1 id="stage1WorkspaceTitle">${esc(p.name)}</h1><p>Check your details below. You can edit them, then continue to Your project.</p></div><span class="pill">${stage1Progress(p).status}</span></section>
+<section class="stage1-readiness-card" aria-label="Stage 1 progress"><div class="stage1-readiness-row"><div><span>Stage 1 progress</span><strong>${readiness}%</strong></div><p>${stage1Progress(p).status}</p></div><div class="progressbar stage1-readiness-progress" aria-hidden="true"><span style="width:${readiness}%"></span></div>${stage1ProgressRemaining(p)}</section>
 <section class="stage1-source-legend" aria-label="Information sources">${source("Customer entered")}${source("Drawing evidence","drawing")}${source("Calculated","calculated")}</section>
 <section class="stage1-tech-card" aria-labelledby="projectBasisTitle"><div class="stage1-section-heading"><span>01</span><div><h2 id="projectBasisTitle">Your project details</h2><p>Use Edit beside a detail to change it. Your changes return here automatically.</p></div><button class="btn secondary" onclick="route('projectSettings','${p.id}')">Edit project details</button></div>
 <dl class="stage1-basis-grid">
@@ -3408,7 +3466,7 @@ if(!requireUser())return;
 let p=getP(id);if(!p)return route('dashboard');
 {
   const gaps=stage1SteelReportGaps(p);
-  if(gaps.length||!p.stage1SummaryConfirmed){
+  if(!p.stage1Complete&&(gaps.length||!p.stage1SummaryConfirmed)){
     app.innerHTML=`<main class="container stage1-workspace"><section class="stage1-tech-card"><h1>Stage 1 Free Report</h1><p>Complete the outstanding information and review the Project Summary first.</p><ul>${gaps.map(gap=>`<li>${esc(gap)}</li>`).join('')}</ul><button class="btn green" data-route="stage1Confirm" data-id="${esc(id)}">Open Project Summary</button></section></main>`;
     return;
   }
@@ -3430,7 +3488,7 @@ ensureSiteChecks(p);
 const stage1DrawingOpts={stage1:true,designProject:p};
 const drawing=buildingDrawingForScreen({...p,facts:{...p.facts,structure:stage1KnownValue(p,"structure"),use:stage1KnownValue(p,"use")}},stage1DrawingOpts);
 const drawingNote=drawing&&typeof pcDrawingFireNoteHtml==='function'?pcDrawingFireNoteHtml(p,stage1DrawingOpts):'';
-app.innerHTML=`<div class="container stage1-report"><div class="pagehead"><div class="workspace-identity"><img class="workspace-logo" src="assets/project-check-logo.png" alt="Project Check — Know before you build."><div><div class="eyebrow">${stage1ReportStatus(p)}</div><h1>Project Check — Stage 1 Free Report</h1><p class="meta">${esc(p.name)} · ${esc(p.address)}</p></div></div><button class="btn secondary" onclick="route('project','${esc(id)}')">Project workspace</button></div>
+app.innerHTML=`<div class="container stage1-report">${stage1ChangedReportBanner(p)}<div class="pagehead"><div class="workspace-identity"><img class="workspace-logo" src="assets/project-check-logo.png" alt="Project Check — Know before you build."><div><div class="eyebrow">${stage1ReportStatus(p)}</div><h1>Project Check — Stage 1 Free Report</h1><p class="meta">${esc(p.name)} · ${esc(p.address)}</p></div></div><button class="btn secondary" onclick="route('project','${esc(id)}')">Project workspace</button></div>
 <p class="meta">The risks we found from your answers. Each one is a name only.</p>
 <p class="meta stage1-guidance-only">Guidance only, not professional advice.</p>
 ${stage1ReportMarkup(p)}
@@ -4752,7 +4810,8 @@ document.querySelectorAll(':is(.home-footer nav,.sitefooter-primary) button:is([
 // fixes it everywhere without touching the Stage 1 in-page
 // question-to-question flow, which calls stage1(id) directly and never
 // goes through render() for its own internal steps.
-window.scrollTo(0,0)}
+window.scrollTo(0,0);
+stage1FocusPendingQuestion(r,id)}
 window.route=route;window.refreshSiteChecks=refreshSiteChecks;window.startStage2=startStage2;window.unlockStage2=unlockStage2;window.stage1SummaryDoorSelect=stage1SummaryDoorSelect;window.quotationSummary=quotationSummary;window.authModal=authModal;window.newProject=newProject;window.uploadDrawings=uploadDrawings;window.moveStage1=moveStage1;window.saveStage1=saveStage1;window.confirmStage1Evidence=confirmStage1Evidence;window.correctStage1Evidence=correctStage1Evidence;window.moveStage2=moveStage2;window.saveStage2=saveStage2;window.addQuote=addQuote;window.requestThreeSuppliers=requestThreeSuppliers;window.downloadReport=downloadReport;window.confirmBudgetQuotes=confirmBudgetQuotes;
 window.doorReview=doorReview;window.selectDoor=selectDoor;window.moveDoor=moveDoor;window.changeDoorWall=changeDoorWall;window.addDoor=addDoor;window.removeDoor=removeDoor;window.confirmDoors=confirmDoors;
 async function initializeStage1Review(){
