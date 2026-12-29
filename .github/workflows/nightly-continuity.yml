@@ -2,8 +2,8 @@ name: Nightly continuity record
 
 # Lightweight nightly record (no AI). Reads GitHub state,
 # appends one "Nightly continuity record – YYYY-MM-DD" entry to
-# docs/continuity/CURRENT-CHAT-INDEX.md on approved, and pushes it with
-# [skip ci]. No AI model, no dependency install; typically ~10 seconds.
+# docs/continuity/CURRENT-CHAT-INDEX.md on the continuity-records branch
+# (never on approved), and pushes it with [skip ci]. No AI model, no dependency install; typically ~10 seconds.
 
 on:
   schedule:
@@ -32,7 +32,7 @@ jobs:
           ref: approved
           fetch-depth: 100
 
-      - name: Append record, commit and push (retry on concurrent update)
+      - name: Append record to the continuity-records branch
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -40,38 +40,40 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           INDEX=docs/continuity/CURRENT-CHAT-INDEX.md
+          BRANCH=continuity-records
 
-          for attempt in 1 2 3; do
-            rm -f "$RUNNER_TEMP/out"
-            GITHUB_OUTPUT="$RUNNER_TEMP/out" bash .github/scripts/nightly-continuity-record.sh
-            if ! grep -qx 'written=true' "$RUNNER_TEMP/out"; then
-              echo "Nothing to record."
-              exit 0
-            fi
-            DATE=$(sed -n 's/^date=//p' "$RUNNER_TEMP/out")
+          # Records live on their own branch so `approved` (live site) can be
+          # protected and is never written to by automation (29 Dec 2026).
+          if git fetch origin "$BRANCH" 2>/dev/null; then
+            BASE=FETCH_HEAD
+            git show "$BASE:$INDEX" > "$INDEX"
+          else
+            BASE=origin/approved
+          fi
 
-            # Append-only guard: no deleted lines, and only the index changed.
-            if [ "$(git diff --numstat | awk '{d+=$2} END {print d+0}')" != "0" ] \
-               || [ "$(git diff --name-only)" != "$INDEX" ]; then
-              git diff --stat
-              echo "::error::Unexpected change outside an append to $INDEX; aborting." >&2
-              exit 1
-            fi
+          # The script reads approved (checked out) for HEAD and recent commits.
+          rm -f "$RUNNER_TEMP/out"
+          GITHUB_OUTPUT="$RUNNER_TEMP/out" bash .github/scripts/nightly-continuity-record.sh
+          if ! grep -qx 'written=true' "$RUNNER_TEMP/out"; then
+            echo "Nothing to record."
+            exit 0
+          fi
+          DATE=$(sed -n 's/^date=//p' "$RUNNER_TEMP/out")
 
-            git add "$INDEX"
-            git commit -m "docs(continuity): nightly continuity record – ${DATE} [skip ci]"
-            if git push origin HEAD:approved; then
-              echo "Pushed $(git rev-parse HEAD) to approved."
-              exit 0
-            fi
+          cp "$INDEX" "$RUNNER_TEMP/index.md"
+          git checkout -- "$INDEX"
+          git checkout -B "$BRANCH" "$BASE"
+          cp "$RUNNER_TEMP/index.md" "$INDEX"
 
-            # approved moved (e.g. another writer). Discard the unpushed local
-            # commit, take the new tip and regenerate; the script stops if the
-            # other writer already recorded today.
-            echo "Push rejected (attempt $attempt); refreshing from approved."
-            git fetch origin approved
-            git reset --hard FETCH_HEAD
-            sleep $((attempt * 5))
-          done
-          echo "::error::Could not push after 3 attempts." >&2
-          exit 1
+          # Append-only guard: no deleted lines, and only the index changed.
+          if [ "$(git diff --numstat | awk '{d+=$2} END {print d+0}')" != "0" ] \
+             || [ "$(git diff --name-only)" != "$INDEX" ]; then
+            git diff --stat
+            echo "::error::Unexpected change outside an append to $INDEX; aborting." >&2
+            exit 1
+          fi
+
+          git add "$INDEX"
+          git commit -m "docs(continuity): nightly continuity record – ${DATE} [skip ci]"
+          git push origin "HEAD:$BRANCH"
+          echo "Pushed $(git rev-parse HEAD) to $BRANCH."
