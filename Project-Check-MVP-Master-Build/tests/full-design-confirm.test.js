@@ -181,11 +181,11 @@ test('saving the design drops any full-design lock', () => {
 
 test('cache-bust strings for the changed files', () => {
   ['index.html', 'stage-2.html'].forEach(f => {
-    assert.match(read(f), /building-layout\.css\?v=fire-exits-20261229m/);
-    assert.match(read(f), /building-layout\.js\?v=fire-exits-20261229n/);
-    assert.match(read(f), /background-checks\.js\?v=fire-exits-20261229m/);
-    assert.match(read(f), /drawing\.js\?v=fire-exits-20261229m/);
-    assert.match(read(f), /app\.js\?v=fire-exits-20261229n/);
+    assert.match(read(f), /building-layout\.css\?v=fire-exits-20261229o/);
+    assert.match(read(f), /building-layout\.js\?v=fire-exits-20261229o/);
+    assert.match(read(f), /background-checks\.js\?v=fire-exits-20261229o/);
+    assert.match(read(f), /drawing\.js\?v=fire-exits-20261229o/);
+    assert.match(read(f), /app\.js\?v=fire-exits-20261229o/);
   });
 });
 
