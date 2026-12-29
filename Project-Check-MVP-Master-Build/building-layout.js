@@ -874,7 +874,7 @@ function buildingDesignSaveModel(status){
   }
   const timestamp=now();
   p.buildingDesign={
-    ...(p.buildingDesign||{}),editing:undefined,status,uiVersion:BUILDING_DESIGN_UI_VERSION,
+    ...(p.buildingDesign||{}),editing:undefined,editSource:undefined,status,uiVersion:BUILDING_DESIGN_UI_VERSION,
     sourceFingerprint:buildingDesignFingerprint(p,p.geometry),
     baySpacing:buildingDesignRound(buildingDesignBayInfo(p.geometry,'right').spacing,2),
     structuralGrid:{
@@ -934,14 +934,17 @@ function confirmBuildingDesign(){
     activeBuildingDesign.locked=true;
     activeBuildingDesign.editingConfirmed=false;
     activeBuildingDesign.editOrigin=null;
+    activeBuildingDesign.editSource=null;
     activeBuildingDesign.history=[];
     activeBuildingDesign.future=[];
     activeBuildingDesign.announcement=updatingConfirmed?'Updated building design confirmed and locked.':'Building design confirmed and locked.';
     buildingDesignRenderInteractive()
   }
 }
-function editConfirmedBuildingDesign(){
+function editConfirmedBuildingDesign(source){
   if(!activeBuildingDesign||!activeBuildingDesign.locked)return;
+  // 29 Dec: remember which Edit button was pressed. Its spot keeps the button (now Confirm design) and Cancel editing.
+  activeBuildingDesign.editSource=source==='panel'?'panel':'drawing';
   activeBuildingDesign.editOrigin=buildingDesignClone(activeBuildingDesign.baseline);
   activeBuildingDesign.editingConfirmed=true;
   activeBuildingDesign.history=[];
@@ -957,7 +960,8 @@ function editConfirmedBuildingDesign(){
     // confirming the updated design discards it.
     if(bd.fullDesignConfirmed&&Array.isArray(bd.fullDesignFireExits))bd.fullDesignBeforeEdit={at:bd.fullDesignConfirmedAt||null,fireExits:bd.fullDesignFireExits};
     buildingDesignDropFullDesign(bd,false);
-    bd.editing=true
+    bd.editing=true;
+    bd.editSource=activeBuildingDesign.editSource
   }
   save();
   activeBuildingDesign.announcement='Building design unlocked for editing.';
@@ -976,6 +980,7 @@ function cancelConfirmedBuildingDesignEdit(){
   state.locked=true;
   state.editingConfirmed=false;
   state.editOrigin=null;
+  state.editSource=null;
   state.savedStatus='confirmed';
   state.history=[];
   state.future=[];
@@ -983,7 +988,7 @@ function cancelConfirmedBuildingDesignEdit(){
   const cancelledProject=getP(state.projectId);
   if(cancelledProject&&cancelledProject.buildingDesign&&cancelledProject.buildingDesign.editing){
     const bd=cancelledProject.buildingDesign;
-    delete bd.editing;
+    delete bd.editing;delete bd.editSource;
     // The confirmed design is restored exactly as it was, so the full-design lock and its saved fire exits come back too.
     if(bd.fullDesignBeforeEdit&&Array.isArray(bd.fullDesignBeforeEdit.fireExits)){
       bd.fullDesignConfirmed=true;bd.fullDesignConfirmedAt=bd.fullDesignBeforeEdit.at||null;bd.fullDesignFireExits=bd.fullDesignBeforeEdit.fireExits;
@@ -1569,7 +1574,8 @@ function buildingDesignRenderControls(){
     openingNavigation+
     '<section class="bd-selected-orientation"><strong>'+esc(view.label)+'</strong><span>'+esc(view.side)+(view.wall?' · Facing '+esc(bearing.label)+' '+bearing.degrees+'°':'')+'</span></section>'+
     buildingDesignOpeningControls()+
-    (state.locked?'<button type="button" class="btn secondary bd-edit-confirmed" onclick="editConfirmedBuildingDesign()">Edit confirmed design</button>':'');
+    (state.locked?'<button type="button" class="btn secondary bd-edit-confirmed" onclick="editConfirmedBuildingDesign(\'panel\')">Edit confirmed design</button>'
+      :state.editingConfirmed&&state.editSource==='panel'?'<div class="bd-edit-confirmed-slot"><button type="button" class="btn green bd-edit-confirmed is-editing" onclick="confirmBuildingDesign()">Confirm design</button><button type="button" class="btn secondary bd-edit-cancel" onclick="cancelConfirmedBuildingDesignEdit()">Cancel editing</button></div>':'');
   // Confirmed design: left/right choice for each fire exit beside a roller door.
   const fireSides=buildingDesignFireExitSideControls(state,project);
   if(fireSides)host.insertAdjacentHTML('afterbegin',fireSides);
@@ -1788,13 +1794,20 @@ function buildingDesignRenderActions(){
   const state=activeBuildingDesign,door=buildingDesignSelectedDoor(),view=BUILDING_DESIGN_VIEWS[state.view],issues=buildingDesignIssues(state.geometry),host=document.querySelector('#buildingDesignActions');
   if(!host)return;
   // 29 Dec: Edit Building Design sits beside Undo under the drawing, only while locked.
-  const undoBtn=document.querySelector('#buildingDesignUndo'),oldEdit=document.querySelector('#buildingDesignEdit');
-  if(oldEdit)oldEdit.remove();
-  if(undoBtn&&state.locked){
-    const editBtn=document.createElement('button');
-    editBtn.id='buildingDesignEdit';editBtn.type='button';editBtn.className='btn green bd-edit-design';editBtn.textContent='Edit Building Design';
-    editBtn.setAttribute('onclick','editConfirmedBuildingDesign()');
-    undoBtn.insertAdjacentElement('afterend',editBtn)
+  // If it was the button pressed, it stays in the same spot as Confirm design with Cancel editing under it, and
+  // reverts to Edit after confirming or cancelling.
+  const undoBtn=document.querySelector('#buildingDesignUndo'),oldSlot=document.querySelector('.bd-edit-slot');
+  const hadEditFocus=Boolean(oldSlot&&oldSlot.contains(document.activeElement)&&document.activeElement.id==='buildingDesignEdit');
+  if(oldSlot)oldSlot.remove();
+  const drawingEditing=Boolean(state.editingConfirmed&&state.editSource!=='panel');
+  if(undoBtn&&(state.locked||drawingEditing)){
+    const slot=document.createElement('span');
+    slot.className='bd-edit-slot'+(drawingEditing?' is-editing':'');
+    slot.innerHTML=drawingEditing
+      ?'<button id="buildingDesignEdit" type="button" class="btn green bd-edit-design is-editing" onclick="confirmBuildingDesign()">Confirm design</button><button id="buildingDesignEditCancel" type="button" class="btn secondary bd-edit-cancel" onclick="cancelConfirmedBuildingDesignEdit()">Cancel editing</button>'
+      :'<button id="buildingDesignEdit" type="button" class="btn green bd-edit-design" onclick="editConfirmedBuildingDesign(\'drawing\')">Edit Building Design</button>';
+    undoBtn.insertAdjacentElement('afterend',slot);
+    if(hadEditFocus)slot.querySelector('#buildingDesignEdit').focus()
   }
   const editingConfirmed=Boolean(state.editingConfirmed);
   const status=state.locked?'Confirmed design':editingConfirmed?(state.dirty?'● Unsaved confirmed-design changes':'Editing confirmed design'):state.dirty?'● Unsaved changes':state.savedStatus==='draft'?'Draft saved':'Ready to edit';
@@ -1808,7 +1821,7 @@ function buildingDesignRenderActions(){
   const actions=state.locked
     ?'<button type="button" class="btn secondary bd-back" onclick="route(\'siteLayout\',\''+esc(state.projectId)+'\')">Back to Site Layout</button>'+confirmButton
     :editingConfirmed
-      ?'<button type="button" class="btn secondary bd-back" onclick="route(\'siteLayout\',\''+esc(state.projectId)+'\')">Back to Site Layout</button><button type="button" class="btn secondary" onclick="cancelConfirmedBuildingDesignEdit()">Cancel editing</button><button type="button" class="btn green" onclick="confirmBuildingDesign()">Confirm Updated Building Design</button>'
+      ?'<button type="button" class="btn secondary bd-back" onclick="route(\'siteLayout\',\''+esc(state.projectId)+'\')">Back to Site Layout</button>'
       :'<button type="button" class="btn secondary bd-back" onclick="route(\'siteLayout\',\''+esc(state.projectId)+'\')">Back to Site Layout</button><button type="button" class="btn secondary" '+(!state.dirty?'disabled':'')+' onclick="saveBuildingDesignDraft()">Save draft</button><button type="button" class="btn green" onclick="confirmBuildingDesign()">Confirm Building Design</button>';
   // 2026-11-19 (the owner): the fire-exit toggle now sits in the Add an opening
   // panel, so the bar holds only the current view and the action buttons.
@@ -1881,8 +1894,15 @@ function buildingDesignRestoreFocus(token){
   const selectors={door:'[data-door-id="'+value+'"]',skylight:'[data-skylight-id="'+value+'"]',solar:'[data-solar-id="'+value+'"]',view:'[data-view-key="'+value+'"]',id:'#'+value};
   document.querySelector(selectors[token.kind])?.focus({preventScroll:true})
 }
+// 29 Dec: pressing an Edit button (or confirming/cancelling) must not move that button on screen. The page is scrolled
+// by however far the button moved when the panel above it changes height (e.g. fire-exit controls removed or restored).
+let buildingDesignLastEditMode='',buildingDesignLastEditSource=null;
+function buildingDesignEditAnchor(source){return document.querySelector(source==='panel'?'.bd-edit-confirmed':'#buildingDesignEdit')}
 function buildingDesignRenderInteractive(){
   if(!activeBuildingDesign)return;
+  const modeNow=activeBuildingDesign.locked?'locked':activeBuildingDesign.editingConfirmed?'editing':'open';
+  const anchorSource=activeBuildingDesign.editSource||buildingDesignLastEditSource,anchorBefore=buildingDesignEditAnchor(anchorSource);
+  const anchorTop=anchorBefore&&buildingDesignLastEditMode&&buildingDesignLastEditMode!==modeNow?anchorBefore.getBoundingClientRect().top:null;
   const focusToken=buildingDesignFocusToken();
   buildingDesignEnsureSelection();
   const tabs=document.querySelector('#buildingDesignTabs');
@@ -1899,7 +1919,13 @@ function buildingDesignRenderInteractive(){
   const live=document.querySelector('#buildingDesignLive');
   if(live&&activeBuildingDesign.announcement){live.textContent=activeBuildingDesign.announcement;activeBuildingDesign.announcement=''}
   buildingDesignRenderSiteReferenceState();
-  buildingDesignRestoreFocus(focusToken)
+  buildingDesignRestoreFocus(focusToken);
+  const anchorAfter=anchorTop===null?null:buildingDesignEditAnchor(anchorSource);
+  if(anchorAfter){
+    const shift=anchorAfter.getBoundingClientRect().top-anchorTop;
+    if(Math.abs(shift)>.5&&typeof window.scrollTo==='function')window.scrollTo({left:window.scrollX,top:window.scrollY+shift,behavior:'instant'})
+  }
+  buildingDesignLastEditMode=modeNow;buildingDesignLastEditSource=activeBuildingDesign.editSource||null
 }
 
 // ---- Solar panel arrays on the Plan view (2026-11-14) -----------------------
@@ -2217,7 +2243,7 @@ function buildingLayout(id){
     announcement:source.dimensionsChanged?'Project dimensions or roof pitch changed. Review and save the refreshed design.':''
   };
   // Resumed edit of a confirmed design (Edit clicked before a reload): Cancel restores the confirmed version.
-  if(activeBuildingDesign.editingConfirmed)activeBuildingDesign.editOrigin=buildingDesignClone(activeBuildingDesign.baseline);
+  if(activeBuildingDesign.editingConfirmed){activeBuildingDesign.editOrigin=buildingDesignClone(activeBuildingDesign.baseline);activeBuildingDesign.editSource=saved.editSource==='panel'?'panel':'drawing'}
   buildingDesignSelectFirstDoor();
   activeBuildingDesign.baseline.selectedDoorId=activeBuildingDesign.selectedDoorId;
   app.innerHTML='<main class="building-design-page">'+projectJourneyNav(p,'buildingLayout','siteLayout')+

@@ -192,7 +192,7 @@ test('carries confirmed project facts into an editable, persistent and lockable 
   await expect(page.locator('#buildingDesignDoorWidth')).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Reset', exact: true })).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Cancel editing', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Confirm Updated Building Design', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Confirm design', exact: true })).toBeVisible();
   await page.getByRole('button', { name: /← 0\.1 m/ }).click();
   expect(await page.evaluate(() => buildingDesignSelectedDoor().offset)).not.toBe(selectedOpening.offset);
 
@@ -203,7 +203,7 @@ test('carries confirmed project facts into an editable, persistent and lockable 
   await page.getByRole('button', { name: 'Edit Building Design', exact: true }).click();
   await page.getByRole('button', { name: /← 0\.1 m/ }).click();
   const updatedOffset = await page.evaluate(() => buildingDesignSelectedDoor().offset);
-  await page.getByRole('button', { name: 'Confirm Updated Building Design', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirm design', exact: true }).click();
   await expect(page.locator('.bd-locked-badge')).toHaveText('Confirmed');
   await page.reload();
   stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), STORAGE_KEY);
@@ -460,7 +460,7 @@ test('uses the steel wind grid and keeps plan-only skylights between roof frames
   await page.getByRole('button', { name: 'Edit Building Design', exact: true }).click();
   await page.evaluate(() => buildingDesignNudgeSkylight(.1, 0));
   const reconfirmed = await page.evaluate(() => ({ ...buildingDesignSelectedDoor() }));
-  await page.getByRole('button', { name: 'Confirm Updated Building Design', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirm design', exact: true }).click();
   await page.reload();
   stored = await page.evaluate(({ key, projectId }) => JSON.parse(localStorage.getItem(key)).projects.find(project => project.id === projectId), { key: STORAGE_KEY, projectId: PROJECT_ID });
   expect(stored.geometry.skylights[0].offsetX).toBe(reconfirmed.offsetX);

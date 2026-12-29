@@ -227,7 +227,7 @@ test('confirmed industrial design: checks stored separately, fire doors on confi
     await expect(page.locator('#buildingDesignSvg .bd-auto-fire-door')).toHaveCount(0);
   }
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Confirm Updated Building Design', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Confirm design', exact: true })).toBeVisible();
   for (const view of ['plan', 'b']) {
     await page.evaluate(v => buildingDesignSetView(v), view);
     await expect(page.locator('#buildingDesignSvg .bd-auto-fire-door')).toHaveCount(0);
@@ -237,7 +237,7 @@ test('confirmed industrial design: checks stored separately, fire doors on confi
   await expect(page.locator('#stage2BackgroundChecks')).toHaveCount(0);
   // Confirm again: fire doors come back.
   await page.goto(`/#buildingLayout/${PROJECT_ID}`);
-  await page.getByRole('button', { name: 'Confirm Updated Building Design', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirm design', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Edit Building Design', exact: true })).toBeVisible();
   await page.evaluate(() => buildingDesignSetView('plan'));
   await expect(page.locator('#buildingDesignSvg .bd-auto-fire-door').first()).toBeVisible();
@@ -366,7 +366,7 @@ test('personnel-door fire-exit option: note + toggle, roller-adjacent fire doors
   if (process.env.FE_PD_COUNTS) require('fs').writeFileSync(process.env.FE_PD_COUNTS, JSON.stringify({ on: fe.doors.length, rollerAdjacent: rollers, gap: fe.maxPerimeterGap }));
   // Edit clears every auto-placed door from the store.
   await page.getByRole('button', { name: 'Edit Building Design', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Confirm Updated Building Design', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Confirm design', exact: true })).toBeVisible();
   const edited = (await stored(page, PROJECT_ID)).backgroundChecks;
   expect(edited.fireExits).toBeUndefined();
   // Option on: no roller-adjacent preview either — nothing drawn while editing.
@@ -430,7 +430,7 @@ test('Open Stage 1 Free Report: not on the Project Summary; on Building Design, 
   await page.getByRole('button', { name: 'Edit Building Design', exact: true }).click();
   await expect(button).toBeDisabled();
   await expect(note).toHaveText('Complete Site Layout and Building Design to open the free report.');
-  await page.getByRole('button', { name: 'Confirm Updated Building Design', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirm design', exact: true }).click();
   await expect(button).toBeEnabled();
   // Site Layout not confirmed -> disabled.
   await page.evaluate(id => { getP(id).facts.siteLayoutStatus = 'needs_reconfirmation'; buildingDesignRenderActions(); }, PROJECT_ID);
@@ -497,7 +497,7 @@ test('roller-adjacent fire exits: client moves each to the left or right of its 
   p = await stored(page, PROJECT_ID);
   expect(p.backgroundChecks.fireExits).toBeUndefined();
   expect(p.buildingDesign.fireExitRollerSides[roller.id]).toBe(other);
-  await page.getByRole('button', { name: 'Confirm Updated Building Design', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirm design', exact: true }).click();
   p = await stored(page, PROJECT_ID);
   expect(adjOf(p).rollerSide).toBe(other);
   expect(errors).toEqual([]);
