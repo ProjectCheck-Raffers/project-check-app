@@ -1586,10 +1586,19 @@ window.buildingDesignSetPdFireExits=buildingDesignSetPdFireExits;
 function buildingDesignRenderActions(){
   const state=activeBuildingDesign,door=buildingDesignSelectedDoor(),view=BUILDING_DESIGN_VIEWS[state.view],issues=buildingDesignIssues(state.geometry),host=document.querySelector('#buildingDesignActions');
   if(!host)return;
+  // 29 Dec: Edit Building Design sits beside Undo under the drawing, only while locked.
+  const undoBtn=document.querySelector('#buildingDesignUndo'),oldEdit=document.querySelector('#buildingDesignEdit');
+  if(oldEdit)oldEdit.remove();
+  if(undoBtn&&state.locked){
+    const editBtn=document.createElement('button');
+    editBtn.id='buildingDesignEdit';editBtn.type='button';editBtn.className='btn green bd-edit-design';editBtn.textContent='Edit Building Design';
+    editBtn.setAttribute('onclick','editConfirmedBuildingDesign()');
+    undoBtn.insertAdjacentElement('afterend',editBtn)
+  }
   const editingConfirmed=Boolean(state.editingConfirmed);
   const status=state.locked?'Confirmed design':editingConfirmed?(state.dirty?'● Unsaved confirmed-design changes':'Editing confirmed design'):state.dirty?'● Unsaved changes':state.savedStatus==='draft'?'Draft saved':'Ready to edit';
   const actions=state.locked
-    ?'<button type="button" class="btn secondary bd-back" onclick="route(\'siteLayout\',\''+esc(state.projectId)+'\')">Back to Site Layout</button><button type="button" class="btn secondary" disabled>Design confirmed</button><button type="button" class="btn green" onclick="editConfirmedBuildingDesign()">Edit Building Design</button>'
+    ?'<button type="button" class="btn secondary bd-back" onclick="route(\'siteLayout\',\''+esc(state.projectId)+'\')">Back to Site Layout</button><button type="button" class="btn secondary" disabled>Design confirmed</button>'
     :editingConfirmed
       ?'<button type="button" class="btn secondary bd-back" onclick="route(\'siteLayout\',\''+esc(state.projectId)+'\')">Back to Site Layout</button><button type="button" class="btn secondary" onclick="cancelConfirmedBuildingDesignEdit()">Cancel editing</button><button type="button" class="btn green" onclick="confirmBuildingDesign()">Confirm Updated Building Design</button>'
       :'<button type="button" class="btn secondary bd-back" onclick="route(\'siteLayout\',\''+esc(state.projectId)+'\')">Back to Site Layout</button><button type="button" class="btn secondary" '+(!state.dirty?'disabled':'')+' onclick="saveBuildingDesignDraft()">Save draft</button><button type="button" class="btn green" onclick="confirmBuildingDesign()">Confirm Building Design</button>';

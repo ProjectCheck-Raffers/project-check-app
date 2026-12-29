@@ -186,6 +186,7 @@ body[data-page="buildingLayout"] .sitefooter{display:none}
   .bd-workspace-footer p{display:none}
   .bd-workspace-footer>div{display:grid;grid-template-columns:repeat(3,1fr);width:100%;gap:6px}
   .bd-workspace-footer .btn{min-height:42px;padding:6px 8px;font-size:12px}
+  .bd-workspace-footer .bd-edit-design{grid-column:1/-1}
   .bd-zoom-controls{grid-column:1/-1;justify-self:stretch;justify-content:center}
   .bd-controls{padding:13px;border-radius:12px}
   .bd-controls>.eyebrow,.bd-controls-title,.bd-site-orientation{display:none}
