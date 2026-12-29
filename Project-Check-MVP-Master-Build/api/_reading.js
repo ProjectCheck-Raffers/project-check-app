@@ -1,3 +1,4 @@
+const S2=require('./_stage2-mode');
 /*
  * Shared helpers for the drawing-reading functions (api/upload-reading.js, api/drawing-dwg.js).
  * The leading underscore keeps Vercel from exposing this file as a route.
@@ -38,30 +39,25 @@ async function verifyUser(request){
     if(!res.ok){logFail('auth','supabase status='+res.status);return {ok:false,status:401}}
     const user=await res.json();
     if(!(user&&user.id))logFail('auth','supabase returned no user id');
-    return user&&user.id?{ok:true,userId:user.id}:{ok:false,status:401};
+    return user&&user.id?{ok:true,userId:user.id,email:typeof user.email==='string'?user.email:'',token:m[1]}:{ok:false,status:401};
   }catch(e){logFail('auth',errInfo(e));return {ok:false,status:401}}
 }
 
 // Paid Stage 2 gate. The caller's own plan row (public.subscriptions, written only by the Stripe webhook) is read with the
 // service role, the same check as api/stage2-access.js: active, not paused, not cancelled. While Stripe is not configured
 // the app is in preview mode and access is allowed, as it is there. Returns { ok:true } or { ok:false, status }.
-async function requireStage2Entitlement(userId){
-  if(!process.env.STRIPE_SECRET_KEY||!process.env.STRIPE_PRICE_ID)return {ok:true,preview:true};
-  const base=String(process.env.SUPABASE_URL||'').replace(/\/+$/,''),key=process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if(!userId)return {ok:false,status:403};
-  if(!base||!key){logFail('entitlement','SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY not set');return {ok:false,status:503}}
-  try{
-    const res=await fetch(base+'/rest/v1/subscriptions?user_id=eq.'+encodeURIComponent(userId)+'&select=active,paused,cancelled&limit=1',{headers:{apikey:key,Authorization:'Bearer '+key},signal:AbortSignal.timeout(10000)});
-    if(!res.ok){logFail('entitlement','supabase status='+res.status);return {ok:false,status:503}}
-    const rows=await res.json(),row=Array.isArray(rows)?rows[0]:null;
-    return row&&row.active===true&&!row.paused&&!row.cancelled?{ok:true}:{ok:false,status:403};
-  }catch(e){logFail('entitlement',errInfo(e));return {ok:false,status:503}}
+async function requireStage2Entitlement(userOrId){
+  const user=typeof userOrId==='string'?{id:userOrId,email:''}:(userOrId&&typeof userOrId==='object'?{id:userOrId.userId||userOrId.id||'',email:userOrId.email||''}:null);
+  const access=await S2.resolveStage2Access({user});
+  if(access.ok)return {ok:true,mode:access.mode,preview:access.mode==='open'||access.mode==='allowlist'};
+  return {ok:false,status:access.status||403,mode:access.mode,message:access.message};
 }
-// Sends the 403 (or 503 when the plan could not be checked) and returns false when the user may not use the reading routes.
-async function gateStage2(userId,response){
-  const gate=await requireStage2Entitlement(userId);
-  if(gate.ok)return true;
-  sendError(response,gate.status,gate.status===403?'Stage 2 access is needed for drawing reading':'Could not check your plan. Please try again.');
+async function gateStage2(userOrId,response){
+  const ent=await requireStage2Entitlement(userOrId);
+  if(ent.ok)return true;
+  if(ent.status===403)sendError(response,403,ent.message||'Stage 2 subscription required');
+  else if(ent.status===401)sendError(response,401,'Sign in required');
+  else sendError(response,503,ent.message||'Could not check your plan. Please try again.');
   return false;
 }
 
@@ -268,4 +264,77 @@ const RULES='Rules: read only what is written or dimensioned on the drawing. Nev
 +'Set isDrawing to false for a photograph, a letter or a page that is not a building drawing. '
 +'drainCoverOrManhole, pylonOrOverheadLine, railwayLine and trees: "seen" only when clearly visible, "not_seen" when you can see the page and it is not there, "unclear" otherwise.';
 
-module.exports={GATEWAY_URL,DEFAULT_MODEL,FACT_KEYS,featureOn,modelName,logFail,errInfo,verifyUser,requireStage2Entitlement,gateStage2,gatewayToken,gatewayChat,readingProvider,toGeminiParts,makeRateLimiter,sendError,parseJson,sanitiseReading,sanitiseFact,sanitiseDoor,forceLowConfidence,SCHEMA_TEXT,RULES,SITE_KEYS};
+
+const DEFAULT_DAILY_LIMIT=30;
+const DEFAULT_MAX_PAGES=8;
+const dailyFallbackHits=new Map();
+
+function dailyReadingLimit(){
+  const raw=Number(process.env.PROJECT_CHECK_AI_DAILY_LIMIT);
+  if(Number.isFinite(raw)&&raw>=1)return Math.min(1000,Math.floor(raw));
+  return DEFAULT_DAILY_LIMIT;
+}
+function maxReadingPages(){
+  const raw=Number(process.env.PROJECT_CHECK_UPLOAD_MAX_PAGES);
+  if(Number.isFinite(raw)&&raw>=1)return Math.min(50,Math.floor(raw));
+  return DEFAULT_MAX_PAGES;
+}
+function utcDayKey(nowMs){
+  const d=new Date(typeof nowMs==='number'?nowMs:Date.now());
+  return d.toISOString().slice(0,10);
+}
+function validateReadingPage(rawPage,maxPages){
+  const cap=Number.isInteger(maxPages)&&maxPages>=1?maxPages:maxReadingPages();
+  if(rawPage===undefined||rawPage===null||rawPage==='')return {ok:true,page:null};
+  const n=Number(rawPage);
+  if(!Number.isInteger(n)||n<1)return {ok:false,status:400,message:'Page number must be a whole number starting from 1.'};
+  if(n>cap)return {ok:false,status:400,message:'Only the first '+cap+' pages of a drawing can be read automatically.'};
+  return {ok:true,page:n};
+}
+function memoryDailyQuota(userId,limit,nowMs){
+  const day=utcDayKey(nowMs),key=userId+':'+day;
+  for(const k of dailyFallbackHits.keys()){if(!k.endsWith(':'+day))dailyFallbackHits.delete(k)}
+  const current=dailyFallbackHits.get(key)||0;
+  if(current>=limit)return {ok:false,used:current,limit,usageDate:day,source:'memory'};
+  const next=current+1;
+  dailyFallbackHits.set(key,next);
+  return {ok:true,used:next,limit,usageDate:day,source:'memory'};
+}
+function resetMemoryDailyQuota(){dailyFallbackHits.clear()}
+
+async function consumeDailyQuota(userId,bearerToken,opts){
+  const limit=(opts&&Number.isInteger(opts.limit)&&opts.limit>=1)?opts.limit:dailyReadingLimit();
+  const nowMs=opts&&typeof opts.nowMs==='number'?opts.nowMs:Date.now();
+  const fetchImpl=(opts&&opts.fetchImpl)||fetch;
+  const base=String((opts&&opts.supabaseUrl!==undefined?opts.supabaseUrl:process.env.SUPABASE_URL)||'').replace(/\/+$/,'');
+  const anon=(opts&&opts.supabaseAnonKey!==undefined?opts.supabaseAnonKey:process.env.SUPABASE_PUBLISHABLE_KEY)||'';
+  if(base&&anon&&bearerToken){
+    try{
+      const res=await fetchImpl(base+'/rest/v1/rpc/consume_ai_reading_quota',{
+        method:'POST',
+        headers:{apikey:anon,Authorization:'Bearer '+bearerToken,'Content-Type':'application/json'},
+        body:JSON.stringify({p_limit:limit}),
+        signal:AbortSignal.timeout(8000)
+      });
+      if(res.ok){
+        const data=await res.json();
+        return {ok:Boolean(data&&data.allowed),used:Number(data&&data.used||0),limit:Number(data&&data.limit||limit),usageDate:String(data&&data.usage_date||utcDayKey(nowMs)),source:'db'};
+      }
+      logFail('daily-quota-rpc','status='+res.status+', falling back to per-instance daily counter');
+    }catch(e){
+      logFail('daily-quota-rpc',errInfo(e)+', falling back to per-instance daily counter');
+    }
+  }
+  return memoryDailyQuota(userId,limit,nowMs);
+}
+function dailyQuotaMessage(limit){
+  return "You have reached today's limit of "+limit+" AI drawing readings. Please try again tomorrow.";
+}
+async function gateDailyQuota(auth,response,opts){
+  const res=await consumeDailyQuota(auth.userId,auth.token,opts);
+  if(res.ok)return true;
+  sendError(response,429,dailyQuotaMessage(res.limit));
+  return false;
+}
+
+module.exports={GATEWAY_URL,DEFAULT_DAILY_LIMIT,DEFAULT_MAX_PAGES,dailyReadingLimit,maxReadingPages,validateReadingPage,consumeDailyQuota,gateDailyQuota,dailyQuotaMessage,resetMemoryDailyQuota,DEFAULT_MODEL,FACT_KEYS,featureOn,modelName,logFail,errInfo,verifyUser,requireStage2Entitlement,gateStage2,gatewayToken,gatewayChat,readingProvider,toGeminiParts,makeRateLimiter,sendError,parseJson,sanitiseReading,sanitiseFact,sanitiseDoor,forceLowConfidence,SCHEMA_TEXT,RULES,SITE_KEYS};

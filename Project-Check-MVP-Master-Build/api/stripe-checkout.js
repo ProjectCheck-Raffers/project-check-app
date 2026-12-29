@@ -1,16 +1,27 @@
 // Creates a Stripe Checkout Session for the Stage 2 monthly plan.
 // Returns { configured:false } until STRIPE_SECRET_KEY and STRIPE_PRICE_ID are set, so the app stays in preview mode.
 const {safeUrl,readJson,methodNotAllowed,stripePost,verifySupabaseUser,unauthorized}=require('./_stripe-util');
+const {STAGE2_COMING_SOON_MESSAGE,getStage2Mode,isEmailAllowedInComingSoon}=require('./_stage2-mode');
 const ID=/^[A-Za-z0-9_-]{1,100}$/;
 const EMAIL=/^[^\s@]{1,100}@[^\s@]{1,200}$/;
 module.exports=async function stripeCheckout(request,response){
   response.setHeader('Cache-Control','no-store');
   if(request.method!=='POST')return methodNotAllowed(response,'POST');
-  if(!process.env.STRIPE_SECRET_KEY||!process.env.STRIPE_PRICE_ID){
-    return response.status(200).json({configured:false,mode:'preview',message:'Stripe billing not yet enabled'});
+  const mode=getStage2Mode();
+  if(mode==='open'){
+    return response.status(200).json({configured:false,allowed:true,mode:'open',message:'Stage 2 is currently open for free preview.'});
   }
   // The user is identified only by the verified Supabase session, never by anything in the request body.
   const user=await verifySupabaseUser(request);
+  if(mode==='coming-soon'){
+    if(user&&isEmailAllowedInComingSoon(user.email)){
+      return response.status(200).json({configured:false,allowed:true,mode:'allowlist',message:'Stage 2 test access enabled.'});
+    }
+    return response.status(403).json({configured:true,allowed:false,mode:'coming-soon',message:STAGE2_COMING_SOON_MESSAGE});
+  }
+  if(!process.env.STRIPE_SECRET_KEY||!process.env.STRIPE_PRICE_ID||!process.env.SUPABASE_SERVICE_ROLE_KEY){
+    return response.status(403).json({configured:true,allowed:false,mode:'coming-soon',message:STAGE2_COMING_SOON_MESSAGE});
+  }
   if(!user)return unauthorized(response);
   const body=await readJson(request);
   const projectId=ID.test(String(body.projectId||''))?String(body.projectId):'';

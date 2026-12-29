@@ -113,11 +113,11 @@ test('cancelling the confirmation changes nothing', () => {
   assert.strictEqual(ctx.confirms[0], 'Delete "plan-a.pdf" from this project?');
 });
 
-test('confirming removes only that document, logs it, calls the platform and re-renders', () => {
+test('confirming removes only that document, logs it, calls the platform and re-renders', async () => {
   const calls = [];
   const { ctx, p } = setup({ enabled: true, deleteProjectDocument: async (...a) => { calls.push(a); return { removed: true }; } });
   const entry = p.evidence[0];
-  ctx.run(`deleteProjectDocumentEntry("${ID}",0)`);
+  await ctx.run(`deleteProjectDocumentEntry("${ID}",0)`);
   assert.deepStrictEqual(names(p), ['photo-b.png', 'old-c.pdf']);
   assert(p.history.some(h => h.text === 'Project document deleted: plan-a.pdf'));
   assert.strictEqual(calls.length, 1);
@@ -136,13 +136,15 @@ test('an older record without a stored path is only removed from the project', (
   assert.strictEqual(calls.length, 0);
 });
 
-test('a failing or throwing platform delete does not stop the removal', async () => {
-  for (const make of [() => Promise.reject(new Error('storage down')), () => { throw new Error('sync boom'); }]) {
+test('a failing or throwing platform delete keeps the document, shows an error and never says Deleted', async () => {
+  for (const make of [() => Promise.reject(new Error('storage down')), () => { throw new Error('sync boom'); }, async () => ({ removed: false, error: 'storage timeout' })]) {
     const { ctx, p } = setup({ enabled: true, deleteProjectDocument: make });
-    ctx.run(`deleteProjectDocumentEntry("${ID}",1)`);
-    await new Promise(r => setImmediate(r));
-    assert.deepStrictEqual(names(p), ['plan-a.pdf', 'old-c.pdf']);
-    assert(p.history.some(h => h.text === 'Project document deleted: photo-b.png'));
+    await ctx.run(`deleteProjectDocumentEntry("${ID}",1)`);
+    assert.deepStrictEqual(names(p), ['plan-a.pdf', 'photo-b.png', 'old-c.pdf']);
+    assert(!p.history.some(h => h.text === 'Project document deleted: photo-b.png'));
+    const status = ctx.byId('projectDocumentUploadStatus').textContent;
+    assert(status.includes('Could not delete "photo-b.png"'), status);
+    assert(!status.startsWith('Deleted '), status);
   }
 });
 
@@ -198,9 +200,9 @@ test('platform deleteProjectDocument never throws and checks ownership', async (
     from: () => ({ delete: () => ({ in: (c, v) => ({ eq: async () => { rows.push(...v); return { error: null }; } }) }) })
   }, e => { if (e) throw e; }, { warn() {} });
   const entry = { storagePath: 'u1/' + ID + '/a.pdf', versions: [{ storagePath: 'u1/' + ID + '/old.pdf' }, { storagePath: 'other/' + ID + '/x.pdf' }] };
-  assert.deepStrictEqual(await mk(null)(ID, entry), { removed: false });
-  assert.deepStrictEqual(await mk({ id: 'u1' }, true)(ID, entry), { removed: false });
-  assert.deepStrictEqual(await mk({ id: 'u1' })(ID, { storagePath: 'other/' + ID + '/a.pdf' }), { removed: false });
+  assert.strictEqual((await mk(null)(ID, entry)).removed, false);
+  assert.strictEqual((await mk({ id: 'u1' }, true)(ID, entry)).removed, false);
+  assert.strictEqual((await mk({ id: 'u1' })(ID, { storagePath: 'other/' + ID + '/a.pdf' })).removed, false);
   assert.strictEqual((await mk({ id: 'u1' })(ID, entry)).removed, true);
   assert.deepStrictEqual(removed, ['u1/' + ID + '/a.pdf', 'u1/' + ID + '/old.pdf']);
   assert.deepStrictEqual(rows, removed);
