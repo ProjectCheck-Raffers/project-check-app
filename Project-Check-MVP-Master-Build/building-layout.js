@@ -965,19 +965,35 @@ function buildingDesignGableColumnPositions(geometry,wall,bay){
     return merged
   },[]);
   if(!rollers.length)return Array.from({length:bay.count+1},(_,index)=>({metres:index*bay.spacing,adjusted:false}));
-  let positions=[{metres:0,adjusted:false}],cursor=0;
-  const addBalancedGap=(start,end)=>{
-    const span=end-start;
-    if(span<=.001)return;
-    const grid=buildingDesignGridForLength(span);
-    for(let index=1;index<=grid.count;index++)positions.push({metres:start+span*index/grid.count,adjusted:false})
-  };
+  // Free gaps between the jamb posts of the roller door(s) and the corners.
+  const gaps=[];
+  let cursor=0;
   rollers.forEach(door=>{
-    if(door.start>cursor+.001)addBalancedGap(cursor,door.start);
-    positions.push({metres:door.start,adjusted:true},{metres:door.end,adjusted:true});
+    if(door.start>cursor+.001)gaps.push({start:cursor,end:door.start});
     cursor=Math.max(cursor,door.end)
   });
-  if(cursor<wallLength-.001)addBalancedGap(cursor,wallLength);
+  if(cursor<wallLength-.001)gaps.push({start:cursor,end:wallLength});
+  // Each gap is divided evenly using the normal grid rule (about 5 m bays, never
+  // over 6 m), measured with a few mm of tolerance so 12.0001 m is not treated as
+  // over 12 m. Gaps on either side of a (nearly) centred door, within 1 m of each
+  // other in length, take the same bay count so the two sides match. A gap that
+  // cannot match without many extra posts simply keeps its own count.
+  gaps.forEach(gap=>{
+    gap.span=gap.end-gap.start;
+    gap.count=Math.max(1,buildingDesignGridForLength(Math.max(0,gap.span-.006)).count)
+  });
+  const ownCounts=gaps.map(gap=>gap.count);
+  gaps.forEach((gap,index)=>{
+    if(ownCounts[index]<2)return;
+    gaps.forEach((other,otherIndex)=>{
+      if(otherIndex!==index&&ownCounts[otherIndex]>=2&&Math.abs(other.span-gap.span)<=1)gap.count=Math.max(gap.count,ownCounts[otherIndex])
+    })
+  });
+  let positions=[{metres:0,adjusted:false}];
+  gaps.forEach(gap=>{
+    for(let index=1;index<=gap.count;index++)positions.push({metres:gap.start+gap.span*index/gap.count,adjusted:false})
+  });
+  rollers.forEach(door=>positions.push({metres:door.start,adjusted:true},{metres:door.end,adjusted:true}));
   return positions.sort((a,b)=>a.metres-b.metres).reduce((result,position)=>{
     const previous=result[result.length-1];
     if(previous&&Math.abs(previous.metres-position.metres)<=.001)previous.adjusted=previous.adjusted||position.adjusted;
@@ -1580,13 +1596,18 @@ function buildingDesignSetFireExitBaySide(bayKey,side){
   if(!p||!p.buildingDesign||typeof pcFireExitRefresh!=='function')return;
   const before=buildingDesignAutoFireDoors().find(item=>item.bayKey===bayKey);
   if(!before||(before.bayMoveBlocked&&before.bayMoveBlocked[side]))return;
-  const previous=p.buildingDesign.fireExitBaySides;
-  p.buildingDesign.fireExitBaySides={...(previous||{}),[bayKey]:side};
+  const previous=p.buildingDesign.fireExitBaySides,previousAnchors=p.buildingDesign.fireExitBayAnchors;
+  // Bring stored choices up to the current bay numbers first, so nothing saved under an
+  // old number can clash with this choice, then add this one with its position along the wall.
+  const current=pcFireExitResolveBayChoices(pcBgColumns(p),previous,previousAnchors);
+  p.buildingDesign.fireExitBaySides={...current.sides,[bayKey]:side};
+  p.buildingDesign.fireExitBayAnchors={...current.anchors,[bayKey]:{wall:before.wall,at:buildingDesignRound((Number(before.offset)||0)+(Number(before.width)||0)/2,2)}};
   const checks=pcFireExitRefresh(p);
   const door=((checks&&checks.fireExits&&checks.fireExits.doors)||[]).find(item=>item.bayKey===bayKey);
   if(!door||door.baySide!==side){
     // The placement refused the move: keep the stored choice as it was.
     if(previous)p.buildingDesign.fireExitBaySides=previous;else delete p.buildingDesign.fireExitBaySides;
+    if(previousAnchors)p.buildingDesign.fireExitBayAnchors=previousAnchors;else delete p.buildingDesign.fireExitBayAnchors;
     pcFireExitRefresh(p);
     state.announcement=before.ref+' stays on the '+before.baySide+' of its bay.'
   }else state.announcement=door.ref+' moved to the '+side+' of bay '+door.bay+'.';
