@@ -2095,3 +2095,12 @@ a.brand{text-decoration:none;color:var(--ink)}
 /* The full top navigation shows from 769px, so a signed-out visitor does not also need the phone menu button.
    Signed-in pages keep it: the menu holds the project steps. */
 @media(min-width:769px){body:not([data-signed-in="true"]) .menu-button{display:none!important}}
+
+/* Shared Stage 1 progress: what is left and the changed-answers report banner. */
+.stage1-progress-remaining{margin:12px 0 0;color:#34414b;font-size:14px;line-height:1.55;text-align:left;overflow-wrap:anywhere}
+.stage1-progress-remaining a{color:#066b2c;text-decoration:underline;text-underline-offset:2px;font-weight:600}
+.stage1-progress-remaining a:focus-visible{outline:2px solid #066b2c;outline-offset:2px}
+#drawerProjectRemaining .stage1-progress-remaining{margin-top:8px;font-size:12px}
+.stage1-changed-banner{margin:0 0 18px;padding:16px 18px;border:1px solid #d9ad45;border-left:5px solid #b67b00;border-radius:12px;background:#fff8e6;color:#453300}
+.stage1-changed-banner .stage1-progress-remaining{margin-top:6px}
+@media print{.stage1-changed-banner{display:none}}
