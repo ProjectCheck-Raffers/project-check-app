@@ -1,4 +1,5 @@
 // Serves /platform-config.js from Vercel environment variables so no key is stored in the repo.
+const {getStage2Mode}=require('./_stage2-mode');
 module.exports=function platformConfig(request,response){
   if(request.method!=='GET'&&request.method!=='HEAD'){
     response.setHeader('Allow','GET, HEAD');
@@ -10,7 +11,8 @@ module.exports=function platformConfig(request,response){
     supabaseAnonKey:process.env.SUPABASE_PUBLISHABLE_KEY||'',
     turnstileSiteKey:process.env.TURNSTILE_SITE_KEY||'',
     environment:process.env.PROJECT_CHECK_ENVIRONMENT||'test',
-    uploadReading:process.env.PROJECT_CHECK_UPLOAD_READING==='on'
+    uploadReading:process.env.PROJECT_CHECK_UPLOAD_READING==='on',
+    stage2Mode:getStage2Mode()
   };
   response.setHeader('Content-Type','application/javascript; charset=utf-8');
   response.setHeader('Cache-Control','public, max-age=0, must-revalidate');

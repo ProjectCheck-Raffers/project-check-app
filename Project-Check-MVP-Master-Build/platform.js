@@ -24,6 +24,17 @@ function pendingProfileFor(user){
  }catch(e){return {}}
 }
 function clearPendingProfile(){try{localStorage.removeItem(PENDING_PROFILE_KEY)}catch(e){}}
+function pruneExpiredPendingProfile(){
+ try{
+  const raw=localStorage.getItem(PENDING_PROFILE_KEY);
+  if(!raw)return;
+  const pending=JSON.parse(raw);
+  if(!pending||typeof pending!=="object"||Date.now()-Number(pending.savedAt||0)>7*24*60*60*1000){
+   localStorage.removeItem(PENDING_PROFILE_KEY);
+  }
+ }catch(e){try{localStorage.removeItem(PENDING_PROFILE_KEY)}catch(err){}}
+}
+pruneExpiredPendingProfile();
 
 const isAdminProfile=profile=>profile?.is_admin===true;
 let lastSnapshot="";
@@ -252,6 +263,30 @@ async function uploadProjectDocument(projectId,file){
   const prep=await guard.prepare(file);if(!prep.ok)throw new Error(prep.message);
   upload=prep.file;contentType=prep.contentType;storedExt=prep.storedExt;name=prep.name;
  }
+ // Every stored upload (new files, replacements and quotations) asks the server first.
+ let access=null;
+ try{
+  const response=await fetch("/api/stage2-access",{method:"GET",headers:{Authorization:"Bearer "+cs.access_token},credentials:"omit",cache:"no-store"});
+  const data=await response.json().catch(()=>null);
+  if(response.ok&&data&&typeof data.allowed==="boolean")access=data;
+ }catch(e){access=null}
+ if(!access||access.allowed!==true){
+  throw new Error((access&&access.message)||(access?"Stage 2 needs an active plan. Choose Unlock Stage 2 to continue.":"Could not check access to Stage 2. Please try again."));
+ }
+ const {data:storedProject,error:projectErr}=await client.from("projects").select("project_data").eq("id",projectId).eq("owner_id",user.id).maybeSingle();assert(projectErr);
+ const complete=d=>Boolean(d&&(d.stage1Complete===true||d.stage2Complete===true));
+ if(!complete(storedProject&&storedProject.project_data)){
+  // Stage 1 may have been completed moments ago while its save was still in progress.
+  const local=typeof state!=="undefined"&&state&&state.user&&state.user.id===user.id?state:null;
+  const localProject=local&&(local.projects||[]).find(p=>p&&String(p.id)===String(projectId)&&p.owner===user.id);
+  if(localProject&&complete(localProject)){
+   await captureState(local);
+   const {data:again,error:againErr}=await client.from("projects").select("project_data").eq("id",projectId).eq("owner_id",user.id).maybeSingle();assert(againErr);
+   if(!complete(again&&again.project_data))throw new Error("Complete Stage 1 before uploading files. Uploads are only available in Stage 2.");
+  }else{
+   throw new Error("Complete Stage 1 before uploading files. Uploads are only available in Stage 2.");
+  }
+ }
  const path=guard.storagePath(user.id,projectId,storedExt);
  let {error}=await client.storage.from("project-documents").upload(path,/^(doc|rtf)$/.test(storedExt)?upload.slice(0,upload.size,contentType):upload,{contentType});assert(error);
  ({error}=await client.from("documents").insert({project_id:projectId,owner_id:user.id,storage_path:path,original_name:name,mime_type:contentType,size_bytes:upload.size}));assert(error);
@@ -259,19 +294,84 @@ async function uploadProjectDocument(projectId,file){
  return path;
 }
 async function deleteProjectDocument(projectId,entry){
- // Never throws: the project record is already updated by the caller, so a storage problem must not block it.
  try{
-  if(!enabled||!entry||!entry.storagePath)return {removed:false};
-  const {data:{session:cs}}=await client.auth.getSession();if(!cs)return {removed:false};
-  const {data:{user}}=await client.auth.getUser();if(!user)return {removed:false};
+  if(!enabled)return {removed:false,error:"Platform is not configured."};
+  if(!entry||!entry.storagePath)return {removed:true,count:0};
+  const {data:{session:cs},error:cse}=await client.auth.getSession();
+  if(cse||!cs)return {removed:false,error:"Please sign in again to delete this file."};
+  const {data:{user},error:ue}=await client.auth.getUser();
+  if(ue||!user)return {removed:false,error:"Please sign in again to delete this file."};
   const prefix=user.id+"/"+projectId+"/";
   const paths=[entry.storagePath,...(Array.isArray(entry.versions)?entry.versions.map(v=>v&&v.storagePath):[])].filter(path=>typeof path==="string"&&path.startsWith(prefix));
   const unique=[...new Set(paths)];
-  if(!unique.length)return {removed:false};
+  if(!unique.length)return {removed:false,error:"This file path could not be verified for your account."};
   const {error:re}=await client.storage.from("project-documents").remove(unique);assert(re);
   const {error:de}=await client.from("documents").delete().in("storage_path",unique).eq("owner_id",user.id);assert(de);
   return {removed:true,count:unique.length};
- }catch(error){console.warn("Stored document could not be removed",error);return {removed:false}}
+ }catch(error){
+  console.warn("Stored document could not be removed",error);
+  return {removed:false,error:(error&&error.message)||"The stored file could not be deleted. Please try again."};
+ }
+}
+async function listUserStoragePaths(userId){
+ const paths=new Set();
+ const queue=[userId];
+ while(queue.length){
+  const folder=queue.shift();
+  let offset=0;
+  while(true){
+   const {data:items,error}=await client.storage.from("project-documents").list(folder,{limit:100,offset,sortBy:{column:"name",order:"asc"}});
+   assert(error);
+   const list=items||[];
+   for(const item of list){
+    if(!item||!item.name)continue;
+    const full=folder+"/"+item.name;
+    // Supabase Storage folders have id === null; files have a non-null id.
+    if(item.id===null)queue.push(full);else paths.add(full);
+   }
+   if(list.length<100)break;
+   offset+=list.length;
+  }
+ }
+ // Also include any storage_path recorded in public.documents for this user.
+ const {data:docRows,error:docErr}=await client.from("documents").select("storage_path").eq("owner_id",userId);
+ assert(docErr);
+ for(const row of docRows||[]){
+  if(row&&typeof row.storage_path==="string"&&row.storage_path.startsWith(userId+"/"))paths.add(row.storage_path);
+ }
+ return [...paths];
+}
+async function deleteAccount(){
+ if(!enabled)throw new Error("Platform is not configured.");
+ const {data:{session:cs},error:cse}=await client.auth.getSession();assert(cse);
+ if(!cs)throw new Error("Please sign in again before deleting your account.");
+ const {data:{user},error:ue}=await client.auth.getUser();assert(ue);
+ if(!user)throw new Error("Please sign in again before deleting your account.");
+ // Step 1: remove all stored files under this user's private folder first.
+ // If any file removal fails, stop immediately so no half-deleted account is left behind.
+ let paths=[];
+ try{
+  paths=await listUserStoragePaths(user.id);
+  for(let i=0;i<paths.length;i+=100){
+   const chunk=paths.slice(i,i+100);
+   const {error:re}=await client.storage.from("project-documents").remove(chunk);
+   assert(re);
+  }
+ }catch(error){
+  throw new Error("We could not remove your uploaded files, so your account was not deleted. Please try again.");
+ }
+ // Step 2: atomically delete all DB rows (projects, documents, invites, profile, auth user) via SECURITY DEFINER RPC scoped to auth.uid().
+ const {error:rpcErr}=await client.rpc("delete_my_account");
+ if(rpcErr){
+  throw new Error(rpcErr.message||"Your account could not be deleted just now. Please try again.");
+ }
+ // Step 3: clear local browser storage and end the local session.
+ clearPendingProfile();
+ try{localStorage.removeItem("projectcheck_master_v1")}catch(e){}
+ try{sessionStorage.removeItem("projectcheck_stage1_review_v1")}catch(e){}
+ lastSnapshot="";
+ try{await client.auth.signOut({scope:"local"})}catch(e){}
+ return {deleted:true,removedFiles:paths.length};
 }
 async function projectDocumentUrl(projectId,entry){
  if(!enabled)throw new Error("Platform is not configured");
@@ -304,5 +404,5 @@ async function storedFileSignedUrl(path,seconds=120){
  const {data,error}=await client.storage.from("project-documents").createSignedUrl(path,seconds,{download:safeName});assert(error);
  return data.signedUrl;
 }
-window.ProjectCheckPlatform={accessToken,storedFileSignedUrl,projectDocumentUrl,enabled,client,turnstileSiteKey,mfaStatus,mfaEnroll,mfaVerifyEnrollment,mfaCancelEnrollment,mfaUnenroll,mfaNeedsChallenge,mfaChallengeVerify,signIn,requestPasswordReset,updatePassword,isRecovering,clearRecovery,onPasswordRecovery,signUp,resendConfirmation,signOut,hydrateState,captureState,deleteProject,deleteProjectDocument,uploadProjectDocument};
+window.ProjectCheckPlatform={accessToken,storedFileSignedUrl,projectDocumentUrl,enabled,client,turnstileSiteKey,mfaStatus,mfaEnroll,mfaVerifyEnrollment,mfaCancelEnrollment,mfaUnenroll,mfaNeedsChallenge,mfaChallengeVerify,signIn,requestPasswordReset,updatePassword,isRecovering,clearRecovery,onPasswordRecovery,signUp,resendConfirmation,signOut,hydrateState,captureState,deleteProject,deleteAccount,deleteProjectDocument,uploadProjectDocument};
 })();

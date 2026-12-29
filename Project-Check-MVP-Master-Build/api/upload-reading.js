@@ -49,7 +49,7 @@ module.exports=async function uploadReading(request,response){
   if(request.method!=='POST')return R.sendError(response,405,'Method not allowed. Use POST.',{Allow:'POST'});
   const auth=await R.verifyUser(request);
   if(!auth.ok)return R.sendError(response,auth.status,auth.status===401?'Sign in required':'Not available');
-  if(!(await R.gateStage2(auth.userId,response)))return;
+  if(!(await R.gateStage2(auth,response)))return;
   const wait=rateCheck(request);
   if(wait)return R.sendError(response,429,'Too many requests. Please try again shortly.',{'Retry-After':String(wait)});
   let body=request.body;
@@ -61,9 +61,12 @@ module.exports=async function uploadReading(request,response){
   }
   if(!image||typeof image.dataUrl!=='string'||!/^data:image\/(png|jpe?g|webp);base64,/i.test(image.dataUrl))return response.status(400).json({error:'Send one PNG, JPG or WebP dataUrl'});
   if(image.dataUrl.length>MAX_DATA_URL)return response.status(413).json({error:'Image too large'});
+  const pageCheck=R.validateReadingPage(body&&body.page);
+  if(!pageCheck.ok)return response.status(pageCheck.status).json({error:pageCheck.message});
+  if(!(await R.gateDailyQuota(auth,response)))return;
   const token=await R.gatewayToken(request);
   if(!token){R.logFail('gateway','no gateway token available (upload-reading)');return response.status(404).end()}
-  const name=String(image.name||'').slice(0,120),page=Number.isFinite(Number(body&&body.page))?Number(body.page):null;
+  const name=String(image.name||'').slice(0,120),page=pageCheck.page;
   let step='gateway';
   try{
     const raw=await chatWithRetry(token,[{type:'text',text:PROMPT},{type:'image_url',image_url:{url:image.dataUrl}}]);

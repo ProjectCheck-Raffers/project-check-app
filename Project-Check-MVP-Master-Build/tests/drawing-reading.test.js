@@ -135,8 +135,8 @@ test('pure server modules load and export', () => {
 // ---- Paid Stage 2 gate on the reading routes (fetch and env are faked; no network) ----
 async function withPlan(row, run, opts) {
   const keep = { fetch: global.fetch, env: Object.assign({}, process.env) };
-  Object.assign(process.env, { PROJECT_CHECK_UPLOAD_READING: 'on', STRIPE_SECRET_KEY: 'k', STRIPE_PRICE_ID: 'p', SUPABASE_URL: 'https://example.supabase.co', SUPABASE_PUBLISHABLE_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'svc' });
-  if (opts && opts.preview) { delete process.env.STRIPE_SECRET_KEY; delete process.env.STRIPE_PRICE_ID; }
+  Object.assign(process.env, { PROJECT_CHECK_UPLOAD_READING: 'on', STAGE2_MODE: 'paid', STRIPE_SECRET_KEY: 'k', STRIPE_PRICE_ID: 'p', SUPABASE_URL: 'https://example.supabase.co', SUPABASE_PUBLISHABLE_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'svc' });
+  if (opts && opts.preview) { process.env.STAGE2_MODE = 'open'; delete process.env.STRIPE_SECRET_KEY; delete process.env.STRIPE_PRICE_ID; }
   const calls = [];
   global.fetch = async (url) => {
     calls.push(String(url));
