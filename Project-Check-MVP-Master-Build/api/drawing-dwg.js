@@ -106,13 +106,14 @@ module.exports=async function drawingDwg(request,response){
   if(request.method!=='POST')return R.sendError(response,405,'Method not allowed. Use POST.',{Allow:'POST'});
   const auth=await R.verifyUser(request);
   if(!auth.ok)return R.sendError(response,auth.status,auth.status===401?'Sign in required':'Not available');
-  if(!(await R.gateStage2(auth.userId,response)))return;
+  if(!(await R.gateStage2(auth,response)))return;
   const wait=rateCheck(request);
   if(wait)return R.sendError(response,429,'Too many requests. Please try again shortly.',{'Retry-After':String(wait)});
   let body=request.body;
   if(typeof body==='string'){try{body=JSON.parse(body)}catch(e){body=null}}
   const url=body&&checkSignedUrl(body.signedUrl,auth.userId);
   if(!url)return response.status(400).json({error:'A signed link to the stored file is needed'});
+  if(!(await R.gateDailyQuota(auth,response)))return;
   const name=String(body.name||'').slice(0,120);
   let step='gateway';
   try{

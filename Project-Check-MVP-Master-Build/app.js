@@ -286,7 +286,7 @@ journey.innerHTML=`
   <div class="drawer-stage-heading">Stage 1 · Initial Project Check</div>
   ${drawerJourneyItem("Project Overview",readiness===100?"Complete":`${doneCount} of ${steps.length} steps done`,readiness===100?"complete":"pending","stage1Workspace",p.id,currentKey==="stage1Workspace")}
   ${steps.map(step=>drawerJourneyItem(step.label,step.done?(step.status||"Complete"):step.hint,step.done?(step.tone||"complete"):"todo",step.key,p.id,currentKey===step.key,false,step.key===nextKey)).join("")}
-  ${reportComplete?drawerJourneyItem("Stage 2","Open","pending","stage2Summary",p.id,currentKey==="stage2Summary"):drawerJourneyItem("Stage 2","After your free report","locked","",p.id,false,true)}
+  ${reportComplete?(stage2ComingSoon(stage2AccessCached()&&stage2AccessCached().result)?drawerJourneyItem("Stage 2","Coming soon","locked","",p.id,false,true):drawerJourneyItem("Stage 2","Open","pending","stage2Summary",p.id,currentKey==="stage2Summary")):drawerJourneyItem("Stage 2","After your free report","locked","",p.id,false,true)}
 `;
 }
 
@@ -399,7 +399,7 @@ app.innerHTML=`<div class="r5-home">
 <section class="r5-section" aria-labelledby="r5CostsH"><div class="r5-wrap"><h2 id="r5CostsH" class="r5-h2 r5-h2-wide">The hidden costs of a prefabricated building</h2><p class="r5-body">You get a supplier quote and you're told to buy. Months later, the extra work turns up.</p><div class="r6-cost-cards">${pitfalls.map(p=>`<article class="r6-cost-card"><img src="assets/r6-icon-${p[1]}.svg" alt="" aria-hidden="true" width="72" height="72"><h3>${p[0]}</h3></article>`).join("")}</div><p class="r6-cost-shows">Project Check shows which of these apply to your site.</p><p class="r5-outcome">In our experience, these can add up to 30% to the combined cost of the building and its base, and hold a project up for six months.</p></div></section>
 <section class="r5-section" aria-labelledby="pcHowH"><div class="r5-wrap"><h2 id="pcHowH" class="r5-h2">How it works</h2><ol class="pc-steps"><li class="pc-step"><span class="pc-step-n" aria-hidden="true">1</span><div><h3>Tell us about your project</h3><p>Answer a few plain questions about your building and your site.</p></div></li><li class="pc-step"><span class="pc-step-n" aria-hidden="true">2</span><div><h3>Get your free Stage 1 report</h3><p>See your risks by name and the information still missing.</p></div></li><li class="pc-step"><span class="pc-step-n" aria-hidden="true">3</span><div><h3>Unlock Stage 2 when you are ready</h3><p>Get full guidance on each risk for £150 a month ex VAT, with no contract.</p></div></li></ol><div class="pc-plans"><article class="pc-plan"><span class="pill">Stage 1 · Free</span><h3>Know your risks</h3><p>Risk names across planning, fire, building regulations, groundworks, wind and snow, and your duties as the client. Includes a rough budget estimate for the building and a Board Sign-Off summary PDF you can share.</p></article><article class="pc-plan pc-plan-paid"><span class="pill blue">Stage 2 · Paid</span><h3>Know what to do about them</h3><p>Full guidance, your local planning check, nearby council refusals, and like-for-like wind and snow quote and load checks that tie to your existing-yard base check. £150 a month ex VAT.</p></article></div><p class="pc-plans-note">Covers England, Wales, Scotland and Northern Ireland. <a href="/pricing" data-route="pricing">See pricing</a> · <a href="/stage-2">See what is in Stage 2</a></p><div class="r5-cta-row pc-mid-cta">${start("r5-btn-primary")}</div></div></section>
 <section class="r5-band" aria-labelledby="r5TalkH"><div class="r5-wrap"><h2 id="r5TalkH">${CONTACT_ENQUIRIES_ON?'Free 10-minute consultation before you build':'Know before you build'}</h2><p>Built from more than 200 real industrial building projects. Project Check asks the questions an experienced project manager asks on every job.</p>${consult("r5-btn-white")}</div></section>
-<footer class="home-footer r5-footer"><img src="assets/project-check-banner-logo.png" width="1000" height="280" alt="Project Check — Know before you build."><nav aria-label="Homepage footer"><button data-route="home">Home</button><button data-route="pricing">Pricing</button><a href="/stage-2">Stage 2</a><button onclick="${state.user?"logout()":"authModal()"}">${state.user?'Sign out':'Sign in'}</button></nav><span></span><div class="home-footer-legal"><div><button data-route="contact">Contact</button></div><small>© 2026 Project Check</small></div></footer>
+<footer class="home-footer r5-footer"><img src="assets/project-check-banner-logo.png" width="1000" height="280" alt="Project Check — Know before you build."><nav aria-label="Homepage footer"><button data-route="home">Home</button><button data-route="pricing">Pricing</button><a href="/stage-2">Stage 2</a><button onclick="${state.user?"logout()":"authModal()"}">${state.user?'Sign out':'Sign in'}</button></nav><span></span><div class="home-footer-legal"><div><a href="/privacy" data-route="privacy">Privacy Policy</a><a href="/terms" data-route="terms">Terms</a><button data-route="contact">Contact</button></div><small>© 2026 Project Check</small></div></footer>
 <p class="r5-guidance">Guidance only, not professional advice.</p>
 </div>`}
 // Two-stage journey shared by the homepage and the sign-in sidebar.
@@ -792,9 +792,9 @@ const PRIVACY_SECTIONS=[
 [5,"Uploaded documents and automated checks","<p>5.1 <b>Storage.</b> Files you upload are stored with your project in private storage provided by Supabase. Only your account can access them, apart from our authorised staff where needed to run or support the service.</p><p>5.2 <b>How they are read.</b> Project Check reads uploaded files in your browser and, on Stage 2 accounts, uses secure server-side file conversion (for DWG files) and AI document reading to extract project details such as dimensions, drawing titles, revisions and missing information. Extracted details are shown next to each document; your own answers are kept separately and never overwritten.</p><p>5.3 <b>Server-side document reading.</b> For Stage 2 drawing and document reading, uploaded files are sent transiently to our server-side conversion and AI providers solely to read the document for your project, and are not used to train public AI models. [CONFIRM PAID API NO-TRAINING TERMS & REGION FOR GEMINI / VERCEL AI GATEWAY BEFORE LIVE PAID LAUNCH.]</p><p>5.4 <b>Automated checks are guidance.</b> Checks on your documents, answers and site are automated and rules-based. They produce guidance only, not professional advice, and do not decide anything about you.</p><p>5.5 <b>Other people's information in your files.</b> Business project files can contain names, contact details or other personal information on title blocks, in signatures or in emails, relating to suppliers, consultants, engineers, employees or other contacts. If you upload a file containing another person's information, you confirm that you have the right to share it with us for your project. We handle it in line with this Privacy Policy.</p><p>5.6 <b>Site lookups.</b> Your uploaded documents are not sent to the map, postcode or planning lookup services.</p>"],
 [6,"Who we share information with","<p>6.1 We share personal information only where needed, with:</p><ul><li><b>Supabase</b> — account sign-in, the database holding your account and project information, and private storage for uploaded documents. Region: [CONFIRM SUPABASE REGION].</li><li><b>Vercel</b> — hosts the website and the server-side functions that run site checks and billing, and keeps security and server logs. Region: [CONFIRM VERCEL REGION].</li><li><b>Vercel Sandbox</b> — temporary server-side conversion of uploaded DWG drawings so they can be read for Stage 2 projects. Region: [CONFIRM VERCEL REGION].</li><li><b>Google (Gemini API) / Vercel AI Gateway</b> — automated reading of uploaded Stage 2 PDFs, images and converted drawings to extract project details for your project. Region: [CONFIRM PROCESSING REGION].</li><li><b>Stripe</b> — handles Stage 2 subscription payments by card or Bacs Direct Debit, invoices and payment fraud checks. Stripe processes your card or bank details directly. Direct Debit payments are protected by the Direct Debit Guarantee. Stripe may act as a processor for us and, for some purposes such as fraud prevention and meeting its own legal duties, as a separate controller under its own privacy notice.</li><li><b>Google Fonts</b> — supplies the typeface used on the website. When a page loads, your browser requests the font files from Google, which receives your IP address as part of that request.</li><li><b>Content delivery networks (unpkg, cdnjs and jsDelivr)</b> — supply map, PDF and sign-in code libraries that the website loads. They receive your IP address when those files are requested.</li><li><b>Map, postcode and planning lookup services</b> — see section 7.</li><li><b>Professional advisers, insurers, regulators, courts and law enforcement</b> — where needed for legal advice, insurance, or where the law requires it.</li><li><b>A buyer or successor</b> — if our business, or part of it, is sold, merged or reorganised, personal information may transfer to the new owner, who must use it in line with this Privacy Policy.</li></ul><p>6.2 <b>Suppliers and other businesses.</b> We do not pass your details or project information to any supplier or other business unless you choose to share them, for example when you ask us to help you get a quote. A supplier you deal with handles your information under its own privacy notice.</p><p>6.3 Where a provider handles personal information on our behalf, we use it under a contract that requires it to protect the information and use it only on our instructions (UK GDPR art 28).</p>"],
 [7,"Map, postcode and planning lookups","<p>7.1 To place your site and run site checks, Project Check sends the site postcode, address or map location needed for the check to the relevant service:</p><ul><li><b>postcodes.io</b> — looks up the site postcode to find its location and UK nation;</li><li><b>OpenStreetMap and its Nominatim address search</b> — map tiles and finding a site from its address;</li><li><b>Esri</b> — satellite map imagery;</li><li><b>PlanIt and official UK government and national data services</b> — public planning, flood, heritage and site information.</li></ul><p>7.2 We do not send your name, email or uploaded documents to these services. Where your browser makes the request directly (for example, for map tiles, imagery or an address search), the service receives your IP address, as with any website request. Our server-side site checks are made from our servers.</p><p>7.3 Credits for these services:</p><ul><li><b>Postcode lookup (postcodes.io):</b> Contains Ordnance Survey data © Crown copyright and database right [YEAR]. Contains Royal Mail data © Royal Mail copyright and database right [YEAR]. Contains National Statistics data © Crown copyright and database right [YEAR]. Contains NRS data © Crown copyright and database right [YEAR].</li><li><b>Maps and address search:</b> Map data © OpenStreetMap contributors, available under the Open Database Licence (ODbL). Address search uses OpenStreetMap Nominatim.</li><li><b>Satellite imagery:</b> Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community. [CONFIRM FULL ESRI ATTRIBUTION AND ESRI TERMS FOR THIS USE.]</li><li><b>Public planning, flood, heritage and site data:</b> official data published by UK government and national bodies for England, Wales, Scotland and Northern Ireland, used under the Open Government Licence v3.0 where it applies. [CONFIRM WHICH SOURCES ARE OGL.]</li><li><b>Public planning application records (PlanIt):</b> [CONFIRM PLANIT ATTRIBUTION.]</li></ul>"],
-[8,"International transfers","<p>8.1 Some of our providers may store or access personal information outside the UK. Where they do, we only allow this where UK law permits it, using one of these safeguards:</p><ul><li>a UK adequacy regulation, including the UK Extension to the EU-US Data Privacy Framework (the UK-US data bridge) for certified US organisations;</li><li>the UK International Data Transfer Agreement (IDTA), or the UK Addendum to the EU Standard Contractual Clauses.</li></ul><p>8.2 Our providers' processing locations: [CONFIRM EXACT PROCESSOR REGIONS FOR SUPABASE, VERCEL, STRIPE AND GOOGLE, AND THE SAFEGUARD USED FOR EACH.] [SOLICITOR TO CHECK.]</p>"],
+[8,"International transfers","<p>8.1 Some of our providers may store or access personal information outside the UK. Where they do, we only allow this where UK law permits it, using one of these safeguards:</p><ul><li>a UK adequacy regulation, including the UK Extension to the EU-US Data Privacy Framework (the UK-US data bridge) for certified US organisations;</li><li>the UK International Data Transfer Agreement (IDTA), or the UK Addendum to the EU Standard Contractual Clauses.</li></ul><p>8.2 The app's server-side functions currently run in the United States (Vercel iad1). Our providers' processing locations: [CONFIRM EXACT PROCESSOR REGIONS FOR SUPABASE, VERCEL, STRIPE AND GOOGLE, AND THE SAFEGUARD USED FOR EACH.] [SOLICITOR TO CHECK.]</p>"],
 [9,"How long we keep information","<p>9.1 We keep personal information only for as long as we need it for the purposes in this Privacy Policy.</p><table><thead><tr><th scope=\"col\">Information</th><th scope=\"col\">How long we keep it</th></tr></thead><tbody><tr><td>Active Stage 1 and Stage 2 accounts, projects and uploads</td><td>While your account is active, or until you delete the project or file</td></tr><tr><td>Projects on the free read-only freeze</td><td>Kept, read-only, during the freeze (up to 6 months)</td></tr><tr><td>Cancelled Stage 2 plans and closed accounts</td><td>Project files and uploads are kept for [30 / 90 DAYS] so you can export or restart, then permanently deleted</td></tr><tr><td>Backups</td><td>Removed within [CONFIRM BACKUP RETENTION] after deletion from the live service</td></tr><tr><td>Details waiting for email confirmation (projectcheck_pending_profile_v1)</td><td>Up to 7 days in your browser</td></tr><tr><td>Billing, VAT, invoice and Direct Debit records</td><td>6 years from the end of the financial year they relate to, as required for tax and company records</td></tr><tr><td>Records needed for a complaint, dispute or legal claim</td><td>Until the matter is closed and any limitation period has ended</td></tr></tbody></table><p>9.2 You can delete an uploaded file or a project yourself in your account. To delete your account, contact [CONTACT EMAIL]. We will act on deletion requests within [CONFIRM DELETION TIMELINE], and in any case within one month. [CONFIRM WHETHER USERS CAN DELETE THEIR OWN ACCOUNT IN THE APP.]</p><p>9.3 We may keep some records after deletion where the law requires it, or where needed for legal claims.</p>"],
-[10,"Cookies and browser storage","<p>10.1 Project Check does not use advertising or analytics cookies, and does not use tracking scripts.</p><p>10.2 To provide the service you ask for, Project Check stores a small amount of information in your browser:</p><ul><li>your sign-in session, kept by Supabase in your browser's local storage so you stay signed in;</li><li>your project information (projectcheck_master_v1) in local storage, or, for a signed-in Stage 1 review, in session storage (projectcheck_stage1_review_v1);</li><li>details entered during registration that are waiting for email confirmation (projectcheck_pending_profile_v1), kept in local storage for up to 7 days;</li><li>your place in the Stage 1 and Stage 2 questions (s1q_ and s2q_), Stage 2 preview state (s2preview_), and the map rotation you chose for a project (pcMapBearing_), kept in session storage for the current browser session.</li></ul><p>10.3 This storage is strictly necessary for the service you ask for, so it does not need consent under the Privacy and Electronic Communications Regulations 2003 (PECR), regulation 6(4). It is not used for advertising or analytics. Clearing your browser's storage signs you out and removes this information from that browser.</p><p>10.4 When you pay for Stage 2, Stripe's payment pages may set cookies that are strictly necessary for payment and fraud prevention, under Stripe's own cookie information.</p>"],
+[10,"Cookies and browser storage","<p>10.1 Project Check does not use advertising or analytics cookies, and does not use tracking scripts.</p><p>10.2 To provide the service you ask for, Project Check stores a small amount of information in your browser:</p><ul><li>your sign-in session, kept by Supabase in your browser's local storage so you stay signed in;</li><li>your project information (projectcheck_master_v1) in local storage, or, for a signed-in Stage 1 review, in session storage (projectcheck_stage1_review_v1);</li><li>details entered during registration that are waiting for email confirmation (projectcheck_pending_profile_v1), kept in local storage for up to 7 days;</li><li>your place in the Stage 1 and Stage 2 questions (s1q_ and s2q_), Stage 2 preview state (s2preview_), and the map rotation you chose for a project (pcMapBearing_), kept in session storage for the current browser session.</li></ul><p>10.3 This storage is strictly necessary for the service you ask for, so it does not need consent under the Privacy and Electronic Communications Regulations 2003 (PECR), regulation 6 and Schedule A1 paragraph 4. It is not used for advertising or analytics. Clearing your browser's storage signs you out and removes this information from that browser.</p><p>10.4 When you pay for Stage 2, Stripe's payment pages may set cookies that are strictly necessary for payment and fraud prevention, under Stripe's own cookie information.</p>"],
 [11,"Security","<p>11.1 We use appropriate technical and organisational measures to protect personal information, including:</p><ul><li>encrypted connections (HTTPS/TLS) across the website;</li><li>security headers, including a Content Security Policy and HTTP Strict Transport Security;</li><li>account sign-in, and access controls that limit each account to its own projects and documents;</li><li>private storage for uploaded documents, reached through short-lived download links.</li></ul><p>11.2 No online service can be guaranteed completely secure. Please keep your sign-in details safe and tell us promptly at [CONTACT EMAIL] if you think someone else has used your account.</p>"],
 [12,"Your rights","<p>12.1 Under UK GDPR you have the right to:</p><ul><li><b>be informed</b> about how we use your personal information;</li><li><b>access</b> a copy of the personal information we hold about you;</li><li><b>rectification</b> — have inaccurate information corrected;</li><li><b>erasure</b> — ask us to delete your personal information, where the right applies;</li><li><b>restriction</b> — ask us to limit how we use your information in certain cases;</li><li><b>portability</b> — receive information you gave us in a common, machine-readable format, where the right applies;</li><li><b>object</b> to processing based on legitimate interests, and to direct marketing at any time;</li><li><b>withdraw consent</b> at any time where we rely on consent, such as for marketing emails. This does not affect use before you withdraw.</li></ul><p>12.2 These rights are not absolute and may not apply in every case. If we cannot meet a request in full, we will explain why.</p><p>12.3 To use a right, contact [CONTACT EMAIL]. We may need to confirm your identity. We will respond within one month (UK GDPR art 12(3)). If a request is complex, we may extend this by up to two further months, and we will tell you if we do. There is normally no charge.</p><p>12.4 <b>Marketing.</b> You can opt out of marketing emails at any time by using the unsubscribe link or contacting [CONTACT EMAIL].</p>"],
 [13,"Complaints","<p>13.1 If you are unhappy with how we have handled your personal information, please contact us first at [CONTACT EMAIL] so we can look into it.</p><p>13.2 You also have the right to complain to the Information Commissioner's Office (ICO), the UK regulator for data protection:</p><ul><li>Website: <a href=\"https://ico.org.uk\" rel=\"noopener\">https://ico.org.uk</a></li><li>Telephone: 0303 123 1113</li><li>Post: Information Commissioner's Office, Wycliffe House, Water Lane, Wilmslow, Cheshire SK9 5AF</li></ul>"],
@@ -885,6 +885,7 @@ app.innerHTML=`<div class="container customer-area profile-page">
 <section class="profile-card card"><div class="eyebrow">Registration details</div><dl class="profile-details"><div><dt>Full name</dt><dd>${esc(u.name||"Not added")}</dd></div><div><dt>Company name</dt><dd>${esc(u.company||"Not added")}</dd></div><div><dt>Company address</dt><dd>${esc(u.companyAddress||"Not added")}</dd></div><div><dt>Business email</dt><dd>${esc(u.email||"Not added")} <span class="verified">Verified</span></dd></div><div><dt>Mobile number</dt><dd>${esc(u.mobile||"Not added")}</dd></div></dl><button class="btn green" onclick="route('profileEdit'${p?",'"+p.id+"'":""})">Edit profile</button></section>
 <section class="profile-card card"><div class="eyebrow">Account &amp; security</div><div class="security-row"><div><h3>Email confirmed</h3><p>Your business email is used for secure sign-in.</p></div><span class="verified">Confirmed</span></div><div class="security-row"><div><h3>Password</h3><p>Send a secure password-change link to your verified business email.</p></div><button class="btn secondary" onclick="requestProfilePasswordReset()">Change password</button></div>${window.ProjectCheckPlatform?.enabled?'<div class="mfa-block" id="mfaBlock"><div class="security-row"><div><h3>Two-factor sign-in (authenticator app)</h3><p id="mfaSummary">Checking…</p></div><span class="mfa-state" id="mfaState" hidden></span></div><div class="mfa-actions" id="mfaActions"></div><div class="mfa-setup" id="mfaSetup" hidden></div></div>':''}</section>
 <section class="profile-card card"><div class="eyebrow">Subscription</div><div class="security-row"><div><h3>Your plan</h3><p>Pause or cancel your plan from here.</p></div><button type="button" class="btn secondary" id="manageSubscription" onclick="manageSubscription()">Manage subscription (pause or cancel)</button></div><p id="subscriptionStatus" class="meta" role="status" aria-live="polite"></p></section>
+<section class="profile-card card delete-account-card"><div class="eyebrow">Delete account</div><div class="security-row"><div><h3>Delete my account</h3><p>Permanently remove your account, projects and uploaded files. This cannot be undone.</p></div><button type="button" class="btn delete-account-trigger" id="deleteAccountBtn" onclick="openDeleteAccountDialog()">Delete my account</button></div></section>
 </div>`;
 if(window.ProjectCheckPlatform?.enabled)initMfaSecurity();
 }
@@ -968,6 +969,74 @@ try{
 }catch(e){say('We could not open subscription management just now. Please try again in a moment.')}
 finally{if(button)button.disabled=false}
 }
+
+function openDeleteAccountDialog(){
+ if(!requireUser())return;
+ const existing=document.querySelector('#deleteAccountOverlay');if(existing)existing.remove();
+ const overlay=document.createElement('div');
+ overlay.id='deleteAccountOverlay';overlay.className='modal';
+ overlay.innerHTML=`<div class="card delete-project-dialog delete-account-dialog" role="dialog" aria-modal="true" aria-labelledby="deleteAccountTitle" aria-describedby="deleteAccountWarning">
+  <div class="eyebrow">Delete account</div>
+  <h2 id="deleteAccountTitle">Permanently delete your account?</h2>
+  <p id="deleteAccountWarning">This permanently removes your Project Check account, all of your projects and all uploaded files. You will be signed out straight away and this cannot be undone.</p>
+  <label class="field" for="deleteAccountConfirmInput"><span>Type <strong>DELETE</strong> to confirm</span><input id="deleteAccountConfirmInput" type="text" autocomplete="off" spellcheck="false" placeholder="DELETE"></label>
+  <p id="deleteAccountError" class="form-error" role="alert" hidden></p>
+  <div class="actions"><button type="button" class="btn secondary" id="cancelAccountDelete">Cancel</button><button type="button" class="btn delete-project-confirm" id="confirmAccountDelete" disabled>Permanently delete my account</button></div>
+ </div>`;
+ document.body.appendChild(overlay);
+ const input=overlay.querySelector('#deleteAccountConfirmInput');
+ const cancel=overlay.querySelector('#cancelAccountDelete');
+ const confirmBtn=overlay.querySelector('#confirmAccountDelete');
+ const errEl=overlay.querySelector('#deleteAccountError');
+ const close=()=>overlay.remove();
+ cancel.onclick=close;
+ overlay.onclick=e=>{if(e.target===overlay&&!confirmBtn.disabled)close()};
+ input.oninput=()=>{confirmBtn.disabled=input.value.trim()!=='DELETE'};
+ confirmBtn.onclick=async()=>{
+  if(input.value.trim()!=='DELETE')return;
+  confirmBtn.disabled=true;cancel.disabled=true;input.disabled=true;
+  confirmBtn.textContent='Deleting account…';
+  errEl.hidden=true;errEl.textContent='';
+  try{
+   if(window.ProjectCheckPlatform?.enabled&&typeof ProjectCheckPlatform.deleteAccount==='function'){
+    await ProjectCheckPlatform.deleteAccount();
+   }else{
+    const uid=state.user?.id,uemail=(state.user?.email||'').toLowerCase();
+    state.projects=(state.projects||[]).filter(p=>p.owner!==uid&&p.ownerId!==uid);
+    state.users=(state.users||[]).filter(u=>u.id!==uid&&(u.email||'').toLowerCase()!==uemail);
+   }
+   if(window.ProjectCheckPlatform?.enabled){state.users=[];state.projects=[];}
+   state.user=null;
+   stage2AccessCache=null;
+   stage2PlanNoteFor='';
+   try{
+    for(let i=sessionStorage.length-1;i>=0;i--){
+     const key=sessionStorage.key(i);
+     if(key&&(key.startsWith('s2preview_')||key.startsWith('pcMapBearing_')))sessionStorage.removeItem(key);
+    }
+   }catch(e){}
+   try{save()}catch(e){}
+   close();
+   // Render Home now: changing the hash later would wipe the confirmation banner.
+   if(STATIC_STAGE2){location.assign('/');return}
+   try{history.replaceState(null,'','/#home')}catch(e){route('home')}
+   render();
+   syncAuth();
+   const banner=document.createElement('div');
+   banner.className='banner green account-deleted-banner';banner.setAttribute('role','status');
+   banner.textContent='Your account, projects and uploaded files have been permanently deleted.';
+   if(typeof app!=='undefined'&&app)app.prepend(banner);
+  }catch(e){
+   confirmBtn.textContent='Permanently delete my account';
+   confirmBtn.disabled=input.value.trim()!=='DELETE';
+   cancel.disabled=false;input.disabled=false;
+   errEl.textContent=(e&&e.message)||'Your account could not be deleted. Nothing else was changed. Please try again.';
+   errEl.hidden=false;
+  }
+ };
+ input.focus();
+}
+
 async function requestProfilePasswordReset(){
 const u=accountRecord()||state.user;if(!u?.email)return alert('No verified business email is available.');
 if(!window.ProjectCheckPlatform?.enabled)return alert('Secure password changes are unavailable.');
@@ -1066,7 +1135,7 @@ app.innerHTML=`<div class="container project-page"><div class="pagehead"><div cl
 <section class="project-position card"><div><div class="eyebrow">You are here</div><h2>${esc(stage1Status(p))}</h2><p>${p.stage1Complete?"Your first assessment is complete. Continue from the available project stages below.":"Your project has been created. Begin Stage 1 when you are ready."}</p></div><span class="pill">${esc(p.status||"Active")}</span></section>
 <div class="grid4">
 <div class="card stage1-entry-card" data-stage1-entry><span class="pill">Stage 1 ${p.stage1Complete?"complete":"ready"}</span><h3>Initial Project Check</h3><p>Building, site, use, access and early risk assessment.</p><button class="btn green" onclick="route('stage1Workspace','${p.id}')">${p.stage1Complete?"Review Stage 1":"Open Stage 1 workspace"}</button><p class="field-note">This control opens the Stage 1 workspace.</p></div>
-<div class="card"><span class="pill blue">Stage 2 ${p.stage2Complete?"complete":p.stage1Complete?"available":"locked"}</span><h3>Deeper assessment</h3><p>Ground, slab, surveys, planning, building control, fire and operational evidence.</p><button class="btn ${p.stage1Complete?"green":"secondary"}" ${p.stage1Complete?"":"disabled"} onclick="startStage2('${p.id}')">${p.stage2Complete?"Review Stage 2":"Open Stage 2"}</button></div>
+${stage2ComingSoon(stage2AccessCached()&&stage2AccessCached().result)?`<div class="card stage2-coming-soon-card"><span class="pill blue">Stage 2 · Coming soon</span><h3>Deeper assessment</h3><p>${esc(STAGE2_COMING_SOON_MESSAGE)}</p></div>`:`<div class="card"><span class="pill blue">Stage 2 ${p.stage2Complete?"complete":p.stage1Complete?"available":"locked"}</span><h3>Deeper assessment</h3><p>Ground, slab, surveys, planning, building control, fire and operational evidence.</p><button class="btn ${p.stage1Complete?"green":"secondary"}" ${p.stage1Complete?"":"disabled"} onclick="startStage2('${p.id}')">${p.stage2Complete?"Review Stage 2":"Open Stage 2"}</button></div>`}
 <div class="card"><span class="pill">Stage 2</span><h3>Doors & drawing</h3><p>Review the preliminary drawing and reposition, add or remove doors.</p><button class="btn ${p.stage1Complete?"green":"secondary"}" ${p.stage1Complete?"":"disabled"} onclick="route('doors','${p.id}')">Review doors & drawing</button></div>
 <div class="card"><span class="pill warn">Suppliers</span><h3>Quotations</h3><p>${p.quotes.length} quotation(s) recorded. ${p.supplierRequest?"Three-supplier request recorded.":"Request three suitable quotations after Stage 2."}</p>${budgetQuoteNoteLine(p)}<button class="btn" ${p.stage2Complete?"":"disabled"} onclick="route('quotes','${p.id}')">Supplier quotations</button></div>
 </div>
@@ -1792,7 +1861,7 @@ function stage1OptionsMarkup(p){
   const flagged=['planning','fire','regs','groundworks','hs'].reduce((n,k)=>n+groups[k].length,0);
   const tied=flagged?`Stage 2 turns the ${flagged} risks named above into guidance for your project.`:'Stage 2 turns the risks named above into guidance for your project.';
   const consult=CONTACT_ENQUIRIES_ON?`<article class="s1-option"><h3>Talk it through</h3><p>Book a free 10-minute consultation.</p><div class="actions"><button type="button" class="btn secondary" data-route="contact">Book a free 10-minute consultation</button></div></article>`:'';
-  return `<section class="card stage1-decide s1-options" style="margin-top:18px" aria-labelledby="s1NextH"><div class="eyebrow">Decide</div><h2 id="s1NextH">What next</h2><p>${esc(STAGE1_DECIDE_TEXT)}</p>${stage2PlanNoteHTML(p.id)}<div class="s1-option-grid"><article class="s1-option"><span class="pill">Option 1</span><h3>Board sign-off pack</h3><p>Download a clean Stage 1 summary to share with your finance director or board. It names your risks and the missing information. It does not give Stage 2 answers.</p><div class="actions"><button type="button" class="btn secondary" onclick="downloadReport('${id}','s1')">Download Stage 1 PDF</button></div></article><article class="s1-option s1-option-primary"><span class="pill blue">Option 2</span><h3>Unlock Stage 2</h3><p>${esc(tied)}</p><p class="s1-price"><strong>£150 a month</strong> <span class="meta">ex VAT</span></p><ul class="s1-terms"><li>No contract. Cancel any month.</li><li>1 free freeze, up to 6 months (read-only)</li><li>One project per account</li><li>Guidance only, not professional advice. Professionals and councils charge their own fees.</li></ul><div class="actions"><button type="button" class="btn green" onclick="unlockStage2('${id}',this)">Unlock Stage 2 – £150 a month ex VAT</button></div></article>${consult}</div></section>`
+  return `<section class="card stage1-decide s1-options" style="margin-top:18px" aria-labelledby="s1NextH"><div class="eyebrow">Decide</div><h2 id="s1NextH">What next</h2><p>${esc(STAGE1_DECIDE_TEXT)}</p>${stage2PlanNoteHTML(p.id)}<div class="s1-option-grid"><article class="s1-option"><span class="pill">Option 1</span><h3>Board sign-off pack</h3><p>Download a clean Stage 1 summary to share with your finance director or board. It names your risks and the missing information. It does not give Stage 2 answers.</p><div class="actions"><button type="button" class="btn secondary" onclick="downloadReport('${id}','s1')">Download Stage 1 PDF</button></div></article>${!stage2ComingSoon(stage2AccessCached()&&stage2AccessCached().result)?`<article class="s1-option s1-option-primary"><span class="pill blue">Option 2</span><h3>Unlock Stage 2</h3><p>${esc(tied)}</p><p class="s1-price"><strong>£150 a month</strong> <span class="meta">ex VAT</span></p><ul class="s1-terms"><li>No contract. Cancel any month.</li><li>1 free freeze, up to 6 months (read-only)</li><li>One project per account</li><li>Guidance only, not professional advice. Professionals and councils charge their own fees.</li></ul><div class="actions"><button type="button" class="btn green" onclick="unlockStage2('${id}',this)">Unlock Stage 2 – £150 a month ex VAT</button></div></article>`:`<article class="s1-option s1-option-coming-soon"><span class="pill blue">Option 2 · Coming soon</span><h3>Stage 2</h3><p>${esc(STAGE2_COMING_SOON_MESSAGE)}</p></article>`}${consult}</div></section>`
 }
 
 // ---- Stage 1 free budget quotes (17 Dec 2026) --------------------------------------------------------------------------------
@@ -2335,20 +2404,22 @@ function stage2GuidancePanelHTML(p){return typeof UploadGuidance!=='undefined'?U
 // Stage 2 is unlocked once it is complete, opened in preview, or the cached billing check allows it. Unknown means not unlocked.
 function stage2UploadsUnlocked(p){
   if(!p)return false;
-  if(p.stage2Complete||stage2PreviewActive(p.id))return true;
   const hit=stage2AccessCached();
+  if(stage2ComingSoon(hit&&hit.result))return false;
+  if(p.stage2Complete||stage2PreviewActive(p.id))return true;
   return Boolean(p.stage1Complete&&hit&&hit.result&&hit.result.allowed===true)
 }
 // 29 Dec 2026: uploads only happen in Stage 2. Uploads open once Stage 1 is complete and Stage 2 is open for this project:
 // Stage 2 completed, the Stage 2 preview opened, a Stage 2 page (already past the Stage 2 access check), or a paid plan confirmed by the access check.
-// Before Stage 1 is complete, or while the check is unknown, uploads stay closed.
+// Before Stage 1 is complete, or while Stage 2 is coming soon, uploads stay closed (existing files stay visible).
 const STAGE1_UPLOADS_IN_STAGE2='Got drawings or planning documents? You can upload them in Stage 2 for us to check.';
 function stage2UploadsOpen(p){
   if(!p||!p.stage1Complete)return false;
+  const hit=stage2AccessCached();
+  if(stage2ComingSoon(hit&&hit.result))return false;
   if(p.stage2Complete||stage2PreviewActive(p.id))return true;
   // On a Stage 2 page the route itself has already passed the Stage 2 access check.
   if(['stage2','stage2Summary','stage2Report','quotes'].includes((location.hash.slice(1)||'').split('/')[0]))return true;
-  const hit=stage2AccessCached();
   return Boolean(hit&&hit.result&&hit.result.configured===true&&hit.result.allowed===true)
 }
 function stage1UploadsNoteHTML(){return `<p class="meta stage1-uploads-in-stage2">${STAGE1_UPLOADS_IN_STAGE2}</p>`}
@@ -2407,7 +2478,7 @@ async function uploadProjectFiles(p,input,refresh,status,opts){
 function projectDocuments(id){
 if(!requireUser())return;const p=getP(id);if(!p)return route('dashboard');const docs=p.evidence||[],returnRoute=projectDocumentsReturnRoute||"stage1Workspace",uploadsOpen=stage2UploadsOpen(p);
 app.innerHTML=`<div class="container customer-area project-management-page">${projectJourneyNav(p,"documents",returnRoute)}<div class="customer-heading"><div><div class="eyebrow">Project Documents</div><h1>${esc(p.name)}</h1><p class="meta">${uploadsOpen?'Upload and review':'Review'} the drawings and supporting evidence supplied for this project.</p></div></div>
-${uploadsOpen?`<section class="card document-upload-card"><div><h2>Upload documents</h2><p class="meta">Upload anything you have for this project. You do not need to classify or interpret it. DWG files can be downloaded and opened in CAD software; online preview is not available.</p>${uploadTipsHTML()}<div id="projectStage2Guidance">${stage2UploadsUnlocked(p)?stage2GuidancePanelHTML(p):''}</div><p id="projectDocumentUploadStatus" role="status" aria-live="polite"></p></div><label class="btn green" for="projectDocumentFiles">Choose files</label><p class="meta">${uploadsLabel(p,p.stage1Complete?p.stage:'Stage 1')}</p><input id="projectDocumentFiles" type="file" multiple accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" hidden></section>`:`<section class="card document-upload-card document-upload-closed"><div><h2>Documents</h2>${stage1UploadsNoteHTML()}<p id="projectDocumentUploadStatus" role="status" aria-live="polite"></p></div></section>`}
+${uploadsOpen?`<section class="card document-upload-card"><div><h2>Upload documents</h2><p class="meta">Upload anything you have for this project. You do not need to classify or interpret it. DWG files can be downloaded and opened in CAD software; online preview is not available.</p><p class="meta upload-ai-notice">Files you upload are read by AI to check them against your project. See our <a href="/privacy" data-route="privacy">Privacy Policy</a>.</p>${uploadTipsHTML()}<div id="projectStage2Guidance">${stage2UploadsUnlocked(p)?stage2GuidancePanelHTML(p):''}</div><p id="projectDocumentUploadStatus" role="status" aria-live="polite"></p></div><label class="btn green" for="projectDocumentFiles">Choose files</label><p class="meta">${uploadsLabel(p,p.stage1Complete?p.stage:'Stage 1')}</p><input id="projectDocumentFiles" type="file" multiple accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" hidden></section>`:`<section class="card document-upload-card document-upload-closed"><div><h2>Documents</h2>${(p.stage1Complete&&stage2ComingSoon(stage2AccessCached()&&stage2AccessCached().result))?`<p class="meta stage2-coming-soon-note">${esc(STAGE2_COMING_SOON_MESSAGE)}</p>`:stage1UploadsNoteHTML()}<p id="projectDocumentUploadStatus" role="status" aria-live="polite"></p></div></section>`}
 <section class="card management-card"><div class="document-register-heading"><div><h2>Your uploaded documents</h2><p class="meta">${docs.length} document(s) recorded</p></div><label class="field document-filter"><span>Document type</span><select id="documentDiscipline"><option>All disciplines</option><option>Architectural</option><option>Civils</option><option>Structural</option><option>Fire</option><option>Other</option></select></label></div>${docs.length?`<div class="document-table-wrap"><table class="document-register"><thead><tr><th>Document</th><th>Added</th><th>Discipline</th><th>Status</th><th>Actions</th></tr></thead><tbody>${docs.map((e,index)=>`<tr data-discipline="${esc(e.discipline||"Other")}"><td><strong>${esc(e.name)}</strong><small>Revision ${esc(e.revision||"1")}</small></td><td>${new Date(e.at).toLocaleDateString("en-GB")}</td><td><select class="document-discipline" id="documentDisciplineRow${index}" aria-label="Discipline for ${esc(e.name)}">${DOCUMENT_DISCIPLINES.map(d=>`<option ${(e.discipline||"Other")===d?"selected":""}>${d}</option>`).join("")}</select></td><td><span class="pill">${esc(e.documentStatus||"Current")}</span></td><td><div class="document-actions"><button class="btn secondary" type="button" onclick="viewProjectDocument('${p.id}',${index})">Download</button>${uploadsOpen?`<label class="btn secondary" for="replaceDocument${index}">Replace</label><input id="replaceDocument${index}" type="file" accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" hidden>`:''}<button class="btn secondary document-delete" type="button" aria-label="Delete ${esc(e.name)}" onclick="deleteProjectDocumentEntry('${p.id}',${index})">Delete</button></div><small class="document-reading-status">${esc(documentReadingText(e))}</small></td></tr>`).join('')}</tbody></table><p class="meta document-filter-empty" id="documentFilterEmpty" hidden>No documents in this discipline. Change the filter or set a document's discipline in the list.</p></div>`:`<div class="document-empty"><h3>No documents uploaded yet</h3><p class="meta">${uploadsOpen?'Use Choose files above when drawings or supporting information are available.':'Documents you upload in Stage 2 will be listed here.'}</p></div>`}</section>
 <div class="actions"><button class="btn secondary" onclick="returnFromProjectDocuments('${p.id}')">${returnRoute==="stage1Confirm"?"Back to Project Summary":"Back to project"}</button></div></div>`;
 // Stage 2 guidance only for unlocked projects. If the billing check is not cached yet, ask once and fill the panel in.
@@ -2434,7 +2505,7 @@ applyDocumentFilter();
 const input=document.querySelector('#projectDocumentFiles');
 if(input)input.onchange=()=>uploadProjectFiles(p,input,()=>projectDocuments(id),document.querySelector('#projectDocumentUploadStatus'));
 // Stage 1 is complete but the Stage 2 access check is not cached yet: check once and re-draw if Stage 2 is open.
-if(p.stage1Complete&&!uploadsOpen&&!stage2AccessCached())stage2AccessCheck().then(()=>{if(stage2UploadsOpen(p)&&(location.hash||'').startsWith('#projectDocuments/'+id))projectDocuments(id)});
+if(p.stage1Complete&&!uploadsOpen&&!stage2AccessCached())stage2AccessCheck().then(result=>{if((stage2UploadsOpen(p)||stage2ComingSoon(result))&&(location.hash||'').startsWith('#projectDocuments/'+id))projectDocuments(id)});
 docs.forEach((entry,index)=>{
  const replaceInput=document.querySelector('#replaceDocument'+index);if(!replaceInput)return;
  replaceInput.onchange=async event=>{
@@ -2461,14 +2532,33 @@ docs.forEach((entry,index)=>{
  };
 });
 }
-function deleteProjectDocumentEntry(id,index,opts){
+function showDeleteDocumentError(statusEl,id,index,entry,reason,opts){
+ const host=statusEl||document.querySelector('#projectDocumentUploadStatus')||document.querySelector('#quoteStatus');
+ if(!host)return;
+ host.className='form-error upload-delete-error';
+ host.setAttribute('role','alert');
+ host.textContent='Could not delete "'+entry.name+'". The file was kept.'+(reason?' ('+reason+') ':' ');
+ const retry=document.createElement('button');
+ retry.type='button';retry.className='btn secondary upload-retry-btn';retry.textContent='Try again';
+ retry.onclick=()=>deleteProjectDocumentEntry(id,index,{...(opts||{}),skipConfirm:true});
+ host.appendChild(retry);
+}
+async function deleteProjectDocumentEntry(id,index,opts){
  const p=getP(id),entry=p?.evidence?.[index];if(!entry)return;
- if(!confirm('Delete "'+entry.name+'" from this project?'))return;
- p.evidence.splice(index,1);
- // Stored copy is removed in the background; a failure there never blocks the project record.
+ if(!(opts&&opts.skipConfirm)&&!confirm('Delete "'+entry.name+'" from this project?'))return;
+ const statusEl=document.querySelector('#projectDocumentUploadStatus')||document.querySelector('#quoteStatus');
  if(entry.storagePath&&window.ProjectCheckPlatform?.enabled&&typeof ProjectCheckPlatform.deleteProjectDocument==='function'){
-  try{Promise.resolve(ProjectCheckPlatform.deleteProjectDocument(p.id,entry)).catch(()=>{})}catch(error){}
+  if(statusEl){statusEl.className='meta';statusEl.textContent='Deleting '+entry.name+'…'}
+  let res=null;
+  try{res=await ProjectCheckPlatform.deleteProjectDocument(p.id,entry)}
+  catch(error){res={removed:false,error:(error&&error.message)||'Storage could not be reached.'}}
+  if(!res||!res.removed){
+   showDeleteDocumentError(statusEl,id,index,entry,res&&res.error,opts);
+   return;
+  }
  }
+ const liveIndex=p.evidence.indexOf(entry);
+ if(liveIndex>=0)p.evidence.splice(liveIndex,1);
  p.history=p.history||[];p.history.push({at:now(),text:'Project document deleted: '+entry.name});
  if(typeof buildProjectEvidenceLedger==='function')buildProjectEvidenceLedger(p);
  if(typeof buildStage2Findings==='function')buildStage2Findings(p);
@@ -3463,6 +3553,7 @@ return `<div class="subhead">${esc(title)}</div><div class="risk-list">${items.m
 // content/data/PDF output is completely unaffected.
 function stage1Summary(id){
 if(!requireUser())return;
+if(window.PROJECT_CHECK_PLATFORM_CONFIG&&window.PROJECT_CHECK_PLATFORM_CONFIG.stage2Mode&&!stage2AccessCached()){stage2AccessCheck().then(()=>{if((location.hash||'').startsWith('#stage1Summary/'+id))stage1Summary(id)})}
 let p=getP(id);if(!p)return route('dashboard');
 {
   const gaps=stage1SteelReportGaps(p);
@@ -3595,7 +3686,21 @@ async function billingAuthHeaders(){
 const STAGE2_ACCESS_TTL=60000;
 let stage2AccessCache=null,stage2AccessPending=null,stage2PlanNoteFor='';
 const STAGE2_NEEDS_PLAN_NOTE='Stage 2 needs an active plan. Choose Unlock Stage 2 to continue.';
-function stage2PlanNoteHTML(id){return stage2PlanNoteFor===id?`<div class="banner" role="status"><b>${esc(STAGE2_NEEDS_PLAN_NOTE)}</b></div>`:''}
+const STAGE2_COMING_SOON_MESSAGE="Stage 2 is coming soon. Your Stage 1 report is ready now, and we'll let you know when Stage 2 opens.";
+function stage2ComingSoon(result){
+  if(result&&typeof result==='object'){
+    if(result.allowed===true)return false;
+    if(result.mode==='coming-soon')return true;
+  }
+  const cfg=window.PROJECT_CHECK_PLATFORM_CONFIG;
+  return Boolean(!result&&cfg&&cfg.stage2Mode==='coming-soon');
+}
+function stage2PlanNoteHTML(id){
+  if(stage2PlanNoteFor!==id)return '';
+  const hit=stage2AccessCached();
+  const msg=stage2ComingSoon(hit&&hit.result)?STAGE2_COMING_SOON_MESSAGE:STAGE2_NEEDS_PLAN_NOTE;
+  return `<div class="banner stage2-coming-soon-banner" role="status"><b>${esc(msg)}</b></div>`;
+}
 function stage2AccessCached(){
   const uid=(state.user&&state.user.id)||'';
   if(stage2AccessCache&&stage2AccessCache.uid===uid&&Date.now()-stage2AccessCache.at<STAGE2_ACCESS_TTL)return stage2AccessCache;
@@ -3618,7 +3723,7 @@ function stage2AccessCheck(){
   })().finally(()=>{stage2AccessPending=null});
   return stage2AccessPending;
 }
-function stage2Blocked(result){return Boolean(result&&result.configured===true&&result.allowed!==true)}
+function stage2Blocked(result){return Boolean(stage2ComingSoon(result)||(result&&result.configured===true&&result.allowed!==true))}
 function sendToUnlock(id){stage2PlanNoteFor=id;route('stage1Summary',id)}
 // 12 Dec 2026: Stage 2 opens once Stage 1 is complete.
 // Unlock Stage 2: checks live Stripe checkout first. While billing is not enabled the Stage 2 preview opens as before, with a calm note that no payment was taken.
@@ -3633,10 +3738,17 @@ async function unlockStage2(id,button){
   try{
     const response=await fetch('/api/stripe-checkout',{method:'POST',headers:await billingAuthHeaders(),credentials:'omit',body:JSON.stringify({projectId:id,returnUrl:location.origin+'/#stage2Summary/'+id})});
     if(response.status===401){done();alert('Please sign in to unlock Stage 2.');return}
-    if(response.ok)result=await response.json()
+    try{result=await response.json()}catch(e){result=null}
   }catch(e){result=null}
+  if(result&&result.mode==='coming-soon'&&result.allowed!==true){
+    stage2AccessSet({configured:true,allowed:false,mode:'coming-soon',message:result.message||STAGE2_COMING_SOON_MESSAGE});
+    done();return sendToUnlock(id);
+  }
+  if(stage2ComingSoon(stage2AccessCached()&&stage2AccessCached().result)&&!(result&&result.allowed===true)){
+    done();return sendToUnlock(id);
+  }
   if(result&&result.configured===true&&typeof result.url==='string'&&/^https:\/\//.test(result.url)){location.assign(result.url);return}
-  if(result&&result.configured===false)stage2AccessSet({configured:false,allowed:true,mode:'preview'});
+  if(result&&result.configured===false)stage2AccessSet({configured:false,allowed:true,mode:result.mode||'preview'});
   try{sessionStorage.setItem('s2preview_'+id,'1')}catch(e){}
   stage2PlanNoteFor='';
   done();route('stage2Summary',id)
@@ -3650,7 +3762,7 @@ async function startStage2(id){
   route('stage2Summary',id)
 }
 function stage2EvidencePanelHTML(p){
-return `<div class="actions"><label class="btn secondary" for="s2files" style="display:inline-block">Upload files</label></div><input type="file" id="s2files" multiple accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" style="display:none"><p class="meta">${uploadsLabel(p,p.stage)}</p><p class="meta" id="s2UploadNote" role="status" aria-live="polite"></p>${uploadTipsHTML()}${stage2GuidancePanelHTML(p)}<p class="meta">${p.evidence.length?`${p.evidence.length} file(s) recorded for this project: ${p.evidence.map(e=>esc(e.name)).join(', ')}`:'No files uploaded yet for this project.'}</p>${drawingReadingHost(p)}`
+return `<div class="actions"><label class="btn secondary" for="s2files" style="display:inline-block">Upload files</label></div><input type="file" id="s2files" multiple accept=".pdf,.docx,.doc,.rtf,.dwg,.png,.jpg,.jpeg" style="display:none"><p class="meta">${uploadsLabel(p,p.stage)}</p><p class="meta upload-ai-notice">Files you upload are read by AI to check them against your project. See our <a href="/privacy" data-route="privacy">Privacy Policy</a>.</p><p class="meta" id="s2UploadNote" role="status" aria-live="polite"></p>${uploadTipsHTML()}${stage2GuidancePanelHTML(p)}<p class="meta">${p.evidence.length?`${p.evidence.length} file(s) recorded for this project: ${p.evidence.map(e=>esc(e.name)).join(', ')}`:'No files uploaded yet for this project.'}</p>${drawingReadingHost(p)}`
 }
 function wireStage2EvidenceUpload(p){
 let inp=document.querySelector('#s2files');if(!inp)return;
@@ -4340,6 +4452,7 @@ const supplier=field('#qsupplier').value.trim(),price=field('#qprice').value.tri
 if(!supplier)return say('Enter the supplier name.');
 let prep=null;
 if(file){
+ if(!stage2UploadsOpen(p))return say(stage2ComingSoon(stage2AccessCached()&&stage2AccessCached().result)?STAGE2_COMING_SOON_MESSAGE:STAGE1_UPLOADS_IN_STAGE2);
  if(!window.UploadGuard)return say('Upload checks did not load. Please refresh the page and try again.');
  prep=await UploadGuard.prepare(file,{allowed:UploadGuard.QUOTE_ALLOWED});
  if(!prep.ok)return say(prep.message)
@@ -4738,6 +4851,16 @@ syncAuth();let [r,id]=(location.hash.slice(1)||(/^\/pricing\/?$/.test(location.p
 // visible only where it was actually requested.
 document.body.dataset.page=r;
 if(SITE_SHELL_ROUTES.has(r))document.body.dataset.reviewShell='true';else delete document.body.dataset.reviewShell;
+if(r==='quotationSummary'&&id&&getP(id)&&window.PROJECT_CHECK_PLATFORM_CONFIG&&window.PROJECT_CHECK_PLATFORM_CONFIG.stage2Mode!=='open'){
+  const cached=stage2AccessCached();
+  if(!cached){
+    const hashNow=location.hash;
+    app.replaceChildren();
+    stage2AccessCheck().then(()=>{if(location.hash===hashNow)render()});
+    return;
+  }
+  if(!cached.result||stage2Blocked(cached.result)||cached.result.allowed!==true)return sendToUnlock(id);
+}
 if(['stage2','stage2Summary','stage2Report','quotes','doors'].includes(r)){
   const p=id&&getP(id);
   // 12 Dec 2026: the Stage 2 summary, questions and quotations open once Stage 1 is complete. Doors stay in Building Design.
