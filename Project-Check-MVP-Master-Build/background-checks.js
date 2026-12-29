@@ -22,7 +22,7 @@
 //    every 32 m around the perimeter (closed loop, ceil(perimeter / 32) exits),
 //    each snapped into a bay beside a steel column (0.4 m from the column
 //    centreline, never on a column line or mid-bay), clear of customer openings,
-//    1 m from corners, every perimeter gap 32 m or less. Customer personnel, double and
+//    0.4 m from corner columns, every perimeter gap 32 m or less. Customer personnel, double and
 //    roller doors are not counted. Stored apart from user openings and deleted on
 //    any building edit.
 // 3) Other flags — length or width over 45 m: "May need additional exits."; any
@@ -38,13 +38,15 @@
 // (y=W). Offsets are the stored opening offsets on each wall.
 
 var PC_FIRE_EXIT_MAX_TRAVEL = 32;
-var PC_FIRE_EXIT_CORNER_CLEARANCE = 1.0;
+// 29 Dec 2026: no extra corner clearance for fire exits. In an end bay the door sits 0.4 m clear of the
+// corner column, the same as beside any other column (0.4-1.4 m and len-1.4 to len-0.4 for a 1 m door).
+var PC_FIRE_EXIT_CORNER_CLEARANCE = 0.4;
 var PC_FIRE_EXIT_SNAP_TOLERANCE = 1.5; // column-snap tolerance: gaps up to 33.5 m on a ~5 m bay grid
 var PC_FIRE_EXIT_COLUMN_CLEARANCE = 0.4; // 0.3 m clear of an indicative 0.2 m column (0.1 m half-width)
 var PC_FIRE_EXIT_DOOR_WIDTH = 1.0;
 // Bumped whenever placement inputs change (gable post spacing, grid rule), so saved projects that are
 // not locked recalculate. Saved Left/Right choices and a locked full-design snapshot are kept.
-var PC_BG_CHECKS_VERSION = 'bg-checks-20261229c';
+var PC_BG_CHECKS_VERSION = 'bg-checks-20261229l';
 // The one fire-exit label, used under every drawing that shows fire exits (29 Dec 2026).
 var PC_FIRE_EXIT_NOTE = 'Indicative fire exit, final positions depend on internal layout and fire strategy';
 var PC_BG_RACKING_NOTE = 'Internal racking, partitions and fit-out are not modelled. Distances are straight-line, so real travel routes around racking may be longer. Review once racking/layout documents are uploaded.';
@@ -247,7 +249,7 @@ function pcBgColumns(p) {
 // SNAPPED into a bay right beside a steel column: the door leaf starts 0.4 m from
 // the column centreline (0.3 m clearance + half an indicative 0.2 m column), on
 // either side — never on a column line, never mid-bay. Positions must stay 1 m
-// from building corners and clear of customer openings (0.3 m clearance).
+// from the corner column and clear of customer openings (0.3 m clearance).
 // Snapping to columns allows a small tolerance: perimeter gaps may reach 32 m
 // plus PC_FIRE_EXIT_SNAP_TOLERANCE (33.5 m — half a 5 m bay plus clearance), so
 // the count stays at ceil(perimeter / 32); the column-side arrangement with the
@@ -265,15 +267,14 @@ function pcFireExitPlace(width, length, openings, options) {
   const columns = opts.columns || pcFireExitDefaultColumns(W, L);
   const P = 2 * (W + L), minCount = Math.max(1, Math.ceil(P / spacing - 1e-9));
   const clearance = PC_FIRE_EXIT_COLUMN_CLEARANCE, corner = PC_FIRE_EXIT_CORNER_CLEARANCE;
-  // cornerOnly: spots held at the 1 m corner limit beside a corner column. They are
+  // cornerOnly: spots held at the corner limit beside a corner column (normally empty now the corner limit is 0.4 m). They are
   // never chosen by the 32 m rule itself, only offered as a Left/Right of bay move.
   const candidates = [], cornerOnly = [];
   ['front', 'right', 'back', 'left'].forEach(wall => {
     const len = pcFireExitWallLength(wall, W, L), cols = (columns[wall] || []).slice().sort((a, b) => a - b);
     cols.forEach(c => {
       // A column inside the corner clearance (the corner column itself) cannot
-      // hold a door 0.4 m from it: the door sits at the 1 m corner limit instead,
-      // which is still further than 0.4 m from that column.
+      // hold a door 0.4 m from it: the door sits at the corner limit instead.
       [['after', Math.max(c + clearance, corner)], ['before', Math.min(c - clearance - doorWidth, len - corner - doorWidth)]].forEach(([side, offset]) => {
         offset = Math.round(offset * 1000) / 1000;
         if (side === 'after' && offset - c < clearance - 1e-9) return;
@@ -603,10 +604,53 @@ function pcBgSourceFingerprint(p) {
   ]));
 }
 
+// Locked full-design snapshots saved before 29 Dec 2026 hold end-bay fire exits 1 m from the corner column
+// (offset 1 on the first column, len-2 on the last). Move ONLY those to the 0.4 m position (same ref, wall,
+// order and bay) when the new spot is clear of client openings and other exits; everything else is untouched.
+// Position-based, so repeat runs change nothing. Covers fullDesignFireExits and fullDesignBeforeEdit.
+function pcFireExitMigrateList(list, p) {
+  if (!Array.isArray(list) || !list.length) return false;
+  const g = p.geometry || {}, W = Number(g.width) || 0, L = Number(g.length) || 0;
+  if (!(W > 0 && L > 0)) return false;
+  const openings = Array.isArray(g.doors) ? g.doors : [], eps = 1e-6, P = 2 * (W + L);
+  let changed = false;
+  list.forEach((d, i) => {
+    if (!d || d.type !== 'fireExit' || !PC_BG_WALL_LETTER[d.wall]) return;
+    const len = pcFireExitWallLength(d.wall, W, L), w = Number(d.width) || PC_FIRE_EXIT_DOOR_WIDTH, off = Number(d.offset), col = Number(d.column);
+    if (!Number.isFinite(off) || !Number.isFinite(col)) return;
+    let target = null;
+    if (d.columnSide === 'after' && Math.abs(col) < eps && Math.abs(off - 1) < 1e-3) target = col + PC_FIRE_EXIT_COLUMN_CLEARANCE;
+    else if (d.columnSide === 'before' && Math.abs(col - len) < eps && Math.abs(off - (len - 1 - w)) < 1e-3) target = len - PC_FIRE_EXIT_COLUMN_CLEARANCE - w;
+    if (target == null) return;
+    target = Math.round(target * 1000) / 1000;
+    if (pcFireExitBlocked(d.wall, target, target + w, openings)) return;
+    const pt = pcFireExitCentre(d.wall, target, w, W, L), t = pcFireExitLoopT(pt, W, L);
+    const clash = list.some((o, k) => {
+      if (k === i || !o || !o.wall) return false;
+      const ow = Number(o.width) || w, oo = Number(o.offset) || 0;
+      if (o.wall === d.wall) return target < oo + ow + 0.3 - 1e-9 && target + w > oo - 0.3 + 1e-9;
+      const gap = Math.abs(pcFireExitLoopT(pcFireExitCentre(o.wall, oo, ow, W, L), W, L) - t);
+      return Math.min(gap, P - gap) < w + 0.5 - 1e-9;
+    });
+    if (clash) return;
+    d.offset = target; d.x = Math.round(pt.x * 100) / 100; d.y = Math.round(pt.y * 100) / 100;
+    changed = true;
+  });
+  return changed;
+}
+function pcFireExitMigrateLockedSnapshots(p) {
+  const bd = p && p.buildingDesign;
+  if (!bd) return false;
+  const a = pcFireExitMigrateList(bd.fullDesignFireExits, p);
+  const b = bd.fullDesignBeforeEdit ? pcFireExitMigrateList(bd.fullDesignBeforeEdit.fireExits, p) : false;
+  return a || b;
+}
+
 // Full design confirmed: the fire exits saved with it are reused as they are, so a later
 // recalculation (new fingerprint, reload, Stage 2) cannot move them. null = not locked.
 function pcFireExitFullDesignDoors(p) {
   const bd = p && p.buildingDesign;
+  pcFireExitMigrateLockedSnapshots(p);
   if (!bd || bd.fullDesignConfirmed !== true || bd.editing || !Array.isArray(bd.fullDesignFireExits) || !bd.fullDesignFireExits.length) return null;
   return JSON.parse(JSON.stringify(bd.fullDesignFireExits));
 }
@@ -661,6 +705,7 @@ function pcFireExitClear(p) {
 // Run all background checks after Building Design is confirmed.
 function pcFireExitRefresh(p) {
   if (!p) return null;
+  pcFireExitMigrateLockedSnapshots(p);
   if (!pcFireExitDesignConfirmed(p)) { pcFireExitClear(p); return null; }
   const g = p.geometry, industrial = pcFireExitIsIndustrial(p);
   let fireExits = null;
@@ -695,6 +740,7 @@ function pcFireExitRefresh(p) {
 // Summary entry point: valid stored checks, rerun when stale, none when unconfirmed.
 function pcBackgroundChecksFor(p) {
   if (!p) return null;
+  pcFireExitMigrateLockedSnapshots(p);
   if (!pcFireExitDesignConfirmed(p)) { pcFireExitClear(p); return null; }
   const stored = p.backgroundChecks;
   if (stored && stored.sourceFingerprint === pcBgSourceFingerprint(p)) return stored;

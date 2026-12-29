@@ -19,7 +19,7 @@ function sandbox() {
   return ctx;
 }
 const bg = sandbox();
-vm.runInContext(read('background-checks.js') + ';this.api={pcFireExitPlace,pcFireExitRefresh,pcFireExitClear,pcBgSourceFingerprint,PC_FIRE_EXIT_COLUMN_CLEARANCE,PC_FIRE_EXIT_CORNER_CLEARANCE,PC_FIRE_EXIT_DOOR_WIDTH}', bg);
+vm.runInContext(read('background-checks.js') + ';this.api={pcFireExitPlace,pcFireExitRefresh,pcFireExitClear,pcFireExitDefaultColumns,pcFireExitMigrateLockedSnapshots,pcFireExitBlocked,pcBgSourceFingerprint,PC_FIRE_EXIT_COLUMN_CLEARANCE,PC_FIRE_EXIT_CORNER_CLEARANCE,PC_FIRE_EXIT_DOOR_WIDTH}', bg);
 const api = bg.api;
 const ROLLER = { type: 'roller', id: 'r1', ref: 'R1', wall: 'front', offset: 10, width: 4 };
 const place = (baySides, doors) => api.pcFireExitPlace(40, 100, doors || [ROLLER], { baySides });
@@ -28,13 +28,12 @@ const byKey = (r, key) => r.doors.find(d => d.bayKey === key);
 
 test('every non-roller exit has a bay identity and reports which side is free', () => {
   const r = place({});
-  const d = byKey(r, 'left:0');
-  assert.ok(d, 'FE on wall left, bay index 0');
-  assert.strictEqual(d.bay, 1);
+  const d = byKey(r, 'left:1');
+  assert.ok(d, 'FE on wall left, bay index 1');
+  assert.strictEqual(d.bay, 2);
   assert.strictEqual(d.elevation, 'D');
-  assert.strictEqual(d.baySide, 'right');
-  // The corner column cannot take a door 0.4 m from it, so the left spot sits at the 1 m corner limit instead of being dropped.
-  assert.ok(!(d.bayMoveBlocked && /no clear space/.test(d.bayMoveBlocked.left || '')), 'left of the corner bay is available at the 1 m corner limit');
+  assert.strictEqual(d.baySide, 'left');
+  assert.ok(r.doors.every(x => !x.bayMoveBlocked || !/no clear space/.test(Object.values(x.bayMoveBlocked).join(' '))), 'corner bays have clear space 0.4 m from the corner column');
 });
 
 test('moves left and right within the same bay, 0.4 m off the column centreline', () => {
@@ -249,21 +248,30 @@ test('both control sets move and save with the design confirmed and Stage 1 inco
 });
 
 test('cache-bust query strings are bumped and no banned wording is used', () => {
-  assert.match(read('index.html'), /background-checks\.js\?v=fire-exits-20261229k/);
-  assert.match(read('index.html'), /building-layout\.js\?v=fire-exits-20261229k/);
+  assert.match(read('index.html'), /background-checks\.js\?v=fire-exits-20261229l/);
+  assert.match(read('index.html'), /building-layout\.js\?v=fire-exits-20261229l/);
   assert.doesNotMatch(read('building-layout.js'), /Stuart|RAMS|first-time buyers|text-searchable/);
 });
 
-// An exit in a corner bay: the corner-side spot was reported "no clear space" because
-// 0.4 m off the corner column breaks the 1 m corner limit. It is now held at the 1 m limit.
-test('the corner side of a corner bay is available, held at the 1 m corner limit', () => {
-  const d = byKey(place({}), 'left:0');
-  assert.ok(d && d.baySide === 'right');
-  assert.ok(!(d.bayMoveBlocked && d.bayMoveBlocked.left), 'left of the first bay is not blocked');
-  const moved = byKey(place({ 'left:0': 'left' }), 'left:0');
-  assert.strictEqual(moved.baySide, 'left');
-  assert.ok(Math.abs(moved.offset - api.PC_FIRE_EXIT_CORNER_CLEARANCE) < 1e-6, 'door starts 1 m from the corner');
-  assert.ok(moved.offset >= 0.4, 'still more than 0.4 m from the corner column');
+// 29 Dec 2026: no extra corner clearance. An exit in an end bay sits 0.4 m clear of the corner column,
+// the same as beside any other column: 0.4-1.4 m and (len-1.4)-(len-0.4) m for a 1 m door.
+test('corner clearance is 0.4 m, the same as beside any other column', () => {
+  assert.strictEqual(api.PC_FIRE_EXIT_CORNER_CLEARANCE, 0.4);
+  assert.strictEqual(api.PC_FIRE_EXIT_CORNER_CLEARANCE, api.PC_FIRE_EXIT_COLUMN_CLEARANCE);
+});
+
+test('all four walls, both ends: left of first bay and right of last bay sit 0.4 m from the corner', () => {
+  const seen = new Set();
+  for (let W = 12; W <= 60; W += 2) for (let L = 30; L <= 130; L += 5) {
+    const cols = api.pcFireExitDefaultColumns(W, L), sides = {};
+    for (const w of ['front', 'right', 'back', 'left']) { const n = cols[w].length - 1; sides[w + ':0'] = 'left'; sides[w + ':' + (n - 1)] = 'right'; }
+    api.pcFireExitPlace(W, L, [], { baySides: sides }).doors.forEach(d => {
+      const len = d.wall === 'front' || d.wall === 'back' ? W : L, n = cols[d.wall].length - 1;
+      if (d.bay === 1 && d.baySide === 'left') { assert.ok(Math.abs(d.offset - 0.4) < 1e-6 && Math.abs(d.offset + d.width - 1.4) < 1e-6, d.wall + ' first bay 0.4-1.4'); seen.add(d.wall + ' first'); }
+      if (d.bay === n && d.baySide === 'right') { assert.ok(Math.abs(d.offset - (len - 1.4)) < 1e-6 && Math.abs(d.offset + d.width - (len - 0.4)) < 1e-6, d.wall + ' last bay'); seen.add(d.wall + ' last'); }
+    });
+  }
+  assert.strictEqual(seen.size, 8, 'every wall and both ends covered: ' + [...seen]);
 });
 
 // Real gable columns: building-layout.js and background-checks.js together, as in the browser.
@@ -278,8 +286,8 @@ const gableCase = (frontOffset, frontWidth, extra, baySides) => {
   return { columns, result: real.pcFireExitPlace(30, 50, doors, { columns, rollerAdjacent: true, baySides }) };
 };
 
-for (const [label, off, wid] of [['centred 6 m roller', 12, 6], ['roller a few cm off centre (11.98 / 5.98)', 11.98, 5.98]]) {
-  test('front gable ' + label + ': last bay FE2 can go Right of bay, ending 1 m from the corner', () => {
+for (const [label, off, wid] of [['centred 6 m roller', 12, 6], ['roller a few cm off centre (11.98 / 5.98)', 11.98, 5.98], ['6 m roller at 11.99 m', 11.99, 6]]) {
+  test('front gable ' + label + ': last bay FE2 can go Right of bay, ending 0.4 m from the corner column', () => {
     const { columns, result } = gableCase(off, wid);
     const last = columns.front.length - 2;
     const fe = result.doors.find(d => d.ref === 'FE2');
@@ -287,17 +295,55 @@ for (const [label, off, wid] of [['centred 6 m roller', 12, 6], ['roller a few c
     assert.ok(!fe.bayMoveBlocked || !fe.bayMoveBlocked.right, 'Right of bay is available: ' + JSON.stringify(fe.bayMoveBlocked));
     const moved = gableCase(off, wid, null, { [fe.bayKey]: 'right' }).result.doors.find(d => d.bayKey === fe.bayKey);
     assert.strictEqual(moved.baySide, 'right');
-    assert.ok(Math.abs(moved.offset - 28) < 1e-6 && Math.abs(moved.offset + moved.width - 29) < 1e-6, 'offset 28, end 29, got ' + moved.offset);
+    assert.ok(Math.abs(moved.offset - 28.6) < 1e-6 && Math.abs(moved.offset + moved.width - 29.6) < 1e-6, 'offset 28.6, end 29.6, got ' + moved.offset);
   });
 }
 
-test('front gable: Right of bay stays blocked when an opening occupies that spot', () => {
-  const opening = { type: 'personnel', id: 'p1', ref: 'P1', wall: 'front', offset: 27.8, width: 1 };
+test('front gable: the other side stays blocked when an opening occupies that spot', () => {
+  // The end-bay exit now sits at 28.6 (right); an opening over the left spot (24.4) blocks Left of bay.
+  const opening = { type: 'personnel', id: 'p1', ref: 'P1', wall: 'front', offset: 24.9, width: 1 };
   const { result } = gableCase(12, 6, [opening]);
   const fe = result.doors.find(d => d.wall === 'front' && !d.rollerAdjacent && d.bayKey);
-  assert.ok(fe && fe.bayMoveBlocked && fe.bayMoveBlocked.right, 'right is reported blocked');
-  const forced = gableCase(12, 6, [opening], { [fe.bayKey]: 'right' }).result.doors.find(d => d.bayKey === fe.bayKey);
+  assert.ok(fe && fe.baySide === 'right' && Math.abs(fe.offset - 28.6) < 1e-6, 'FE2 at 28.6-29.6');
+  assert.ok(fe.bayMoveBlocked && fe.bayMoveBlocked.left, 'left is reported blocked');
+  const forced = gableCase(12, 6, [opening], { [fe.bayKey]: 'left' }).result.doors.find(d => d.bayKey === fe.bayKey);
   assert.strictEqual(forced.baySide, fe.baySide, 'exit does not move onto the opening');
+});
+
+test('clearance from client openings stays: an opening 0.2 m short of the corner exit blocks it, 0.3 m clear does not', () => {
+  const base = gableCase(11.99, 6).result.doors.find(d => d.ref === 'FE2');
+  const sides = { [base.bayKey]: 'right' };
+  const clear = gableCase(11.99, 6, [{ type: 'window', id: 'w', ref: 'W', wall: 'front', offset: 26.9, width: 1.4, sillHeight: 1 }], sides).result.doors.find(d => d.bayKey === base.bayKey);
+  assert.ok(Math.abs(clear.offset - 28.6) < 1e-6, 'window ends 0.3 m before 28.6: still allowed');
+  const near = gableCase(11.99, 6, [{ type: 'window', id: 'w', ref: 'W', wall: 'front', offset: 26.9, width: 1.6, sillHeight: 1 }], sides).result.doors.find(d => d.bayKey === base.bayKey);
+  assert.ok(!near || Math.abs(near.offset - 28.6) > 1e-6, 'window ends 0.1 m short of the 0.3 m clearance: 28.6 not allowed');
+});
+
+test('the 32 m rule remains: exit count and perimeter gaps are unchanged by the 0.4 m corner clearance', () => {
+  for (const [W, L] of [[30, 50], [40, 100], [12, 30], [22, 65]]) {
+    const r = api.pcFireExitPlace(W, L, [], {});
+    assert.ok(r.feasible);
+    assert.strictEqual(r.doors.length, Math.ceil(2 * (W + L) / 32 - 1e-9) + (r.countIncreased ? 1 : 0));
+    assert.ok(r.maxPerimeterGap <= r.allowedGap + 1e-9);
+    assert.strictEqual(r.limit, 32);
+  }
+});
+
+test('locked snapshots: old 1 m end-bay exits move to 0.4 m, others and blocked ones stay; repeat runs change nothing', () => {
+  const mk = (wall, offset, column, columnSide, ref) => ({ id: ref.toLowerCase(), ref, type: 'fireExit', wall, elevation: 'A', offset, width: 1, column, columnSide, x: 0, y: 0, auto: true, bay: 1, baySide: 'right' });
+  const list = () => [mk('front', 1, 0, 'after', 'FE1'), mk('front', 28, 30, 'before', 'FE2'), mk('right', 20.4, 20, 'after', 'FE3'), mk('left', 1, 0, 'after', 'FE4')];
+  const p = { geometry: { width: 30, length: 50, doors: [{ type: 'personnel', wall: 'left', offset: 1.2, width: 1 }] }, buildingDesign: { fullDesignConfirmed: true, fullDesignFireExits: list(), fullDesignBeforeEdit: { fireExits: list() } } };
+  assert.strictEqual(api.pcFireExitMigrateLockedSnapshots(p), true);
+  for (const doors of [p.buildingDesign.fullDesignFireExits, p.buildingDesign.fullDesignBeforeEdit.fireExits]) {
+    assert.deepStrictEqual(doors.map(d => d.ref), ['FE1', 'FE2', 'FE3', 'FE4']);
+    assert.ok(Math.abs(doors[0].offset - 0.4) < 1e-9, 'FE1 first bay 0.4-1.4');
+    assert.ok(Math.abs(doors[1].offset - 28.6) < 1e-9, 'FE2 last bay 28.6-29.6');
+    assert.strictEqual(doors[2].offset, 20.4, 'other exits untouched');
+    assert.strictEqual(doors[3].offset, 1, 'blocked by a client opening: left alone');
+  }
+  const again = JSON.stringify(p.buildingDesign);
+  assert.strictEqual(api.pcFireExitMigrateLockedSnapshots(p), false);
+  assert.strictEqual(JSON.stringify(p.buildingDesign), again);
 });
 
 test('a shifted corner spot stays inside its own bay, clear of the next column', () => {
@@ -326,5 +372,5 @@ test('saved choices follow their bay when bay numbers move, and never collide', 
 });
 
 test('old saved projects recompute: the checks version changed, so stored fingerprints no longer match', () => {
-  assert.match(read('background-checks.js'), /PC_BG_CHECKS_VERSION = 'bg-checks-20261229c'/);
+  assert.match(read('background-checks.js'), /PC_BG_CHECKS_VERSION = 'bg-checks-20261229l'/);
 });

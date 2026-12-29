@@ -1139,6 +1139,7 @@ function buildingDesignDrawnBayText(columns,door){
   return first===finish?'bay '+(first+1):'bays '+(first+1)+'–'+(finish+1)
 }
 function buildingDesignFullSummaryData(p){
+  if(typeof pcFireExitMigrateLockedSnapshots==='function')pcFireExitMigrateLockedSnapshots(p);
   const g=p.geometry||{},bd=p.buildingDesign||{};
   const letters={front:'A',right:'B',back:'C',left:'D'},order={front:0,right:1,back:2,left:3};
   const columns=typeof pcBgColumns==='function'?pcBgColumns(p):{};
