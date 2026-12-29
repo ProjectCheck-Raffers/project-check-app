@@ -4,7 +4,6 @@ let activeSiteLayoutBaseLayer='satellite',activeSiteLayoutProjectId=null;
 let activeSiteLayoutEntrance=null,activeSiteLayoutEntranceMarker=null,activeSiteLayoutPlacingEntrance=false;
 // A new building is placed with its length running east-west (wider than tall), as in the plan drawing. Width is the span.
 const SITE_LAYOUT_DEFAULT_ANGLE=90;
-const SITE_LAYOUT_BOUNDARY_HELP='Draw one line around your whole site boundary. Click each corner, then click the first point to close it.';
 const SITE_LAYOUT_CLOSE_PIXELS=16;
 const SITE_LAYOUT_NOTE_MOUSE='The page scrolls as normal over the map. Click the map, or hold Ctrl (Cmd on a Mac), to zoom with the mouse wheel.';
 const SITE_LAYOUT_NOTE_TOUCH='The page scrolls as normal over the map. Pinch to zoom, drag with two fingers to move the map.';
@@ -60,7 +59,7 @@ function setSiteLayoutEntrance(ll,quiet){
 function toggleSiteLayoutEntranceMode(){
  activeSiteLayoutPlacingEntrance=!activeSiteLayoutPlacingEntrance;
  document.querySelector('#siteLayoutMap')?.classList.toggle('is-placing-entrance',activeSiteLayoutPlacingEntrance);
- siteLayoutBoundaryStatus(activeSiteLayoutPlacingEntrance?'Tap or click the map where vehicles and people enter the site.':SITE_LAYOUT_BOUNDARY_HELP);
+ siteLayoutBoundaryStatus(activeSiteLayoutPlacingEntrance?'Tap or click the map where vehicles and people enter the site.':'');
  refreshSiteLayoutBoundaryUI()
 }
 function removeSiteLayoutEntrance(){
@@ -166,12 +165,20 @@ const project=getP(activeSiteLayoutProjectId);
 if(project?.facts?.siteLayoutStatus==='confirmed'&&!(typeof stage1BoundaryGateBlocks==='function'&&stage1BoundaryGateBlocks(project)))return 'done';
 return activeSiteLayoutBuildingConfirmed?'boundaries':'building'
 }
+// 29 Dec 2026: plain-English next step for a first-time client. Follows the same step as the main button.
+const SITE_LAYOUT_HELPER={
+ building:"Zoom in on your site using the + and − buttons, or scroll with your mouse or pinch on a phone. Drag the green handle to move your building into place, and drag ↻ to turn it. When it's in the right spot, press <strong>Confirm building position</strong>.",
+ boundaries:"Now draw your full site boundary. Click each corner of your site in turn, all the way round, then click your first point again to close the line. Zoom in for accuracy, and use <strong>Undo</strong> if you misplace a point. Your whole boundary is needed to check planning rules and fire distances. When it's closed, press <strong>Confirm site layout</strong>.",
+ done:"Your site layout is saved. Press <strong>Continue to Building Design</strong> to add your doors. You can still change the building or boundary with <strong>Edit</strong>."
+};
 function refreshSiteLayoutBoundaryUI(){
 const panel=document.querySelector('#siteLayoutBoundaryStep'),main=document.querySelector('#siteLayoutMainBtn');
 const confirmedState=document.querySelector('#siteLayoutBuildingConfirmedState');
 const step=siteLayoutStep();
 if(confirmedState)confirmedState.hidden=!activeSiteLayoutBuildingConfirmed;
 if(panel)panel.hidden=!activeSiteLayoutBuildingConfirmed;
+const helper=document.querySelector('#siteLayoutHelper');
+if(helper&&helper.innerHTML!==SITE_LAYOUT_HELPER[step])helper.innerHTML=SITE_LAYOUT_HELPER[step];
 if(main){
  main.dataset.step=step;
  main.textContent=step==='building'?'Confirm building position':step==='boundaries'?'Confirm site layout':'Continue to Building Design'
@@ -411,7 +418,7 @@ save();
 activeSiteLayoutBuildingConfirmed=true;
 configureSiteLayoutMapInteractions();
 siteLayoutStatus('Building confirmed.');
-siteLayoutBoundaryStatus(SITE_LAYOUT_BOUNDARY_HELP);
+siteLayoutBoundaryStatus('');
 refreshSiteLayoutBoundaryUI();
 document.querySelector('#siteLayoutBoundaryStep')?.scrollIntoView({behavior:'smooth',block:'nearest'})
 }
@@ -452,7 +459,7 @@ refreshSiteLayoutBoundaryUI();
 window.scrollTo(keepX,keepY)
 }
 // 12 Dec 2026: drawing the site boundary is mandatory. The Skip button is removed; confirming with no boundary is blocked.
-const SITE_LAYOUT_BOUNDARY_REQUIRED='Draw your site boundary on the map to continue.';
+const SITE_LAYOUT_BOUNDARY_REQUIRED='Please finish your boundary all the way round and click your first point to close it.';
 function confirmSiteLayout(id){
 const p=getP(id),dims=siteLayoutDims(p);
 if(!p||!dims.ready)return alert('Building width and length are required.');
@@ -541,15 +548,17 @@ ${projectJourneyNav(p,"siteLayout","yourProject")}
   <div class="site-layout-map-key" aria-hidden="true"><span><i class="is-building"></i> Building</span><span><i class="is-boundary"></i> Boundary</span></div>
  </div>
  <p id="siteLayoutStatus" class="map-status">${savedMatches?'Saved position loaded.':'Drag the green handle to move. Drag ↻ to rotate.'}</p>
+ <p id="siteLayoutHelper" class="site-layout-helper-note" role="note" aria-live="polite">${SITE_LAYOUT_HELPER[siteLayoutStep()]}</p>
  <div id="siteLayoutBuildingConfirmedState" class="site-layout-building-confirmed" ${activeSiteLayoutBuildingConfirmed?'':'hidden'}><strong>✓ Building confirmed</strong><button class="btn secondary" onclick="editSiteLayoutBuilding()">Edit</button></div>
  <p class="site-layout-disclaimer">Approximate layout only, not surveyed or approved.</p>
 </section>
 <section id="siteLayoutBoundaryStep" class="stage1-tech-card site-layout-boundary-card" ${activeSiteLayoutBuildingConfirmed?'':'hidden'}>
  <h2>Mark your site boundary</h2>
  <p id="siteLayoutBoundaryCount" class="map-status"></p>
- <p id="siteLayoutBoundaryStatus" class="map-status">${SITE_LAYOUT_BOUNDARY_HELP}</p>
+ <p id="siteLayoutBoundaryStatus" class="map-status"></p>
  <div class="site-layout-boundary-controls"><button id="undoSiteLayoutBoundaryBtn" type="button" class="btn secondary" onclick="undoSiteLayoutBoundaryPoint()">Undo</button><button id="finishSiteLayoutBoundaryBtn" type="button" class="btn secondary" onclick="finishSiteLayoutBoundary()">Done</button></div>
- <div class="site-layout-boundary-controls site-layout-entrance-controls"><button id="siteLayoutEntranceBtn" type="button" class="btn secondary" aria-pressed="false" onclick="toggleSiteLayoutEntranceMode()">Mark site entrance (optional)</button><button id="siteLayoutEntranceRemoveBtn" type="button" class="btn secondary" onclick="removeSiteLayoutEntrance()" hidden>Remove</button></div>
+ <div class="site-layout-boundary-controls site-layout-entrance-controls"><button id="siteLayoutEntranceBtn" aria-describedby="siteLayoutEntranceHelp" type="button" class="btn secondary" aria-pressed="false" onclick="toggleSiteLayoutEntranceMode()">Mark site entrance (optional)</button><button id="siteLayoutEntranceRemoveBtn" type="button" class="btn secondary" onclick="removeSiteLayoutEntrance()" hidden>Remove</button></div>
+ <p id="siteLayoutEntranceHelp" class="site-layout-entrance-help">Optional: click where vehicles enter the site.</p>
 </section>
 <div class="site-layout-sticky-actions">
  <span id="siteLayoutActionSummary"></span>

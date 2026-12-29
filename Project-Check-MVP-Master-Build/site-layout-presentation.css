@@ -2313,3 +2313,9 @@ html:has(body[data-page="siteLayout"]){scroll-padding-bottom:140px}
  body[data-page="siteLayout"] .site-layout-map .maplibregl-ctrl-top-right{top:8px;right:4px;z-index:6}
  body[data-page="siteLayout"] .site-layout-map .maplibregl-ctrl-group button{width:44px;height:44px}
 }
+
+/* Site Layout step instructions and entrance hint. */
+body[data-page="siteLayout"] .site-layout-helper-note{display:block;margin:0 0 12px;padding:6px 10px;border-left:3px solid #cfe3d6;background:#f3faf5;border-radius:0 8px 8px 0;color:#53645a;font-size:14px;line-height:1.45;overflow-wrap:anywhere;scroll-margin-top:84px;scroll-margin-bottom:140px}
+body[data-page="siteLayout"] .site-layout-helper-note strong{color:#071b33;font-weight:800}
+body[data-page="siteLayout"] .site-layout-entrance-help{margin:6px 0 0;color:#53645a;font-size:13px;line-height:1.45}
+body[data-page="siteLayout"] #siteLayoutBoundaryStatus:empty{display:none}
