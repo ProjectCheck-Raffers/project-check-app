@@ -4,7 +4,6 @@ let activeSiteLayoutBaseLayer='satellite',activeSiteLayoutProjectId=null;
 let activeSiteLayoutEntrance=null,activeSiteLayoutEntranceMarker=null,activeSiteLayoutPlacingEntrance=false;
 // A new building is placed with its length running east-west (wider than tall), as in the plan drawing. Width is the span.
 const SITE_LAYOUT_DEFAULT_ANGLE=90;
-const SITE_LAYOUT_BOUNDARY_HELP='Draw one line around your whole site boundary. Click each corner, then click the first point to close it.';
 const SITE_LAYOUT_CLOSE_PIXELS=16;
 const SITE_LAYOUT_NOTE_MOUSE='The page scrolls as normal over the map. Click the map, or hold Ctrl (Cmd on a Mac), to zoom with the mouse wheel.';
 const SITE_LAYOUT_NOTE_TOUCH='The page scrolls as normal over the map. Pinch to zoom, drag with two fingers to move the map.';
@@ -60,7 +59,7 @@ function setSiteLayoutEntrance(ll,quiet){
 function toggleSiteLayoutEntranceMode(){
  activeSiteLayoutPlacingEntrance=!activeSiteLayoutPlacingEntrance;
  document.querySelector('#siteLayoutMap')?.classList.toggle('is-placing-entrance',activeSiteLayoutPlacingEntrance);
- siteLayoutBoundaryStatus(activeSiteLayoutPlacingEntrance?'Tap or click the map where vehicles and people enter the site.':SITE_LAYOUT_BOUNDARY_HELP);
+ siteLayoutBoundaryStatus(activeSiteLayoutPlacingEntrance?'Tap or click the map where vehicles and people enter the site.':'');
  refreshSiteLayoutBoundaryUI()
 }
 function removeSiteLayoutEntrance(){
@@ -419,7 +418,7 @@ save();
 activeSiteLayoutBuildingConfirmed=true;
 configureSiteLayoutMapInteractions();
 siteLayoutStatus('Building confirmed.');
-siteLayoutBoundaryStatus(SITE_LAYOUT_BOUNDARY_HELP);
+siteLayoutBoundaryStatus('');
 refreshSiteLayoutBoundaryUI();
 document.querySelector('#siteLayoutBoundaryStep')?.scrollIntoView({behavior:'smooth',block:'nearest'})
 }
@@ -556,7 +555,7 @@ ${projectJourneyNav(p,"siteLayout","yourProject")}
 <section id="siteLayoutBoundaryStep" class="stage1-tech-card site-layout-boundary-card" ${activeSiteLayoutBuildingConfirmed?'':'hidden'}>
  <h2>Mark your site boundary</h2>
  <p id="siteLayoutBoundaryCount" class="map-status"></p>
- <p id="siteLayoutBoundaryStatus" class="map-status">${SITE_LAYOUT_BOUNDARY_HELP}</p>
+ <p id="siteLayoutBoundaryStatus" class="map-status"></p>
  <div class="site-layout-boundary-controls"><button id="undoSiteLayoutBoundaryBtn" type="button" class="btn secondary" onclick="undoSiteLayoutBoundaryPoint()">Undo</button><button id="finishSiteLayoutBoundaryBtn" type="button" class="btn secondary" onclick="finishSiteLayoutBoundary()">Done</button></div>
  <div class="site-layout-boundary-controls site-layout-entrance-controls"><button id="siteLayoutEntranceBtn" aria-describedby="siteLayoutEntranceHelp" type="button" class="btn secondary" aria-pressed="false" onclick="toggleSiteLayoutEntranceMode()">Mark site entrance (optional)</button><button id="siteLayoutEntranceRemoveBtn" type="button" class="btn secondary" onclick="removeSiteLayoutEntrance()" hidden>Remove</button></div>
  <p id="siteLayoutEntranceHelp" class="site-layout-entrance-help">Optional: click where vehicles enter the site.</p>

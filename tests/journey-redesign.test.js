@@ -483,7 +483,9 @@ test('Site Layout: footprint sides are true metres (longitude scaled by cos lati
   }
   const src = read('site-layout.js'), css = read('site-layout-presentation.css');
   assert(/SITE_LAYOUT_DEFAULT_ANGLE=90/.test(src));
-  assert(src.includes('Draw one line around your whole site boundary. Click each corner, then click the first point to close it.'));
+  assert(!src.includes('Draw one line around your whole site boundary. Click each corner, then click the first point to close it.'));
+  assert(src.includes('<p id="siteLayoutBoundaryStatus" class="map-status"></p>'));
+  assert(src.includes('Now draw your full site boundary.'));
   assert(/site-layout-map-key i\.is-boundary\{border-color:#a15c00\}/.test(css) && /'line-color':'#a15c00'/.test(src), 'legend colour matches the line');
   assert(/scrollTo\(keepX,keepY\)/.test(src), 'Done keeps the page position');
   const app = read('app.js');

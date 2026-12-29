@@ -96,6 +96,7 @@ test('Site Layout help: initial render, including restored projects, places the 
  h.p.facts.relevantBoundaries=[[{lat:51.14,lng:-1.16},{lat:51.16,lng:-1.16},{lat:51.16,lng:-1.14},{lat:51.14,lng:-1.16}]];
  h.ctx.siteLayout('p1');
  assert(h.ctx.app.innerHTML.includes(third));
+ assert.match(h.ctx.app.innerHTML,/<p id="siteLayoutBoundaryStatus" class="map-status"><\/p>/);
  assert.match(h.ctx.app.innerHTML,/<p id="siteLayoutStatus"[^\n]*<\/p>\n <p id="siteLayoutHelper"/);
  assert.match(h.ctx.app.innerHTML,/Mark site entrance \(optional\)<\/button>[\s\S]*?<p id="siteLayoutEntranceHelp"[^>]*>Optional: click where vehicles enter the site\.<\/p>/);
  for(const t of [first,second,third])assert.doesNotMatch(t,/32\s*m|m²|\bha\b/);
@@ -103,6 +104,19 @@ test('Site Layout help: initial render, including restored projects, places the 
 
 test('Site Layout help: updated assets use the same cache version on every page',()=>{
  for(const f of ['index.html','stage-2.html','pricing.html','privacy.html','terms.html']){
-   for(const a of ['site-layout.js','app.js','site-layout-presentation.css'])assert(read(f).includes(a+'?v=sl-help-20261229a'),f+' '+a);
+   for(const a of ['site-layout.js','app.js','site-layout-presentation.css'])assert(read(f).includes(a+'?v=sl-help-20261229b'),f+' '+a);
  }
+});
+
+test('Site Layout boundary card: no duplicate default instruction, dynamic status remains',()=>{
+ const h=load();
+ confirmBuilding(h);
+ const status=h.nodes.get('#siteLayoutBoundaryStatus');
+ h.run('activeSiteLayoutBoundaryDraft=[{lat:51.14,lng:-1.16},{lat:51.16,lng:-1.16},{lat:51.16,lng:-1.14}]');
+ h.ctx.finishSiteLayoutBoundary();
+ assert.strictEqual(status.textContent,'Boundary drawn. Confirm site layout when you are happy with it.');
+ h.ctx.siteLayoutBoundaryStatus('Tap or click the map where vehicles and people enter the site.');
+ h.run('activeSiteLayoutPlacingEntrance=true');
+ h.ctx.toggleSiteLayoutEntranceMode();
+ assert.strictEqual(status.textContent,'');
 });
