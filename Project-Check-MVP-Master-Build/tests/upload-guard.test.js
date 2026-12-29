@@ -184,7 +184,9 @@ test('wiring: every upload input goes through the shared guard',()=>{
  assert.match(rep,/UploadGuard\.prepare/);assert.match(rep,/extractEvidenceText\(prep\.original\)/);assert.match(rep,/\.\.\.entry/);
  const q=app.slice(app.indexOf('async function addQuote'),app.indexOf('function requestThreeSuppliers'));
  assert.match(q,/UploadGuard\.prepare\(file,\{allowed:UploadGuard\.QUOTE_ALLOWED\}\)/);assert.match(q,/extractEvidenceText\(prep\.original\)/);
- for(const id of['ypUploadInput','workspaceDocumentFiles','projectDocumentFiles'])assert.match(app,new RegExp(id));
+ // 29 Dec 2026: the Stage 1 upload inputs (ypUploadInput, workspaceDocumentFiles) are removed; uploads only happen in Stage 2.
+ for(const id of['ypUploadInput','workspaceDocumentFiles'])assert.doesNotMatch(app,new RegExp(id));
+ for(const id of['projectDocumentFiles','s2files'])assert.match(app,new RegExp(id));
  assert.match(app,/uploadProjectFiles\(p,input,/);assert.match(app,/data-s2-input/);
  // no alerts for upload errors
  const note=app.slice(app.indexOf('function uploadNote'),app.indexOf('async function uploadProjectFiles'));

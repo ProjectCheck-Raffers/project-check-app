@@ -126,14 +126,14 @@ test('empty, partial and odd project objects do not throw',()=>{
  assert.doesNotMatch(all,/\.dxf|Excel/i);
 });
 
-test('app.js keeps Stage 1 to upload tips and Stage 2 to tips plus the missing-info panel',()=>{
+test('app.js keeps Stage 1 free of upload tips and Stage 2 to tips plus the missing-info panel',()=>{
  const app=read('app.js');
  const slice=(start,len)=>{const i=app.indexOf(start);assert.ok(i>=0,start);return app.slice(i,i+len)};
- // Stage 1: Your Project, workspace upload card
- const yp=slice('function yourProjectUploadPanel',1400);
- assert.match(yp,/uploadTipsHTML\(\)/);assert.doesNotMatch(yp,/stage2GuidancePanelHTML/);
- const ws=app.slice(app.indexOf('id="workspaceDocumentFiles"')-200,app.indexOf('id="workspaceDocumentFiles"')+900);
- assert.match(ws,/uploadTipsHTML\(\)/);assert.doesNotMatch(ws,/stage2GuidancePanelHTML/);
+ // Stage 1: Your Project and the workspace no longer have an upload box, so no upload tips there (29 Dec 2026).
+ const yp=slice('function yourProjectUploadPanel',400);
+ assert.doesNotMatch(yp,/uploadTipsHTML|stage2GuidancePanelHTML/);
+ assert.doesNotMatch(app,/workspaceDocumentFiles/);
+ assert.doesNotMatch(slice('function stage1Workspace',9000),/uploadTipsHTML/);
  // Documents page: panel only when unlocked
  assert.match(app,/<div id="projectStage2Guidance">\$\{stage2UploadsUnlocked\(p\)\?stage2GuidancePanelHTML\(p\):''\}<\/div>/);
  assert.match(app,/function stage2UploadsUnlocked\(p\)/);
