@@ -1,9 +1,12 @@
 // Project Check — Stage 2 background checks (quotation / design summary only).
 //
-// Founder instruction, 14 Nov 2026. These checks run after Building Design is
-// confirmed and are shown ONLY on the Stage 2 design summary (#quotationSummary),
-// the Stage 2 summary and the Quotations page. They are never shown in Building
-// Design, Stage 1, the free report or Site Layout.
+// Founder instruction, 14 Nov 2026, updated 29 Dec 2026. These checks run after
+// Building Design is confirmed and are shown on the Stage 2 design summary
+// (#quotationSummary), the Stage 2 summary and the Quotations page. From 29 Dec
+// 2026 the indicative fire exits (industrial only) are ALSO drawn on the Building
+// Design plan and elevations once the design is confirmed, with the short note
+// PC_FIRE_EXIT_NOTE, and are removed when Edit Building Design is clicked. They are
+// never shown on Stage 1 pages, the free report or Site Layout.
 //
 // 1) Distance to boundary — per wall (Elevation A–D, as Building Design), minimum
 //    segment-to-segment distance from the saved footprint corners to the user-drawn

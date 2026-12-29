@@ -1015,26 +1015,42 @@ function buildingDesignLeafDoorSvg(x,y,w,h,opts={}){
 }
 // Auto-placed indicative fire exits (background-checks.js, p.backgroundChecks):
 // shown read-only on the Building Design plan and elevations ONLY while the design
-// is confirmed and locked. Never stored in geometry.doors; Edit Building Design
-// deletes them (editConfirmedBuildingDesign -> pcFireExitClear).
-// Stage 1 names risks only: until Stage 1 is complete the Building Design page shows no indicative fire exits, no steel grid or
-// wind figures and no roller-door comparison. Fire exits show only if the client added them. Stage 2 (Review doors & drawing) shows them.
+// is confirmed and locked, and only for industrial buildings. Never stored in
+// geometry.doors; Edit Building Design deletes them (editConfirmedBuildingDesign
+// -> pcFireExitClear). Founder rule, 29 Dec 2026: once the client confirms the
+// design they appear here, even if Stage 1 is not yet complete.
+// Stage 1 still hides the steel grid, wind figures, roller-door comparison and the
+// fire-exit option on this page (buildingDesignStage1Only).
 function buildingDesignStage1Only(project){return Boolean(project)&&!project.stage1Complete}
 function buildingDesignAutoFireDoors(){
-  // Indicative fire exits (FE1, FE2 ...) are Stage 2 only. Building Design is a Stage 1 page, so none are drawn or listed here.
-  return [];
+  const state=activeBuildingDesign;
+  if(!state||!state.locked||state.editingConfirmed||typeof pcBackgroundChecksFor!=='function')return [];
+  const p=getP(state.projectId);
+  if(!p||typeof pcFireExitIsIndustrial!=='function'||!pcFireExitIsIndustrial(p)||!(typeof pcFireExitDesignConfirmed!=='function'||pcFireExitDesignConfirmed(p)))return [];
+  const before=p.backgroundChecks?p.backgroundChecks.sourceFingerprint:null;
+  let checks=null;
+  try{checks=pcBackgroundChecksFor(p)}catch(error){return []}
+  if((checks?checks.sourceFingerprint:null)!==before)save();
+  return ((checks&&checks.fireExits&&checks.fireExits.doors)||[]).map(door=>({...door,type:'fireExit',height:Number(door.height)||2.1}));
+}
+function buildingDesignFireNoteSync(){
+  const note=document.querySelector('#buildingDesignFireNote');
+  if(!note)return;
+  const show=buildingDesignAutoFireDoors().length>0;
+  note.hidden=!show;
+  note.textContent=show&&typeof PC_FIRE_EXIT_NOTE==='string'?PC_FIRE_EXIT_NOTE:''
 }
 function buildingDesignSvgFireDoor(door,geometry,x0,x1,yFloor,yEave,wallLength){
   const width=Math.max(10,(Number(door.width)||0)/wallLength*(x1-x0));
   const height=Math.max(16,(Number(door.height)||2.1)/(Number(geometry.eaveHeight)||1)*(yFloor-yEave));
-  const x=x0+(Number(door.offset)||0)/wallLength*(x1-x0),y=yFloor-height,title='Indicative fire exit '+door.ref+(door.subtype==='double'?' (double fire door)':' (single fire door)');
+  const x=x0+(Number(door.offset)||0)/wallLength*(x1-x0),y=yFloor-height,title='Fire exit (indicative) '+door.ref+(door.subtype==='double'?' (double fire door)':' (single fire door)');
   return '<g class="bd-auto-fire-door" data-fire-exit="'+esc(door.ref)+'" aria-label="'+esc(title)+'"><title>'+esc(title)+'</title>'+buildingDesignLeafDoorSvg(x,y,width,height,{double:door.subtype==='double',fire:true})+
     '<text x="'+(x+width/2)+'" y="'+Math.max(24,y-10)+'" text-anchor="middle" class="bd-opening-label bd-fire-label">'+esc(door.ref)+'</text></g>'
 }
 function buildingDesignPlanFireDoor(door,geometry,x,y,width,height){
   const {x1,y1,x2,y2}=buildingDesignPlanOpeningGeometry(door,geometry,x,y,width,height);
   const inward=door.wall==='front'?[-1,0]:door.wall==='back'?[1,0]:door.wall==='left'?[0,1]:[0,-1];
-  const nx=inward[0],ny=inward[1],title='Indicative fire exit '+door.ref;
+  const nx=inward[0],ny=inward[1],title='Fire exit (indicative) '+door.ref;
   const leafDoor={...door,type:'personnel',subtype:door.subtype==='double'?'double':undefined};
   const bar='<line x1="'+(x1+nx*5)+'" y1="'+(y1+ny*5)+'" x2="'+(x2+nx*5)+'" y2="'+(y2+ny*5)+'" class="bd-plan-fire-pushbar"/>';
   // Tag outside the wall, except Elevation C where the width dimension sits outside.
@@ -1224,6 +1240,7 @@ function buildingDesignRenderDrawing(){
   const host=document.querySelector('#buildingDesignCanvas');
   if(host){
     host.innerHTML=activeBuildingDesign.view==='plan'?buildingDesignPlanSvg():buildingDesignElevationSvg();
+    buildingDesignFireNoteSync();
     host.querySelectorAll('.bd-opening[data-door-id]').forEach(node=>node.addEventListener('keydown',event=>buildingDesignOpeningKey(event,node.dataset.doorId)));
     host.querySelectorAll('.bd-plan-skylight[data-skylight-id]').forEach(node=>node.addEventListener('keydown',event=>buildingDesignOpeningKey(event,node.dataset.skylightId)));
     host.querySelectorAll('.bd-plan-solar[data-solar-id]').forEach(node=>node.addEventListener('keydown',event=>buildingDesignOpeningKey(event,node.dataset.solarId)))
@@ -1375,7 +1392,7 @@ function buildingDesignFindOpeningMarkup(){
   const state=activeBuildingDesign,geometry=state.geometry,selectedId=state.selectedDoorId;
   const kindOrder={roller:0,personnel:1,double:2,window:3};
   const fireDoors=buildingDesignAutoFireDoors();
-  const option=item=>'<option value="'+esc(item.id)+'"'+(item.id===selectedId?' selected':'')+'>'+esc((item.ref?item.ref+' · ':'')+(item.type==='fireExit'?'Indicative fire exit '+item.ref:buildingDesignDoorName(item)))+'</option>';
+  const option=item=>'<option value="'+esc(item.id)+'"'+(item.id===selectedId?' selected':'')+'>'+esc((item.ref?item.ref+' · ':'')+(item.type==='fireExit'?'Fire exit (indicative) '+item.ref:buildingDesignDoorName(item)))+'</option>';
   const groups=['a','b','c','d'].map(key=>{
     const wall=BUILDING_DESIGN_VIEWS[key].wall;
     const items=geometry.doors.filter(door=>door.wall===wall).sort((first,second)=>(kindOrder[buildingDesignOpeningKind(first)]??9)-(kindOrder[buildingDesignOpeningKind(second)]??9)||(Number(first.offset)||0)-(Number(second.offset)||0));
@@ -1522,7 +1539,7 @@ function buildingDesignToggleFireInfo(){
 // left or right of that roller door (viewed from outside) — nowhere else. The
 // choice is stored at p.buildingDesign.fireExitRollerSides and placement re-runs.
 function buildingDesignFireExitSideControls(state,p){
-  if(!state.locked||state.editingConfirmed)return '';
+  if(!state.locked||state.editingConfirmed||buildingDesignStage1Only(p))return '';
   const doors=buildingDesignAutoFireDoors().filter(door=>door.rollerAdjacent&&door.forRollerId);
   if(!doors.length)return '';
   return '<div class="bd-fire-side-controls" id="buildingDesignFireExitSides"><strong>Fire exit beside each roller door</strong>'+doors.map(door=>{
@@ -1988,7 +2005,7 @@ function buildingLayout(id){
   app.innerHTML='<main class="building-design-page">'+projectJourneyNav(p,'buildingLayout','siteLayout')+
     '<header class="bd-page-header"><div><div class="bd-breadcrumb">'+esc(p.name)+' / Stage 1 / Building Design</div><h1>Design your building</h1><p>Position doors on the correct elevation, check the dimensions, then confirm the preliminary design.</p></div><dl class="bd-project-facts"><div><dt>'+esc(p.name)+'</dt><dd>'+esc(buildingDesignAddress(p))+'</dd><span>'+Number(geometry.length).toFixed(1)+' m × '+Number(geometry.width).toFixed(1)+' m · Eaves height '+Number(geometry.eaveHeight).toFixed(1)+' m'+(roofPitch?' · Roof pitch '+buildingDesignRound(roofPitch,1)+'°':'')+' · Indicative ridge '+Number(geometry.ridgeHeight).toFixed(2)+' m</span></div></dl></header>'+
     (source.dimensionsChanged?'<div class="bd-source-warning">Project dimensions or roof pitch changed after the last saved geometry. This design has been refreshed from the current project facts and must be reviewed again.</div>':'')+
-    buildingDesignSiteReferenceMarkup()+'<div class="building-design-grid"><section class="bd-workspace" aria-label="Building drawing workspace"><div id="buildingDesignTabs" class="bd-view-tabs" role="toolbar" aria-label="Drawing views"></div><div class="bd-canvas-shell"><div id="buildingDesignCanvas" class="bd-canvas"></div></div><div class="bd-workspace-footer"><p>Drag an opening along the elevation or enter exact dimensions in the control panel.</p><div><button id="buildingDesignUndo" type="button" class="btn secondary" onclick="buildingDesignUndo()">Undo</button><button id="buildingDesignRedo" type="button" class="btn secondary" onclick="buildingDesignRedo()">Redo</button><button type="button" class="btn secondary" onclick="buildingDesignFitView()">Fit view</button><span class="bd-zoom-controls"><button type="button" aria-label="Zoom out" onclick="buildingDesignZoom(-.1)">−</button><b id="buildingDesignZoom">100%</b><button type="button" aria-label="Zoom in" onclick="buildingDesignZoom(.1)">＋</button></span><button id="buildingDesignResetButton" type="button" class="btn secondary" '+(activeBuildingDesign.locked?'disabled':'')+' onclick="buildingDesignReset()">Reset</button></div></div></section><aside id="buildingDesignControls" class="bd-controls" aria-label="Building controls"></aside></div><div id="buildingDesignPhoneFire" class="bd-phone-only"></div>'+
+    buildingDesignSiteReferenceMarkup()+'<div class="building-design-grid"><section class="bd-workspace" aria-label="Building drawing workspace"><div id="buildingDesignTabs" class="bd-view-tabs" role="toolbar" aria-label="Drawing views"></div><div class="bd-canvas-shell"><div id="buildingDesignCanvas" class="bd-canvas"></div></div><p id="buildingDesignFireNote" class="bd-fire-note" role="note" hidden></p><div class="bd-workspace-footer"><p>Drag an opening along the elevation or enter exact dimensions in the control panel.</p><div><button id="buildingDesignUndo" type="button" class="btn secondary" onclick="buildingDesignUndo()">Undo</button><button id="buildingDesignRedo" type="button" class="btn secondary" onclick="buildingDesignRedo()">Redo</button><button type="button" class="btn secondary" onclick="buildingDesignFitView()">Fit view</button><span class="bd-zoom-controls"><button type="button" aria-label="Zoom out" onclick="buildingDesignZoom(-.1)">−</button><b id="buildingDesignZoom">100%</b><button type="button" aria-label="Zoom in" onclick="buildingDesignZoom(.1)">＋</button></span><button id="buildingDesignResetButton" type="button" class="btn secondary" '+(activeBuildingDesign.locked?'disabled':'')+' onclick="buildingDesignReset()">Reset</button></div></div></section><aside id="buildingDesignControls" class="bd-controls" aria-label="Building controls"></aside></div><div id="buildingDesignPhoneFire" class="bd-phone-only"></div>'+
     (projectIsSteelFreeStanding(facts)?'<div id="buildingDesignRollerComparison"></div>':'')+
     '<p class="bd-disclaimer">This page is a drawing guide only. It does not check the structure, fire safety, planning or the exact position on site.</p><div id="buildingDesignPhoneReport" class="bd-phone-only"></div>'+
     '<section id="buildingDesignActions" class="bd-persistent-actions" aria-label="Building design actions"></section><div id="buildingDesignLive" class="sr-only" aria-live="polite"></div></main>';

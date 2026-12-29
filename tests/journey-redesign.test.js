@@ -906,3 +906,48 @@ test('drawing title-block date is UK DD/MM/YYYY', () => {
   assert(uk.test(ctx.buildingDrawingSVG(p, { stage1: true, narrow: true })), 'narrow date DD/MM/YYYY');
   assert(uk.test(ctx.buildingDrawingSVG(p, { stage1: true })), 'wide date DD/MM/YYYY');
 });
+
+// 29 Dec 2026: indicative fire exits are drawn on the Building Design plan and elevations once the design is confirmed.
+function confirmedDesign(ctx, facts = {}) {
+  const p = baseProject({ facts: Object.assign(baseProject().facts, facts) });
+  p.geometry = ctx.buildGeometry(p);
+  ctx.setProjects([p]);
+  // Confirm as the page does: geometry from the source facts, fingerprint of that geometry.
+  p.geometry = ctx.run('buildingDesignSourceGeometry(state.projects[0]).geometry');
+  p.buildingDesign = { status: 'confirmed', sourceFingerprint: ctx.run('buildingDesignFingerprint(state.projects[0],state.projects[0].geometry)') };
+  ctx.run(`activeBuildingDesign={projectId:${JSON.stringify(ID)},locked:true,editingConfirmed:false,view:'plan',zoom:1,geometry:state.projects[0].geometry,selectedDoorId:null,rotation:0}`);
+  return p;
+}
+test('29 Dec: confirmed industrial design shows indicative fire exits on Building Design (plan and elevations), even before Stage 1 is complete', () => {
+  const ctx = loadApp();
+  const p = confirmedDesign(ctx);
+  assert.strictEqual(p.stage1Complete, false);
+  const doors = ctx.run('buildingDesignAutoFireDoors()');
+  assert(doors.length > 0 && doors.every(d => d.type === 'fireExit'), 'fire exits returned');
+  assert(/bd-auto-fire-door/.test(ctx.run('buildingDesignPlanSvg()')) && /Fire exit \(indicative\)/.test(ctx.run('buildingDesignPlanSvg()')), 'plan');
+  const all = ['a', 'b', 'c', 'd'].map(v => { ctx.run(`activeBuildingDesign.view='${v}'`); return ctx.run('buildingDesignElevationSvg()'); }).join('');
+  assert(/bd-auto-fire-door/.test(all) && /bd-fire-pushbar/.test(all), 'elevations');
+  assert.strictEqual(JSON.stringify(p.geometry.doors.filter(d => d.type === 'fireExit' || /fire/i.test(d.id || ''))), '[]', 'never in geometry.doors');
+  assert(/PC_FIRE_EXIT_NOTE/.test(read('building-layout.js')) && /id="buildingDesignFireNote"/.test(read('building-layout.js')), 'note element wired');
+});
+test('29 Dec: no Building Design fire exits before confirmation, after Edit Building Design, or for non-industrial use', () => {
+  const ctx = loadApp();
+  const p = confirmedDesign(ctx);
+  const confirmed = p.buildingDesign;
+  p.buildingDesign = { status: 'draft' };
+  assert.strictEqual(ctx.run('buildingDesignAutoFireDoors()').length, 0, 'before confirmation');
+  p.buildingDesign = confirmed;
+  ctx.run('activeBuildingDesign.editingConfirmed=true');
+  assert.strictEqual(ctx.run('buildingDesignAutoFireDoors()').length, 0, 'after Edit Building Design');
+  ctx.run('activeBuildingDesign.editingConfirmed=false;activeBuildingDesign.locked=false');
+  assert.strictEqual(ctx.run('buildingDesignAutoFireDoors()').length, 0, 'unlocked');
+  const ctx2 = loadApp();
+  confirmedDesign(ctx2, { buildingUse: 'Sports hall' });
+  assert.strictEqual(ctx2.run('buildingDesignAutoFireDoors()').length, 0, 'non-industrial');
+  assert(!/bd-auto-fire-door/.test(ctx2.run('buildingDesignPlanSvg()')));
+});
+test('29 Dec: Stage 1 report drawing never carries the indicative fire exits', () => {
+  const ctx = loadApp();
+  const p = confirmedDesign(ctx);
+  assert.strictEqual(ctx.pcDrawingFireExits(p, { stage1: true }).length, 0);
+});
