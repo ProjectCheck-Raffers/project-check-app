@@ -1293,15 +1293,25 @@ function stage1SteelEnvelopeMarkup(p){
   return `<section class="stage1-tech-card stage1-envelope-context" aria-label="Building envelope context"><h2>Building envelope context</h2><p>${esc(stage1KnownValue(p,"use")||"Building use not supplied")} · ${esc(projectTemperatureSummary(facts)||"Temperature conditions not supplied")}</p><p><strong>${esc(envelope.label)}</strong> · ${esc(envelope.text)}</p></section>`;
 }
 const ROLLER_ACCESS_OPTIONS=['HGV','Van','Forklift','Other'];
+// True when the saved roller facts are only a copy of an earlier drawing (written by
+// syncFactsFromGeometry via confirmDoors), not something the customer entered. Such a copy
+// goes stale when Building Design saves later, so it is never treated as a requirement.
+// A customer-entered list (any entry without geometry sources) or an empty list (including a
+// genuine 0) is not a copy.
+function stage1RollerFactsAreGeometryCopy(facts){
+  const list=Array.isArray(facts&&facts.rollerDoors)?facts.rollerDoors.filter(Boolean):[];
+  return list.length>0&&list.every(door=>door.widthSource==='geometry'&&door.heightSource==='geometry');
+}
 function stage1RollerOpeningComparison(p,drawing=p.geometry){
   const facts=projectFacts(p);
-  const requested=Array.isArray(facts.rollerDoors)?facts.rollerDoors.filter(Boolean):[];
-  const count=stage1HasValue(facts.rollerCount)?String(facts.rollerCount):'Not recorded';
+  const derived=stage1RollerFactsAreGeometryCopy(facts);
+  const requested=!derived&&Array.isArray(facts.rollerDoors)?facts.rollerDoors.filter(Boolean):[];
+  const count=!derived&&stage1HasValue(facts.rollerCount)?String(facts.rollerCount):'Not recorded';
   const drawn=Array.isArray(drawing?.doors)?drawing.doors.filter(door=>door?.type==='roller'):null;
   const needsReview=[];
   const comparable=door=>Number(door.width)>0&&Number(door.height)>0&&stage1HasValue(door.access);
   const key=door=>JSON.stringify([Number(door.width),Number(door.height),String(door.access).trim().toLowerCase()]);
-  if(count==='Not recorded'){
+  if(count==='Not recorded'&&!derived){
     needsReview.push('The customer vehicle-door count has not been recorded.');
   }else if(requested.length&&requested.some(door=>!comparable(door))){
     needsReview.push('Some saved roller-door requirements are missing a clear size or access type.');
@@ -1319,7 +1329,7 @@ function stage1RollerOpeningComparison(p,drawing=p.geometry){
       needsReview.push('The roller-door clear sizes or access types differ between the requirements and the drawing.');
     }
   }
-  return {requested,count,drawn,needsReview};
+  return {requested,count,drawn,needsReview,derived};
 }
 function stage1RollerOpeningDetails(door){
   const width=Number(door.width)>0?`${door.width} m`:'width not recorded';

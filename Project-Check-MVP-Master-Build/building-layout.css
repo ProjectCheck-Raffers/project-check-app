@@ -340,3 +340,5 @@ body[data-page="buildingLayout"] .sitefooter{display:none}
 .s2-siteplan .actions{margin-top:12px;flex-wrap:wrap}
 
 .bd-fire-note{margin:8px 0 0;padding:8px 12px;border-radius:10px;background:#f3faf5;border:1px solid #cfe3d6;font-size:.88rem;line-height:1.4;overflow-wrap:anywhere}.bd-fire-note[hidden]{display:none}
+
+.bd-full-summary{margin:16px 0;padding:14px 16px;border:1px solid #cfe3d6;border-radius:12px;background:#f3faf5}.bd-full-summary h2{margin:0 0 8px;font-size:1.15rem}.bd-full-summary h3{margin:12px 0 4px;font-size:1rem}.bd-full-summary dl{margin:0;display:grid;gap:6px}.bd-full-summary dt{font-weight:700}.bd-full-summary dd{margin:0;overflow-wrap:anywhere}.bd-full-summary ul{margin:0;padding-left:20px}.bd-full-summary li{overflow-wrap:anywhere}

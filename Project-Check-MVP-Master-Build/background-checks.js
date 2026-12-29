@@ -595,8 +595,17 @@ function pcBgSourceFingerprint(p) {
     PC_BG_CHECKS_VERSION, Number(g.width) || 0, Number(g.length) || 0, Number(g.eaveHeight) || 0, doors,
     (p.buildingDesign && p.buildingDesign.sourceFingerprint) || '', (p.buildingDesign && p.buildingDesign.confirmedAt) || '',
     fp.center || null, fp.corners || null, Number(fp.angle) || 0, facts.siteBoundaryStatus || '', facts.relevantBoundaries || null,
-    facts.buildingUse || facts.use || '', facts.buildingType || '', facts.personnelDoorsAsFireExits === true, pcFireExitRollerSides(p), pcFireExitBaySides(p), pcFireExitBayAnchors(p)
+    facts.buildingUse || facts.use || '', facts.buildingType || '', facts.personnelDoorsAsFireExits === true, pcFireExitRollerSides(p), pcFireExitBaySides(p), pcFireExitBayAnchors(p),
+    !!(p.buildingDesign && p.buildingDesign.fullDesignConfirmed)
   ]));
+}
+
+// Full design confirmed: the fire exits saved with it are reused as they are, so a later
+// recalculation (new fingerprint, reload, Stage 2) cannot move them. null = not locked.
+function pcFireExitFullDesignDoors(p) {
+  const bd = p && p.buildingDesign;
+  if (!bd || bd.fullDesignConfirmed !== true || bd.editing || !Array.isArray(bd.fullDesignFireExits) || !bd.fullDesignFireExits.length) return null;
+  return JSON.parse(JSON.stringify(bd.fullDesignFireExits));
 }
 
 function pcFireExitDesignConfirmed(p) {
@@ -659,7 +668,7 @@ function pcFireExitRefresh(p) {
       rule: '32 m rule: one fire exit every 32 m around the perimeter',
       limit: placement.limit || PC_FIRE_EXIT_MAX_TRAVEL, maxPerimeterGap: placement.maxPerimeterGap,
       feasible: placement.feasible, reason: placement.reason || null,
-      doors: placement.doors, note: PC_FIRE_EXIT_NOTE,
+      doors: pcFireExitFullDesignDoors(p) || placement.doors, note: PC_FIRE_EXIT_NOTE,
       personnelDoorsAsFireExits: rollerAdjacent, rollerAdjacentCount: placement.rollerAdjacentCount || 0
     };
   }
