@@ -21,10 +21,16 @@
   function fill(t, v) { return String(t || '').replace(/\{(\w+)\}/g, function (m, k) { return v && v[k] !== undefined ? v[k] : m; }); }
   function r1(n) { return Math.round(n * 10) / 10; }
 
-  // Same fallback as projectTemperatureCondition in app.js
+  // Same mapping as projectTemperatureCondition in app.js (heating level, 29 Dec 2026).
+  // Not heated and Frost protection only = unheated (exempt). Kept warm and Fully heated = heated. Temperature-controlled = other temperature.
+  // Without a valid heatingLevel an older project maps only from an explicitly stored temperatureCondition ("Ambient storage \u2014 unheated",
+  // or "Other temperature requirement" with a saved number). Anything else (including an old heated Yes / No) has no answer, so it needs info.
+  var HEATING_LEVEL_CONDITION = { 'not-heated': UNHEATED, 'frost-protection': UNHEATED, 'kept-warm': HEATED, 'fully-heated': HEATED, 'temperature-controlled': OTHER_TEMP };
   function temperatureCondition(f) {
-    if (f.temperatureCondition) return f.temperatureCondition;
-    return ({ Yes: 'Ambient working temperature \u2014 heated', No: 'Ambient storage \u2014 unheated', 'Not sure': 'Not sure yet' })[f.heated] || '';
+    if (f.heatingLevel && Object.prototype.hasOwnProperty.call(HEATING_LEVEL_CONDITION, f.heatingLevel)) return HEATING_LEVEL_CONDITION[f.heatingLevel];
+    if (f.temperatureCondition === UNHEATED) return UNHEATED;
+    if (f.temperatureCondition === OTHER_TEMP && num(f.requiredTemperatureC) !== null) return OTHER_TEMP;
+    return '';
   }
 
   // "How long do you need the building?" (Your project, 12 Dec 2026). Only "28 days or less" is a known short period;
@@ -107,6 +113,17 @@
     };
   }
 
+  // The heating level (facts.heatingLevel, "How will the building be heated?") is the one place the client answers this.
+  // When it is missing the check stays "need info" (never ok), but it adds no line of its own: the app already shows
+  // "Please choose: How will the building be heated?" and "How the building will be heated" for exactly this gap, so a
+  // second "Whether the building will be heated or cooled" line would be a duplicate. coveredBy says which answer covers it.
+  function heatingNeed(rule, measured) {
+    var e = entry(rule, NEED, measured);
+    e.needInfo = '';
+    e.coveredBy = 'heatingLevel';
+    return e;
+  }
+
   var CHECKS = {
     B_BOUNDARY: function (r, i) {
       // Distance only. The cladding fire rating is not asked; standard PIR is never treated as unprotected by default.
@@ -170,7 +187,7 @@
       var m = { heating: i.heating, services: i.services, use: i.use };
       if (i.heating === UNHEATED) return [entry(r, OK, m)];
       if (i.heating === HEATED || i.heating === OTHER_TEMP) return [entry(r, NOTE, m)];
-      var e = entry(r, NEED, m); e.needInfo = r.needInfoHeating || r.needInfo; return [e];
+      return [heatingNeed(r, m)];
     },
 
     // ---- Added rules (approved:false unless rules.json says otherwise). Fact keys are documented in README.md. ----
@@ -263,7 +280,8 @@
       return [entry(r, unknown || !i.fireWall ? NEED : OK, { nearBoundary: near, fireWall: i.fireWall })];
     },
     L_ROOFLIGHT_U_QUOTE: function (r, i) {
-      if (!i.rooflights || i.heating === 'Not sure yet' || !i.heating) return [entry(r, NEED)];
+      if (!i.rooflights) return [entry(r, NEED)];
+      if (i.heating === 'Not sure yet' || !i.heating) return [heatingNeed(r)];
       return [entry(r, i.rooflights === 'Yes' && i.heating === HEATED ? NOTE : OK)];
     },
     M_ACCESS: function (r, i) {
@@ -271,7 +289,7 @@
       return [entry(r, i.services === 'Yes' ? PROBLEM : OK, { services: i.services })];
     },
     F_CONDENSATION: function (r, i) {
-      if (i.heating !== UNHEATED) return [entry(r, i.heating ? OK : NEED)];
+      if (i.heating !== UNHEATED) return [i.heating ? entry(r, OK) : heatingNeed(r)];
       if (!i.vehiclesWet) return [entry(r, NEED)];
       return [entry(r, i.vehiclesWet === 'Yes' ? NOTE : OK)];
     },
@@ -285,7 +303,7 @@
     },
     L_2027_HEATED: function (r, i) {
       // Heated jobs only: a customer-scope note. No dates are asked.
-      if (!i.heating || i.heating === 'Not sure yet') return [entry(r, NEED)];
+      if (!i.heating || i.heating === 'Not sure yet') return [heatingNeed(r)];
       return [entry(r, i.heating === HEATED ? NOTE : OK, { heating: i.heating })];
     }
   };

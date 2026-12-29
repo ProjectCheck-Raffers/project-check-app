@@ -149,8 +149,29 @@ function buildingDesignBayInfo(geometry,wall){
 function buildingDesignBayLabel(door,geometry){
   if(!door)return '—';
   const info=buildingDesignBayInfo(geometry,door.wall);
+  if(['personnel','window'].includes(door.type)&&buildingDesignIsGableWall(door.wall)){
+    // Personnel doors and windows on a gable: name the bay the drawn gable posts put the opening in
+    // (label only, the opening itself is not moved).
+    const cols=buildingDesignGableColumnPositions(geometry,door.wall,info).map(c=>c.metres),centre=(Number(door.offset)||0)+(Number(door.width)||0)/2;
+    if(cols.length>=2){
+      let index=cols.length-2;
+      for(let i=0;i<cols.length-1;i++){if(centre<cols[i+1]-1e-9){index=i;break}}
+      return 'B'+(index+1)
+    }
+  }
   if(['personnel','window'].includes(door.type)&&Number.isInteger(Number(door.bayIndex))){
     return 'B'+(buildingDesignClamp(Number(door.bayIndex),0,info.count-1)+1)
+  }
+  if(buildingDesignIsGableWall(door.wall)){
+    // Gable roller doors: use the same gable post positions as the elevation drawing.
+    const cols=buildingDesignGableColumnPositions(geometry,door.wall,info).map(c=>c.metres),from=Number(door.offset)||0,to=from+(Number(door.width)||0),n=cols.length-1;
+    if(n>=1){
+      let a=0,b=n-1;
+      for(let i=0;i<n;i++){if(cols[i+1]>from+.01){a=i;break}}
+      for(let i=n-1;i>=0;i--){if(cols[i]<to-.01){b=i;break}}
+      b=Math.max(a,b);
+      return a===b?'B'+(a+1):'B'+(a+1)+'–B'+(b+1)
+    }
   }
   const start=buildingDesignClamp(Math.floor((Number(door.offset)||0)/info.spacing)+1,1,info.count);
   const end=buildingDesignClamp(Math.ceil(((Number(door.offset)||0)+(Number(door.width)||0))/info.spacing),start,info.count);
@@ -837,14 +858,30 @@ function buildingDesignSaveModel(status){
   p.geometry.original=original;
   if(typeof sanitizeDoorIds==='function')sanitizeDoorIds(p.geometry);
   if(typeof sanitizeDoorSources==='function')sanitizeDoorSources(p.geometry);
+  let layoutRollerCount=false;
   buildingDesignSanitizeSkylights(p.geometry);
   buildingDesignSanitizeSolarArrays(p.geometry);
-  if(!projectIsSteelFreeStanding(buildingDesignProjectFacts(p))&&typeof syncFactsFromGeometry==='function'){
-    syncFactsFromGeometry(p);
+  // Steel free-standing saves keep customer requirements. A copy that only mirrored an earlier drawing is
+  // refreshed so it cannot go stale. With no customer-entered count, the layout's roller-door count is
+  // recorded (flagged rollerCountFromLayout) and kept in step on later saves, including down to 0.
+  const steelFree=projectIsSteelFreeStanding(buildingDesignProjectFacts(p));
+  if(!steelFree){
+    if(typeof syncFactsFromGeometry==='function')syncFactsFromGeometry(p);
+  }else{
+    const facts=p.facts=p.facts||{};
+    if(typeof syncFactsFromGeometry==='function'&&typeof stage1RollerFactsAreGeometryCopy==='function'&&stage1RollerFactsAreGeometryCopy(buildingDesignProjectFacts(p))){
+      // personnelDoors is a customer answer, so only the roller facts are refreshed.
+      const hadPersonnel=Object.prototype.hasOwnProperty.call(facts,'personnelDoors'),personnel=facts.personnelDoors;
+      syncFactsFromGeometry(p);
+      if(hadPersonnel)p.facts.personnelDoors=personnel;else delete p.facts.personnelDoors;
+    }else if(!stage1HasValue(facts.rollerCount)||p.buildingDesign?.rollerCountFromLayout){
+      facts.rollerCount=String(p.geometry.doors.filter(door=>door.type==='roller').length);
+      layoutRollerCount=true
+    }
   }
   const timestamp=now();
   p.buildingDesign={
-    ...(p.buildingDesign||{}),editing:undefined,status,uiVersion:BUILDING_DESIGN_UI_VERSION,
+    ...(p.buildingDesign||{}),editing:undefined,editSource:undefined,status,uiVersion:BUILDING_DESIGN_UI_VERSION,
     sourceFingerprint:buildingDesignFingerprint(p,p.geometry),
     baySpacing:buildingDesignRound(buildingDesignBayInfo(p.geometry,'right').spacing,2),
     structuralGrid:{
@@ -855,10 +892,13 @@ function buildingDesignSaveModel(status){
       gableBaySpacing:buildingDesignRound(buildingDesignBayInfo(p.geometry,'front').spacing,2),
       indicative:true
     },
+    ...(layoutRollerCount?{rollerCountFromLayout:true}:{}),
     lastView:state.view,selectedDoorId:state.selectedDoorId,updatedAt:timestamp,
     confirmedAt:status==='confirmed'?timestamp:(p.buildingDesign?.confirmedAt||null),
     sourceSiteLayoutConfirmedAt:buildingDesignProjectFacts(p).siteLayoutConfirmedAt||null
   };
+  // Any save of the design (draft or reconfirm) drops the full-design lock and its fire-exit snapshot.
+  buildingDesignDropFullDesign(p.buildingDesign,true);
   // Stage 2 background checks (background-checks.js: boundary distance,
   // indicative fire exits, other flags) are stored apart from user openings at
   // p.backgroundChecks: any save deletes them, and only a confirmed design
@@ -902,14 +942,17 @@ function confirmBuildingDesign(){
     activeBuildingDesign.locked=true;
     activeBuildingDesign.editingConfirmed=false;
     activeBuildingDesign.editOrigin=null;
+    activeBuildingDesign.editSource=null;
     activeBuildingDesign.history=[];
     activeBuildingDesign.future=[];
     activeBuildingDesign.announcement=updatingConfirmed?'Updated building design confirmed and locked.':'Building design confirmed and locked.';
     buildingDesignRenderInteractive()
   }
 }
-function editConfirmedBuildingDesign(){
+function editConfirmedBuildingDesign(source){
   if(!activeBuildingDesign||!activeBuildingDesign.locked)return;
+  // 29 Dec: remember which Edit button was pressed. Its spot keeps the button (now Confirm design) and Cancel editing.
+  activeBuildingDesign.editSource=source==='panel'?'panel':'drawing';
   activeBuildingDesign.editOrigin=buildingDesignClone(activeBuildingDesign.baseline);
   activeBuildingDesign.editingConfirmed=true;
   activeBuildingDesign.history=[];
@@ -919,7 +962,15 @@ function editConfirmedBuildingDesign(){
   // Delete auto-placed fire doors now and remember the edit, so a reload or
   // any other render path does not draw them until the design is confirmed again.
   if(typeof pcFireExitClear==='function')pcFireExitClear(editedProject);
-  if(editedProject&&editedProject.buildingDesign)editedProject.buildingDesign.editing=true;
+  if(editedProject&&editedProject.buildingDesign){
+    const bd=editedProject.buildingDesign;
+    // Edit clears the full-design confirmation. The previous lock is kept apart so Cancel editing can put it back;
+    // confirming the updated design discards it.
+    if(bd.fullDesignConfirmed&&Array.isArray(bd.fullDesignFireExits))bd.fullDesignBeforeEdit={at:bd.fullDesignConfirmedAt||null,fireExits:bd.fullDesignFireExits};
+    buildingDesignDropFullDesign(bd,false);
+    bd.editing=true;
+    bd.editSource=activeBuildingDesign.editSource
+  }
   save();
   activeBuildingDesign.announcement='Building design unlocked for editing.';
   buildingDesignRenderInteractive()
@@ -937,12 +988,23 @@ function cancelConfirmedBuildingDesignEdit(){
   state.locked=true;
   state.editingConfirmed=false;
   state.editOrigin=null;
+  state.editSource=null;
   state.savedStatus='confirmed';
   state.history=[];
   state.future=[];
   state.dirty=false;
   const cancelledProject=getP(state.projectId);
-  if(cancelledProject&&cancelledProject.buildingDesign&&cancelledProject.buildingDesign.editing){delete cancelledProject.buildingDesign.editing;save()}
+  if(cancelledProject&&cancelledProject.buildingDesign&&cancelledProject.buildingDesign.editing){
+    const bd=cancelledProject.buildingDesign;
+    delete bd.editing;delete bd.editSource;
+    // The confirmed design is restored exactly as it was, so the full-design lock and its saved fire exits come back too.
+    if(bd.fullDesignBeforeEdit&&Array.isArray(bd.fullDesignBeforeEdit.fireExits)){
+      bd.fullDesignConfirmed=true;bd.fullDesignConfirmedAt=bd.fullDesignBeforeEdit.at||null;bd.fullDesignFireExits=bd.fullDesignBeforeEdit.fireExits;
+      delete bd.fullDesignBeforeEdit;
+      if(typeof pcFireExitRefresh==='function')pcFireExitRefresh(cancelledProject)
+    }
+    save()
+  }
   state.announcement='Editing cancelled. The confirmed building design has been restored.';
   buildingDesignRenderInteractive()
 }
@@ -954,9 +1016,14 @@ function buildingDesignSvgGrid(){
   for(let y=0;y<=480;y+=60)output+='<line x1="0" y1="'+y+'" x2="900" y2="'+y+'" class="bd-grid-line"/>';
   return output
 }
-function buildingDesignGableColumnPositions(geometry,wall,bay){
-  const wallLength=buildingDesignWallLength(geometry,wall);
-  if(!buildingDesignIsSteelProject(buildingDesignCurrent()?.project))return Array.from({length:bay.count+1},(_,index)=>({metres:index*bay.spacing,adjusted:false}));
+// Gable bays may exceed the 6 m maximum by this much (metres) before an extra post is added.
+const BUILDING_DESIGN_GABLE_BAY_TOLERANCE=.1;
+// project (optional): the project the gable belongs to. Reports, summaries and the fire-exit
+// placement pass it so they never depend on which project Building Design has open (or on a
+// reload with none open); Building Design itself leaves it out and uses its active project.
+function buildingDesignGableColumnPositions(geometry,wall,bay,project){
+  const wallLength=buildingDesignWallLength(geometry,wall),owner=project||buildingDesignCurrent()?.project;
+  if(!buildingDesignIsSteelProject(owner))return Array.from({length:bay.count+1},(_,index)=>({metres:index*bay.spacing,adjusted:false}));
   const rollerSpans=geometry.doors.filter(door=>door.wall===wall&&door.type==='roller').map(door=>({start:buildingDesignClamp(Number(door.offset)||0,0,wallLength),end:buildingDesignClamp((Number(door.offset)||0)+(Number(door.width)||0),0,wallLength)})).sort((a,b)=>a.start-b.start);
   const rollers=rollerSpans.reduce((merged,span)=>{
     const previous=merged[merged.length-1];
@@ -965,19 +1032,36 @@ function buildingDesignGableColumnPositions(geometry,wall,bay){
     return merged
   },[]);
   if(!rollers.length)return Array.from({length:bay.count+1},(_,index)=>({metres:index*bay.spacing,adjusted:false}));
-  let positions=[{metres:0,adjusted:false}],cursor=0;
-  const addBalancedGap=(start,end)=>{
-    const span=end-start;
-    if(span<=.001)return;
-    const grid=buildingDesignGridForLength(span);
-    for(let index=1;index<=grid.count;index++)positions.push({metres:start+span*index/grid.count,adjusted:false})
-  };
+  // Free gaps between the jamb posts of the roller door(s) and the corners.
+  const gaps=[];
+  let cursor=0;
   rollers.forEach(door=>{
-    if(door.start>cursor+.001)addBalancedGap(cursor,door.start);
-    positions.push({metres:door.start,adjusted:true},{metres:door.end,adjusted:true});
+    if(door.start>cursor+.001)gaps.push({start:cursor,end:door.start});
     cursor=Math.max(cursor,door.end)
   });
-  if(cursor<wallLength-.001)addBalancedGap(cursor,wallLength);
+  if(cursor<wallLength-.001)gaps.push({start:cursor,end:wallLength});
+  // Each gap is divided evenly using the normal grid rule (about 5 m bays, never
+  // over 6 m), measured with BUILDING_DESIGN_GABLE_BAY_TOLERANCE (0.1 m) so a gap
+  // of 12.01 m is not treated as over 12 m and hundredths of a metre never add posts.
+  // Gaps on either side of a (nearly) centred door, within 1 m of each
+  // other in length, take the same bay count so the two sides match. A gap that
+  // cannot match without many extra posts simply keeps its own count.
+  gaps.forEach(gap=>{
+    gap.span=gap.end-gap.start;
+    gap.count=Math.max(1,buildingDesignGridForLength(Math.max(0,gap.span-BUILDING_DESIGN_GABLE_BAY_TOLERANCE),owner).count)
+  });
+  const ownCounts=gaps.map(gap=>gap.count);
+  gaps.forEach((gap,index)=>{
+    if(ownCounts[index]<2)return;
+    gaps.forEach((other,otherIndex)=>{
+      if(otherIndex!==index&&ownCounts[otherIndex]>=2&&Math.abs(other.span-gap.span)<=1)gap.count=Math.max(gap.count,ownCounts[otherIndex])
+    })
+  });
+  let positions=[{metres:0,adjusted:false}];
+  gaps.forEach(gap=>{
+    for(let index=1;index<=gap.count;index++)positions.push({metres:gap.start+gap.span*index/gap.count,adjusted:false})
+  });
+  rollers.forEach(door=>positions.push({metres:door.start,adjusted:true},{metres:door.end,adjusted:true}));
   return positions.sort((a,b)=>a.metres-b.metres).reduce((result,position)=>{
     const previous=result[result.length-1];
     if(previous&&Math.abs(previous.metres-position.metres)<=.001)previous.adjusted=previous.adjusted||position.adjusted;
@@ -1015,26 +1099,128 @@ function buildingDesignLeafDoorSvg(x,y,w,h,opts={}){
 }
 // Auto-placed indicative fire exits (background-checks.js, p.backgroundChecks):
 // shown read-only on the Building Design plan and elevations ONLY while the design
-// is confirmed and locked. Never stored in geometry.doors; Edit Building Design
-// deletes them (editConfirmedBuildingDesign -> pcFireExitClear).
-// Stage 1 names risks only: until Stage 1 is complete the Building Design page shows no indicative fire exits, no steel grid or
-// wind figures and no roller-door comparison. Fire exits show only if the client added them. Stage 2 (Review doors & drawing) shows them.
+// is confirmed and locked, and only for industrial buildings. Never stored in
+// geometry.doors; Edit Building Design deletes them (editConfirmedBuildingDesign
+// -> pcFireExitClear). Founder rule, 29 Dec 2026: once the client confirms the
+// design they appear here, even if Stage 1 is not yet complete.
+// Stage 1 still hides the steel grid, wind figures, roller-door comparison and the
+// fire-exit option on this page (buildingDesignStage1Only).
 function buildingDesignStage1Only(project){return Boolean(project)&&!project.stage1Complete}
+// ---- Full design confirmation (29 Dec 2026) --------------------------------------
+// After the design is confirmed and its fire exits are shown, "Confirm full design" locks the
+// design together with the current fire-exit positions: p.buildingDesign.fullDesignConfirmed,
+// fullDesignConfirmedAt and fullDesignFireExits (a snapshot the recalculation reuses, so the
+// positions cannot change silently). Left/Right buttons are hidden and their setters blocked
+// until Edit Building Design, which clears the lock (fullDesignBeforeEdit keeps it for Cancel).
+// Fire exits stay out of geometry.doors.
+function buildingDesignDropFullDesign(bd,dropStash){
+  if(!bd)return;
+  delete bd.fullDesignConfirmed;delete bd.fullDesignConfirmedAt;delete bd.fullDesignFireExits;
+  if(dropStash)delete bd.fullDesignBeforeEdit
+}
+function buildingDesignFullDesignLocked(p){
+  const bd=p&&p.buildingDesign;
+  return Boolean(bd&&bd.fullDesignConfirmed===true&&!bd.editing&&bd.status==='confirmed')
+}
+function buildingDesignConfirmFullDesign(){
+  const state=activeBuildingDesign;
+  if(!state||!state.locked||state.editingConfirmed)return;
+  const p=getP(state.projectId);
+  if(!p||!p.buildingDesign||buildingDesignFullDesignLocked(p)||!buildingDesignAutoFireDoors().length)return;
+  const stored=(p.backgroundChecks&&p.backgroundChecks.fireExits&&p.backgroundChecks.fireExits.doors)||[];
+  if(!stored.length)return;
+  const timestamp=now();
+  p.buildingDesign.fullDesignFireExits=buildingDesignClone(stored);
+  p.buildingDesign.fullDesignConfirmed=true;
+  p.buildingDesign.fullDesignConfirmedAt=timestamp;
+  p.history=p.history||[];
+  p.history.push({at:timestamp,text:'Full design confirmed'});
+  if(typeof pcFireExitRefresh==='function')pcFireExitRefresh(p);
+  save();
+  state.announcement='Full design confirmed, including the fire exit positions.';
+  buildingDesignRenderInteractive()
+}
+window.buildingDesignConfirmFullDesign=buildingDesignConfirmFullDesign;
+// "bay 3" or "bays 3–4" for an opening, read from the columns the drawing is built on
+// (pcBgColumns: side-wall grid; gable columns moved round roller doors), not an even split.
+function buildingDesignDrawnBayText(columns,door){
+  const cols=Array.isArray(columns&&columns[door.wall])?columns[door.wall]:[];
+  if(cols.length<2)return door.bay!=null?'bay '+door.bay:'';
+  const offset=Number(door.offset)||0,end=offset+(Number(door.width)||0),last=cols.length-2;
+  const at=value=>{let index=0;for(let i=0;i<=last;i++)if(value>=cols[i])index=i;return index};
+  const first=at(offset+1e-6),finish=Math.max(first,at(end-1e-6));
+  return first===finish?'bay '+(first+1):'bays '+(first+1)+'–'+(finish+1)
+}
+function buildingDesignFullSummaryData(p){
+  if(typeof pcFireExitMigrateLockedSnapshots==='function')pcFireExitMigrateLockedSnapshots(p);
+  const g=p.geometry||{},bd=p.buildingDesign||{};
+  const letters={front:'A',right:'B',back:'C',left:'D'},order={front:0,right:1,back:2,left:3};
+  const columns=typeof pcBgColumns==='function'?pcBgColumns(p):{};
+  const doors=(Array.isArray(g.doors)?g.doors:[]).filter(door=>door&&door.type!=='window'&&door.wall);
+  const line=(door,ref)=>({ref,elevation:letters[door.wall]||'',wall:door.wall,bay:buildingDesignDrawnBayText(columns,door),width:Number(door.width)||0,height:Number(door.height)||0});
+  const sorted=list=>list.sort((a,b)=>(order[a.wall]-order[b.wall])||((Number(a.offset)||0)-(Number(b.offset)||0)));
+  const rollers=sorted(doors.filter(door=>door.type==='roller')).map((door,i)=>line(door,door.ref||'R'+(i+1)));
+  const others=sorted(doors.filter(door=>door.type!=='roller')).map((door,i)=>({...line(door,door.ref||'D'+(i+1)),kind:door.type==='double'||door.subtype==='double'?'Double door':'Personnel door'}));
+  const fires=(Array.isArray(bd.fullDesignFireExits)?bd.fullDesignFireExits:[]).map(door=>({...line(door,door.ref),fromBay:door.bay}));
+  const bays=['front','right','back','left'].map(wall=>({wall,elevation:letters[wall],count:Math.max(0,(Array.isArray(columns[wall])?columns[wall].length:0)-1)}));
+  return {length:Number(g.length)||0,width:Number(g.width)||0,eave:Number(g.eaveHeight)||0,bays,rollers,others,fires}
+}
+// The heating level from Your project (projectHeatingSummary in app.js), so every summary of the building says the same thing.
+function buildingDesignHeatingText(p){
+  if(typeof projectHeatingSummary!=='function')return '';
+  const facts=typeof projectFacts==='function'?projectFacts(p):(p&&p.facts)||{};
+  return projectHeatingSummary(facts||{})
+}
+function buildingDesignFullSummaryMarkup(p){
+  if(!buildingDesignFullDesignLocked(p))return '';
+  const d=buildingDesignFullSummaryData(p);
+  const item=(text)=>'<li>'+esc(text)+'</li>';
+  const size=door=>door.width&&door.height?' · '+door.width.toFixed(1)+' m × '+door.height.toFixed(1)+' m':'';
+  const place=door=>'Elevation '+door.elevation+(door.bay?' · '+door.bay:'');
+  return '<section class="bd-full-summary" id="buildingDesignFullSummary" aria-label="Full design summary"><h2>Full design summary</h2>'+
+    '<dl><div><dt>Building size</dt><dd>'+esc(d.width.toFixed(1)+' m wide × '+d.length.toFixed(1)+' m long'+(d.eave?' · eaves '+d.eave.toFixed(1)+' m':''))+'</dd></div>'+
+    (buildingDesignHeatingText(p)?'<div><dt>Heating</dt><dd>'+esc(buildingDesignHeatingText(p))+'</dd></div>':'')+
+    '<div><dt>Bays</dt><dd>'+d.bays.map(b=>esc('Elevation '+b.elevation+': '+b.count+(b.count===1?' bay':' bays'))).join(' · ')+'</dd></div></dl>'+
+    '<h3>Roller doors ('+d.rollers.length+')</h3>'+(d.rollers.length?'<ul>'+d.rollers.map(door=>item(door.ref+' · '+place(door)+size(door))).join('')+'</ul>':'<p>None.</p>')+
+    '<h3>Other doors ('+d.others.length+')</h3>'+(d.others.length?'<ul>'+d.others.map(door=>item(door.ref+' · '+door.kind+' · '+place(door)+size(door))).join('')+'</ul>':'<p>None.</p>')+
+    '<h3>Fire exits ('+d.fires.length+')</h3>'+(d.fires.length?'<ul>'+d.fires.map(door=>item(door.ref+' · '+place(door))).join('')+'</ul>':'<p>None.</p>')+
+    '<p class="meta">Indicative positions locked with the full design. Use Edit Building Design to change them.</p></section>'
+}
+function buildingDesignRenderFullSummary(){
+  const host=document.querySelector('#buildingDesignFullSummaryHost'),state=activeBuildingDesign;
+  if(!host||!state)return;
+  const p=getP(state.projectId);
+  host.innerHTML=state.locked&&!state.editingConfirmed&&p?buildingDesignFullSummaryMarkup(p):''
+}
 function buildingDesignAutoFireDoors(){
-  // Indicative fire exits (FE1, FE2 ...) are Stage 2 only. Building Design is a Stage 1 page, so none are drawn or listed here.
-  return [];
+  const state=activeBuildingDesign;
+  if(!state||!state.locked||state.editingConfirmed||typeof pcBackgroundChecksFor!=='function')return [];
+  const p=getP(state.projectId);
+  if(!p||typeof pcFireExitIsIndustrial!=='function'||!pcFireExitIsIndustrial(p)||!(typeof pcFireExitDesignConfirmed!=='function'||pcFireExitDesignConfirmed(p)))return [];
+  const before=p.backgroundChecks?p.backgroundChecks.sourceFingerprint:null;
+  let checks=null;
+  try{checks=pcBackgroundChecksFor(p)}catch(error){return []}
+  if((checks?checks.sourceFingerprint:null)!==before)save();
+  return ((checks&&checks.fireExits&&checks.fireExits.doors)||[]).map(door=>({...door,type:'fireExit',height:Number(door.height)||2.1}));
+}
+function buildingDesignFireNoteSync(){
+  const note=document.querySelector('#buildingDesignFireNote');
+  if(!note)return;
+  const show=buildingDesignAutoFireDoors().length>0;
+  note.hidden=!show;
+  note.textContent=show&&typeof PC_FIRE_EXIT_NOTE==='string'?PC_FIRE_EXIT_NOTE:''
 }
 function buildingDesignSvgFireDoor(door,geometry,x0,x1,yFloor,yEave,wallLength){
   const width=Math.max(10,(Number(door.width)||0)/wallLength*(x1-x0));
   const height=Math.max(16,(Number(door.height)||2.1)/(Number(geometry.eaveHeight)||1)*(yFloor-yEave));
-  const x=x0+(Number(door.offset)||0)/wallLength*(x1-x0),y=yFloor-height,title='Indicative fire exit '+door.ref+(door.subtype==='double'?' (double fire door)':' (single fire door)');
+  const x=x0+(Number(door.offset)||0)/wallLength*(x1-x0),y=yFloor-height,title='Fire exit (indicative) '+door.ref+(door.subtype==='double'?' (double fire door)':' (single fire door)');
   return '<g class="bd-auto-fire-door" data-fire-exit="'+esc(door.ref)+'" aria-label="'+esc(title)+'"><title>'+esc(title)+'</title>'+buildingDesignLeafDoorSvg(x,y,width,height,{double:door.subtype==='double',fire:true})+
     '<text x="'+(x+width/2)+'" y="'+Math.max(24,y-10)+'" text-anchor="middle" class="bd-opening-label bd-fire-label">'+esc(door.ref)+'</text></g>'
 }
 function buildingDesignPlanFireDoor(door,geometry,x,y,width,height){
   const {x1,y1,x2,y2}=buildingDesignPlanOpeningGeometry(door,geometry,x,y,width,height);
   const inward=door.wall==='front'?[-1,0]:door.wall==='back'?[1,0]:door.wall==='left'?[0,1]:[0,-1];
-  const nx=inward[0],ny=inward[1],title='Indicative fire exit '+door.ref;
+  const nx=inward[0],ny=inward[1],title='Fire exit (indicative) '+door.ref;
   const leafDoor={...door,type:'personnel',subtype:door.subtype==='double'?'double':undefined};
   const bar='<line x1="'+(x1+nx*5)+'" y1="'+(y1+ny*5)+'" x2="'+(x2+nx*5)+'" y2="'+(y2+ny*5)+'" class="bd-plan-fire-pushbar"/>';
   // Tag outside the wall, except Elevation C where the width dimension sits outside.
@@ -1224,6 +1410,7 @@ function buildingDesignRenderDrawing(){
   const host=document.querySelector('#buildingDesignCanvas');
   if(host){
     host.innerHTML=activeBuildingDesign.view==='plan'?buildingDesignPlanSvg():buildingDesignElevationSvg();
+    buildingDesignFireNoteSync();
     host.querySelectorAll('.bd-opening[data-door-id]').forEach(node=>node.addEventListener('keydown',event=>buildingDesignOpeningKey(event,node.dataset.doorId)));
     host.querySelectorAll('.bd-plan-skylight[data-skylight-id]').forEach(node=>node.addEventListener('keydown',event=>buildingDesignOpeningKey(event,node.dataset.skylightId)));
     host.querySelectorAll('.bd-plan-solar[data-solar-id]').forEach(node=>node.addEventListener('keydown',event=>buildingDesignOpeningKey(event,node.dataset.solarId)))
@@ -1375,7 +1562,7 @@ function buildingDesignFindOpeningMarkup(){
   const state=activeBuildingDesign,geometry=state.geometry,selectedId=state.selectedDoorId;
   const kindOrder={roller:0,personnel:1,double:2,window:3};
   const fireDoors=buildingDesignAutoFireDoors();
-  const option=item=>'<option value="'+esc(item.id)+'"'+(item.id===selectedId?' selected':'')+'>'+esc((item.ref?item.ref+' · ':'')+(item.type==='fireExit'?'Indicative fire exit '+item.ref:buildingDesignDoorName(item)))+'</option>';
+  const option=item=>'<option value="'+esc(item.id)+'"'+(item.id===selectedId?' selected':'')+'>'+esc((item.ref?item.ref+' · ':'')+(item.type==='fireExit'?'Fire exit (indicative) '+item.ref:buildingDesignDoorName(item)))+'</option>';
   const groups=['a','b','c','d'].map(key=>{
     const wall=BUILDING_DESIGN_VIEWS[key].wall;
     const items=geometry.doors.filter(door=>door.wall===wall).sort((first,second)=>(kindOrder[buildingDesignOpeningKind(first)]??9)-(kindOrder[buildingDesignOpeningKind(second)]??9)||(Number(first.offset)||0)-(Number(second.offset)||0));
@@ -1394,7 +1581,7 @@ function buildingDesignRenderControls(){
   const openingNavigation=buildingDesignFindOpeningMarkup();
   const bearing=view.wall?buildingDesignWallBearing(view.wall):buildingDesignBearing(Number(facts.buildingFootprint?.angle)||0);
   const windowUnavailable=Boolean(view.wall&&!['right','left'].includes(view.wall)),planView=!view.wall,selectedOpening=buildingDesignSelectedDoor(),deleteOpeningDisabled=state.locked||!selectedOpening||selectedOpening.type==='skylight'||selectedOpening.type==='solar',deleteSkylightDisabled=state.locked||!selectedOpening||selectedOpening.type!=='skylight',deleteSolarDisabled=state.locked||!selectedOpening||selectedOpening.type!=='solar';
-  host.innerHTML='<div class="eyebrow">Building controls</div><div class="bd-controls-title"><div><h2>'+esc(view.label)+'</h2><p>'+esc(view.side)+(view.wall?' · '+buildingDesignBayInfo(state.geometry,view.wall).count+' bays':'')+'</p></div>'+(state.locked?'<span class="bd-locked-badge">Confirmed</span>':'')+'</div>'+
+  host.innerHTML='<div class="eyebrow">Building controls</div><div class="bd-controls-title"><div><h2>'+esc(view.label)+'</h2><p>'+esc(view.side)+(view.wall?' · '+(buildingDesignIsGableWall(view.wall)?buildingDesignGableColumnPositions(state.geometry,view.wall,buildingDesignBayInfo(state.geometry,view.wall)).length-1:buildingDesignBayInfo(state.geometry,view.wall).count)+' bays':'')+'</p></div>'+(state.locked?'<span class="bd-locked-badge">Confirmed</span>':'')+'</div>'+
     (planView
       ?'<div class="bd-add-label">Add a roof opening</div><div class="bd-add-buttons is-plan"><button type="button" class="btn green" '+(state.locked?'disabled':'')+' onclick="buildingDesignAddSkylight()">＋ Skylight</button><button type="button" class="bd-delete bd-delete-placement" '+(deleteSkylightDisabled?'disabled':'')+' onclick="buildingDesignDeleteDoor()">Delete skylight</button></div><p class="bd-opening-guidance">Skylights are available in Plan view only and sit between the indicative structural roof frames.</p>'+
         '<div class="bd-add-label">Add solar panels</div><div class="bd-add-buttons is-plan"><button type="button" class="btn green" '+(state.locked?'disabled':'')+' onclick="buildingDesignAddSolarArray()">＋ Solar panels</button><button type="button" class="btn secondary bd-fill-solar" '+(state.locked?'disabled':'')+' onclick="buildingDesignFillRoofSolar()">Fill roof with solar</button><button type="button" class="bd-delete bd-delete-placement" '+(deleteSolarDisabled?'disabled':'')+' onclick="buildingDesignDeleteDoor()">Delete solar array</button></div><p class="bd-opening-guidance">Each click fills the next free roof bay with a solar array, between the roof frames and clear of the skylight rows. Drag an array to snap it to another free bay, or use Fill roof with solar to fill every free bay.</p>'
@@ -1402,7 +1589,8 @@ function buildingDesignRenderControls(){
     openingNavigation+
     '<section class="bd-selected-orientation"><strong>'+esc(view.label)+'</strong><span>'+esc(view.side)+(view.wall?' · Facing '+esc(bearing.label)+' '+bearing.degrees+'°':'')+'</span></section>'+
     buildingDesignOpeningControls()+
-    (state.locked?'<button type="button" class="btn secondary bd-edit-confirmed" onclick="editConfirmedBuildingDesign()">Edit confirmed design</button>':'');
+    (state.locked?'<button type="button" class="btn secondary bd-edit-confirmed" onclick="editConfirmedBuildingDesign(\'panel\')">Edit confirmed design</button>'
+      :state.editingConfirmed&&state.editSource==='panel'?'<div class="bd-edit-confirmed-slot"><button type="button" class="btn green bd-edit-confirmed is-editing" onclick="confirmBuildingDesign()">Confirm design</button><button type="button" class="btn secondary bd-edit-cancel" onclick="cancelConfirmedBuildingDesignEdit()">Cancel editing</button></div>':'');
   // Confirmed design: left/right choice for each fire exit beside a roller door.
   const fireSides=buildingDesignFireExitSideControls(state,project);
   if(fireSides)host.insertAdjacentHTML('afterbegin',fireSides);
@@ -1433,7 +1621,7 @@ const BD_ROLLER_COUNT_DIFF='The roller-door count differs between the requiremen
 const BD_ROLLER_DRAWING_GAP='Some drawing roller doors are missing a clear size or access type.';
 const BD_ROLLER_MISMATCH='The roller-door clear sizes or access types differ between the requirements and the drawing.';
 function buildingDesignRollerBoxData(project,drawing){
-  const {requested,count,drawn,needsReview}=stage1RollerOpeningComparison(project,drawing);
+  const {requested,count,drawn,needsReview,derived,layoutDerived}=stage1RollerOpeningComparison(project,drawing);
   const drawnList=drawn||[];
   const comparable=door=>Number(door.width)>0&&Number(door.height)>0&&stage1HasValue(door.access);
   const key=door=>JSON.stringify([Number(door.width),Number(door.height),String(door.access).trim().toLowerCase()]);
@@ -1447,12 +1635,12 @@ function buildingDesignRollerBoxData(project,drawing){
     if(requirement&&drawingDoor&&has(BD_ROLLER_MISMATCH)&&comparable(requirement)&&comparable(drawingDoor)&&key(requirement)!==key(drawingDoor))notes.push('The clear size or access type differs between this requirement and the drawing.');
     if(has(BD_ROLLER_COUNT_DIFF)&&requirement&&!drawingDoor)notes.push('This requirement is not shown on the drawing.');
     if(has(BD_ROLLER_COUNT_DIFF)&&drawingDoor&&!requirement)notes.push('This drawing door has no matching customer requirement.');
-    const label=requirement&&drawingDoor?requirementName+' / '+drawingName:requirement?requirementName+' (not drawn)':drawingName+' (no requirement)';
+    const label=requirement&&drawingDoor?requirementName+' / '+drawingName:requirement?requirementName+' (not drawn)':(derived||(layoutDerived&&!requested.length))?drawingName:drawingName+' (no requirement)';
     return {index,requirement,drawingDoor,requirementName,drawingName,label,notes};
   });
   const perDoor=[BD_ROLLER_REQUIREMENT_GAP,BD_ROLLER_GEOMETRY_COPY,BD_ROLLER_DRAWING_GAP,BD_ROLLER_MISMATCH];
   const globalNotes=needsReview.filter(note=>!perDoor.includes(note));
-  return {requested,count,drawn,needsReview,pairs,globalNotes,toCheck:pairs.filter(pair=>pair.notes.length).length};
+  return {requested,count,drawn,needsReview,derived,layoutDerived,pairs,globalNotes,toCheck:pairs.filter(pair=>pair.notes.length).length};
 }
 function buildingDesignRollerDoorFacts(door,emptyText){
   if(!door)return '<p class="bd-roller-empty">'+esc(emptyText)+'</p>';
@@ -1471,7 +1659,8 @@ function buildingDesignRollerBoxMarkup(project,drawing,drawingLabel,open,selecte
   const data=buildingDesignRollerBoxData(project,drawing);
   const index=data.pairs[selectedIndex]?selectedIndex:0;
   const flagged=data.toCheck>0||data.globalNotes.length>0;
-  const summary=['Roller doors',data.count==='Not recorded'?'required not recorded':data.count+' required',data.drawn?data.drawn.length+' drawn':'drawing not recorded'];
+  const hideRequired=data.derived||(data.layoutDerived&&!data.requested.length);
+  const summary=['Roller doors'].concat(hideRequired?[]:[data.count==='Not recorded'?'required not recorded':data.count+' required'],[data.drawn?data.drawn.length+' drawn':'drawing not recorded']);
   if(data.toCheck)summary.push(data.toCheck+' to check');
   else if(data.globalNotes.length)summary.push('needs checking');
   return '<section class="bd-roller-section" aria-label="Roller doors"><details class="bd-roller-box'+(flagged?' has-checks':'')+'"'+(open?' open':'')+'><summary><span class="bd-roller-summary-text">'+esc(summary.join(' · '))+'</span>'+(flagged?'<span class="bd-roller-badge" aria-hidden="true">!</span>':'')+'</summary><div class="bd-roller-body">'+
@@ -1521,8 +1710,14 @@ function buildingDesignToggleFireInfo(){
 // Confirmed design: each indicative fire exit beside a roller door can sit on the
 // left or right of that roller door (viewed from outside) — nowhere else. The
 // choice is stored at p.buildingDesign.fireExitRollerSides and placement re-runs.
+// Founder rule, 29 Dec 2026: both control sets (roller and bay) show as soon as the
+// design is confirmed (not while editing), whether or not Stage 1 is complete;
+// moving an exit never marks Stage 1 complete.
 function buildingDesignFireExitSideControls(state,p){
-  if(!state.locked||state.editingConfirmed)return '';
+  if(!state.locked||state.editingConfirmed||buildingDesignFullDesignLocked(p))return '';
+  return buildingDesignRollerSideMarkup()+buildingDesignBaySideMarkup()
+}
+function buildingDesignRollerSideMarkup(){
   const doors=buildingDesignAutoFireDoors().filter(door=>door.rollerAdjacent&&door.forRollerId);
   if(!doors.length)return '';
   return '<div class="bd-fire-side-controls" id="buildingDesignFireExitSides"><strong>Fire exit beside each roller door</strong>'+doors.map(door=>{
@@ -1531,11 +1726,56 @@ function buildingDesignFireExitSideControls(state,p){
     return '<div class="bd-fire-side-row" data-fire-exit="'+esc(door.ref)+'"><span>'+label+(door.sideFallback?' <em>(no room on the '+esc(door.rollerSidePreferred)+')</em>':'')+'</span><div class="bd-bay-side-controls">'+button('left','Left of roller')+button('right','Right of roller')+'</div></div>'
   }).join('')+'</div>'
 }
+// Other fire exits (not beside a roller door, e.g. placed by the 32 m rule): each
+// can sit on the left or right of its bay (viewed from outside, left = lower
+// offset). Shown under the same rule as the roller controls (confirmed, not editing,
+// no Stage 1 requirement). The choice is stored
+// at p.buildingDesign.fireExitBaySides keyed by wall + bay; a side that is blocked
+// (no clear space, another exit, or the 32 m gap rule) is disabled with a reason.
+function buildingDesignBaySideMarkup(){
+  const doors=buildingDesignAutoFireDoors().filter(door=>!door.rollerAdjacent&&door.bayKey);
+  if(!doors.length)return '';
+  return '<div class="bd-fire-side-controls" id="buildingDesignFireExitBaySides"><strong>Other fire exits</strong>'+doors.map(door=>{
+    const label=esc(door.ref)+' · Elevation '+esc(door.elevation)+' · bay '+esc(door.bay);
+    const button=(side,text)=>{
+      const why=(door.bayMoveBlocked&&door.bayMoveBlocked[side])||'',on=door.baySide===side;
+      return '<button type="button" class="btn secondary'+(on?' is-active':'')+'" aria-pressed="'+on+'" data-fire-bay-side="'+side+'" data-bay-key="'+esc(door.bayKey)+'"'+(why?' disabled title="Not available: '+esc(why)+'"':'')+' onclick="buildingDesignSetFireExitBaySide(\''+esc(door.bayKey)+'\',\''+side+'\')">'+text+'</button>'
+    };
+    const reasons=['left','right'].map(side=>door.bayMoveBlocked&&door.bayMoveBlocked[side]?'Not available on the '+side+': '+door.bayMoveBlocked[side]+'.':'').filter(Boolean).join(' ');
+    return '<div class="bd-fire-side-row" data-fire-exit="'+esc(door.ref)+'" data-bay-key="'+esc(door.bayKey)+'"><span>'+label+(reasons?' <em class="bd-fire-side-why">'+esc(reasons)+'</em>':'')+'</span><div class="bd-bay-side-controls">'+button('left','Left of bay')+button('right','Right of bay')+'</div></div>'
+  }).join('')+'</div>'
+}
+function buildingDesignSetFireExitBaySide(bayKey,side){
+  const state=activeBuildingDesign;
+  if(!state||!state.locked||state.editingConfirmed||(side!=='left'&&side!=='right'))return;
+  const p=getP(state.projectId);
+  if(!p||!p.buildingDesign||typeof pcFireExitRefresh!=='function'||buildingDesignFullDesignLocked(p))return;
+  const before=buildingDesignAutoFireDoors().find(item=>item.bayKey===bayKey);
+  if(!before||(before.bayMoveBlocked&&before.bayMoveBlocked[side]))return;
+  const previous=p.buildingDesign.fireExitBaySides,previousAnchors=p.buildingDesign.fireExitBayAnchors;
+  // Bring stored choices up to the current bay numbers first, so nothing saved under an
+  // old number can clash with this choice, then add this one with its position along the wall.
+  const current=pcFireExitResolveBayChoices(pcBgColumns(p),previous,previousAnchors);
+  p.buildingDesign.fireExitBaySides={...current.sides,[bayKey]:side};
+  p.buildingDesign.fireExitBayAnchors={...current.anchors,[bayKey]:{wall:before.wall,at:buildingDesignRound((Number(before.offset)||0)+(Number(before.width)||0)/2,2)}};
+  const checks=pcFireExitRefresh(p);
+  const door=((checks&&checks.fireExits&&checks.fireExits.doors)||[]).find(item=>item.bayKey===bayKey);
+  if(!door||door.baySide!==side){
+    // The placement refused the move: keep the stored choice as it was.
+    if(previous)p.buildingDesign.fireExitBaySides=previous;else delete p.buildingDesign.fireExitBaySides;
+    if(previousAnchors)p.buildingDesign.fireExitBayAnchors=previousAnchors;else delete p.buildingDesign.fireExitBayAnchors;
+    pcFireExitRefresh(p);
+    state.announcement=before.ref+' stays on the '+before.baySide+' of its bay.'
+  }else state.announcement=door.ref+' moved to the '+side+' of bay '+door.bay+'.';
+  save();
+  buildingDesignRenderInteractive()
+}
+window.buildingDesignSetFireExitBaySide=buildingDesignSetFireExitBaySide;
 function buildingDesignSetFireExitSide(rollerId,side){
   const state=activeBuildingDesign;
   if(!state||!state.locked||state.editingConfirmed||(side!=='left'&&side!=='right'))return;
   const p=getP(state.projectId);
-  if(!p||!p.buildingDesign||typeof pcFireExitRefresh!=='function')return;
+  if(!p||!p.buildingDesign||typeof pcFireExitRefresh!=='function'||buildingDesignFullDesignLocked(p))return;
   p.buildingDesign.fireExitRollerSides={...(p.buildingDesign.fireExitRollerSides||{}),[rollerId]:side};
   const checks=pcFireExitRefresh(p);
   save();
@@ -1569,12 +1809,35 @@ window.buildingDesignSetPdFireExits=buildingDesignSetPdFireExits;
 function buildingDesignRenderActions(){
   const state=activeBuildingDesign,door=buildingDesignSelectedDoor(),view=BUILDING_DESIGN_VIEWS[state.view],issues=buildingDesignIssues(state.geometry),host=document.querySelector('#buildingDesignActions');
   if(!host)return;
+  // 29 Dec: Edit Building Design sits beside Undo under the drawing, only while locked.
+  // If it was the button pressed, it stays in the same spot as Confirm design with Cancel editing under it, and
+  // reverts to Edit after confirming or cancelling.
+  const undoBtn=document.querySelector('#buildingDesignUndo'),oldSlot=document.querySelector('.bd-edit-slot');
+  const hadEditFocus=Boolean(oldSlot&&oldSlot.contains(document.activeElement)&&document.activeElement.id==='buildingDesignEdit');
+  if(oldSlot)oldSlot.remove();
+  const drawingEditing=Boolean(state.editingConfirmed&&state.editSource!=='panel');
+  if(undoBtn&&(state.locked||drawingEditing)){
+    const slot=document.createElement('span');
+    slot.className='bd-edit-slot'+(drawingEditing?' is-editing':'');
+    slot.innerHTML=drawingEditing
+      ?'<button id="buildingDesignEdit" type="button" class="btn green bd-edit-design is-editing" onclick="confirmBuildingDesign()">Confirm design</button><button id="buildingDesignEditCancel" type="button" class="btn secondary bd-edit-cancel" onclick="cancelConfirmedBuildingDesignEdit()">Cancel editing</button>'
+      :'<button id="buildingDesignEdit" type="button" class="btn green bd-edit-design" onclick="editConfirmedBuildingDesign(\'drawing\')">Edit Building Design</button>';
+    undoBtn.insertAdjacentElement('afterend',slot);
+    if(hadEditFocus)slot.querySelector('#buildingDesignEdit').focus()
+  }
   const editingConfirmed=Boolean(state.editingConfirmed);
   const status=state.locked?'Confirmed design':editingConfirmed?(state.dirty?'● Unsaved confirmed-design changes':'Editing confirmed design'):state.dirty?'● Unsaved changes':state.savedStatus==='draft'?'Draft saved':'Ready to edit';
+  const projectNow=getP(state.projectId),fullLocked=Boolean(state.locked&&buildingDesignFullDesignLocked(projectNow));
+  const fullReady=Boolean(state.locked&&!fullLocked&&buildingDesignAutoFireDoors().length);
+  const confirmButton=fullLocked
+    ?'<button type="button" class="btn secondary" id="buildingDesignConfirmFull" disabled>Full design confirmed</button>'
+    :fullReady
+      ?'<button type="button" class="btn green" id="buildingDesignConfirmFull" onclick="buildingDesignConfirmFullDesign()">Confirm full design</button>'
+      :'<button type="button" class="btn secondary" disabled>Design confirmed</button>';
   const actions=state.locked
-    ?'<button type="button" class="btn secondary bd-back" onclick="route(\'siteLayout\',\''+esc(state.projectId)+'\')">Back to Site Layout</button><button type="button" class="btn secondary" disabled>Design confirmed</button><button type="button" class="btn green" onclick="editConfirmedBuildingDesign()">Edit Building Design</button>'
+    ?'<button type="button" class="btn secondary bd-back" onclick="route(\'siteLayout\',\''+esc(state.projectId)+'\')">Back to Site Layout</button>'+confirmButton
     :editingConfirmed
-      ?'<button type="button" class="btn secondary bd-back" onclick="route(\'siteLayout\',\''+esc(state.projectId)+'\')">Back to Site Layout</button><button type="button" class="btn secondary" onclick="cancelConfirmedBuildingDesignEdit()">Cancel editing</button><button type="button" class="btn green" onclick="confirmBuildingDesign()">Confirm Updated Building Design</button>'
+      ?'<button type="button" class="btn secondary bd-back" onclick="route(\'siteLayout\',\''+esc(state.projectId)+'\')">Back to Site Layout</button>'
       :'<button type="button" class="btn secondary bd-back" onclick="route(\'siteLayout\',\''+esc(state.projectId)+'\')">Back to Site Layout</button><button type="button" class="btn secondary" '+(!state.dirty?'disabled':'')+' onclick="saveBuildingDesignDraft()">Save draft</button><button type="button" class="btn green" onclick="confirmBuildingDesign()">Confirm Building Design</button>';
   // 2026-11-19 (the owner): the fire-exit toggle now sits in the Add an opening
   // panel, so the bar holds only the current view and the action buttons.
@@ -1647,8 +1910,15 @@ function buildingDesignRestoreFocus(token){
   const selectors={door:'[data-door-id="'+value+'"]',skylight:'[data-skylight-id="'+value+'"]',solar:'[data-solar-id="'+value+'"]',view:'[data-view-key="'+value+'"]',id:'#'+value};
   document.querySelector(selectors[token.kind])?.focus({preventScroll:true})
 }
+// 29 Dec: pressing an Edit button (or confirming/cancelling) must not move that button on screen. The page is scrolled
+// by however far the button moved when the panel above it changes height (e.g. fire-exit controls removed or restored).
+let buildingDesignLastEditMode='',buildingDesignLastEditSource=null;
+function buildingDesignEditAnchor(source){return document.querySelector(source==='panel'?'.bd-edit-confirmed':'#buildingDesignEdit')}
 function buildingDesignRenderInteractive(){
   if(!activeBuildingDesign)return;
+  const modeNow=activeBuildingDesign.locked?'locked':activeBuildingDesign.editingConfirmed?'editing':'open';
+  const anchorSource=activeBuildingDesign.editSource||buildingDesignLastEditSource,anchorBefore=buildingDesignEditAnchor(anchorSource);
+  const anchorTop=anchorBefore&&buildingDesignLastEditMode&&buildingDesignLastEditMode!==modeNow?anchorBefore.getBoundingClientRect().top:null;
   const focusToken=buildingDesignFocusToken();
   buildingDesignEnsureSelection();
   const tabs=document.querySelector('#buildingDesignTabs');
@@ -1656,6 +1926,7 @@ function buildingDesignRenderInteractive(){
   buildingDesignRenderDrawing();
   buildingDesignRenderControls();
   buildingDesignRenderActions();
+  buildingDesignRenderFullSummary();
   const undo=document.querySelector('#buildingDesignUndo'),redo=document.querySelector('#buildingDesignRedo');
   const reset=document.querySelector('#buildingDesignResetButton');
   if(undo)undo.disabled=activeBuildingDesign.locked||!activeBuildingDesign.history.length;
@@ -1664,7 +1935,13 @@ function buildingDesignRenderInteractive(){
   const live=document.querySelector('#buildingDesignLive');
   if(live&&activeBuildingDesign.announcement){live.textContent=activeBuildingDesign.announcement;activeBuildingDesign.announcement=''}
   buildingDesignRenderSiteReferenceState();
-  buildingDesignRestoreFocus(focusToken)
+  buildingDesignRestoreFocus(focusToken);
+  const anchorAfter=anchorTop===null?null:buildingDesignEditAnchor(anchorSource);
+  if(anchorAfter){
+    const shift=anchorAfter.getBoundingClientRect().top-anchorTop;
+    if(Math.abs(shift)>.5&&typeof window.scrollTo==='function')window.scrollTo({left:window.scrollX,top:window.scrollY+shift,behavior:'instant'})
+  }
+  buildingDesignLastEditMode=modeNow;buildingDesignLastEditSource=activeBuildingDesign.editSource||null
 }
 
 // ---- Solar panel arrays on the Plan view (2026-11-14) -----------------------
@@ -1963,7 +2240,7 @@ function buildingLayout(id){
   }
   const source=buildingDesignSourceGeometry(p),geometry=source.geometry;
   if(!(Number(geometry.width)>0&&Number(geometry.length)>0&&Number(geometry.eaveHeight)>0)){
-    app.innerHTML='<main class="container stage1-workspace building-design-gate">'+projectJourneyNav(p,'buildingLayout','stage1Workspace')+'<section class="stage1-tech-card"><div class="eyebrow">Stage 1 · Building Design</div><h1>Building dimensions required</h1><p>Add the building length, width and eaves height in Project Overview before opening Building Design.</p><button type="button" class="btn green" onclick="route(\'stage1Workspace\',\''+esc(p.id)+'\')">Back to Project Overview</button></section></main>';
+    app.innerHTML='<main class="container stage1-workspace building-design-gate">'+projectJourneyNav(p,'buildingLayout','stage1Workspace')+'<section class="stage1-tech-card"><div class="eyebrow">Stage 1 · Building Design</div><h1>Building dimensions required</h1><p>Add the building width, length and eaves height in Project Overview before opening Building Design.</p><button type="button" class="btn green" onclick="route(\'stage1Workspace\',\''+esc(p.id)+'\')">Back to Project Overview</button></section></main>';
     return
   }
   const saved=p.buildingDesign||{},fingerprint=buildingDesignFingerprint(p,geometry),sourceMatches=!saved.sourceFingerprint||saved.sourceFingerprint===fingerprint;
@@ -1982,14 +2259,15 @@ function buildingLayout(id){
     announcement:source.dimensionsChanged?'Project dimensions or roof pitch changed. Review and save the refreshed design.':''
   };
   // Resumed edit of a confirmed design (Edit clicked before a reload): Cancel restores the confirmed version.
-  if(activeBuildingDesign.editingConfirmed)activeBuildingDesign.editOrigin=buildingDesignClone(activeBuildingDesign.baseline);
+  if(activeBuildingDesign.editingConfirmed){activeBuildingDesign.editOrigin=buildingDesignClone(activeBuildingDesign.baseline);activeBuildingDesign.editSource=saved.editSource==='panel'?'panel':'drawing'}
   buildingDesignSelectFirstDoor();
   activeBuildingDesign.baseline.selectedDoorId=activeBuildingDesign.selectedDoorId;
   app.innerHTML='<main class="building-design-page">'+projectJourneyNav(p,'buildingLayout','siteLayout')+
-    '<header class="bd-page-header"><div><div class="bd-breadcrumb">'+esc(p.name)+' / Stage 1 / Building Design</div><h1>Design your building</h1><p>Position doors on the correct elevation, check the dimensions, then confirm the preliminary design.</p></div><dl class="bd-project-facts"><div><dt>'+esc(p.name)+'</dt><dd>'+esc(buildingDesignAddress(p))+'</dd><span>'+Number(geometry.length).toFixed(1)+' m × '+Number(geometry.width).toFixed(1)+' m · Eaves height '+Number(geometry.eaveHeight).toFixed(1)+' m'+(roofPitch?' · Roof pitch '+buildingDesignRound(roofPitch,1)+'°':'')+' · Indicative ridge '+Number(geometry.ridgeHeight).toFixed(2)+' m</span></div></dl></header>'+
+    '<header class="bd-page-header"><div><div class="bd-breadcrumb">'+esc(p.name)+' / Stage 1 / Building Design</div><h1>Design your building</h1><p>Position doors on the correct elevation, check the dimensions, then confirm the preliminary design.</p></div><dl class="bd-project-facts"><div><dt>'+esc(p.name)+'</dt><dd>'+esc(buildingDesignAddress(p))+'</dd><span>'+Number(geometry.width).toFixed(1)+' m wide × '+Number(geometry.length).toFixed(1)+' m long · Eaves height '+Number(geometry.eaveHeight).toFixed(1)+' m'+(roofPitch?' · Roof pitch '+buildingDesignRound(roofPitch,1)+'°':'')+' · Indicative ridge '+Number(geometry.ridgeHeight).toFixed(2)+' m'+(buildingDesignHeatingText(p)?' · Heating: '+esc(buildingDesignHeatingText(p)):'')+'</span></div></dl></header>'+
     (source.dimensionsChanged?'<div class="bd-source-warning">Project dimensions or roof pitch changed after the last saved geometry. This design has been refreshed from the current project facts and must be reviewed again.</div>':'')+
-    buildingDesignSiteReferenceMarkup()+'<div class="building-design-grid"><section class="bd-workspace" aria-label="Building drawing workspace"><div id="buildingDesignTabs" class="bd-view-tabs" role="toolbar" aria-label="Drawing views"></div><div class="bd-canvas-shell"><div id="buildingDesignCanvas" class="bd-canvas"></div></div><div class="bd-workspace-footer"><p>Drag an opening along the elevation or enter exact dimensions in the control panel.</p><div><button id="buildingDesignUndo" type="button" class="btn secondary" onclick="buildingDesignUndo()">Undo</button><button id="buildingDesignRedo" type="button" class="btn secondary" onclick="buildingDesignRedo()">Redo</button><button type="button" class="btn secondary" onclick="buildingDesignFitView()">Fit view</button><span class="bd-zoom-controls"><button type="button" aria-label="Zoom out" onclick="buildingDesignZoom(-.1)">−</button><b id="buildingDesignZoom">100%</b><button type="button" aria-label="Zoom in" onclick="buildingDesignZoom(.1)">＋</button></span><button id="buildingDesignResetButton" type="button" class="btn secondary" '+(activeBuildingDesign.locked?'disabled':'')+' onclick="buildingDesignReset()">Reset</button></div></div></section><aside id="buildingDesignControls" class="bd-controls" aria-label="Building controls"></aside></div><div id="buildingDesignPhoneFire" class="bd-phone-only"></div>'+
+    buildingDesignSiteReferenceMarkup()+'<div class="building-design-grid"><section class="bd-workspace" aria-label="Building drawing workspace"><div id="buildingDesignTabs" class="bd-view-tabs" role="toolbar" aria-label="Drawing views"></div><div class="bd-canvas-shell"><div id="buildingDesignCanvas" class="bd-canvas"></div></div><p id="buildingDesignFireNote" class="bd-fire-note" role="note" hidden></p><div class="bd-workspace-footer"><p>Drag an opening along the elevation or enter exact dimensions in the control panel.</p><div><button id="buildingDesignUndo" type="button" class="btn secondary" onclick="buildingDesignUndo()">Undo</button><button id="buildingDesignRedo" type="button" class="btn secondary" onclick="buildingDesignRedo()">Redo</button><button type="button" class="btn secondary" onclick="buildingDesignFitView()">Fit view</button><span class="bd-zoom-controls"><button type="button" aria-label="Zoom out" onclick="buildingDesignZoom(-.1)">−</button><b id="buildingDesignZoom">100%</b><button type="button" aria-label="Zoom in" onclick="buildingDesignZoom(.1)">＋</button></span><button id="buildingDesignResetButton" type="button" class="btn secondary" '+(activeBuildingDesign.locked?'disabled':'')+' onclick="buildingDesignReset()">Reset</button></div></div></section><aside id="buildingDesignControls" class="bd-controls" aria-label="Building controls"></aside></div><div id="buildingDesignPhoneFire" class="bd-phone-only"></div>'+
     (projectIsSteelFreeStanding(facts)?'<div id="buildingDesignRollerComparison"></div>':'')+
+    '<div id="buildingDesignFullSummaryHost"></div>'+
     '<p class="bd-disclaimer">This page is a drawing guide only. It does not check the structure, fire safety, planning or the exact position on site.</p><div id="buildingDesignPhoneReport" class="bd-phone-only"></div>'+
     '<section id="buildingDesignActions" class="bd-persistent-actions" aria-label="Building design actions"></section><div id="buildingDesignLive" class="sr-only" aria-live="polite"></div></main>';
   buildingDesignRenderInteractive();

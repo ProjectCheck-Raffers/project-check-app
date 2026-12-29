@@ -58,7 +58,7 @@ function baseProject(extra = {}) {
   }, extra);
 }
 function answered(facts = {}) {
-  return Object.assign({ buildingDuration: 'Permanent', hazardous: 'No', peopleOver60: 'No', heated: 'No', mezzanine: 'No', adjacentExistingBuilding: 'No — stands clear of other buildings', base: 'Concrete slab', services: 'No', siteInUseDuringBuild: 'No', alreadyHave: ['none'] }, facts);
+  return Object.assign({ buildingDuration: 'Permanent', hazardous: 'No', peopleOver60: 'No', heatingLevel: 'not-heated', heated: 'No', mezzanine: 'No', adjacentExistingBuilding: 'No — stands clear of other buildings', base: 'Concrete slab', services: 'No', siteInUseDuringBuild: 'No', alreadyHave: ['none'] }, facts);
 }
 function withBoundary(facts) { return Object.assign(facts, { siteLayoutStatus: 'confirmed', siteBoundaryStatus: 'confirmed', buildingPositionStatus: 'confirmed', relevantBoundaries: [LINE], relevantBoundaryTypes: ['Road'], buildingDesignStatus: 'confirmed' }); }
 // A finished Stage 1 with boundary fire findings, a planning result that has boundary reasons and an uploaded document.
@@ -91,11 +91,11 @@ test('Your project page: items 3-12 in plain English, upload prompts, no removed
   const p = baseProject(); ctx.setProjects([p]);
   const html = ctx.yourProjectMarkup(p);
   ['How long do you need the building?', 'Will anything flammable or hazardous be stored or used inside?', 'Will a lot of people be inside at the busiest time?',
-    'Will the building be heated?', 'Is a mezzanine or upper floor planned?', 'Will it link to, or sit close to, an existing building?', 'What is on the area now?',
+    'How will the building be heated?', 'Is a mezzanine or upper floor planned?', 'Will it link to, or sit close to, an existing building?', 'What is on the area now?',
     'Are there any underground services or overhead power lines near where the building will go?', 'Will your business keep working on site during the build?',
     'What do you already have?', 'Planning decision', 'Building Control approval', 'None yet', 'Site photos', 'Service drawings'].forEach(text => assert(html.includes(text), text));
   ['28 days or less', 'Up to 1 year', 'Permanent'].forEach(text => assert(html.includes(text), text));
-  [/temperature/i, /°C/, /existing surface if it proves suitable/i, /drawings, surveys/i, /Who is the building for/i, /agricultur/i, /first-time buyer/i].forEach(re => assert(!re.test(html), String(re)));
+  [/Will the building be heated/, /existing surface if it proves suitable/i, /drawings, surveys/i, /Who is the building for/i, /agricultur/i, /first-time buyer/i].forEach(re => assert(!re.test(html), String(re)));
   // Upload prompts follow the ticked items.
   const panel = ctx.yourProjectUploadPanel(p, ['planningDecision', 'civils']);
   assert(panel.includes('Your planning decision') && panel.includes('Your civils quote or drawings') && !panel.includes('Your Building Control approval'));
@@ -109,7 +109,7 @@ test('Your project page: follow-ups only after Yes, and the answers are required
   assert(/id="yp_mezzanineUse_wrap" hidden/.test(html));
   assert(/id="yp_adjacentKind_wrap" hidden/.test(html));
   assert.strictEqual(ctx.yourProjectMissing(p).length, 10);
-  ctx.yourProjectApply(p, { buildingDuration: 'Permanent', hazardous: 'No', peopleOver60: 'No', heated: 'Yes', mezzanine: 'Yes', mezzanineUse: 'Storage', adjacentExisting: 'Yes', adjacentKind: '', base: 'Tarmac / asphalt', services: 'Not sure', siteInUseDuringBuild: 'No', alreadyHave: ['none'] });
+  ctx.yourProjectApply(p, { buildingDuration: 'Permanent', hazardous: 'No', peopleOver60: 'No', heatingLevel: 'fully-heated', mezzanine: 'Yes', mezzanineUse: 'Storage', adjacentExisting: 'Yes', adjacentKind: '', base: 'Tarmac / asphalt', services: 'Not sure', siteInUseDuringBuild: 'No', alreadyHave: ['none'] });
   assert.deepStrictEqual(Array.from(ctx.yourProjectMissing(p)), ['Does it link to it, or sit close to it?']);
   html = ctx.yourProjectMarkup(p);
   assert(!/id="yp_mezzanineUse_wrap" hidden/.test(html) && /value="Storage"/.test(html));
@@ -134,8 +134,10 @@ test('Your project: old saved values load; heated drives the old temperature fac
   // The old saved answer carried a figure; it loads onto the same choice without it.
   assert(/<option value="Yes — sits close to an existing building" selected>/.test(html));
   assert(!/within about 1 m/.test(html));
-  ctx.yourProjectApply(p, { heated: 'Yes' });
-  assert.strictEqual(p.facts.temperatureCondition, 'Ambient working temperature — heated');
+  ctx.yourProjectApply(p, { heatingLevel: 'fully-heated' });
+  assert.strictEqual(p.facts.temperatureCondition, undefined, 'the old condition is removed so it cannot override the level');
+  assert.strictEqual(p.facts.heated, 'Yes');
+  assert.strictEqual(ctx.projectTemperatureCondition(p.facts), 'Ambient working temperature — heated');
   // Regs checker inputs: hazardous stands in for "what will be stored"; "28 days or less" gives 28 days.
   const facts = { regsNation: 'England', buildingUse: 'Warehousing and general storage', buildingType: 'Free-standing building', width: 20, length: 30, height: 6 };
   const travel = f => CHECKER.runChecks({ facts: f, geometry: { width: 20, length: 30, eaveHeight: 6, doors: [] } }, RULES, { includeUnapproved: true }).find(x => x.ruleId === 'B_TRAVEL');
@@ -337,17 +339,15 @@ test('Stage 1 screens and report carry none of the removed wording; fire exits o
   STAGE1_BANNED.forEach(re => assert(!re.test(report), `report: ${re}`));
   ['Fire spread to the boundary', 'Guidance only, not professional advice.'].forEach(text => assert(report.includes(text), text));
   assert(!/Building regulations exemption|Accessible access \(Part M\)/.test(report));
-  // The drawing under the report: indicative fire exits and the FE key show as in Stage 2; no roof frame or steel grid figures.
+  // The free report drawing (stage1:true) matches Building Design: unconfirmed design shows no fire exits or FE key; no roof frame or steel grid figures.
   p2.geometry = ctx.buildGeometry(p2);
   const draw = ctx.buildingDrawingSVG(p2, { stage1: true });
-  assert(draw.length > 0 && !/Roof frames|>B1 /.test(draw), 'Stage 1 drawing');
+  assert(draw.length > 0 && !/Roof frames/.test(draw) && />B1 [\d.]+ m</.test(draw), 'Stage 1 drawing: bay labels, no Roof frames caption');
   const full = ctx.buildingDrawingSVG(p2);
-  // Indicative fire exits now show in Stage 1 exactly as in Stage 2 (symbols and the FE key only).
-  assert.strictEqual(/FE Fire exit/.test(draw), /FE Fire exit/.test(full), 'Stage 1 fire exit key matches Stage 2');
-  p2.buildingDesign = { status: 'confirmed' };
-  const fe = ctx.pcDrawingFireExits(p2);
-  if (fe.length) assert(/FE Fire exit/.test(ctx.buildingDrawingSVG(p2, { stage1: true })), 'Stage 1 shows fire exits');
-  assert(/Roof frames/.test(full), 'Stage 2 drawing keeps the frames');
+  assert(!/FE Fire exit/.test(draw), 'unconfirmed design: free report drawing has no fire exit key');
+  assert.strictEqual(ctx.pcDrawingFireExits(p2, { stage1: true }).length, 0, 'unconfirmed design: no fire exits');
+  assert(/Roof frames/.test(full), 'Stage 2 drawing keeps the frames caption');
+  assert.deepStrictEqual(draw.match(/>B\d+ [\d.]+ m</g), full.match(/>B\d+ [\d.]+ m</g), 'Stage 1 and Stage 2 drawings carry the same bay labels');
   // Building Design (Stage 1): no roller-door warning, no steel grid or wind line.
   assert.strictEqual(ctx.buildingDesignStage1Only({ stage1Complete: false }), true);
   assert.strictEqual(ctx.buildingDesignStage1Only({ stage1Complete: true }), false);
@@ -389,7 +389,7 @@ test('Report status: "STAGE 1 COMPLETE" only when nothing is still needed', () =
   const clean = ctx.stage1ReportStatus(p);
   assert.strictEqual(ctx.stage1RiskGroups(p).needInfo.length + ctx.stage1RiskGroups(p).notMatching.length, 0);
   assert(/Stage 1 complete/.test(clean));
-  p.facts.heated = 'Not sure';
+  delete p.facts.heatingLevel; delete p.facts.heated;
   assert.strictEqual(ctx.stage1ReportStatus(p), 'Stage 1 – still needed · Free report');
 });
 
@@ -415,10 +415,10 @@ test('Every Stage 1 answer saves and shows on the Project Summary; Not sure is n
   const ctx = loadApp();
   const p = baseProject(); ctx.setProjects([p]);
   Object.assign(p.facts, withBoundary({ regsNation: 'England' }));
-  const all = { buildingDuration: 'Up to 1 year', hazardous: 'Yes', peopleOver60: 'Yes', heated: 'Yes', mezzanine: 'Yes', mezzanineUse: 'Storage', adjacentExisting: 'Yes', adjacentKind: 'Yes — links or joins to an existing building', base: 'Hardcore / stone', services: 'Yes', siteInUseDuringBuild: 'Yes', alreadyHave: ['civils', 'buildingControl'] };
+  const all = { buildingDuration: 'Up to 1 year', hazardous: 'Yes', peopleOver60: 'Yes', heatingLevel: 'fully-heated', mezzanine: 'Yes', mezzanineUse: 'Storage', adjacentExisting: 'Yes', adjacentKind: 'Yes — links or joins to an existing building', base: 'Hardcore / stone', services: 'Yes', siteInUseDuringBuild: 'Yes', alreadyHave: ['civils', 'buildingControl'] };
   ctx.yourProjectApply(p, all);
   const rows = Object.fromEntries(Array.from(ctx.yourProjectAnswerRows(p), r => Array.from(r)));
-  assert.strictEqual(rows['Will the building be heated?'], 'Yes');
+  assert.strictEqual(rows['How will the building be heated?'], 'Fully heated');
   assert.strictEqual(rows['Will anything flammable or hazardous be stored or used inside?'], 'Yes');
   assert.strictEqual(rows['Will a lot of people be inside at the busiest time?'], 'Yes');
   assert.strictEqual(rows['What is on the area now?'], 'Hardcore');
@@ -428,16 +428,19 @@ test('Every Stage 1 answer saves and shows on the Project Summary; Not sure is n
   assert.strictEqual(Array.from(ctx.yourProjectMissing(p)).length, 0);
   ctx.stage1Confirm(ID);
   let html = ctx.app.innerHTML;
-  assert(/Will the building be heated\?<\/dt><dd>Yes</.test(html));
+  assert(/How will the building be heated\?<\/dt><dd>Fully heated</.test(html));
   assert(/route\('yourProject','/.test(html) && /editProjectField\('/.test(html), 'Change links back to the source pages');
   // Not sure: listed as still needed, and the "no information is missing" line is not shown.
-  ctx.yourProjectApply(p, { heated: 'Not sure' });
+  ctx.yourProjectApply(p, { mezzanine: 'Not sure' });
   ctx.stage1Confirm(ID);
   html = ctx.app.innerHTML;
   assert(!/No information is missing/.test(html), 'not sure');
-  assert(/Will the building be heated\? – you answered Not sure/.test(html));
+  assert(/Is a mezzanine or upper floor planned\? – you answered Not sure/.test(html));
+  ctx.yourProjectApply(p, { mezzanine: 'Yes', heatingLevel: '' });
+  ctx.stage1Confirm(ID);
+  assert(/Please choose: How will the building be heated\?/.test(ctx.app.innerHTML), 'heating prompt shown until a level is chosen');
   // Blank answers are listed too.
-  ctx.yourProjectApply(p, { heated: 'Yes', services: '' });
+  ctx.yourProjectApply(p, { heatingLevel: 'fully-heated', services: '' });
   ctx.stage1Confirm(ID);
   assert(!/No information is missing/.test(ctx.app.innerHTML));
 });
@@ -905,4 +908,52 @@ test('drawing title-block date is UK DD/MM/YYYY', () => {
   const uk = /Date: \d{2}\/\d{2}\/\d{4}</;
   assert(uk.test(ctx.buildingDrawingSVG(p, { stage1: true, narrow: true })), 'narrow date DD/MM/YYYY');
   assert(uk.test(ctx.buildingDrawingSVG(p, { stage1: true })), 'wide date DD/MM/YYYY');
+});
+
+// 29 Dec 2026: indicative fire exits are drawn on the Building Design plan and elevations once the design is confirmed.
+function confirmedDesign(ctx, facts = {}) {
+  const p = baseProject({ facts: Object.assign(baseProject().facts, facts) });
+  p.geometry = ctx.buildGeometry(p);
+  ctx.setProjects([p]);
+  // Confirm as the page does: geometry from the source facts, fingerprint of that geometry.
+  p.geometry = ctx.run('buildingDesignSourceGeometry(state.projects[0]).geometry');
+  p.buildingDesign = { status: 'confirmed', sourceFingerprint: ctx.run('buildingDesignFingerprint(state.projects[0],state.projects[0].geometry)') };
+  ctx.run(`activeBuildingDesign={projectId:${JSON.stringify(ID)},locked:true,editingConfirmed:false,view:'plan',zoom:1,geometry:state.projects[0].geometry,selectedDoorId:null,rotation:0}`);
+  return p;
+}
+test('29 Dec: confirmed industrial design shows indicative fire exits on Building Design (plan and elevations), even before Stage 1 is complete', () => {
+  const ctx = loadApp();
+  const p = confirmedDesign(ctx);
+  assert.strictEqual(p.stage1Complete, false);
+  const doors = ctx.run('buildingDesignAutoFireDoors()');
+  assert(doors.length > 0 && doors.every(d => d.type === 'fireExit'), 'fire exits returned');
+  assert(/bd-auto-fire-door/.test(ctx.run('buildingDesignPlanSvg()')) && /Fire exit \(indicative\)/.test(ctx.run('buildingDesignPlanSvg()')), 'plan');
+  const all = ['a', 'b', 'c', 'd'].map(v => { ctx.run(`activeBuildingDesign.view='${v}'`); return ctx.run('buildingDesignElevationSvg()'); }).join('');
+  assert(/bd-auto-fire-door/.test(all) && /bd-fire-pushbar/.test(all), 'elevations');
+  assert.strictEqual(JSON.stringify(p.geometry.doors.filter(d => d.type === 'fireExit' || /fire/i.test(d.id || ''))), '[]', 'never in geometry.doors');
+  assert(/PC_FIRE_EXIT_NOTE/.test(read('building-layout.js')) && /id="buildingDesignFireNote"/.test(read('building-layout.js')), 'note element wired');
+});
+test('29 Dec: no Building Design fire exits before confirmation, after Edit Building Design, or for non-industrial use', () => {
+  const ctx = loadApp();
+  const p = confirmedDesign(ctx);
+  const confirmed = p.buildingDesign;
+  p.buildingDesign = { status: 'draft' };
+  assert.strictEqual(ctx.run('buildingDesignAutoFireDoors()').length, 0, 'before confirmation');
+  p.buildingDesign = confirmed;
+  ctx.run('activeBuildingDesign.editingConfirmed=true');
+  assert.strictEqual(ctx.run('buildingDesignAutoFireDoors()').length, 0, 'after Edit Building Design');
+  ctx.run('activeBuildingDesign.editingConfirmed=false;activeBuildingDesign.locked=false');
+  assert.strictEqual(ctx.run('buildingDesignAutoFireDoors()').length, 0, 'unlocked');
+  const ctx2 = loadApp();
+  confirmedDesign(ctx2, { buildingUse: 'Sports hall' });
+  assert.strictEqual(ctx2.run('buildingDesignAutoFireDoors()').length, 0, 'non-industrial');
+  assert(!/bd-auto-fire-door/.test(ctx2.run('buildingDesignPlanSvg()')));
+});
+test('29 Dec: Stage 1 report drawing carries the same indicative fire exits as Building Design (superseding commit 1a63aa1)', () => {
+  const ctx = loadApp();
+  const p = confirmedDesign(ctx);
+  const onPage = ctx.run('buildingDesignAutoFireDoors()');
+  const drawn = ctx.pcDrawingFireExits(p, { stage1: true });
+  assert(drawn.length > 0);
+  assert.strictEqual(JSON.stringify(drawn.map(d => [d.ref, d.wall, d.offset])), JSON.stringify(onPage.map(d => [d.ref, d.wall, d.offset])));
 });

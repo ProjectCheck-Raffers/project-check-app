@@ -6,7 +6,8 @@ const BRANCH='feature/approved-project-journey-menu-2026-11-12';
 const user={id:'steel-test-user',email:'steel@example.invalid',name:'Test Reviewer',company:'Example Warehouse'};
 const existingId='125ad986-9089-476d-987e-e8539117c2a2';
 const baseOptions=['Concrete slab or concrete hardstanding','Newly designed concrete base suitable for structure','Tarmac or asphalt','Hardcore or stone','Soil or grass','Mixed surfaces','Not sure'];
-const temperatureOptions=['Ambient working temperature — heated','Ambient storage — unheated','Other temperature requirement','Not sure yet'];
+const heatingLevels=['not-heated','frost-protection','kept-warm','fully-heated','temperature-controlled'];
+const h=require('./helpers');
 const reuseOptions=['Yes — assess it for reuse','No — a new base is planned','Not sure'];
 const evidenceOptions=['Yes — upload them now','Yes — I will upload them later','No','Not sure'];
 
@@ -64,27 +65,29 @@ test('new steel project uses two questions and retains map order and edited fact
   for(const [field,value] of [['npLength','24'],['npWidth','15'],['npHeight','5']])await page.locator('#'+field).fill(value);
   await page.locator('#npCreate').click();
   await expect(page.getByRole('heading',{name:'North Warehouse'})).toBeVisible();
+  // Heating is asked once, on the Your project page ("How will the building be heated?", five levels, set temperature for Temperature-controlled).
+  const projectId=new URL(page.url()).hash.split('/')[1];
+  await page.goto('/#yourProject/'+projectId);
+  expect((await page.locator('#yp_heatingLevel option').evaluateAll(options=>options.map(option=>option.value))).filter(Boolean)).toEqual(heatingLevels);
+  await expect(page.locator('#yp_requiredTemperatureC')).toBeHidden();
+  await page.locator('#yp_heatingLevel').selectOption('temperature-controlled');
+  await expect(page.locator('#yp_requiredTemperatureC')).toBeVisible();
+  await h.answerYourProject(page,projectId,{heatingLevel:'temperature-controlled',temperature:'1.5'});
   await openFromDrawer(page,'Project Details','projectSettings');
-  for(const [id,values] of [['psExistingBase',baseOptions],['psTemperatureCondition',temperatureOptions],['psBaseReuse',reuseOptions],['psSiteEvidence',evidenceOptions]]){
-    expect(await page.locator('#'+id+' option').allTextContents()).toEqual(['Choose…',...values.map(value=>value==='Other temperature requirement'?value+' — enter required °C':value)]);
+  for(const [id,values] of [['psExistingBase',baseOptions],['psBaseReuse',reuseOptions],['psSiteEvidence',evidenceOptions]]){
+    expect(await page.locator('#'+id+' option').allTextContents()).toEqual(['Choose…',...values]);
   }
-  const input=page.locator('#psRequiredTemperature');
-  await expect(input).toBeHidden();
-  await page.locator('#psTemperatureCondition').selectOption('Other temperature requirement');
-  await expect(input).toBeVisible();
-  page.once('dialog',dialog=>dialog.accept());
-  await page.locator('#saveProjectSettings').click();
-  await expect(page.locator('#psRequiredTemperature')).toBeVisible();
-  await input.fill('1.5');
   await page.locator('#psExistingBase').selectOption('Tarmac or asphalt');
   await page.locator('#psBaseReuse').selectOption('Yes — assess it for reuse');
   await expect(page.locator('#psSiteEvidence')).toBeVisible();
   await page.locator('#psSiteEvidence').selectOption('No');
   await page.locator('#saveProjectSettings').click();
-  await expect(page.getByText('Other temperature requirement — 1.5°C')).toBeVisible();
+  await expect(page.getByText('Temperature-controlled (1.5°C)').first()).toBeVisible();
   await openFromDrawer(page,'Your project','stage1');
   await expect(page.getByRole('list',{name:'Stage 1 questions'}).getByRole('listitem')).toHaveCount(2);
   await expect(page.getByText('Will the building be heated?')).toHaveCount(0);
+  // The five-level heating question is asked once, on the Your project page, never in this sequence.
+  await expect(page.getByText('How will the building be heated?')).toHaveCount(0);
   await expect(page.getByText('What is currently on the area where the building will sit?')).toHaveCount(0);
   const save=page.getByRole('button',{name:'Save & continue'});
   await page.locator('#answer').fill('0');await save.click();
@@ -99,14 +102,14 @@ test('new steel project uses two questions and retains map order and edited fact
   await expect(page.getByText(/Below 2°C: specialist/)).toBeVisible();
   await expect(page.getByText(/Tarmac or asphalt records the visible surface/)).toBeVisible();
   await expect(page.getByText(/Drain and service locations are unconfirmed/)).toBeVisible();
+  await h.answerYourProject(page,projectId,{heatingLevel:'fully-heated'});
   await openFromDrawer(page,'Project Details','projectSettings');
-  await page.locator('#psTemperatureCondition').selectOption('Ambient working temperature — heated');
   await page.locator('#psExistingBase').selectOption('Concrete slab or concrete hardstanding');
   await page.locator('#psBaseReuse').selectOption('No — a new base is planned');
   await expect(page.locator('#psSiteEvidence')).toBeHidden();
   await page.locator('#saveProjectSettings').click();
   await page.reload();
-  await expect(page.getByText('Ambient working temperature — heated')).toBeVisible();
+  await expect(page.getByText('Fully heated').first()).toBeVisible();
   await openFromDrawer(page,'Project Summary','stage1Confirm');
   await expect(page.getByText('Concrete slab or concrete hardstanding')).toBeVisible();
   // The free-report button moved to Building Design; open the report via the same action.
@@ -121,11 +124,12 @@ test('existing project preserves old answers and uses the current steel options'
   test.skip(Boolean(process.env.STEEL_LIVE_PREVIEW),'Existing customer data is simulated in the browser.');
   await seedCustomer(page,[{
     id:existingId,owner:user.id,name:'Existing Warehouse',address:'Demonstration site, SW1A 1AA',
-    facts:{role:'Facilities Manager',buildingUse:'Warehousing and general storage',buildingType:'Free-standing building',length:'24',width:'15',height:'5',roofPitch:'10',heated:'Yes',base:'Tarmac / asphalt',clearSpan:'Yes',rollerCount:'0',personnelDoors:'1',buildingPositionStatus:'skipped',level:'No'},
+    facts:{role:'Facilities Manager',buildingUse:'Warehousing and general storage',buildingType:'Free-standing building',length:'24',width:'15',height:'5',roofPitch:'10',heated:'Yes',heatingLevel:'fully-heated',base:'Tarmac / asphalt',clearSpan:'Yes',rollerCount:'0',personnelDoors:'1',buildingPositionStatus:'skipped',level:'No'},
     stage:'Stage 1',stage2:{},evidence:[],quotes:[],history:[],downloads:{s1:0,s2:0}
   }]);
+  await page.goto('/#yourProject/'+existingId);
+  await expect(page.locator('#yp_heatingLevel')).toHaveValue('fully-heated');
   await page.goto('/#projectSettings/'+existingId);
-  await expect(page.locator('#psTemperatureCondition')).toHaveValue('Ambient working temperature — heated');
   await expect(page.locator('#psExistingBase')).toHaveValue('Tarmac or asphalt');
   await openFromDrawer(page,'Your project','stage1');
   await expect(page.getByText('Stage 1 · Question 2 of 2')).toBeVisible();
@@ -163,19 +167,23 @@ for(const [width,height] of [[390,844],[430,932],[768,1024],[1024,768],[1440,900
       await openFromDrawer(page,label,route);
       await expect(page.locator('#app '+selector).first()).toContainText(heading);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth),route).toBeLessThanOrEqual(1);
-      if(route==='projectSettings')await expect(page.locator('#psRequiredTemperature')).toHaveValue('1.5');
-      if(route==='stage1Workspace'||route==='stage1Confirm')await expect(page.getByText('Other temperature requirement — 1.5°C')).toBeVisible();
+      if(route==='stage1Workspace'||route==='stage1Confirm')await expect(page.getByText('Temperature-controlled (1.5°C)').first()).toBeVisible();
       if(route==='siteLayout')await expect(page.getByRole('region',{name:'Site observations'})).toContainText('reported fall');
       if(route==='buildingLayout'||route==='stage1Summary')await expect(page.getByRole('region',{name:'Building envelope context'})).toContainText('Below 2°C');
     }
     if(width===390){
+      await page.goto('/#yourProject/'+await page.evaluate(()=>location.hash.split('/')[1]));
+      await expect(page.locator('#yp_heatingLevel')).toHaveValue('temperature-controlled');
+      await expect(page.locator('#yp_requiredTemperatureC')).toHaveValue('1.5');
+      await page.locator('#yp_heatingLevel').selectOption('fully-heated');
+      await expect(page.locator('#yp_requiredTemperatureC')).toBeHidden();
+      await page.locator('#ypSave').click();
       await openFromDrawer(page,'Project Details','projectSettings');
-      await page.locator('#psTemperatureCondition').selectOption('Ambient working temperature — heated');
       await page.locator('#psExistingBase').selectOption('Tarmac or asphalt');
       await page.locator('#saveProjectSettings').click();
       await expect(page.locator('#stage1WorkspaceTitle')).toBeVisible();
       await page.reload();
-      await expect(page.getByText('Ambient working temperature — heated',{exact:true})).toBeVisible();
+      await expect(page.getByText('Fully heated',{exact:true}).first()).toBeVisible();
       await expect(page.getByText('Tarmac or asphalt',{exact:true})).toBeVisible();
       await openFromDrawer(page,'Site Layout','siteLayout');
       await expect(page.getByRole('region',{name:'Site observations'})).toContainText('Tarmac or asphalt records the visible surface');

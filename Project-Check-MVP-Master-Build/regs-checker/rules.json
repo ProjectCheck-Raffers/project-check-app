@@ -126,8 +126,7 @@
       "approved": true,
       "scope": "customer",
       "stage1Note": "With heating or cooling, an energy calculation for Building Control may be needed. Get professional support.",
-      "needInfo": "Whether the building will be heated or cooled",
-      "needInfoHeating": "Whether the building will be heated or cooled",
+      "needInfo": "How the building will be heated",
       "needInfoUse": "The building use"
     },
     {
@@ -233,7 +232,7 @@
       "stage1WhyItMatters": "",
       "stage2Solution": "",
       "approved": false,
-      "needInfo": "Whether there are rooflights, and whether the building is heated"
+      "needInfo": "Whether there are rooflights"
     },
     {
       "id": "M_ACCESS",
@@ -256,7 +255,7 @@
       "stage1Note": "",
       "stage2Solution": "Consider anti-condensation roof sheets or vents.",
       "approved": false,
-      "needInfo": "Whether the building is heated, and whether vehicles or wet goods are used"
+      "needInfo": "Whether vehicles or wet goods are used"
     },
     {
       "id": "H_DRAINAGE_QUOTE",
@@ -289,7 +288,7 @@
       "approved": false,
       "scope": "customer",
       "stage1Note": "Heated building – the 2027 energy rules may apply. Get professional support.",
-      "needInfo": "Whether the building is heated"
+      "needInfo": "How the building will be heated"
     },
     {
       "id": "FOUNDATION_BASE",

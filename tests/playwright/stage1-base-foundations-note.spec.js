@@ -11,7 +11,7 @@ const ID = '11111111-1111-4111-8111-0000000000b1';
 const user = { id: 'base-note-user', email: 'base-note@example.invalid', name: 'Test Reviewer', company: 'Example Warehouse' };
 const facts = {
   role: 'Facilities Manager', buildingUse: 'Warehousing and general storage', buildingType: 'Free-standing building',
-  length: '24', width: '15', height: '5', roofPitch: '10', heated: 'Yes', base: 'Tarmac / asphalt', intendsToReuseExistingBase: 'No',
+  length: '24', width: '15', height: '5', roofPitch: '10', heated: 'Yes', heatingLevel: 'fully-heated', base: 'Tarmac / asphalt', intendsToReuseExistingBase: 'No',
   rollerCount: '1', buildingPositionStatus: 'confirmed', siteBoundaryStatus: 'skipped', closeBoundary: 'No',
   siteLayoutStatus: 'confirmed', siteLayoutSiteAddress: 'Demonstration site, SW1A 1AA', siteLayoutConfirmedAt: '2026-11-03T10:00:00.000Z',
   buildingFootprint: { center: { lat: 53.1027, lng: -1.3702 }, width: 15, length: 24, angle: 0,

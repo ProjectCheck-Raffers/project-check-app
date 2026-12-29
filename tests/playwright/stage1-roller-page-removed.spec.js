@@ -7,7 +7,7 @@ const KEY = 'projectcheck_master_v1';
 const user = { id: 'roller-test-user', email: 'roller@example.invalid', name: 'Test Reviewer', company: 'Example Warehouse' };
 const baseFacts = {
   role: 'Facilities Manager', buildingUse: 'Warehousing and general storage', buildingType: 'Free-standing building',
-  length: '24', width: '15', height: '5', roofPitch: '10', heated: 'Yes', base: 'Tarmac / asphalt',
+  length: '24', width: '15', height: '5', roofPitch: '10', heated: 'Yes', heatingLevel: 'fully-heated', base: 'Tarmac / asphalt',
 };
 const answered = {
   ...{}, personnelDoors: '1', buildingPositionStatus: 'confirmed', level: 'No', services: 'No',

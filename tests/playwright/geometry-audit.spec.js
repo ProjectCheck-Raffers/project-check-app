@@ -256,7 +256,7 @@ async function reachPersonnelDoorsHint(page, widthAnswer, lengthAnswer) {
       id: projectId, owner: userId, name: 'Personnel Doors Hint Test', address: '', stage: 'Stage 1',
       created: new Date().toISOString(),
       facts: {
-        address: '1 Test Way', structure: 'Free-standing building', use: 'Storage', heated: 'No',
+        address: '1 Test Way', structure: 'Free-standing building', use: 'Storage', heated: 'No', heatingLevel: 'not-heated',
         clearSpan: 'Yes', rollerCount: '0', width: widthAnswer, length: lengthAnswer,
       },
       stage2: {}, evidence: [], quotes: [], supplierRequest: null,

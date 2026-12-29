@@ -209,28 +209,63 @@ test('3) fire exit guidance covers all four nations and the Stage 2 pack carries
   assert(!/<li><b>FE\d/.test(html) && !/>FE[13]</.test(html));
   assert(html.includes('indicative briefing plan') && html.includes('not a formal scaled OS submission plan'));
   BANNED.slice(0, 4).forEach(re => assert(!re.test(html), String(re)));
-  // card on the quotation summary route also drops the indicative plan
+  // the Stage 2 card keeps the guidance text; its drawing now carries the indicative exits (test 3b)
   ctx.__bg = { boundaryDistances: { A: 3.7, B: 0.6, C: 41.3, D: 27.9 }, fireExits: { doors: [{ ref: 'FE1', wall: 'left', offset: 5, width: 1 }, { ref: 'FE3', wall: 'back', offset: 12, width: 1 }], reason: '' }, otherFlags: [] };
   ctx.run('pcBackgroundChecksFor = function () { return __bg; }');
   const card = ctx.pcBackgroundChecksMarkup(p);
   assert(card.includes('Background checks on your confirmed design'), 'card shown: ' + card.slice(0, 200));
-  assert(card.includes('Fire exits and escape routes') && !card.includes('FE1') && !/32 m/.test(card), card);
+  assert(card.includes('Fire exits and escape routes') && !/32 m/.test(card), card);
 });
 
-test('3b) Stage 2 background checks card drawing hides auto fire exits; default drawing unchanged', () => {
+test('3b) every drawing shows the indicative fire exits; the free Stage 1 drawing shows them too, with no Stage 2 guidance', () => {
   const ctx = loadApp(), p = project('England'); p.geometry.eaveHeight = 6; ctx.setProjects([p]);
+  const doorsBefore = JSON.stringify(p.geometry.doors);
   ctx.__bg = { boundaryDistances: { A: 3.7, B: 0.6, C: 41.3, D: 27.9 }, fireExits: { doors: [{ ref: 'FE1', wall: 'left', offset: 5, width: 1 }, { ref: 'FE3', wall: 'back', offset: 12, width: 1 }], reason: '' }, otherFlags: [] };
   ctx.run('pcBackgroundChecksFor = function () { return __bg; }; pcFireExitDesignConfirmed = function () { return true; }');
+  const NOTE = 'Indicative fire exit, final positions depend on internal layout and fire strategy';
+  assert.strictEqual(ctx.PC_FIRE_EXIT_NOTE, NOTE, 'the one agreed wording');
+  // Confirmed: the card drawing shows the exits, the key, the note and the updated label.
   const card = ctx.pcBackgroundChecksMarkup(p);
   assert(card.includes('pc-fire-exit-drawing') && card.includes('<svg'), 'drawing present in card');
-  assert(!card.includes('FE Fire exit') && !/data-fire-exit/.test(card) && !/>FE\d</.test(card), 'no auto fire exits in card');
-  assert.deepStrictEqual(Array.from(ctx.pcDrawingFireExits(p, { autoFireExits: false })), []);
-  // default behaviour unchanged: auto exits still drawn when confirmed, and Stage 1 never draws them
-  const def = ctx.pcDrawingFireExits(p);
-  assert.strictEqual(def.length, 2, 'default still returns auto fire exits');
-  assert(ctx.buildingDrawingSVG(p).includes('FE Fire exit'), 'default drawing keeps FE legend');
-  assert(!ctx.buildingDrawingSVG(p, { stage1: true }).includes('FE Fire exit'));
-  assert(!ctx.buildingDrawingSVG(p, { autoFireExits: false }).includes('FE Fire exit'));
+  assert(card.includes('FE Fire exit') && /data-fire-exit|>FE1</.test(card), 'fire exits drawn in card');
+  assert(card.includes(NOTE), 'note shown with the drawing');
+  assert(card.includes('openings and indicative fire exits') && !card.includes('(customer openings)'), 'label updated');
+  // The Quotations page and design summary use the same card (open drawing option too).
+  assert(ctx.pcBackgroundChecksMarkup(p, { drawingOpen: true }).includes(NOTE));
+  // Not stored in geometry.doors, not counted as client doors.
+  assert.strictEqual(JSON.stringify(p.geometry.doors), doorsBefore);
+  assert(!p.geometry.doors.some(d => d.type === 'fireExit'));
+  // Stage 2 doors review drawing (default options) shows them too.
+  assert(ctx.buildingDrawingSVG(p).includes('FE Fire exit'));
+  // Free Stage 1 report and PDF drawing (stage1:true) match Building Design: same exits and bay labels; only the "Roof frames" caption is left out.
+  assert.strictEqual(ctx.pcDrawingFireExits(p, { stage1: true }).length, 2);
+  const free = ctx.buildingDrawingSVG(p, { stage1: true });
+  assert(free.includes('FE Fire exit') && free.includes('>FE1<') && free.includes('>FE3<') && !/Roof frames/.test(free) && />B1 [\d.]+ m</.test(free));
+  assert(ctx.buildingDrawingForScreen(p, { stage1: true }).includes('FE Fire exit'));
+  // Not confirmed (or after Edit Building Design): no exits, no note, old label.
+  ctx.run('pcFireExitDesignConfirmed = function () { return false; }');
+  const off = ctx.pcBackgroundChecksMarkup(p);
+  assert(!off.includes('FE Fire exit') && !off.includes(NOTE));
+  assert(!ctx.buildingDrawingSVG(p).includes('FE Fire exit'));
+  // Non-industrial: no exits stored, none drawn, no note.
+  ctx.run('pcFireExitDesignConfirmed = function () { return true; }; __bg = { boundaryDistances: null, fireExits: null, otherFlags: [] }');
+  const non = ctx.pcBackgroundChecksMarkup(p);
+  assert(non.includes('<svg') && !non.includes('FE Fire exit') && !non.includes(NOTE));
+  assert(non.includes('(customer openings)'));
+});
+
+test('3c) real design flow: exits drawn only while confirmed, cleared on edit, never in geometry.doors', () => {
+  const ctx = loadApp(), p = project('England'); delete p.backgroundChecks; ctx.setProjects([p]); { const src = ctx.buildingDesignSourceGeometry(p).geometry; p.geometry.eaveHeight = src.eaveHeight; p.geometry.ridgeHeight = src.ridgeHeight; }
+  const NOTE = ctx.PC_FIRE_EXIT_NOTE;
+  const card = ctx.pcBackgroundChecksMarkup(p);
+  const industrial = ctx.pcFireExitIsIndustrial(p);
+  if (industrial) {
+    assert(card.includes('FE Fire exit') && card.includes(NOTE), 'industrial confirmed shows exits and note');
+    assert(!p.geometry.doors.some(d => d.type === 'fireExit'));
+    p.buildingDesign.editing = true;
+    const edited = ctx.pcBackgroundChecksMarkup(p);
+    assert(!edited.includes('FE Fire exit') && !edited.includes(NOTE) && !(p.backgroundChecks && p.backgroundChecks.fireExits), 'cleared on edit');
+  }
 });
 
 test('4) Stage 1 report does not carry the new guidance', () => {

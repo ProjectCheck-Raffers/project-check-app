@@ -859,7 +859,7 @@ ${p?`<section class="card dashboard-next"><div class="eyebrow">Your next step</d
 function projectBriefModal(existingId,openUpload,embedded=false){
 if(!requireUser())return;if(existingId)return route('projectDocuments',existingId);const account=accountRecord()||{};let d=document.createElement('div');d.className=embedded?'create-project-screen':'modal';
 d.innerHTML=`<div class="card project-flow-modal"><div class="project-flow-head"><img src="assets/project-check-banner-logo.png" alt="Project Check — Know before you build."><button class="auth-close" id="npClose" aria-label="Close">&times;</button></div><div class="project-flow-intro"><div class="eyebrow">New project</div><h2>Start with the project</h2><p class="meta">Add the main facts first. Drawings can be added from Project Documents after the project is created.</p></div>
-<div id="briefFields"><div class="field"><label for="npName">Project name</label><input id="npName" placeholder="Enter your project name"></div><div class="field"><label for="npRole">Your role in this project</label><input id="npRole" placeholder="e.g. Managing Director, Facilities Manager or Project Manager"><p class="field-note">Use the role you have on this project. You can change it later.</p></div><div class="field"><label for="npUse">Building use</label><select id="npUse"><option value="">Select building use</option><option>Warehousing and general storage</option><option>Distribution and logistics</option><option>Manufacturing or factory use</option><option>Workshop or vehicle repair</option><option>Vehicle or plant wash facility</option><option>Timber or materials storage</option><option>Food production or chilled storage</option><option>Spray room or process enclosure</option><option>Indoor sports or leisure use</option><option>Other industrial or commercial use</option></select></div><div class="field"><label for="npType">Building type</label><select id="npType"><option value="">Select building type</option><option>Free-standing building</option><option>Extension to an existing building</option><option>Building linked to existing premises</option><option>Loading or dispatch canopy</option><option>Covered loading bay</option><option>Service-yard canopy</option><option>Enclosed workshop or process building</option><option>Temporary or demountable building</option><option>Other building type</option></select></div><fieldset class="field project-address-choice"><legend>Is the proposed building at your company address?</legend><label><input type="radio" name="npSiteSame" value="yes"> Yes — use company address</label><label><input type="radio" name="npSiteSame" value="no"> No — enter a different site address</label><p class="field-note">Company address: ${esc(account.companyAddress||"Not added")}</p></fieldset><div class="field" id="npAddressField" hidden><label for="npAddress">Proposed building site address</label><input id="npAddress" autocomplete="street-address" placeholder="Enter the full proposed site address including postcode"><p class="field-note">This address is saved to this project and used for Site Layout.</p></div><div class="dimensions-grid"><div class="field"><label for="npLength">Length (m)</label><input id="npLength" type="number" min="0"></div><div class="field"><label for="npWidth">Width (m)</label><input id="npWidth" type="number" min="0"></div><div class="field"><label for="npHeight">Eaves height (m)</label><input id="npHeight" type="number" min="0"></div><div class="field"><label for="npPitch">Roof pitch (degrees)</label><input id="npPitch" type="number" min="${PROJECT_ROOF_PITCH_MIN}" max="${PROJECT_ROOF_PITCH_MAX}" step="0.5" value="${PROJECT_ROOF_PITCH_DEFAULT}"><p class="field-note">Minimum 5° · standard 10° · maximum 22°.</p></div></div><p class="project-ridge-preview" aria-live="polite"><span>Calculated ridge height</span> <strong id="npRidge">Add width and eaves height</strong></p></div>
+<div id="briefFields"><div class="field"><label for="npName">Project name</label><input id="npName" placeholder="Enter your project name"></div><div class="field"><label for="npRole">Your role in this project</label><input id="npRole" placeholder="e.g. Managing Director, Facilities Manager or Project Manager"><p class="field-note">Use the role you have on this project. You can change it later.</p></div><div class="field"><label for="npUse">Building use</label><select id="npUse"><option value="">Select building use</option><option>Warehousing and general storage</option><option>Distribution and logistics</option><option>Manufacturing or factory use</option><option>Workshop or vehicle repair</option><option>Vehicle or plant wash facility</option><option>Timber or materials storage</option><option>Food production or chilled storage</option><option>Spray room or process enclosure</option><option>Indoor sports or leisure use</option><option>Other industrial or commercial use</option></select></div><div class="field"><label for="npType">Building type</label><select id="npType"><option value="">Select building type</option><option>Free-standing building</option><option>Extension to an existing building</option><option>Building linked to existing premises</option><option>Loading or dispatch canopy</option><option>Covered loading bay</option><option>Service-yard canopy</option><option>Enclosed workshop or process building</option><option>Temporary or demountable building</option><option>Other building type</option></select></div><fieldset class="field project-address-choice"><legend>Is the proposed building at your company address?</legend><label><input type="radio" name="npSiteSame" value="yes"> Yes — use company address</label><label><input type="radio" name="npSiteSame" value="no"> No — enter a different site address</label><p class="field-note">Company address: ${esc(account.companyAddress||"Not added")}</p></fieldset><div class="field" id="npAddressField" hidden><label for="npAddress">Proposed building site address</label><input id="npAddress" autocomplete="street-address" placeholder="Enter the full proposed site address including postcode"><p class="field-note">This address is saved to this project and used for Site Layout.</p></div><div class="dimensions-grid"><div class="field"><label for="npWidth">Width (m)</label><input id="npWidth" type="number" min="0"></div><div class="field"><label for="npLength">Length (m)</label><input id="npLength" type="number" min="0"></div><div class="field"><label for="npHeight">Eaves height (m)</label><input id="npHeight" type="number" min="0"></div><div class="field"><label for="npPitch">Roof pitch (degrees)</label><input id="npPitch" type="number" min="${PROJECT_ROOF_PITCH_MIN}" max="${PROJECT_ROOF_PITCH_MAX}" step="0.5" value="${PROJECT_ROOF_PITCH_DEFAULT}"><p class="field-note">Minimum 5° · standard 10° · maximum 22°.</p></div></div><p class="project-ridge-preview" aria-live="polite"><span>Calculated ridge height</span> <strong id="npRidge">Add width and eaves height</strong></p></div>
 <div class="actions"><button class="btn secondary" id="npCancel">Cancel</button><button class="btn green" id="npCreate">Create project</button></div></div>`;if(embedded){app.replaceChildren(d);const footer=document.createElement('footer');footer.className='home-footer';footer.innerHTML="<img src=\"assets/project-check-banner-logo.png\" alt=\"Project Check — Know before you build.\"><nav aria-label=\"Account footer\"><button data-route=\"home\">Home</button><button data-route=\"signin\">Sign in</button></nav><span></span><div class=\"home-footer-legal\"><div></div><small>© 2026 Project Check</small></div>";app.appendChild(footer)}else document.body.appendChild(d);
 const close=()=>{if(embedded)route('dashboard');else d.remove()};d.querySelector('#npClose').onclick=close;d.querySelector('#npCancel').onclick=close;
 const updateSiteAddressChoice=()=>{const choice=d.querySelector('input[name="npSiteSame"]:checked')?.value;d.querySelector('#npAddressField').hidden=choice!=="no"};
@@ -1056,7 +1056,7 @@ function legacyProjectWorkspace(id){
 if(!requireUser())return;let p=getP(id);if(!p)return route("dashboard");
 const facts=projectFacts(p),pitch=projectRoofPitch(p),ridge=projectRidgeHeight(p);
 app.innerHTML=`<div class="container project-page"><div class="pagehead"><div class="workspace-identity"><div><div class="eyebrow">Project workspace</div><h1>${esc(p.name)}</h1><p class="meta">${esc(p.address||"Address not yet confirmed")}${p.postcode?` · ${esc(p.postcode)}`:""}</p></div></div><button class="btn secondary project-settings-trigger" onclick="route('projectSettings','${p.id}')">Project Settings</button></div>
-<section class="card project-details-card" aria-labelledby="projectDetailsTitle"><div class="project-details-head"><div><div class="eyebrow">Saved project information</div><h2 id="projectDetailsTitle">Project details</h2><p>Review the information supplied for this building at any time.</p></div><button class="btn secondary" onclick="route('projectSettings','${p.id}')">Edit project details</button></div><dl class="project-detail-grid"><div><dt>Building use</dt><dd>${esc(facts.buildingUse||"Not added")}</dd></div><div><dt>Building type</dt><dd>${esc(facts.buildingType||"Not added")}</dd></div><div class="project-detail-location"><dt>Building location</dt><dd>${esc(p.address||"Not added")}</dd></div><div><dt>Postcode</dt><dd>${esc(p.postcode||"Not added")}</dd></div><div><dt>Length</dt><dd>${projectMeasure(facts.length)}</dd></div><div><dt>Width</dt><dd>${projectMeasure(facts.width)}</dd></div><div><dt>Eaves height</dt><dd>${projectMeasure(facts.height)}</dd></div><div><dt>Roof pitch</dt><dd>${pitch}°</dd></div><div class="project-detail-result"><dt>Calculated ridge height</dt><dd>${ridge===null?"Add width and eaves height":`${ridge.toFixed(2)} m`}</dd><small>Calculated from your eaves height and roof pitch</small></div></dl></section>
+<section class="card project-details-card" aria-labelledby="projectDetailsTitle"><div class="project-details-head"><div><div class="eyebrow">Saved project information</div><h2 id="projectDetailsTitle">Project details</h2><p>Review the information supplied for this building at any time.</p></div><button class="btn secondary" onclick="route('projectSettings','${p.id}')">Edit project details</button></div><dl class="project-detail-grid"><div><dt>Building use</dt><dd>${esc(facts.buildingUse||"Not added")}</dd></div><div><dt>Building type</dt><dd>${esc(facts.buildingType||"Not added")}</dd></div><div class="project-detail-location"><dt>Building location</dt><dd>${esc(p.address||"Not added")}</dd></div><div><dt>Postcode</dt><dd>${esc(p.postcode||"Not added")}</dd></div><div><dt>Width</dt><dd>${projectMeasure(facts.width)}</dd></div><div><dt>Length</dt><dd>${projectMeasure(facts.length)}</dd></div><div><dt>Eaves height</dt><dd>${projectMeasure(facts.height)}</dd></div><div><dt>Roof pitch</dt><dd>${pitch}°</dd></div><div class="project-detail-result"><dt>Calculated ridge height</dt><dd>${ridge===null?"Add width and eaves height":`${ridge.toFixed(2)} m`}</dd><small>Calculated from your eaves height and roof pitch</small></div><div><dt>Heating</dt><dd>${esc(projectHeatingSummary(facts))}</dd></div></dl></section>
 <section class="project-position card"><div><div class="eyebrow">You are here</div><h2>${esc(stage1Status(p))}</h2><p>${p.stage1Complete?"Your first assessment is complete. Continue from the available project stages below.":"Your project has been created. Begin Stage 1 when you are ready."}</p></div><span class="pill">${esc(p.status||"Active")}</span></section>
 <div class="grid4">
 <div class="card stage1-entry-card" data-stage1-entry><span class="pill">Stage 1 ${p.stage1Complete?"complete":"ready"}</span><h3>Initial Project Check</h3><p>Building, site, use, access and early risk assessment.</p><button class="btn green" onclick="route('stage1Workspace','${p.id}')">${p.stage1Complete?"Review Stage 1":"Open Stage 1 workspace"}</button><p class="field-note">This control opens the Stage 1 workspace.</p></div>
@@ -1143,9 +1143,73 @@ function projectAdjacentBuildingNeedsJunction(facts){return projectAdjacentExist
 function projectIsSteelFreeStanding(facts){
 return facts?.buildingType==='Free-standing building'||(!facts?.buildingType&&facts?.structure==='Free-standing building')
 }
+// ---- Heating level (29 Dec 2026) ----------------------------------------------------------------------------------
+// One required question on the Your project page ("How will the building be heated?") replaces "Will the building be heated?"
+// (Yes / No / Not sure). Five stable values, no "Not sure". facts.heatingLevel holds the choice; facts.requiredTemperatureC holds the
+// set temperature for Temperature-controlled only. facts.heated is kept in step (Yes / No) for any older reader.
+const HEATING_LEVEL_QUESTION='How will the building be heated?';
+const HEATING_TEMPERATURE_QUESTION='Set temperature (°C)';
+const HEATING_LEVEL_PROMPT='Please choose: How will the building be heated?';
+const HEATING_TEMPERATURE_PROMPT='Please enter the set temperature (°C)';
+const HEATING_NOT_CHOSEN='Not chosen yet';
+// [stable value, short label, explanation, facts.heated kept in step]
+const HEATING_LEVELS=[
+['not-heated','Not heated','storage only, nobody working inside for long','No'],
+['frost-protection','Frost protection only','kept just above freezing to protect stock, pipes or the floor','No'],
+['kept-warm','Kept warm','heaters take the chill off, doors often open (below the HSE 13–16°C level)','Yes'],
+['fully-heated','Fully heated','held at 16°C or more for people working inside','Yes'],
+['temperature-controlled','Temperature-controlled','held at a set temperature, hot or chilled','Yes']
+];
+const HEATING_LEVEL_OPTIONS=HEATING_LEVELS.map(([value,label,note])=>[value,`${label}: ${note}`]);
+const HEATING_TEMPERATURE_LEVEL='temperature-controlled';
+// Uses where people work inside, so the HSE workplace temperature guidance is a risk when the building is not properly heated.
+const HEATING_PEOPLE_WORKING_USES=['Distribution and logistics','Manufacturing or factory use','Workshop or vehicle repair','Vehicle or plant wash facility','Food production or chilled storage','Spray room or process enclosure','Indoor sports or leisure use','Other industrial or commercial use'];
+const HEATING_HSE_RISK_LINE='People working inside may need the building to reach at least 16°C (13°C for hard physical work) under HSE workplace guidance.';
+function heatingLevelKnown(value){return HEATING_LEVELS.some(level=>level[0]===value)}
+function heatingTemperatureNumber(value){
+if(value===undefined||value===null||String(value).trim()==='')return null;
+const n=Number(value);return Number.isFinite(n)?n:null
+}
+// The chosen level. Without a valid facts.heatingLevel, an older project maps ONLY from an explicitly stored temperature condition:
+// "Ambient storage — unheated" = Not heated; "Other temperature requirement" with a saved number = Temperature-controlled (the °C stays).
+// Every other old answer (heated Yes, heated No on its own, Not sure, "Ambient working temperature — heated") is unanswered, so the client chooses again.
+function projectHeatingLevel(facts){
+if(heatingLevelKnown(facts?.heatingLevel))return facts.heatingLevel;
+if(facts?.temperatureCondition==='Ambient storage — unheated')return 'not-heated';
+if(facts?.temperatureCondition==='Other temperature requirement'&&heatingTemperatureNumber(facts.requiredTemperatureC)!==null)return HEATING_TEMPERATURE_LEVEL;
+return ''
+}
+// '' when complete, otherwise 'level' (nothing chosen) or 'temperature' (Temperature-controlled without a valid °C).
+function projectHeatingGap(facts){
+const level=projectHeatingLevel(facts);
+if(!level)return 'level';
+if(level===HEATING_TEMPERATURE_LEVEL&&heatingTemperatureNumber(facts?.requiredTemperatureC)===null)return 'temperature';
+return ''
+}
+function projectHeatingShortLabel(level){const found=HEATING_LEVELS.find(item=>item[0]===level);return found?found[1]:''}
+// What the client has told us, in one line ("" when nothing is chosen). Shared by every place that summarises the building.
+function projectHeatingText(facts){
+const level=projectHeatingLevel(facts);
+if(!level)return '';
+const label=projectHeatingShortLabel(level);
+if(level!==HEATING_TEMPERATURE_LEVEL)return label;
+const temperature=heatingTemperatureNumber(facts?.requiredTemperatureC);
+return temperature===null?`${label} (set temperature not entered yet)`:`${label} (${temperature}°C)`
+}
+function projectHeatingSummary(facts){return projectHeatingText(facts)||HEATING_NOT_CHOSEN}
+// Whether the saved level suggests the building is not warm enough for people working inside (Not heated, Frost protection only, Kept warm).
+function projectHeatingBelowWorkingLevel(facts){return ['not-heated','frost-protection','kept-warm'].includes(projectHeatingLevel(facts))}
+function projectHeatingNeedsHseRisk(facts){
+const use=String(facts?.buildingUse||facts?.use||'').trim();
+return projectHeatingBelowWorkingLevel(facts)&&HEATING_PEOPLE_WORKING_USES.includes(use)
+}
+// The old temperature condition each level stands for. The energy rules in regs-checker/checker.js read the same words.
 function projectTemperatureCondition(facts){
-if(facts?.temperatureCondition)return facts.temperatureCondition;
-return ({Yes:'Ambient working temperature — heated',No:'Ambient storage — unheated','Not sure':'Not sure yet'})[facts?.heated]||''
+const level=projectHeatingLevel(facts);
+if(level==='not-heated'||level==='frost-protection')return 'Ambient storage — unheated';
+if(level==='kept-warm'||level==='fully-heated')return 'Ambient working temperature — heated';
+if(level===HEATING_TEMPERATURE_LEVEL)return 'Other temperature requirement';
+return ''
 }
 function projectExistingBase(facts){
 const value=facts?.base||'';
@@ -1165,8 +1229,7 @@ if(projectReuseNeedsEvidenceAnswer(facts)&&!projectSiteEvidenceAvailability(fact
 return true
 }
 function projectTemperatureSummary(facts){
-const condition=projectTemperatureCondition(facts);
-return condition==='Other temperature requirement'&&facts?.requiredTemperatureC!==undefined&&String(facts.requiredTemperatureC).trim()!==''?`${condition} — ${facts.requiredTemperatureC}°C`:condition
+return projectHeatingText(facts)
 }
 function stage1SteelEnvelope(facts){
   const condition=projectTemperatureCondition(facts);
@@ -1181,6 +1244,9 @@ function stage1SteelEnvelope(facts){
     if(Number(facts.requiredTemperatureC)<2)return {label:'Get professional support',text:'Below 2°C: specialist controlled-temperature and envelope review is needed.'+useNote};
     return {label:'Needs checking',text:'Check the envelope and temperature control against the specified internal temperature and building use.'+useNote};
   }
+  const level=projectHeatingLevel(facts);
+  if(level==='kept-warm')return {label:'Needs checking',text:'Low-level heating only, with doors often open. Check the heating and the envelope with your supplier for the intended use.'+useNote};
+  if(level==='frost-protection')return {label:'Needs checking',text:'Frost protection only. Check stored goods, pipes and condensation needs before assuming an uninsulated envelope is suitable.'+useNote};
   if(condition==='Ambient working temperature — heated')return {label:'Needs checking',text:'Allow for an insulated envelope at concept stage. Check the heating and insulation requirements for the intended use.'+useNote};
   if(condition==='Ambient storage — unheated')return {label:'Needs checking',text:'Heating is not requested. Check stored goods and condensation needs before assuming an uninsulated envelope is suitable.'+useNote};
   return {label:'Needs checking',text:'Confirm the required internal conditions before selecting an envelope.'+useNote};
@@ -1239,10 +1305,26 @@ function stage1PermittedDevelopment(p){
 // What the regs checker found, for the Stage 1 report and PDF. Returns null when nothing has been run.
 // Only approved rules are ever in the saved results. Customer-scope items read "get professional support",
 // missing data is listed as need info, and "no potential issues" is only said when nothing is need info.
+// Saved regs results from before 29 Dec 2026 can hold a heating need-info line of their own ("Whether the building will be heated or
+// cooled"). The heating level prompt covers that gap, so at display time every heating need-info line is dropped from saved results.
+// The result itself is untouched (unknown heating stays "need info", never ok) and other missing-info lines are kept.
+const REGS_HEATING_LINE_RULES=['L_ENERGY','L_2027_HEATED'];
+const REGS_HEATING_HALF_RULES=['L_ROOFLIGHT_U_QUOTE','F_CONDENSATION'];
+function regsSavedResults(saved){
+  return ((saved&&saved.results)||[]).map(item=>{
+    if(!item||item.result!=='need info'||!item.needInfo)return item;
+    if(REGS_HEATING_LINE_RULES.includes(item.ruleId))return Object.assign({},item,{needInfo:''});
+    if(REGS_HEATING_HALF_RULES.includes(item.ruleId)){
+      const text=String(item.needInfo).replace(/,?\s*and whether the building is heated/i,'').replace(/^whether the building is heated,\s*and w/i,'W');
+      return Object.assign({},item,{needInfo:/^whether the building is heated$/i.test(text.trim())?'':text})
+    }
+    return item
+  })
+}
 function stage1RegsFindings(p){
   const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker;
   if(!saved)return null;
-  const results=(saved.results||[]).filter(item=>item.ruleId!=='PLAN_PD');
+  const results=regsSavedResults(saved).filter(item=>item.ruleId!=='PLAN_PD');
   if(!results.length)return null;
   const withSupport=text=>/professional support/i.test(text)?text:text.replace(/[.\s]*$/,'')+' \u2013 get professional support.';
   const problems=results.filter(item=>item.result==='potential problem'&&item.scope!=='customer').map(item=>({ruleId:item.ruleId,text:item.stage1Problem,why:item.stage1WhyItMatters}));
@@ -1293,15 +1375,29 @@ function stage1SteelEnvelopeMarkup(p){
   return `<section class="stage1-tech-card stage1-envelope-context" aria-label="Building envelope context"><h2>Building envelope context</h2><p>${esc(stage1KnownValue(p,"use")||"Building use not supplied")} · ${esc(projectTemperatureSummary(facts)||"Temperature conditions not supplied")}</p><p><strong>${esc(envelope.label)}</strong> · ${esc(envelope.text)}</p></section>`;
 }
 const ROLLER_ACCESS_OPTIONS=['HGV','Van','Forklift','Other'];
+// True when the saved roller facts are only a copy of an earlier drawing (written by
+// syncFactsFromGeometry via confirmDoors), not something the customer entered. Such a copy
+// goes stale when Building Design saves later, so it is never treated as a requirement.
+// A customer-entered list (any entry without geometry sources) or an empty list (including a
+// genuine 0) is not a copy.
+function stage1RollerFactsAreGeometryCopy(facts){
+  const list=Array.isArray(facts&&facts.rollerDoors)?facts.rollerDoors.filter(Boolean):[];
+  return list.length>0&&list.every(door=>door.widthSource==='geometry'&&door.heightSource==='geometry');
+}
 function stage1RollerOpeningComparison(p,drawing=p.geometry){
   const facts=projectFacts(p);
-  const requested=Array.isArray(facts.rollerDoors)?facts.rollerDoors.filter(Boolean):[];
-  const count=stage1HasValue(facts.rollerCount)?String(facts.rollerCount):'Not recorded';
+  const derived=stage1RollerFactsAreGeometryCopy(facts);
+  const requested=!derived&&Array.isArray(facts.rollerDoors)?facts.rollerDoors.filter(Boolean):[];
+  let count=!derived&&stage1HasValue(facts.rollerCount)?String(facts.rollerCount):'Not recorded';
   const drawn=Array.isArray(drawing?.doors)?drawing.doors.filter(door=>door?.type==='roller'):null;
+  // A count recorded from the saved layout (or missing on a layout saved before that) follows the drawing, so it cannot go stale.
+  // A customer-entered count (including an explicit 0) is never replaced.
+  let layoutDerived=false;
+  if(drawn&&p.buildingDesign&&((!derived&&p.buildingDesign.rollerCountFromLayout)||(count==='Not recorded'&&!derived&&p.buildingDesign.status))){count=String(drawn.length);layoutDerived=true}
   const needsReview=[];
   const comparable=door=>Number(door.width)>0&&Number(door.height)>0&&stage1HasValue(door.access);
   const key=door=>JSON.stringify([Number(door.width),Number(door.height),String(door.access).trim().toLowerCase()]);
-  if(count==='Not recorded'){
+  if(count==='Not recorded'&&!derived){
     needsReview.push('The customer vehicle-door count has not been recorded.');
   }else if(requested.length&&requested.some(door=>!comparable(door))){
     needsReview.push('Some saved roller-door requirements are missing a clear size or access type.');
@@ -1319,7 +1415,7 @@ function stage1RollerOpeningComparison(p,drawing=p.geometry){
       needsReview.push('The roller-door clear sizes or access types differ between the requirements and the drawing.');
     }
   }
-  return {requested,count,drawn,needsReview};
+  return {requested,count,drawn,needsReview,derived,layoutDerived};
 }
 function stage1RollerOpeningDetails(door){
   const width=Number(door.width)>0?`${door.width} m`:'width not recorded';
@@ -1397,7 +1493,8 @@ const YOUR_PROJECT_ITEMS=[
   {key:'buildingDuration',label:'How long do you need the building?',options:[['28 days or less','28 days or less (marquees and tents only)'],['Up to 1 year','Up to 1 year'],['Longer than 1 year','Longer than 1 year'],['Permanent','Permanent'],['Not sure','Not sure']]},
   {key:'hazardous',label:'Will anything flammable or hazardous be stored or used inside?'},
   {key:'peopleOver60',label:'Will a lot of people be inside at the busiest time?'},
-  {key:'heated',label:'Will the building be heated?'},
+  // Required choice with five levels and no "Not sure". Temperature-controlled asks for the set temperature (°C, negatives allowed).
+  {key:'heatingLevel',label:HEATING_LEVEL_QUESTION,prompt:HEATING_LEVEL_PROMPT,options:HEATING_LEVEL_OPTIONS,followUp:{key:'requiredTemperatureC',label:HEATING_TEMPERATURE_QUESTION,prompt:HEATING_TEMPERATURE_PROMPT,type:'number',required:true,when:HEATING_TEMPERATURE_LEVEL}},
   {key:'mezzanine',label:'Is a mezzanine or upper floor planned?',followUp:{key:'mezzanineUse',label:'What will it be used for?',type:'text'}},
   {key:'adjacentExisting',label:'Will it link to, or sit close to, an existing building?',followUp:{key:'adjacentKind',label:'Does it link to it, or sit close to it?',options:[[YOUR_PROJECT_LINKS,'It links to it'],[YOUR_PROJECT_CLOSE,'It sits close to it'],[YOUR_PROJECT_KIND_UNSURE,'Not sure']]}},
   {key:'base',label:'What is on the area now?',options:YOUR_PROJECT_BASE_OPTIONS},
@@ -1410,6 +1507,7 @@ function yourProjectValue(p,key){
   const f=projectFacts(p),adjacent=String(PROJECT_ADJACENT_LEGACY[f.adjacentExistingBuilding]||f.adjacentExistingBuilding||'');
   if(key==='adjacentExisting')return adjacent.startsWith('Yes')?'Yes':adjacent.startsWith('No')?'No':adjacent==='Not sure'?'Not sure':'';
   if(key==='adjacentKind'){const kind=projectAdjacentExistingBuilding(f);return [YOUR_PROJECT_LINKS,YOUR_PROJECT_CLOSE,YOUR_PROJECT_KIND_UNSURE].includes(kind)?kind:''}
+  if(key==='heatingLevel')return projectHeatingLevel(f);
   if(key==='base')return YOUR_PROJECT_BASE_LEGACY[f.base]||f.base||'';
   if(key==='mezzanine'||key==='hazardous')return f[key]||(p.stage2&&p.stage2[key])||'';
   return stage1HasValue(f[key])?String(f[key]):'';
@@ -1422,19 +1520,31 @@ function yourProjectMissing(p){
     const value=yourProjectValue(p,item.key);
     if(!value)missing.push(item.label);
     else if(value==='Yes'&&item.followUp&&!item.followUp.type&&!yourProjectValue(p,item.followUp.key))missing.push(item.followUp.label);
+    // A required follow-up (the set temperature) must hold a valid number once its parent answer is chosen.
+    else if(item.followUp&&item.followUp.required&&value===item.followUp.when&&heatingTemperatureNumber(yourProjectValue(p,item.followUp.key))===null)missing.push(item.followUp.label);
   });
   if(!yourProjectHave(p).length)missing.push('What do you already have?');
   return missing
+}
+// Clear wording for a missing answer, shown on the save prompt and in the Stage 1 gap lists.
+function yourProjectPrompt(label){
+  const items=YOUR_PROJECT_ITEMS,found=items.find(item=>item.label===label)||items.map(item=>item.followUp).find(follow=>follow&&follow.label===label);
+  return found&&found.prompt||`Please answer: ${label}`
 }
 // Saves the page's answers into the project facts. answers: {key: value, ..., alreadyHave: [ids]}.
 function yourProjectApply(p,answers){
   const f=projectFacts(p),set=(key,value)=>{if(stage1HasValue(value))f[key]=String(value).trim();else delete f[key]};
   ['buildingDuration','hazardous','peopleOver60','mezzanine','services','siteInUseDuringBuild','base'].forEach(key=>{if(key in answers)set(key,answers[key])});
   if('mezzanine' in answers){if(f.mezzanine==='Yes')set('mezzanineUse',answers.mezzanineUse);else delete f.mezzanineUse}
-  if('heated' in answers){
-    const before=f.heated;set('heated',answers.heated);
-    // The heated answer replaces the old temperature question. An old saved temperature condition follows a changed answer.
-    if(f.temperatureCondition&&f.heated!==before)f.temperatureCondition=({Yes:'Ambient working temperature — heated',No:'Ambient storage — unheated'})[f.heated]||'Not sure yet';
+  if('heatingLevel' in answers){
+    // The chosen level is the only heating answer. The old temperature condition is removed here, so a stale old value can never
+    // override it (an old project maps from that value only while no level is saved). facts.heated follows the level for older readers.
+    const level=heatingLevelKnown(answers.heatingLevel)?answers.heatingLevel:'';
+    delete f.temperatureCondition;
+    if(level){
+      f.heatingLevel=level;f.heated=HEATING_LEVELS.find(item=>item[0]===level)[3];
+      if(level===HEATING_TEMPERATURE_LEVEL)set('requiredTemperatureC',answers.requiredTemperatureC);else delete f.requiredTemperatureC;
+    }else{delete f.heatingLevel;delete f.heated;delete f.requiredTemperatureC}
   }
   if('adjacentExisting' in answers){
     const value=answers.adjacentExisting;
@@ -1455,6 +1565,7 @@ function yourProjectAnswerRows(p){
   const rows=[];
   YOUR_PROJECT_ITEMS.forEach(item=>{
     const value=yourProjectValue(p,item.key);
+    if(item.key==='heatingLevel'){rows.push([item.label,projectHeatingGap(projectFacts(p))?'':projectHeatingText(projectFacts(p))]);return}
     rows.push([item.label,value?yourProjectOptionLabel(item,value):'']);
     if(value==='Yes'&&item.followUp){const follow=yourProjectValue(p,item.followUp.key);rows.push([item.followUp.label,item.followUp.options?yourProjectOptionLabel(item.followUp,follow):follow])}
   });
@@ -1481,17 +1592,19 @@ function yourProjectUploadPanel(p,have){
 function yourProjectMarkup(p){
   const field=item=>{
     const value=yourProjectValue(p,item.key),follow=item.followUp;
-    let html=`<div class="field your-project-item" data-yp-item="${item.key}"><label for="yp_${item.key}">${esc(item.label)}</label>${yourProjectSelect('yp_'+item.key,item.options||YOUR_PROJECT_YES_NO,value,follow?` data-yp-follow="yp_${follow.key}_wrap"`:'')}${item.note?`<p class="field-note">${esc(item.note)}</p>`:''}</div>`;
+    let html=`<div class="field your-project-item" data-yp-item="${item.key}"><label for="yp_${item.key}">${esc(item.label)}</label>${yourProjectSelect('yp_'+item.key,item.options||YOUR_PROJECT_YES_NO,value,follow?` data-yp-follow="yp_${follow.key}_wrap" data-yp-when="${esc(follow.when||'Yes')}"`:'')}${item.note?`<p class="field-note">${esc(item.note)}</p>`:''}</div>`;
     if(follow){
       const followValue=yourProjectValue(p,follow.key);
-      html+=`<div class="field your-project-follow-up" id="yp_${follow.key}_wrap"${value==='Yes'?'':' hidden style="display:none"'}><label for="yp_${follow.key}">${esc(follow.label)}</label>${follow.type==='text'?`<input id="yp_${follow.key}" type="text" value="${esc(followValue)}">`:yourProjectSelect('yp_'+follow.key,follow.options,followValue)}</div>`;
+      // Text and number follow-ups show only after the parent answer that asks for them (Yes, or Temperature-controlled).
+      const input=follow.type==='text'?`<input id="yp_${follow.key}" type="text" value="${esc(followValue)}">`:follow.type==='number'?`<input id="yp_${follow.key}" type="number" step="any" value="${esc(followValue)}"${follow.required?' required':''}>`:yourProjectSelect('yp_'+follow.key,follow.options,followValue);
+      html+=`<div class="field your-project-follow-up" id="yp_${follow.key}_wrap"${value===(follow.when||'Yes')?'':' hidden style="display:none"'}><label for="yp_${follow.key}">${esc(follow.label)}</label>${input}</div>`;
     }
     return html
   };
   const have=yourProjectHave(p);
   return `<main class="container stage1-workspace your-project-page">
 ${projectJourneyNav(p,"yourProject","stage1Workspace")}
-<section class="stage1-technical-header"><div><div class="eyebrow">Stage 1 · Your project</div><h1>Your project</h1><p>A few plain questions about your building and site. Choose Not sure if you do not know.</p></div></section>
+<section class="stage1-technical-header"><div><div class="eyebrow">Stage 1 · Your project</div><h1>Your project</h1><p>A few plain questions about your building and site. Where a question offers Not sure, choose it if you do not know. The heating question needs a choice from its list.</p></div></section>
 <section class="stage1-tech-card your-project-questions" aria-label="Your project questions"><div class="profile-form">${YOUR_PROJECT_ITEMS.map(field).join('')}</div></section>
 <section class="stage1-tech-card your-project-have" aria-labelledby="ypHaveTitle"><h2 id="ypHaveTitle">What do you already have?</h2><p class="meta">Tick all that apply.</p><div class="your-project-have-list" style="display:grid;gap:4px">${YOUR_PROJECT_HAVE.map(([id,text])=>`<label class="your-project-tick" style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" name="yp_have" value="${id}"${have.includes(id)?' checked':''} style="width:20px;height:20px;flex:none"> ${esc(text)}</label>`).join('')}</div></section>
 <section class="stage1-tech-card your-project-uploads" id="ypUploads" aria-label="Upload what you have">${yourProjectUploadPanel(p,have)}</section>
@@ -1500,7 +1613,7 @@ ${projectJourneyNav(p,"yourProject","stage1Workspace")}
 }
 function yourProjectCollect(root){
   const answers={},value=id=>{const el=root.querySelector('#'+id);return el?String(el.value||'').trim():''};
-  YOUR_PROJECT_ITEMS.forEach(item=>{answers[item.key]=value('yp_'+item.key);if(item.followUp)answers[item.followUp.key]=answers[item.key]==='Yes'?value('yp_'+item.followUp.key):''});
+  YOUR_PROJECT_ITEMS.forEach(item=>{answers[item.key]=value('yp_'+item.key);if(item.followUp)answers[item.followUp.key]=answers[item.key]===(item.followUp.when||'Yes')?value('yp_'+item.followUp.key):''});
   answers.alreadyHave=[...root.querySelectorAll('input[name="yp_have"]:checked')].map(box=>box.value);
   return answers
 }
@@ -1510,7 +1623,7 @@ function yourProject(id){
   document.body.dataset.page='yourProject';
   app.innerHTML=yourProjectMarkup(p);
   const root=app,uploads=root.querySelector('#ypUploads');
-  root.querySelectorAll('[data-yp-follow]').forEach(select=>select.addEventListener('change',()=>{const wrap=root.querySelector('#'+select.dataset.ypFollow);if(!wrap)return;const show=select.value==='Yes';wrap.hidden=!show;wrap.style.display=show?'':'none';if(!show)wrap.querySelectorAll('select,input').forEach(el=>{el.value=''})}));
+  root.querySelectorAll('[data-yp-follow]').forEach(select=>select.addEventListener('change',()=>{const wrap=root.querySelector('#'+select.dataset.ypFollow);if(!wrap)return;const show=select.value===(select.dataset.ypWhen||'Yes');wrap.hidden=!show;wrap.style.display=show?'':'none';if(!show)wrap.querySelectorAll('select,input').forEach(el=>{el.value=''})}));
   const ticks=[...root.querySelectorAll('input[name="yp_have"]')];
   const wireUploads=()=>{
     const input=uploads.querySelector('#ypUploadInput');let target='';
@@ -1537,7 +1650,7 @@ function yourProject(id){
   root.querySelector('#ypSave').onclick=()=>{
     yourProjectApply(p,yourProjectCollect(root));
     const missing=yourProjectMissing(p);
-    if(missing.length){save();return alert(`Please answer: ${missing[0]}`)}
+    if(missing.length){save();return alert(yourProjectPrompt(missing[0]))}
     p.history.push({at:now(),text:'Your project answers saved'});
     yourProjectRerunChecks(p);save();route('siteLayout',id)
   };
@@ -1620,7 +1733,7 @@ function stage1RiskGroups(p){
   {const siteChecks=stage1SiteCheckNames(p);siteChecks.flagged.forEach(name=>add('planning',name));if(siteChecks.history)add('planning',SITE_CHECKS_HISTORY_LINE);if(siteChecks.refusals)add('planning','Nearby council refusals');if(siteChecks.needInfo)add('needInfo',SITE_CHECKS_NEED_INFO_LINE)}
   if(answer('buildingDuration')==='Not sure')add('needInfo','How long you need the building');
   // Answer checks and legacy Stage 1 risks (p.risks1).
-  (p.risks1||[]).forEach(risk=>{if(!risk.ruleId||risk.ruleId==='NONE'||STAGE1_NOT_RISKS.includes(risk.ruleId))return;if(STAGE1_ENERGY_RULES.includes(risk.ruleId)&&answer('heated')!=='Yes')return;const n=named(risk.ruleId,stage1RuleScope(risk.ruleId)==='customer'||risk.ruleId==='LOW_TEMPERATURE');if(n)add(n[0],n[1])});
+  (p.risks1||[]).forEach(risk=>{if(!risk.ruleId||risk.ruleId==='NONE'||STAGE1_NOT_RISKS.includes(risk.ruleId))return;if(STAGE1_ENERGY_RULES.includes(risk.ruleId)&&!['kept-warm','fully-heated',HEATING_TEMPERATURE_LEVEL].includes(answer('heatingLevel')))return;const n=named(risk.ruleId,stage1RuleScope(risk.ruleId)==='customer'||risk.ruleId==='LOW_TEMPERATURE');if(n)add(n[0],n[1])});
   // Regs checker findings.
   const found=stage1RegsFindings(p);
   if(found){
@@ -1636,7 +1749,7 @@ function stage1RiskGroups(p){
   const yes=key=>answer(key)==='Yes',unsure=key=>answer(key)==='Not sure';
   if(yes('hazardous'))add('fire','Flammable or hazardous materials inside');else if(unsure('hazardous'))add('needInfo','Flammable or hazardous materials');
   if(yes('peopleOver60'))add('fire','A lot of people inside');else if(unsure('peopleOver60'))add('needInfo','How many people will be inside');
-  if(unsure('heated'))add('needInfo','Whether the building will be heated');
+  {const heatingGap=projectHeatingGap(f);if(heatingGap==='level')add('needInfo','How the building will be heated');else if(heatingGap==='temperature')add('needInfo','The set temperature of the building')}
   // Wind and snow: the commercial risk is named only. No wind speed, snow zone or load figure is ever shown in Stage 1.
   add('regs',STAGE1_WIND_SNOW_LINE);
   if(yes('mezzanine'))add('regs',`Mezzanine or upper floor – ${STAGE1_GET_SUPPORT}`);else if(unsure('mezzanine'))add('needInfo','Mezzanine or upper floor');
@@ -1644,6 +1757,8 @@ function stage1RiskGroups(p){
   if(yes('services'))add('groundworks','Underground services or power lines');else if(unsure('services'))add('needInfo','Underground services or power lines');
   // Health and safety: every commercial client has duties.
   add('hs','Your health and safety duties as the client');
+  // Risk only: people work inside a building that is not heated to a working level (no product or panel advice in Stage 1).
+  if(projectHeatingNeedsHseRisk(f))add('hs',HEATING_HSE_RISK_LINE);
   if(yes('services'))add('hs','Site services and overhead lines');
   if(yes('siteInUseDuringBuild'))add('hs','Keeping your site safe while you keep working');else if(unsure('siteInUseDuringBuild'))add('needInfo','Whether your business keeps working on site');
   if(stage1HasUploadedConditions(p))add('planning',STAGE1_CONDITIONS_LINE);
@@ -1659,7 +1774,7 @@ function stage1ReportLines(p){
   const f=projectFacts(p),ridge=projectRidgeHeight(p),lines=[];
   const size=value=>stage1HasValue(value)?`${value} m`:'Not added';
   lines.push({kind:'heading',text:'Your building'});
-  [['Length',size(f.length)],['Width',size(f.width)],['Eaves height',size(f.height)],['Roof pitch',`${projectRoofPitch(p)}°`],['Calculated ridge height',ridge===null?'Not calculated':`${ridge.toFixed(2)} m`]].forEach(([label,value])=>lines.push({kind:'fact',text:`${label}: ${value}`}));
+  [['Width',size(f.width)],['Length',size(f.length)],['Eaves height',size(f.height)],['Roof pitch',`${projectRoofPitch(p)}°`],['Calculated ridge height',ridge===null?'Not calculated':`${ridge.toFixed(2)} m`],['Heating',projectHeatingSummary(f)]].forEach(([label,value])=>lines.push({kind:'fact',text:`${label}: ${value}`}));
   const groups=stage1RiskGroups(p);
   STAGE1_REPORT_GROUPS.forEach(([key,title])=>{
     lines.push({kind:'heading',text:title,key});
@@ -1705,7 +1820,7 @@ function stage1OptionsMarkup(p){
   const flagged=['planning','fire','regs','groundworks','hs'].reduce((n,k)=>n+groups[k].length,0);
   const tied=flagged?`Stage 2 turns the ${flagged} risks named above into guidance for your project.`:'Stage 2 turns the risks named above into guidance for your project.';
   const consult=CONTACT_ENQUIRIES_ON?`<article class="s1-option"><h3>Talk it through</h3><p>Book a free 10-minute consultation.</p><div class="actions"><button type="button" class="btn secondary" data-route="contact">Book a free 10-minute consultation</button></div></article>`:'';
-  return `<section class="card stage1-decide s1-options" style="margin-top:18px" aria-labelledby="s1NextH"><div class="eyebrow">Decide</div><h2 id="s1NextH">What next</h2><p>${esc(STAGE1_DECIDE_TEXT)}</p>${stage2PlanNoteHTML(p.id)}<div class="s1-option-grid"><article class="s1-option s1-option-primary"><span class="pill blue">Option 1</span><h3>Unlock Stage 2</h3><p>${esc(tied)}</p><p class="s1-price"><strong>£150 a month</strong> <span class="meta">ex VAT</span></p><ul class="s1-terms"><li>No contract. Cancel any month.</li><li>1 free freeze, up to 6 months (read-only)</li><li>One project per account</li><li>Guidance only, not professional advice. Professionals and councils charge their own fees.</li></ul><div class="actions"><button type="button" class="btn green" onclick="unlockStage2('${id}',this)">Unlock Stage 2 – £150 a month ex VAT</button></div></article><article class="s1-option"><span class="pill">Option 2</span><h3>Board sign-off pack</h3><p>Download a clean Stage 1 summary to share with your finance director or board. It names your risks and the missing information. It does not give Stage 2 answers.</p><div class="actions"><button type="button" class="btn secondary" onclick="downloadReport('${id}','s1')">Download Stage 1 PDF</button></div></article>${consult}</div></section>`
+  return `<section class="card stage1-decide s1-options" style="margin-top:18px" aria-labelledby="s1NextH"><div class="eyebrow">Decide</div><h2 id="s1NextH">What next</h2><p>${esc(STAGE1_DECIDE_TEXT)}</p>${stage2PlanNoteHTML(p.id)}<div class="s1-option-grid"><article class="s1-option"><span class="pill">Option 1</span><h3>Board sign-off pack</h3><p>Download a clean Stage 1 summary to share with your finance director or board. It names your risks and the missing information. It does not give Stage 2 answers.</p><div class="actions"><button type="button" class="btn secondary" onclick="downloadReport('${id}','s1')">Download Stage 1 PDF</button></div></article><article class="s1-option s1-option-primary"><span class="pill blue">Option 2</span><h3>Unlock Stage 2</h3><p>${esc(tied)}</p><p class="s1-price"><strong>£150 a month</strong> <span class="meta">ex VAT</span></p><ul class="s1-terms"><li>No contract. Cancel any month.</li><li>1 free freeze, up to 6 months (read-only)</li><li>One project per account</li><li>Guidance only, not professional advice. Professionals and councils charge their own fees.</li></ul><div class="actions"><button type="button" class="btn green" onclick="unlockStage2('${id}',this)">Unlock Stage 2 – £150 a month ex VAT</button></div></article>${consult}</div></section>`
 }
 
 // ---- Stage 1 free budget quotes (17 Dec 2026) --------------------------------------------------------------------------------
@@ -1719,14 +1834,14 @@ function budgetQuoteDetails(p){
   if(rollerList.length)rollers=`${rollerList.length}: ${rollerList.map(d=>`${Number(d.width)>0?d.width:'?'} m wide × ${Number(d.height)>0?d.height:'?'} m high`).join('; ')}`;
   else if(drawn||String(f.rollerCount)==='0')rollers='None';
   const personnel=drawn?String(drawn.filter(d=>['personnel','double'].includes(stage1SummaryDoorKind(d))).length):NA;
-  const heated=yourProjectValue(p,'heated'),mez=yourProjectValue(p,'mezzanine'),base=yourProjectValue(p,'base');
+  const heating=projectHeatingGap(f)?'':projectHeatingText(f),mez=yourProjectValue(p,'mezzanine'),base=yourProjectValue(p,'base');
   const pc=String(p.postcode||extractProjectPostcode(p.address)||'').toUpperCase().replace(/\s+/g,'').match(/^([A-Z]{1,2}\d[A-Z\d]?)(\d)[A-Z]{2}$/);
   return {
-    'Length':size(f.length),'Width':size(f.width),'Eaves height':size(f.height),
+    'Width':size(f.width),'Length':size(f.length),'Eaves height':size(f.height),
     'Roof pitch':pitchSaved?`${Number(f.roofPitch)}°`:NA,
     'Calculated ridge height':ridge===null?NA:`${ridge.toFixed(2)} m`,
     'Roller doors':rollers,'Personnel doors':personnel,
-    'Heated or unheated':heated==='Yes'?'Heated':heated==='No'?'Unheated':NA,
+    'Heating':heating||NA,
     'On the area now':has(base)?base:NA,
     'Mezzanine':mez==='Yes'||mez==='No'?mez:NA,
     'Postcode area':pc?`${pc[1]} ${pc[2]}`:NA
@@ -1739,7 +1854,7 @@ function budgetQuoteCardMarkup(p){
   const rows=obj=>`<dl class="budget-quote-list">${Object.entries(obj).map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
   if(sent)return `<section class="card budget-quote-card" style="margin-top:18px">${head}${warn}<div class="banner green" role="status"><b>We have your request — we will be in touch about your three budget quotes.</b><div class="meta">${esc(new Date(sent.at).toLocaleDateString('en-GB'))}</div></div><p id="budgetQuoteSyncNote" class="meta" role="status" aria-live="polite"></p></section>`;
   const details=budgetQuoteDetails(p),missing=Object.entries(details).filter(([,v])=>v==='Not added').map(([k])=>k);
-  const projectKeys=['On the area now','Heated or unheated','Mezzanine','Postcode area'];
+  const projectKeys=['On the area now','Heating','Mezzanine','Postcode area'];
   const needProject=missing.some(k=>projectKeys.includes(k)&&k!=='Postcode area'),needDesign=missing.some(k=>!projectKeys.includes(k)),needDetails=missing.includes('Postcode area');
   const fix=missing.length?`<p class="budget-quote-missing"><b>Add the missing details in your project first</b></p><div class="actions">${needProject?`<button type="button" class="btn secondary" onclick="route('yourProject','${id}')">Open Your project</button>`:''}${needDesign?`<button type="button" class="btn secondary" onclick="route('buildingLayout','${id}')">Open Building Design</button>`:''}${needDetails?`<button type="button" class="btn secondary" onclick="route('projectSettings','${id}')">Open project details</button>`:''}</div>`:'';
   return `<section class="card budget-quote-card" style="margin-top:18px">${head}<h3>What we send</h3>${rows(details)}<p class="meta">Colours are not included. We do not send your name, company, project name or address.</p>${warn}${fix}<div class="actions"><button type="button" class="btn green" ${missing.length?'disabled':''} onclick="confirmBudgetQuotes('${id}')">Request 3 free budget quotes</button></div></section>`
@@ -1784,14 +1899,23 @@ const STAGE2_SOLUTION_RULES={fireBoundary:['B_BOUNDARY','B_BOUNDARY_1M','B_HEIGH
 function stage2EnergyTodo(p,fallback){
   let facts;try{facts=projectFacts(p)}catch(e){return fallback}
   if(!facts||typeof facts!=='object')return fallback;
-  const condition=projectTemperatureCondition(facts);
-  if(facts.heated==='Yes'||condition==='Ambient working temperature — heated'||condition==='Other temperature requirement')return 'You told us the building will be heated, so ask your supplier to quote an insulated envelope (walls, roof, doors and rooflights) to the energy rules that apply on your Building Control application date.';
-  if(facts.heated==='No'||condition==='Ambient storage — unheated')return 'You told us the building will not be heated, so the roller doors can be non-insulated. If fixed heating or cooling is added later, the energy rules will apply, so tell your supplier now if that might happen.';
-  return 'Need info: tell us on the Your project page whether the building will be heated, and we will show what applies.'
+  const level=projectHeatingLevel(facts);
+  if(level==='fully-heated'||level===HEATING_TEMPERATURE_LEVEL){
+    const set=level===HEATING_TEMPERATURE_LEVEL&&heatingTemperatureNumber(facts.requiredTemperatureC)!==null?` (${heatingTemperatureNumber(facts.requiredTemperatureC)}°C)`:'';
+    return `You told us the building will be ${level==='fully-heated'?'fully heated':`temperature-controlled${set}`}, so ask your supplier to quote an insulated envelope (walls, roof, doors and rooflights) to the energy rules that apply on your Building Control application date.`
+  }
+  if(level==='kept-warm')return 'You told us the building will be kept warm with low-level heating and doors often open. Note this for your supplier, who decides the envelope. If fixed heating is added, the energy rules apply on your Building Control application date.';
+  if(level==='frost-protection')return 'You told us the building has frost protection only (low-level heating). Non-insulated roller doors are normally fine, but tell your supplier about the frost protection. If fixed heating or cooling is added later, the energy rules will apply.';
+  if(level==='not-heated')return 'You told us the building will not be heated, so the roller doors can be non-insulated. If fixed heating or cooling is added later, the energy rules will apply, so tell your supplier now if that might happen.';
+  return 'Need info: tell us on the Your project page how the building will be heated, and we will show what applies.'
 }
-// Unheated buildings are exempt from the energy rules (Building Regulations 2010 reg 21(2)(b)), so no energy item is shown.
+// Not heated buildings are exempt from the energy rules (Building Regulations 2010 reg 21(2)(b)), so no energy item is shown.
+// Frost protection only is also exempt, but its short note about telling the supplier is still shown (see stage2SolutionSections).
 function stage2EnergyUnheated(p){
-  try{const facts=projectFacts(p);return !!facts&&typeof facts==='object'&&(facts.heated==='No'||projectTemperatureCondition(facts)==='Ambient storage — unheated')}catch(e){return false}
+  try{const facts=projectFacts(p);return !!facts&&typeof facts==='object'&&projectHeatingLevel(facts)==='not-heated'}catch(e){return false}
+}
+function stage2EnergyFrostNote(p){
+  try{const facts=projectFacts(p);return !!facts&&typeof facts==='object'&&projectHeatingLevel(facts)==='frost-protection'}catch(e){return false}
 }
 function stage2SolutionSections(p,onlyKeys){
   if(typeof S2C_SOLUTIONS==='undefined')return [];
@@ -1805,7 +1929,7 @@ function stage2SolutionSections(p,onlyKeys){
   if(['Temporary','Not sure'].includes(s2.planningPermissionType)||['28 days or less','Up to 1 year'].includes(duration))pick.push('temporaryOrFull');
   if(hit('fireBoundary'))pick.push('fireBoundary');
   if(hit('fireExits'))pick.push('fireExits');
-  if(hit('energy')&&!stage2EnergyUnheated(p))pick.push('energy');
+  if(stage2EnergyFrostNote(p)||(hit('energy')&&!stage2EnergyUnheated(p)))pick.push('energy');
   if(['Yes','Not sure'].includes(yourProjectValue(p,'mezzanine')))pick.push('mezzanine');
   pick.push('buildingControlRoute');
   if(hit('slabBase'))pick.push('slabBase');
@@ -1829,7 +1953,7 @@ function stage2PlanningStatusBlock(p){
   return `<h4>Planning</h4>${pd.status==='unknown'?'<p><strong>Planning – Need info</strong></p>':''}<p class="stage1-pd-${esc(pd.status)}">${esc(pd.text)}</p>${pd.status==='likely-pd'&&pd.ldcNote?`<p class="meta">${esc(pd.ldcNote)}</p>`:''}`
 }
 function stage2RegsFindingsBlock(p){
-  const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker,results=(saved&&saved.results)||[];
+  const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker,results=regsSavedResults(saved);
   const england=(saved&&saved.nation)==='England';
   const detail=item=>{const rule=stage2RuleInfo(item.ruleId),todo=rule.stage2Solution&&!/to write$/i.test(rule.stage2Solution)?rule.stage2Solution:'',source=england?stage2SourceText(rule):'';
     return `${item.stage1WhyItMatters?`<br>${esc(item.stage1WhyItMatters)}`:''}${todo?`<br><b>What to do:</b> ${esc(todo)}`:''}${source?`<br><span class="meta">Source: ${esc(source)} (England)</span>`:''}${item.nationNote?`<br><span class="meta">${esc(item.nationNote)}</span>`:''}`};
@@ -1932,12 +2056,15 @@ function stage2SitePlanData(p){
   let lines=(Array.isArray(f.relevantBoundaries)?f.relevantBoundaries:[]).filter(l=>Array.isArray(l)&&l.length>=2&&l.every(valid));
   if(typeof pcBgBoundaryLinesClosed==='function'){try{lines=pcBgBoundaryLinesClosed(lines,origin,{x:0,y:0})}catch(e){}}
   const g=p.geometry||{},lens={front:Number(g.width)||0,back:Number(g.width)||0,left:Number(g.length)||0,right:Number(g.length)||0};
-  // Only the client's confirmed Building Design doors are drawn (roller, personnel, double); no auto-generated fire exits.
-  const openings=(Array.isArray(g.doors)?g.doors:[]).filter(d=>d&&(d.type==='roller'||d.type==='personnel'||d.type==='double'||d.subtype==='double')&&d.type!=='fireExit'&&!/^FE/i.test(String(d.ref||''))).map(d=>({...d,kind:'door'})).filter(d=>S2_PLAN_WALLS[d.wall]&&Number(d.width)>0).map(d=>{
+  // The client's confirmed Building Design doors (roller, personnel, double) plus the confirmed design's indicative fire exits
+  // (pcDrawingFireExits, the same source and FE labels as Building Design; none while unconfirmed or being edited).
+  // Fire exits are only read for drawing here, never stored in geometry.doors.
+  const fireExits=typeof pcDrawingFireExits==='function'?pcDrawingFireExits(p,{}).map(d=>({...d,kind:'fire'})):[];
+  const openings=(Array.isArray(g.doors)?g.doors:[]).filter(d=>d&&(d.type==='roller'||d.type==='personnel'||d.type==='double'||d.subtype==='double')&&d.type!=='fireExit'&&!/^FE/i.test(String(d.ref||''))).map(d=>({...d,kind:'door'})).concat(fireExits).filter(d=>S2_PLAN_WALLS[d.wall]&&Number(d.width)>0).map(d=>{
     const w=S2_PLAN_WALLS[d.wall],a=local(corners[w.from]),b=local(corners[w.to]),len=Math.hypot(b.x-a.x,b.y-a.y)||1,at=m=>{const t=Math.min(1,Math.max(0,m/(lens[d.wall]||len)));return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t}};
     return {ref:String(d.ref||''),kind:d.kind,type:d.type,wall:d.wall,p1:at(Number(d.offset)||0),p2:at((Number(d.offset)||0)+Number(d.width))}
   });
-  return {corners:corners.map(local),walls:['front','right','back','left'].map(k=>({letter:S2_PLAN_WALLS[k].letter,a:local(corners[S2_PLAN_WALLS[k].from]),b:local(corners[S2_PLAN_WALLS[k].to])})).sort((x,y)=>x.letter<y.letter?-1:1),boundaries:lines.map(l=>l.map(local)),entrance:valid(f.siteEntrance)?local(f.siteEntrance):null,openings,origin}
+  return {fireNote:fireExits.length&&typeof PC_FIRE_EXIT_NOTE==='string'?PC_FIRE_EXIT_NOTE:'',corners:corners.map(local),walls:['front','right','back','left'].map(k=>({letter:S2_PLAN_WALLS[k].letter,a:local(corners[S2_PLAN_WALLS[k].from]),b:local(corners[S2_PLAN_WALLS[k].to])})).sort((x,y)=>x.letter<y.letter?-1:1),boundaries:lines.map(l=>l.map(local)),entrance:valid(f.siteEntrance)?local(f.siteEntrance):null,openings,origin}
 }
 function stage2SitePlanColoursText(p){
   const c=(p.buildingDesign&&p.buildingDesign.colours)||{},wall=String(c.wall||'').trim(),roof=String(c.roof||'').trim();
@@ -1946,7 +2073,7 @@ function stage2SitePlanColoursText(p){
 function stage2SitePlanMarkup(p){
   const head='<h3>Site plan for your planning agent</h3>';
   if(!stage2SitePlanData(p))return `<div class="card s2-siteplan" style="margin-top:18px">${head}<p class="meta">Complete your Site Layout to see your site plan here.</p><div class="actions"><button class="btn secondary" onclick="route('siteLayout','${esc(p.id)}')">Open Site Layout</button></div></div>`;
-  return `<div class="card s2-siteplan" style="margin-top:18px">${head}<p class="meta">This is an indicative briefing plan for your planning agent. It shows the existing site context and the doors in your confirmed Building Design. It is not a formal scaled OS submission plan.</p><p class="meta">${esc(stage2SitePlanColoursText(p))}</p><canvas id="s2SitePlanCanvas" width="1200" height="800" role="img" aria-label="Indicative site plan showing the existing site context, the building outline, walls A to D, the doors in your confirmed Building Design, boundary and site entrance"></canvas><p class="meta" id="s2SitePlanStatus"></p><div class="actions"><button class="btn green" onclick="stage2SitePlanDownload('png')">Download PNG</button><button class="btn secondary" onclick="stage2SitePlanDownload('pdf')">Download PDF</button></div><p style="margin-top:12px">Your planning agent uses this with your building design to prepare the elevations and planning statement.</p><p class="meta" style="font-size:12px">Satellite imagery is for reference only. Your planning agent should confirm the red line boundary on an OS-based location plan.</p></div>`
+  return `<div class="card s2-siteplan" style="margin-top:18px">${head}<p class="meta">This is an indicative briefing plan for your planning agent. It shows the existing site context and the doors in your confirmed Building Design. It is not a formal scaled OS submission plan.</p><p class="meta">${esc(stage2SitePlanColoursText(p))}</p><canvas id="s2SitePlanCanvas" width="1200" height="800" role="img" aria-label="Indicative site plan showing the existing site context, the building outline, walls A to D, the doors in your confirmed Building Design, boundary and site entrance"></canvas><p class="meta" id="s2SitePlanStatus"></p>${typeof pcDrawingFireNoteHtml==='function'?pcDrawingFireNoteHtml(p,{}):''}<div class="actions"><button class="btn green" onclick="stage2SitePlanDownload('png')">Download PNG</button><button class="btn secondary" onclick="stage2SitePlanDownload('pdf')">Download PDF</button></div><p style="margin-top:12px">Your planning agent uses this with your building design to prepare the elevations and planning statement.</p><p class="meta" style="font-size:12px">Satellite imagery is for reference only. Your planning agent should confirm the red line boundary on an OS-based location plan.</p></div>`
 }
 const S2_PLAN_NO_BACKGROUND='Background map unavailable — supply a measured/OS site plan.';
 // Esri World Imagery tiles for a plan centred on lat0/lng0 at ppm pixels per metre, drawn into a W x H canvas (north up).
@@ -2040,7 +2167,7 @@ function wireStage2SitePlan(p){
   const aspect=(Math.max(40,(Math.max(...ys)-Math.min(...ys))*1.3))/(Math.max(40,(Math.max(...xs)-Math.min(...xs))*1.3));
   canvas.height=Math.round(canvas.width*Math.min(1,Math.max(.6,aspect)));
   const view=stage2SitePlanDraw(canvas,data),status=document.querySelector('#s2SitePlanStatus');
-  stage2SitePlanState={canvas,view,tiles:[]};view.paint([]);
+  stage2SitePlanState={canvas,view,tiles:[],fireNote:data.fireNote||''};view.paint([]);
   if(status)status.textContent='Loading satellite background…';
   const W=canvas.width,H=canvas.height,alive=()=>document.body.contains(canvas);
   const show=(tiles,note)=>{if(!alive())return true;stage2SitePlanState.tiles=tiles;view.paint(tiles);if(status)status.textContent=note||'';return true};
@@ -2073,7 +2200,13 @@ function stage2SitePlanPdf(jpegBytes,pxW,pxH){
 }
 function stage2SitePlanDownload(kind){
   const st=stage2SitePlanState;if(!st||!document.body.contains(st.canvas))return;
-  const c=st.canvas;
+  let c=st.canvas;
+  // Exported image/PDF carry the same one-line note as the page whenever fire exits are drawn.
+  if(st.fireNote&&document.createElement){
+    const out=document.createElement('canvas');out.width=c.width;out.height=c.height;
+    const x=out.getContext&&out.getContext('2d');
+    if(x){const u=c.width/36;x.drawImage(c,0,0);x.font=`bold ${u*.5}px Arial,sans-serif`;x.textAlign='left';x.textBaseline='middle';x.lineWidth=u*.12;x.strokeStyle='#fff';x.fillStyle='#0c263b';x.strokeText(st.fireNote,u*.5,u*.5);x.fillText(st.fireNote,u*.5,u*.5);c=out}
+  }
   if(kind==='png')return c.toBlob(b=>b&&stage2SitePlanSave(b,'site-plan.png'),'image/png');
   const bin=atob(c.toDataURL('image/jpeg',.92).split(',')[1]),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
   stage2SitePlanSave(stage2SitePlanPdf(bytes,c.width,c.height),'site-plan.pdf')
@@ -2193,7 +2326,7 @@ function projectSettings(id){
 if(!requireUser())return;const p=getP(id);if(!p)return route("dashboard");const facts=projectFacts(p),pitch=projectRoofPitch(p),ridge=projectRidgeHeight(p),returnRoute=projectEditReturnRoute||"stage1Workspace";projectEditReturnRoute="stage1Workspace";
 app.innerHTML=`<div class="container customer-area project-management-page ceo-project-settings">${projectJourneyNav(p,"details",returnRoute)}<div class="customer-heading"><div><div class="eyebrow">Project Settings</div><h1>Edit project details</h1><p class="meta">Change your building details below. Save to return to the project journey.</p></div></div>
 <section class="card management-card"><div class="project-settings-section-head"><div><h2>Edit project details</h2><p class="meta">These are the details you entered when creating this project.</p></div><button class="btn secondary" id="cancelProjectSettingsTop">${returnRoute==="stage1Confirm"?"Back to Project Summary":"Back to project overview"}</button></div><div class="profile-form project-specification-form"><div class="field"><label for="psName">Project name</label><input id="psName" value="${esc(p.name||"")}"></div><div class="field"><label for="psRole">Your role in this project</label><input id="psRole" value="${esc(facts.role||"")}" placeholder="e.g. Managing Director, Facilities Manager or Project Manager"><p class="field-note">This belongs to this project, not your account profile.</p></div><div class="field"><label for="psStatus">Project status</label><select id="psStatus"><option ${p.status==="Active"||!p.status?"selected":""}>Active</option><option ${p.status==="On hold"?"selected":""}>On hold</option><option ${p.status==="Completed"?"selected":""}>Completed</option><option ${p.status==="Archived"?"selected":""}>Archived</option></select><p class="field-note">Put the project on hold, mark it completed or archive it here.</p></div><div class="field"><label for="psUse">Building use</label><select id="psUse">${projectOptionMarkup(BUILDING_USE_OPTIONS,facts.buildingUse||facts.use||"")}</select></div><div class="field"><label for="psType">Building type</label><select id="psType">${projectOptionMarkup(BUILDING_TYPE_OPTIONS,facts.buildingType||(projectIsSteelFreeStanding(facts)?"Free-standing building":""))}</select></div>
-<div class="field"><label for="psAddress">Proposed building site address</label><input id="psAddress" autocomplete="street-address" value="${esc(p.address||"")}" placeholder="Enter the full proposed site address including postcode"><p class="field-note">This project address is used for Site Layout. Changing it requires the site layout to be confirmed again.</p></div><div class="field"><label for="psLength">Length (m)</label><input id="psLength" type="number" min="0.1" step="0.1" value="${esc(facts.length||"")}"></div><div class="field"><label for="psWidth">Width (m)</label><input id="psWidth" type="number" min="0.1" step="0.1" value="${esc(facts.width||"")}"></div><div class="field"><label for="psHeight">Eaves height (m)</label><input id="psHeight" type="number" min="0.1" step="0.1" value="${esc(facts.height||"")}"></div><div class="field"><label for="psPitch">Roof pitch (degrees)</label><input id="psPitch" type="number" min="${PROJECT_ROOF_PITCH_MIN}" max="${PROJECT_ROOF_PITCH_MAX}" step="0.5" value="${pitch}" aria-describedby="psPitchHelp"><p class="field-note" id="psPitchHelp">Minimum 5° · standard 10° · maximum 22°.</p></div><div class="project-ridge-preview" aria-live="polite"><span>Calculated ridge height</span><strong id="psRidgeHeight">${ridge===null?"Add width and eaves height":`${ridge.toFixed(2)} m`}</strong><p>Calculated from the customer dimensions and selected roof pitch.</p></div></div><div class="actions"><button class="btn green" id="saveProjectSettings">${returnRoute==="stage1Confirm"?"Save and return to Project Summary":"Save and return to overview"}</button><button class="btn secondary" id="cancelProjectSettings">Cancel</button></div></section>
+<div class="field"><label for="psAddress">Proposed building site address</label><input id="psAddress" autocomplete="street-address" value="${esc(p.address||"")}" placeholder="Enter the full proposed site address including postcode"><p class="field-note">This project address is used for Site Layout. Changing it requires the site layout to be confirmed again.</p></div><div class="field"><label for="psWidth">Width (m)</label><input id="psWidth" type="number" min="0.1" step="0.1" value="${esc(facts.width||"")}"></div><div class="field"><label for="psLength">Length (m)</label><input id="psLength" type="number" min="0.1" step="0.1" value="${esc(facts.length||"")}"></div><div class="field"><label for="psHeight">Eaves height (m)</label><input id="psHeight" type="number" min="0.1" step="0.1" value="${esc(facts.height||"")}"></div><div class="field"><label for="psPitch">Roof pitch (degrees)</label><input id="psPitch" type="number" min="${PROJECT_ROOF_PITCH_MIN}" max="${PROJECT_ROOF_PITCH_MAX}" step="0.5" value="${pitch}" aria-describedby="psPitchHelp"><p class="field-note" id="psPitchHelp">Minimum 5° · standard 10° · maximum 22°.</p></div><div class="project-ridge-preview" aria-live="polite"><span>Calculated ridge height</span><strong id="psRidgeHeight">${ridge===null?"Add width and eaves height":`${ridge.toFixed(2)} m`}</strong><p>Calculated from the customer dimensions and selected roof pitch.</p></div></div><div class="actions"><button class="btn green" id="saveProjectSettings">${returnRoute==="stage1Confirm"?"Save and return to Project Summary":"Save and return to overview"}</button><button class="btn secondary" id="cancelProjectSettings">Cancel</button></div></section>
 <section class="card management-card"><h2>Project Documents</h2><p class="meta">${(p.evidence||[]).length} document(s) are currently recorded for this project.</p><button class="btn secondary" onclick="openProjectDocuments('${p.id}','${returnRoute}')">Open Project Documents</button></section>
 <section class="card management-card project-settings-danger"><h2>Delete project</h2><p>Deletion is permanent and requires a separate warning and confirmation.</p><button type="button" class="project-settings-delete" onclick="confirmProjectDeletion('${p.id}')">Delete project</button></section></div>`;
 if(projectEditFocus?.id===id){const field=projectEditFocus.field;projectEditFocus=null;setTimeout(()=>{const target=document.getElementById(field);if(target){target.focus({preventScroll:true});target.scrollIntoView({block:"center",behavior:"smooth"})}},0)}
@@ -2536,6 +2669,9 @@ const stage1Questions=[
 ['address','Where is the proposed building site?','text','Full address or postcode'],
 ['structure','What type of structure are you considering?','select',['Free-standing building','Extension','Canopy','Link / tunnel']],
 ['use','What will the building be used for?','textarea','Describe the operation in plain English'],
+// LEGACY (29 Dec 2026): never asked. stage1DetailsKeys removes 'heated' from every Stage 1 question list. The one live heating
+// question is "How will the building be heated?" (facts.heatingLevel) on the Your project page. The row stays only so saved
+// question positions and the evidence table keep their order; facts.heated follows the chosen level.
 ['heated','Will the building be heated?','select',['Yes','No','Not sure']],
 // REMOVED 2026-11-14: the 'clearSpan' question ("completely clear inside, without
 // internal columns?") was retired — its answer fed no risk trigger, calculation or
@@ -2685,7 +2821,7 @@ const documents=(p.evidence||[]).filter(item=>item.stage==="Stage 1");
 const projectLocation=p.address||"";
 const basisComplete=[facts.role,facts.buildingUse,facts.buildingType,p.address,facts.length,facts.width,facts.height].every(value=>value!==undefined&&value!==null&&String(value).trim()!=="");
 const source=(label,type="customer")=>`<span class="stage1-source stage1-source--${type}"><span aria-hidden="true"></span>${label}</span>`;
-const basisItem=(label,value,sourceLabel="Customer entered",type="customer",wide=false)=>`<div class="stage1-basis-item${wide?" stage1-basis-wide":""}"><dt>${label}</dt><dd>${value}</dd>${source(sourceLabel,type)}${label==="Project documents"?`<button class="btn secondary" onclick="route('projectDocuments','${p.id}')">View all documents</button>`:`<button class="btn secondary journey-edit" aria-label="${type==="calculated"?"Edit dimensions":`Edit ${label.toLowerCase()}`}" onclick="editProjectField('${p.id}','${({"Role in project":"psRole","Building use":"psUse","Building type":"psType","Proposed building site address":"psAddress","Length":"psLength","Clear span / width":"psWidth","Eaves height":"psHeight","Roof pitch":"psPitch","Calculated ridge height":"psWidth"})[label]}')">Edit</button>`}</div>`;
+const basisItem=(label,value,sourceLabel="Customer entered",type="customer",wide=false)=>`<div class="stage1-basis-item${wide?" stage1-basis-wide":""}"><dt>${label}</dt><dd>${value}</dd>${source(sourceLabel,type)}${label==="Project documents"?`<button class="btn secondary" onclick="route('projectDocuments','${p.id}')">View all documents</button>`:label==="Heating"?`<button class="btn secondary journey-edit" aria-label="Edit heating" onclick="route('yourProject','${p.id}')">Edit</button>`:`<button class="btn secondary journey-edit" aria-label="${type==="calculated"?"Edit dimensions":`Edit ${label.toLowerCase()}`}" onclick="editProjectField('${p.id}','${({"Role in project":"psRole","Building use":"psUse","Building type":"psType","Proposed building site address":"psAddress","Length":"psLength","Clear span / width":"psWidth","Eaves height":"psHeight","Roof pitch":"psPitch","Calculated ridge height":"psWidth"})[label]}')">Edit</button>`}</div>`;
 app.innerHTML=`<main class="container stage1-workspace">
 ${projectJourneyNav(p,"overview")}
 <section class="stage1-technical-header" aria-labelledby="stage1WorkspaceTitle"><div><div class="eyebrow">Stage 1 · Your project overview</div><h1 id="stage1WorkspaceTitle">${esc(p.name)}</h1><p>Check your details below. You can edit them or upload documents here, then continue to Your project.</p></div><span class="pill">${p.stage1Complete?"Complete":"In progress"}</span></section>
@@ -2697,11 +2833,12 @@ ${basisItem("Role in project",esc(facts.role||"Not added"))}
 ${basisItem("Building use",esc(facts.buildingUse||"Not added"))}
 ${basisItem("Building type",esc(facts.buildingType||"Not added"))}
 ${basisItem("Proposed building site address",esc(projectLocation||"Not added"),"Customer entered","customer",true)}
-${basisItem("Length",projectMeasure(facts.length))}
 ${basisItem("Clear span / width",projectMeasure(facts.width))}
+${basisItem("Length",projectMeasure(facts.length))}
 ${basisItem("Eaves height",projectMeasure(facts.height))}
 ${basisItem("Roof pitch",`${pitch}°`,"Customer selected")}
 ${basisItem("Calculated ridge height",ridge===null?"Add width and eaves height":`${ridge.toFixed(2)} m`,"Calculated","calculated")}
+${basisItem("Heating",esc(projectHeatingSummary(facts)))}
 ${basisItem("Project documents",`${stage1EvidenceCount(p)} file${stage1EvidenceCount(p)===1?"":"s"}`,"Document register","drawing")}
 </dl></section>
 <section class="stage1-tech-card" aria-labelledby="evidenceReceivedTitle"><div class="stage1-section-heading"><span>02</span><div><h2 id="evidenceReceivedTitle">Your documents</h2><p>Upload drawings or supporting information here. Select Download to save a copy of a file.</p></div><button class="btn secondary" onclick="route('projectDocuments','${p.id}')">View all documents</button></div>
@@ -2732,8 +2869,8 @@ requireValue(p.address,"Proposed building site address");
 requireValue(facts.buildingUse,"Building use");
 requireValue(facts.buildingType,"Building type");
 requireValue(structure,"Stage 1 structure");
-requireValue(facts.length,"Building length");
 requireValue(facts.width,"Building clear span / width");
+requireValue(facts.length,"Building length");
 requireValue(facts.height,"Eaves height");
 requireValue(facts.roofPitch,"Roof pitch");
 return missing
@@ -2745,7 +2882,7 @@ function stage1SteelReportGaps(p){
   // 12 Dec 2026: a drawn site boundary and a confirmed Building Design are needed before the report. Never blocks a completed Stage 1.
   if(!p.stage1Complete){
     // The Your project answers replace the old temperature / reuse / drawings questions.
-    yourProjectMissing(p).forEach(label=>gaps.push(`Your project: ${label}`));
+    yourProjectMissing(p).forEach(label=>gaps.push(yourProjectPrompt(label)===`Please answer: ${label}`?`Your project: ${label}`:yourProjectPrompt(label)));
     if(facts.siteBoundaryStatus&&!stage1SiteBoundaryDrawn(p))gaps.push('Site Layout: draw your site boundary');
     if(facts.buildingDesignStatus!=='confirmed')gaps.push('Building Design');
   }
@@ -2824,8 +2961,8 @@ ${item("Proposed building site address",valueOr(p.address),"Project record")}
 ${section("02","Building","From Project Details.",`<dl class="stage1-basis-grid">
 ${item("Building use",valueOr(facts.buildingUse),"Project record")}
 ${item("Building type",valueOr(facts.buildingType),"Project record")}
-${item("Length",metres(facts.length),"Project record")}
 ${item("Width",metres(facts.width),"Project record")}
+${item("Length",metres(facts.length),"Project record")}
 ${item("Eaves height",metres(facts.height),"Project record")}
 ${item("Roof pitch",stage1HasValue(facts.roofPitch)?esc(facts.roofPitch)+"°":missing,"Customer selected")}
 ${item("Calculated ridge height",ridge===null?'<span class="confirmation-missing">Waiting for dimensions</span>':esc(ridge.toFixed(2))+" m","Calculated from your sizes and roof pitch","calculated")}
@@ -3307,12 +3444,16 @@ document.body.dataset.page='stage1-shell';
 ensureSiteChecks(p);
 // 12 Dec 2026: risk names only, grouped (stage1ReportMarkup), then the preliminary illustration and the DECIDE block.
 // No figures, distances, sources, explanations, solutions, envelope/site observations, foundation advice or door comparisons.
-const drawing=buildingDrawingForScreen({...p,facts:{...p.facts,structure:stage1KnownValue(p,"structure"),use:stage1KnownValue(p,"use")}},{stage1:true});
+// 29 Dec 2026: the illustration matches the Building Design page (doors, and the confirmed design's indicative fire exits
+// with their one neutral note). designProject is the real project, so fire exits, bays and gable posts are its own.
+const stage1DrawingOpts={stage1:true,designProject:p};
+const drawing=buildingDrawingForScreen({...p,facts:{...p.facts,structure:stage1KnownValue(p,"structure"),use:stage1KnownValue(p,"use")}},stage1DrawingOpts);
+const drawingNote=drawing&&typeof pcDrawingFireNoteHtml==='function'?pcDrawingFireNoteHtml(p,stage1DrawingOpts):'';
 app.innerHTML=`<div class="container stage1-report"><div class="pagehead"><div class="workspace-identity"><img class="workspace-logo" src="assets/project-check-logo.png" alt="Project Check — Know before you build."><div><div class="eyebrow">${stage1ReportStatus(p)}</div><h1>Project Check — Stage 1 Free Report</h1><p class="meta">${esc(p.name)} · ${esc(p.address)}</p></div></div><button class="btn secondary" onclick="route('project','${esc(id)}')">Project workspace</button></div>
 <p class="meta">The risks we found from your answers. Each one is a name only.</p>
 <p class="meta stage1-guidance-only">Guidance only, not professional advice.</p>
 ${stage1ReportMarkup(p)}
-${drawing?`<div class="card" style="margin-top:18px"><h3>Preliminary building illustration</h3><p class="meta">Preliminary Stage 1 illustration only, based on the sizes you gave — not a construction or fabrication drawing.</p><div class="svg-wrap">${drawing}</div></div>`:''}
+${drawing?`<div class="card" style="margin-top:18px"><h3>Preliminary building illustration</h3><p class="meta">Preliminary Stage 1 illustration only, based on the sizes you gave — not a construction or fabrication drawing.</p><div class="svg-wrap">${drawing}</div>${drawingNote}</div>`:''}
 ${stage1CompareMarkup()}
 ${stage1OptionsMarkup(p)}${budgetQuoteCardMarkup(p)}</div>`
 }
@@ -3598,17 +3739,23 @@ const PLANNING_LIFECYCLE_CUSTOMER_LABEL={PREPARATION:'Planning preparation',SUBM
 const STAGE2_PACK_KEYS={planning:['planningNeedInfo','decisionNotice','temporaryOrFull'],regs:['fireBoundary','fireExits','energy','mezzanine','buildingControlRoute'],site:['slabBase','drainage']};
 function stage2SpecSummary(p){
   const f=projectFacts(p),m=v=>stage1HasValue(v)&&Number(v)>0?`${Number(v)}`:'',ridge=projectRidgeHeight(p);
-  const size=m(f.length)&&m(f.width)?`${m(f.length)} × ${m(f.width)} m`:'Size not added';
+  const size=m(f.length)&&m(f.width)?`${m(f.width)} m wide × ${m(f.length)} m long`:'Size not added';
   const bits=[m(f.height)?`Eaves ${m(f.height)} m`:'',ridge!==null&&Number.isFinite(ridge)?`Ridge ${ridge.toFixed(1)} m`:''].filter(Boolean);
   const frame=[f.frame,f.frameType,f.cladding,f.claddingType,f.buildingType,f.buildingUse||f.use].filter(v=>stage1HasValue(v)).map(String);
-  return {size,eavesRidge:bits.join(' · '),detail:[...new Set(frame)].join(' · '),postcode:siteChecksPostcode(p)||String(p.postcode||extractProjectPostcode(p.address)||'')}
+  return {size,heating:projectHeatingSummary(f),eavesRidge:bits.join(' · '),detail:[...new Set(frame)].join(' · '),postcode:siteChecksPostcode(p)||String(p.postcode||extractProjectPostcode(p.address)||'')}
+}
+// The building facts suppliers price from: width before length, eaves, and how it will be heated. Used on the Quotations page and the Stage 2 design summary.
+function quotationBuildingMarkup(p){
+  const spec=stage2SpecSummary(p);
+  return `<div class="card quotation-building" style="margin-top:18px"><h3>Your building</h3><dl class="budget-quote-list"><div><dt>Size</dt><dd>${esc(spec.size)}</dd></div>${spec.eavesRidge?`<div><dt>Heights</dt><dd>${esc(spec.eavesRidge)}</dd></div>`:''}<div><dt>Heating</dt><dd>${esc(spec.heating)}</dd></div></dl></div>`
 }
 function stage2StatusCounts(p){
-  const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker,results=((saved&&saved.results)||[]).filter(item=>item.ruleId!=='PLAN_PD');
+  const saved=p.backgroundChecks&&p.backgroundChecks.regsChecker,results=regsSavedResults(saved).filter(item=>item.ruleId!=='PLAN_PD');
   const quote=item=>/QUOTE/.test(item.ruleId);
   const needInfo=new Set(results.filter(item=>item.result==='need info'&&item.needInfo).map(item=>item.needInfo));
   const checks=typeof stage1SiteCheckNames==='function'?stage1SiteCheckNames(p):{needInfo:false};
-  let need=needInfo.size+stage1UnreadableFileNames(p).length+(checks.needInfo?1:0)+(stage1PermittedDevelopment(p).status==='unknown'?1:0);
+  // The energy checks add no need-info line of their own while the heating level is missing, so the gap is counted here, once.
+  let need=needInfo.size+(projectHeatingGap(projectFacts(p))==='level'?1:0)+stage1UnreadableFileNames(p).length+(checks.needInfo?1:0)+(stage1PermittedDevelopment(p).status==='unknown'?1:0);
   return {
     action:results.filter(item=>item.result==='potential problem'&&item.scope!=='customer'&&!quote(item)).length,
     supplier:results.filter(item=>quote(item)&&item.result!=='ok'&&item.result!=='need info').length+(stage2WindSnowDocs(p).length?0:1),
@@ -3616,11 +3763,12 @@ function stage2StatusCounts(p){
     need
   }
 }
-function stage2HeaderStripMarkup(p,id){
-  const spec=stage2SpecSummary(p),nation=planningProjectNation(p),counts=stage2StatusCounts(p);
+// opts.sizeShownBelow: the Stage 2 report page already shows size and heating in its own "Your building" section, so the strip leaves them out (one place only).
+function stage2HeaderStripMarkup(p,id,opts){
+  const below=!!(opts&&opts.sizeShownBelow),spec=stage2SpecSummary(p),nation=planningProjectNation(p),counts=stage2StatusCounts(p);
   const pill=(cls,n,label)=>`<li class="s2-pill s2-pill--${cls}"><b>${n}</b><span>${label}</span></li>`;
   return `<section class="card s2-strip" aria-label="Project summary">
-<div class="s2-strip-main"><div class="s2-strip-spec"><span class="s2-label">Your building</span><strong class="s2-spec-size">${esc(spec.size)}</strong>${spec.eavesRidge?`<span class="s2-spec-line">${esc(spec.eavesRidge)}</span>`:''}${spec.detail?`<span class="s2-spec-line">${esc(spec.detail)}</span>`:''}<span class="s2-spec-line">${spec.postcode?`Postcode ${esc(spec.postcode)}`:'Postcode not added'}</span></div>
+<div class="s2-strip-main"><div class="s2-strip-spec"><span class="s2-label">${below?'Heights and site':'Your building'}</span>${below?'':`<strong class="s2-spec-size">${esc(spec.size)}</strong>`}${spec.eavesRidge?`<span class="s2-spec-line">${esc(spec.eavesRidge)}</span>`:''}${spec.detail?`<span class="s2-spec-line">${esc(spec.detail)}</span>`:''}${below?'':`<span class="s2-spec-line">Heating: ${esc(spec.heating)}</span>`}<span class="s2-spec-line">${spec.postcode?`Postcode ${esc(spec.postcode)}`:'Postcode not added'}</span></div>
 <div class="s2-strip-nation"><span class="s2-label">UK nation</span><span class="s2-nation s2-nation--${nation?esc(nation.toLowerCase().replace(/\s+/g,'-')):'unset'}">${esc(nation||'Not set yet')}</span></div></div>
 <ul class="s2-pills" aria-label="Status counts">${pill('action',counts.action,'Action needed')}${pill('supplier',counts.supplier,'Check with supplier')}${pill('support',counts.support,'Get professional support')}${pill('info',counts.need,'Need info')}</ul>
 <div class="s2-strip-actions actions"><button type="button" class="btn secondary" onclick="window.print()">Print</button><button type="button" class="btn green" onclick="downloadReport('${esc(id)}','s2')">Download Stage 2 PDF</button></div></section>`
@@ -4059,6 +4207,8 @@ function stage2ReportLines(p){
   const lines=[],tagged=new Set();
   const section=(title,body)=>{lines.push({kind:'heading',text:title});body.forEach(line=>lines.push(line))};
   const save=tags=>tags.forEach(tag=>tagged.add(tag));
+  // Your building: width before length, and the heating level, so a supplier reading the PDF sees the same facts as the design summary.
+  {const spec=stage2SpecSummary(p);section('Your building',[{kind:'text',label:'Size',text:spec.size},{kind:'text',label:'Heating',text:spec.heating}])}
   stage2SolutionSections(p).forEach(sec=>{
     const key=Object.keys(S2C_SOLUTIONS).find(k=>S2C_SOLUTIONS[k].title===sec.title),answers=stage2ReportAnswerLines(p,STAGE2_REPORT_ANSWERS[key]||[]),tags=STAGE2_REPORT_DOCS[key]||[];
     save(tags);
@@ -4078,6 +4228,7 @@ function stage2ReportLines(p){
 }
 // Which of the six pack sections a report heading belongs to (colour accent and tag only; the lines are unchanged).
 function stage2ReportGroupTag(title){
+  if(/^your building$/i.test(title))return ['building','Your building'];
   if(/wind and snow/i.test(title))return ['wind','Wind & Snow'];
   if(/health and safety|CDM/i.test(title))return ['cdm','Client duties'];
   if(/fire|energy|building control|regulation/i.test(title))return ['regs','Building Regs & Fire'];
@@ -4102,7 +4253,7 @@ if(planningPackReady(p))ensureSiteChecks(p);
 app.innerHTML=`<div class="container stage2-report"><div class="pagehead"><div class="workspace-identity"><img class="workspace-logo" src="assets/project-check-logo.png" alt="Project Check — Know before you build."><div><div class="eyebrow">${p.stage2Complete?'Stage 2 complete':'Stage 2 · so far'}</div><h1>Project Check — Stage 2 Report</h1><p class="meta">${esc(p.name)} · ${esc(p.address||'')}</p></div></div><button class="btn secondary" onclick="route('stage2Summary','${esc(id)}')">Back to Stage 2</button></div>
 <p class="meta stage2-guidance-only">Guidance only, not professional advice.</p>
 ${stage2PreviewBanner(id)}
-${stage2HeaderStripMarkup(p,id)}
+${stage2HeaderStripMarkup(p,id,{sizeShownBelow:true})}
 ${stage2ReportMarkup(p)}
 ${stage2SiteChecksAllMarkup(p)}
 <div class="actions" style="margin-top:18px"><button class="btn green" onclick="downloadReport('${esc(id)}','s2')">Download Stage 2 PDF</button><button class="btn secondary" onclick="route('stage2Summary','${esc(id)}')">Back to Stage 2</button></div></div>`
@@ -4117,7 +4268,7 @@ const fireExitCard=typeof pcBackgroundChecksRender==='function'?pcBackgroundChec
 app.innerHTML=`<div class="container"><div class="pagehead"><div><div class="eyebrow">Supplier comparison</div><h1>Supplier quotations</h1><p class="meta">${esc(p.name)}</p></div><div class="actions"><button class="btn secondary" onclick="route('stage2Summary','${esc(id)}')">Back to Stage 2</button><button class="btn secondary" onclick="route('project','${esc(id)}')">Project workspace</button></div></div>
 <div class="grid2"><div class="card"><h3>Add a quotation you already have</h3><div class="field"><label>Supplier</label><input id="qsupplier" placeholder="Supplier name"></div><div class="grid2"><div class="field"><label>Quoted price (£)</label><input id="qprice" type="number" step="1"></div><div class="field"><label>Lead time</label><input id="qlead" placeholder="e.g. 12 weeks"></div></div><div class="field"><label>What is included / excluded?</label><textarea id="qscope" placeholder="Main scope, exclusions, assumptions, optional items"></textarea></div><div class="field"><label>Quotation file</label><input id="qfile" type="file" accept=".pdf,.docx,.doc,.rtf">${uploadTipsHTML({quotation:true})}</div><button class="btn green" id="addQuoteBtn" onclick="addQuote('${esc(id)}')">Add quotation</button><p id="quoteStatus" role="status" aria-live="polite"></p></div>
 <div class="card"><span class="pill">Three suppliers</span><h3>Request three suitable quotations</h3><p>Ask for three quotations from three different suitable building suppliers.</p><p class="meta quote-building-only">${QUOTE_BUILDING_ONLY_NOTE}</p>${budgetQuoteNoteLine(p)}${p.supplierRequest?`<div class="banner green"><b>We have your request</b><div class="meta">Your quotation request is saved in your project workspace. ${new Date(p.supplierRequest.at).toLocaleString("en-GB")}</div></div>`:`<button class="btn green" onclick="requestThreeSuppliers('${esc(id)}')">Request 3 quotations</button>`}</div></div>
-${fireExitCard}
+${quotationBuildingMarkup(p)}${fireExitCard}
 <div class="card" style="margin-top:18px"><h3>Quotation comparison</h3>${p.quotes.length?`<table><thead><tr><th>Supplier</th><th>Price</th><th>Lead time</th><th>Scope / exclusions</th><th>File</th></tr></thead><tbody>${p.quotes.map(q=>`<tr><td>${esc(q.supplier)}</td><td>${q.price?`£${Number(q.price).toLocaleString()}`:'—'}</td><td>${esc(q.lead||'—')}</td><td>${esc(q.scope||'—')}</td><td class="quote-file-cell">${quoteFileCell(p,q,id)}</td></tr>`).join('')}</tbody></table>`:`<p class="meta">No quotations recorded yet.</p>`}</div></div>`
 }
 // Stage 2 design summary for quotation (#quotationSummary/<project id>). Shows the
@@ -4133,7 +4284,7 @@ const confirmed=typeof pcFireExitDesignConfirmed==='function'&&pcFireExitDesignC
 const card=typeof pcBackgroundChecksRender==='function'?pcBackgroundChecksRender(p,{drawingOpen:true}):'';
 const body=!confirmed
   ?`<div class="card"><h3>Building Design not confirmed</h3><p>The Stage 2 design summary is available once the Building Design has been confirmed.</p><button class="btn green" onclick="route('buildingLayout','${esc(id)}')">Open Building Design</button></div>`
-  :card;
+  :quotationBuildingMarkup(p)+card;
 app.innerHTML=`<div class="container quotation-summary"><div class="pagehead"><div><div class="eyebrow">Stage 2 · Quotation design summary</div><h1>Stage 2 design summary</h1><p class="meta">${esc(p.name)} · ${esc(p.address||'')}</p></div><button class="btn secondary" onclick="route('stage1Workspace','${esc(id)}')">Project overview</button></div><p class="meta quote-building-only">${QUOTE_BUILDING_ONLY_NOTE}</p>${body}</div>`;
 }
 function quoteEvidenceIndex(p,q){return q&&q.evidenceId?(p.evidence||[]).findIndex(e=>e&&e.id===q.evidenceId):-1}
@@ -4247,7 +4398,7 @@ let p=getP(id);if(!p)return;
 const geom=p.geometry,issues=validateGeometry(geom),sel=geom.doors.find(d=>d.id===doorReviewSelected)||null,svg=buildingDrawingForScreen(p);
 app.innerHTML=`<div class="container"><div class="pagehead"><div><div class="eyebrow">Stage 2 · Doors & drawing review</div><h1>${esc(p.name)}</h1><p class="meta">Generate → review → adjust → confirm → regenerate.</p></div><button class="btn secondary" onclick="route('project','${esc(id)}')">Save & exit</button></div>
 ${justConfirmed?'<div class="banner green"><b>Confirmed.</b><div class="meta">Door positions are saved. Every plan and elevation view now reflects this project geometry.</div></div>':''}
-<div class="card"><div class="svg-wrap">${svg||'<p class="meta">Add width, length and eaves height in Stage 1 to generate a drawing.</p>'}</div></div>
+<div class="card"><div class="svg-wrap">${svg||'<p class="meta">Add width, length and eaves height in Stage 1 to generate a drawing.</p>'}</div>${svg&&typeof pcDrawingFireNoteHtml==='function'?pcDrawingFireNoteHtml(p,{}):''}</div>
 <div class="card" style="margin-top:16px"><h3>Basic geometry check</h3><p class="meta">Basic geometric check only — not a structural, fire or Building Regulations check.</p><div id="geomIssues">${renderGeomIssues(issues)}</div></div>
 <div class="card" style="margin-top:16px"><h3>Doors</h3><div class="actions" style="margin-bottom:12px"><button class="btn secondary" onclick="addDoor('${esc(id)}','roller')">+ Add roller door</button><button class="btn secondary" onclick="addDoor('${esc(id)}','personnel')">+ Add personnel door</button></div>
 <div class="door-list">${geom.doors.map(d=>`<div class="door-list-row ${d.id===doorReviewSelected?'selected':''}" onclick="selectDoor('${esc(id)}','${d.id}')"><div><strong>${esc(doorLabel(d))}</strong><div class="meta" id="doorMeta-${d.id}">${esc(wallName(d.wall))} wall · ${d.offset} m from left-hand corner · ${d.width} m wide${d.type==='roller'?` × ${d.height} m high (${esc(d.access||'access not set')})`:''}</div></div><button class="btn secondary small" onclick="event.stopPropagation();removeDoor('${esc(id)}','${d.id}')">Remove</button></div>`).join('')||'<p class="meta">No doors recorded yet.</p>'}</div></div>
@@ -4348,7 +4499,10 @@ const reportLines=stage1ReportLines(p),decideAt=reportLines.findIndex(line=>line
 const printLine=line=>{if(line.kind==='heading')heading(line.text.toUpperCase());else add(line.kind==='risk'?`• ${line.text}`:line.text,9,line.kind==='decide',5.6)};
 reportLines.slice(0,decideAt).forEach(printLine);
 let pdfProject={...p,facts:{...p.facts,structure:stage1KnownValue(p,"structure"),use:stage1KnownValue(p,"use")}};
-let svg=buildingDrawingSVG(pdfProject,{stage1:true});
+// Same drawing code and source as the report page and Building Design: one wide sheet (plan + elevations A–D with the
+// doors and the confirmed design's indicative fire exits). There is no separate 3D view anywhere in the app.
+const pdfDrawingOpts={stage1:true,designProject:p};
+let svg=buildingDrawingSVG(pdfProject,pdfDrawingOpts);
 if(svg){
 try{
 let img=await svgToPngDataUrl(svg,1000,533);
@@ -4357,6 +4511,7 @@ add('Preliminary Stage 1 illustration only. Not a construction or fabrication dr
 let imgW=174,imgH=imgW*533/1000;
 if(y+imgH>270){doc.addPage();y=18}
 doc.addImage(img,'PNG',left,y,imgW,imgH,'pc-illustration','FAST');y+=imgH+6
+if(typeof pcDrawingFireExits==='function'&&pcDrawingFireExits(p,pdfDrawingOpts).length&&typeof PC_FIRE_EXIT_NOTE==='string')add(PC_FIRE_EXIT_NOTE,8,false,5)
 }catch(e){}
 }
 reportLines.slice(decideAt).forEach(printLine);
@@ -4390,7 +4545,7 @@ doc.save(`Project-Check-${p.name.replace(/\W+/g,'-')}-${stage==='s1'?'Stage-1':'
 // hgvRoute: same pattern, no longer an active question (removed 2026-08-26,
 // see stage1Questions above) — kept mapped here purely so a legacy project's
 // PDF facts dump still renders "Site access width" instead of the raw key.
-function label(k){return ({name:'Your name',role:'Role',structure:'Structure type',address:'Site',use:'Intended use',buildingUse:'Building use',buildingType:'Building type',heated:'Heated',temperatureCondition:'Temperature conditions',requiredTemperatureC:'Required internal temperature (°C)',ambientProtectionNeeded:'Frost/condensation/temperature-change protection (legacy)',intendsToReuseExistingBase:'Intention to reuse existing surface',adjacentExistingBuilding:'Link to or near an existing building',siteEvidenceAvailability:'Drawings, surveys or site information',width:'Width',length:'Length',height:'Eaves height',clearSpan:'Clear span',base:'Existing surface',level:'Level',services:'Services/drains',closeBoundary:'Boundaries/nearby buildings',hgvRoute:'Site access width',rollerCount:'Roller doors',personnelDoors:'Personnel doors',programme:'Programme',beneathSurface:'Below visible surface',slabThickness:'Slab thickness known',slabThicknessDetail:'Slab thickness detail',reinforcement:'Slab reinforcement known',groundTesting:'Ground/slab investigation',surfaceCondition:'Footprint condition',topo:'Topographical survey',drainInfo:'Drainage information',serviceInfo:'Underground services',planning:'Planning position',planningConstraints:'Planning constraints',planningDetail:'Planning details',buildingControl:'Building Regulations / Building Control',fireStrategy:'Fire strategy',sprinklers:'Sprinklers',occupancy:'Expected occupancy',racking:'Racking',mezzanine:'Mezzanine',crane:'Crane/suspended loads',hazardous:'Hazardous/unusual processes',wetProcess:'Wet process',ev:'EV charging',supplierQuotes:'Existing quotations',buildingDuration:'How long the building is needed',peopleOver60:'More than 60 people inside',mezzanineUse:'Mezzanine use',siteInUseDuringBuild:'Business working on site during the build',alreadyHave:'Already have',regsStored:'What will be stored',regsServices:'Heating, toilets, offices or services',regsExistingArea:'Existing building floor area (m²)',regsExistingHeight:'Existing building height (m)'})[k]||k}
+function label(k){return ({name:'Your name',role:'Role',structure:'Structure type',address:'Site',use:'Intended use',buildingUse:'Building use',buildingType:'Building type',heated:'Heated (older answer)',heatingLevel:'Heating',temperatureCondition:'Temperature conditions',requiredTemperatureC:'Set temperature (°C)',ambientProtectionNeeded:'Frost/condensation/temperature-change protection (legacy)',intendsToReuseExistingBase:'Intention to reuse existing surface',adjacentExistingBuilding:'Link to or near an existing building',siteEvidenceAvailability:'Drawings, surveys or site information',width:'Width',length:'Length',height:'Eaves height',clearSpan:'Clear span',base:'Existing surface',level:'Level',services:'Services/drains',closeBoundary:'Boundaries/nearby buildings',hgvRoute:'Site access width',rollerCount:'Roller doors',personnelDoors:'Personnel doors',programme:'Programme',beneathSurface:'Below visible surface',slabThickness:'Slab thickness known',slabThicknessDetail:'Slab thickness detail',reinforcement:'Slab reinforcement known',groundTesting:'Ground/slab investigation',surfaceCondition:'Footprint condition',topo:'Topographical survey',drainInfo:'Drainage information',serviceInfo:'Underground services',planning:'Planning position',planningConstraints:'Planning constraints',planningDetail:'Planning details',buildingControl:'Building Regulations / Building Control',fireStrategy:'Fire strategy',sprinklers:'Sprinklers',occupancy:'Expected occupancy',racking:'Racking',mezzanine:'Mezzanine',crane:'Crane/suspended loads',hazardous:'Hazardous/unusual processes',wetProcess:'Wet process',ev:'EV charging',supplierQuotes:'Existing quotations',buildingDuration:'How long the building is needed',peopleOver60:'More than 60 people inside',mezzanineUse:'Mezzanine use',siteInUseDuringBuild:'Business working on site during the build',alreadyHave:'Already have',regsStored:'What will be stored',regsServices:'Heating, toilets, offices or services',regsExistingArea:'Existing building floor area (m²)',regsExistingHeight:'Existing building height (m)'})[k]||k}
 
 // esc() (HTML-entity encoding) protects the HTML-parsing context that every
 // route-render function inserts `id` into via onclick="...('${esc(id)}')" —

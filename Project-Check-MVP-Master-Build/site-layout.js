@@ -391,7 +391,7 @@ try{
 }
 function confirmSiteLayoutBuilding(id){
 const p=getP(id),dims=siteLayoutDims(p);
-if(!p||!dims.ready)return alert('Add building length and width first.');
+if(!p||!dims.ready)return alert('Add building width and length first.');
 if(!activeSiteLayoutMarker)return alert('Wait for the site to load, or tap the map to place the building.');
 const c=activeSiteLayoutMarker.getLngLat(),center={lat:c.lat,lng:c.lng};
 const corners=metresToFootprintCorners(center,dims.width,dims.length,activeSiteLayoutAngle).map(point=>({lat:point[0],lng:point[1]}));
@@ -455,7 +455,7 @@ window.scrollTo(keepX,keepY)
 const SITE_LAYOUT_BOUNDARY_REQUIRED='Draw your site boundary on the map to continue.';
 function confirmSiteLayout(id){
 const p=getP(id),dims=siteLayoutDims(p);
-if(!p||!dims.ready)return alert('Building length and width are required.');
+if(!p||!dims.ready)return alert('Building width and length are required.');
 if(!activeSiteLayoutBuildingConfirmed||!p.facts.buildingFootprint?.center)return alert('Confirm the building position first.');
 // A finished-enough draft is kept, a stray single point is dropped. Unmarked sides stay need info.
 if(activeSiteLayoutBoundaryDraft.length>=3)finishSiteLayoutBoundary();
@@ -508,7 +508,7 @@ activeSiteLayoutBoundaries=restoreConfirmedLayout&&Array.isArray(facts.relevantB
 const savedMatches=restoreSavedBuilding&&dims.ready&&Number(saved.width)===dims.width&&Number(saved.length)===dims.length;
 activeSiteLayoutBuildingConfirmed=Boolean(savedMatches);
 if(!dims.ready){
- app.innerHTML=`<main class="container stage1-workspace site-layout-page">${projectJourneyNav(p,"siteLayout","yourProject")}<section class="stage1-technical-header site-layout-intro"><div><div class="eyebrow">Stage 1 · Site Layout</div><h1>Position your proposed building</h1><p>This page uses the building length and width already saved in your project. Add the missing dimensions before using the site map.</p></div></section><section class="stage1-tech-card"><h2>Building dimensions required</h2><p>${!Number.isFinite(dims.length)||dims.length<=0?'Building length is missing. ':''}${!Number.isFinite(dims.width)||dims.width<=0?'Building width / clear span is missing.':''}</p><button class="btn green" onclick="route('stage1Workspace','${p.id}')">Back to Project Overview</button></section></main>`;
+ app.innerHTML=`<main class="container stage1-workspace site-layout-page">${projectJourneyNav(p,"siteLayout","yourProject")}<section class="stage1-technical-header site-layout-intro"><div><div class="eyebrow">Stage 1 · Site Layout</div><h1>Position your proposed building</h1><p>This page uses the building width and length already saved in your project. Add the missing dimensions before using the site map.</p></div></section><section class="stage1-tech-card"><h2>Building dimensions required</h2><p>${!Number.isFinite(dims.length)||dims.length<=0?'Building length is missing. ':''}${!Number.isFinite(dims.width)||dims.width<=0?'Building width / clear span is missing.':''}</p><button class="btn green" onclick="route('stage1Workspace','${p.id}')">Back to Project Overview</button></section></main>`;
  return
 }
 const addressText=String(p.address||'').trim();
@@ -520,7 +520,7 @@ app.innerHTML=`<main class="container stage1-workspace site-layout-page site-lay
 ${projectJourneyNav(p,"siteLayout","yourProject")}
 <section class="stage1-technical-header site-layout-intro site-layout-redesign-hero" aria-labelledby="siteLayoutTitle">
  <div><div class="eyebrow">Stage 1 · Site Layout</div><h1 id="siteLayoutTitle">Position your building</h1><p>Place the footprint, then draw your site boundary.</p></div>
- <dl class="site-layout-project-summary"><div><dt>Site</dt><dd>${esc(addressText||'No address')}</dd></div><div><dt>Building</dt><dd class="site-layout-dimensions"><strong>${esc(String(dims.length))} m × ${esc(String(dims.width))} m</strong></dd></div></dl>
+ <dl class="site-layout-project-summary"><div><dt>Site</dt><dd>${esc(addressText||'No address')}</dd></div><div><dt>Building</dt><dd class="site-layout-dimensions"><strong>${esc(String(dims.width))} m wide × ${esc(String(dims.length))} m long</strong></dd></div></dl>
 </section>
 <section class="stage1-tech-card site-layout-map-card">
  ${gateMessage?'<div class="site-layout-warning" role="alert">'+esc(gateMessage)+'</div>':''}
