@@ -94,7 +94,9 @@ body[data-page="buildingLayout"] .sitefooter{display:none}
 .bd-orientation-arrow{fill:var(--bd-green)}
 .bd-workspace-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 6px}
 .bd-workspace-footer p{margin:0;color:var(--bd-muted);font-size:12px}
-.bd-workspace-footer>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.bd-footer-copy{display:block;min-width:0}
+.bd-helper-note{display:block;margin-top:6px;padding:6px 10px;border-left:3px solid #cfe3d6;background:#f3faf5;border-radius:0 8px 8px 0;color:var(--bd-muted);font-size:12px;line-height:1.45;max-width:46ch}.bd-helper-note strong{color:var(--bd-navy);font-weight:800}
+.bd-workspace-footer>div{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .bd-workspace-footer .btn{min-height:38px;padding:8px 14px}
 .bd-zoom-controls{display:flex;align-items:center;border:1px solid var(--bd-line);border-radius:8px;overflow:hidden;height:38px}
 .bd-zoom-controls button{border:0;background:#fff;color:var(--bd-navy);width:34px;height:100%;font-weight:800}
@@ -152,6 +154,8 @@ body[data-page="buildingLayout"] .sitefooter{display:none}
 .bd-edit-confirmed{width:100%;margin-top:14px}
 .bd-edit-confirmed-slot .bd-edit-cancel{width:100%;margin-top:8px}
 .bd-edit-slot{display:contents}
+.bd-edit-stack{flex:none;width:184px;display:flex;flex-direction:column;gap:8px}
+.bd-edit-stack .btn{width:100%;white-space:nowrap}
 .bd-edit-slot .bd-edit-design{flex:none;width:184px;white-space:nowrap}
 .bd-edit-slot .bd-edit-cancel{order:99;flex:0 0 100%;max-width:184px;white-space:nowrap}
 .bd-disclaimer{margin:12px 0 18px;color:var(--bd-muted);font-size:11px}
@@ -191,6 +195,9 @@ body[data-page="buildingLayout"] .sitefooter{display:none}
   .bd-workspace-footer>div{display:grid;grid-template-columns:repeat(3,1fr);width:100%;gap:6px}
   .bd-workspace-footer .btn{min-height:42px;padding:6px 8px;font-size:12px}
   .bd-workspace-footer .bd-edit-slot .btn{grid-column:1/-1;width:auto;max-width:none}
+  .bd-workspace-footer .bd-edit-stack{grid-column:1/-1;width:auto}
+  .bd-workspace-footer .bd-edit-stack .btn{width:100%}
+  .bd-helper-note{max-width:none;font-size:13px}
   .bd-zoom-controls{grid-column:1/-1;justify-self:stretch;justify-content:center}
   .bd-controls{padding:13px;border-radius:12px}
   .bd-controls>.eyebrow,.bd-controls-title,.bd-site-orientation{display:none}

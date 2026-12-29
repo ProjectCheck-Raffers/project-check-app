@@ -1806,12 +1806,39 @@ function buildingDesignSetPdFireExits(on){
   buildingDesignRenderInteractive()
 }
 window.buildingDesignSetPdFireExits=buildingDesignSetPdFireExits;
+// 29 Dec: plain-English next step for a first-time client, under the "Drag an opening" line. Button names are bold
+// and match the real buttons. No rule numbers or distances; Stage 1 wording only.
+const BUILDING_DESIGN_HELPER_BEFORE='Add your roller doors and any other doors by clicking on the drawing. When it looks right, press <strong>%CONFIRM%</strong>.';
+const BUILDING_DESIGN_HELPER_FIRE_EXITS="We've added fire exits to your drawing for you. You can move each one to the left or right of its bay or roller door using the fire exit buttons. When you're happy, press <strong>Confirm full design</strong> to finish Stage 1.";
+const BUILDING_DESIGN_HELPER_DONE='Your design is complete. Press <strong>Continue to Project Summary</strong> to see your free Stage 1 report. You can still change things with <strong>Edit Building Design</strong>.';
+function buildingDesignHelperMarkup(state){
+  if(!state)return '';
+  if(!state.locked)return BUILDING_DESIGN_HELPER_BEFORE.replace('%CONFIRM%',state.editingConfirmed?'Confirm design':'Confirm Building Design');
+  const p=getP(state.projectId);
+  if(p&&!buildingDesignFullDesignLocked(p)&&buildingDesignAutoFireDoors().length)return BUILDING_DESIGN_HELPER_FIRE_EXITS;
+  return BUILDING_DESIGN_HELPER_DONE
+}
+function buildingDesignRenderHelper(state){
+  const host=document.querySelector('#buildingDesignHelper');
+  if(!host)return;
+  const html=buildingDesignHelperMarkup(state);
+  if(host.innerHTML!==html)host.innerHTML=html
+}
 function buildingDesignRenderActions(){
   const state=activeBuildingDesign,door=buildingDesignSelectedDoor(),view=BUILDING_DESIGN_VIEWS[state.view],issues=buildingDesignIssues(state.geometry),host=document.querySelector('#buildingDesignActions');
   if(!host)return;
+  buildingDesignRenderHelper(state);
   // 29 Dec: Edit Building Design sits beside Undo under the drawing, only while locked.
   // If it was the button pressed, it stays in the same spot as Confirm design with Cancel editing under it, and
   // reverts to Edit after confirming or cancelling.
+  // 29 Dec: Confirm full design sits directly under Edit Building Design (one button, no copy in the bottom bar).
+  const projectNow=getP(state.projectId),fullLocked=Boolean(state.locked&&buildingDesignFullDesignLocked(projectNow));
+  const fullReady=Boolean(state.locked&&!fullLocked&&buildingDesignAutoFireDoors().length);
+  const confirmButton=fullLocked
+    ?'<button type="button" class="btn secondary" id="buildingDesignConfirmFull" disabled>Full design confirmed</button>'
+    :fullReady
+      ?'<button type="button" class="btn green" id="buildingDesignConfirmFull" onclick="buildingDesignConfirmFullDesign()">Confirm full design</button>'
+      :'<button type="button" class="btn secondary" disabled>Design confirmed</button>';
   const undoBtn=document.querySelector('#buildingDesignUndo'),oldSlot=document.querySelector('.bd-edit-slot');
   const hadEditFocus=Boolean(oldSlot&&oldSlot.contains(document.activeElement)&&document.activeElement.id==='buildingDesignEdit');
   if(oldSlot)oldSlot.remove();
@@ -1821,21 +1848,14 @@ function buildingDesignRenderActions(){
     slot.className='bd-edit-slot'+(drawingEditing?' is-editing':'');
     slot.innerHTML=drawingEditing
       ?'<button id="buildingDesignEdit" type="button" class="btn green bd-edit-design is-editing" onclick="confirmBuildingDesign()">Confirm design</button><button id="buildingDesignEditCancel" type="button" class="btn secondary bd-edit-cancel" onclick="cancelConfirmedBuildingDesignEdit()">Cancel editing</button>'
-      :'<button id="buildingDesignEdit" type="button" class="btn green bd-edit-design" onclick="editConfirmedBuildingDesign(\'drawing\')">Edit Building Design</button>';
+      :'<span class="bd-edit-stack"><button id="buildingDesignEdit" type="button" class="btn green bd-edit-design" onclick="editConfirmedBuildingDesign(\'drawing\')">Edit Building Design</button>'+confirmButton+'</span>';
     undoBtn.insertAdjacentElement('afterend',slot);
     if(hadEditFocus)slot.querySelector('#buildingDesignEdit').focus()
   }
   const editingConfirmed=Boolean(state.editingConfirmed);
   const status=state.locked?'Confirmed design':editingConfirmed?(state.dirty?'● Unsaved confirmed-design changes':'Editing confirmed design'):state.dirty?'● Unsaved changes':state.savedStatus==='draft'?'Draft saved':'Ready to edit';
-  const projectNow=getP(state.projectId),fullLocked=Boolean(state.locked&&buildingDesignFullDesignLocked(projectNow));
-  const fullReady=Boolean(state.locked&&!fullLocked&&buildingDesignAutoFireDoors().length);
-  const confirmButton=fullLocked
-    ?'<button type="button" class="btn secondary" id="buildingDesignConfirmFull" disabled>Full design confirmed</button>'
-    :fullReady
-      ?'<button type="button" class="btn green" id="buildingDesignConfirmFull" onclick="buildingDesignConfirmFullDesign()">Confirm full design</button>'
-      :'<button type="button" class="btn secondary" disabled>Design confirmed</button>';
   const actions=state.locked
-    ?'<button type="button" class="btn secondary bd-back" onclick="route(\'siteLayout\',\''+esc(state.projectId)+'\')">Back to Site Layout</button>'+confirmButton
+    ?'<button type="button" class="btn secondary bd-back" onclick="route(\'siteLayout\',\''+esc(state.projectId)+'\')">Back to Site Layout</button>'
     :editingConfirmed
       ?'<button type="button" class="btn secondary bd-back" onclick="route(\'siteLayout\',\''+esc(state.projectId)+'\')">Back to Site Layout</button>'
       :'<button type="button" class="btn secondary bd-back" onclick="route(\'siteLayout\',\''+esc(state.projectId)+'\')">Back to Site Layout</button><button type="button" class="btn secondary" '+(!state.dirty?'disabled':'')+' onclick="saveBuildingDesignDraft()">Save draft</button><button type="button" class="btn green" onclick="confirmBuildingDesign()">Confirm Building Design</button>';
@@ -2265,7 +2285,7 @@ function buildingLayout(id){
   app.innerHTML='<main class="building-design-page">'+projectJourneyNav(p,'buildingLayout','siteLayout')+
     '<header class="bd-page-header"><div><div class="bd-breadcrumb">'+esc(p.name)+' / Stage 1 / Building Design</div><h1>Design your building</h1><p>Position doors on the correct elevation, check the dimensions, then confirm the preliminary design.</p></div><dl class="bd-project-facts"><div><dt>'+esc(p.name)+'</dt><dd>'+esc(buildingDesignAddress(p))+'</dd><span>'+Number(geometry.width).toFixed(1)+' m wide × '+Number(geometry.length).toFixed(1)+' m long · Eaves height '+Number(geometry.eaveHeight).toFixed(1)+' m'+(roofPitch?' · Roof pitch '+buildingDesignRound(roofPitch,1)+'°':'')+' · Indicative ridge '+Number(geometry.ridgeHeight).toFixed(2)+' m'+(buildingDesignHeatingText(p)?' · Heating: '+esc(buildingDesignHeatingText(p)):'')+'</span></div></dl></header>'+
     (source.dimensionsChanged?'<div class="bd-source-warning">Project dimensions or roof pitch changed after the last saved geometry. This design has been refreshed from the current project facts and must be reviewed again.</div>':'')+
-    buildingDesignSiteReferenceMarkup()+'<div class="building-design-grid"><section class="bd-workspace" aria-label="Building drawing workspace"><div id="buildingDesignTabs" class="bd-view-tabs" role="toolbar" aria-label="Drawing views"></div><div class="bd-canvas-shell"><div id="buildingDesignCanvas" class="bd-canvas"></div></div><p id="buildingDesignFireNote" class="bd-fire-note" role="note" hidden></p><div class="bd-workspace-footer"><p>Drag an opening along the elevation or enter exact dimensions in the control panel.</p><div><button id="buildingDesignUndo" type="button" class="btn secondary" onclick="buildingDesignUndo()">Undo</button><button id="buildingDesignRedo" type="button" class="btn secondary" onclick="buildingDesignRedo()">Redo</button><button type="button" class="btn secondary" onclick="buildingDesignFitView()">Fit view</button><span class="bd-zoom-controls"><button type="button" aria-label="Zoom out" onclick="buildingDesignZoom(-.1)">−</button><b id="buildingDesignZoom">100%</b><button type="button" aria-label="Zoom in" onclick="buildingDesignZoom(.1)">＋</button></span><button id="buildingDesignResetButton" type="button" class="btn secondary" '+(activeBuildingDesign.locked?'disabled':'')+' onclick="buildingDesignReset()">Reset</button></div></div></section><aside id="buildingDesignControls" class="bd-controls" aria-label="Building controls"></aside></div><div id="buildingDesignPhoneFire" class="bd-phone-only"></div>'+
+    buildingDesignSiteReferenceMarkup()+'<div class="building-design-grid"><section class="bd-workspace" aria-label="Building drawing workspace"><div id="buildingDesignTabs" class="bd-view-tabs" role="toolbar" aria-label="Drawing views"></div><div class="bd-canvas-shell"><div id="buildingDesignCanvas" class="bd-canvas"></div></div><p id="buildingDesignFireNote" class="bd-fire-note" role="note" hidden></p><div class="bd-workspace-footer"><span class="bd-footer-copy"><p>Drag an opening along the elevation or enter exact dimensions in the control panel.</p><span id="buildingDesignHelper" class="bd-helper-note" role="note"></span></span><div><button id="buildingDesignUndo" type="button" class="btn secondary" onclick="buildingDesignUndo()">Undo</button><button id="buildingDesignRedo" type="button" class="btn secondary" onclick="buildingDesignRedo()">Redo</button><button type="button" class="btn secondary" onclick="buildingDesignFitView()">Fit view</button><span class="bd-zoom-controls"><button type="button" aria-label="Zoom out" onclick="buildingDesignZoom(-.1)">−</button><b id="buildingDesignZoom">100%</b><button type="button" aria-label="Zoom in" onclick="buildingDesignZoom(.1)">＋</button></span><button id="buildingDesignResetButton" type="button" class="btn secondary" '+(activeBuildingDesign.locked?'disabled':'')+' onclick="buildingDesignReset()">Reset</button></div></div></section><aside id="buildingDesignControls" class="bd-controls" aria-label="Building controls"></aside></div><div id="buildingDesignPhoneFire" class="bd-phone-only"></div>'+
     (projectIsSteelFreeStanding(facts)?'<div id="buildingDesignRollerComparison"></div>':'')+
     '<div id="buildingDesignFullSummaryHost"></div>'+
     '<p class="bd-disclaimer">This page is a drawing guide only. It does not check the structure, fire safety, planning or the exact position on site.</p><div id="buildingDesignPhoneReport" class="bd-phone-only"></div>'+

@@ -104,7 +104,7 @@ test('Site Layout help: initial render, including restored projects, places the 
 
 test('Site Layout help: updated assets use the same cache version on every page',()=>{
  for(const f of ['index.html','stage-2.html','pricing.html','privacy.html','terms.html']){
-   for(const a of ['site-layout.js','app.js','site-layout-presentation.css'])assert(read(f).includes(a+'?v=sl-help-20261229b'),f+' '+a);
+   for(const a of ['site-layout.js','app.js','site-layout-presentation.css'])assert(read(f).includes(a+'?v=step-help-20261229d'),f+' '+a);
  }
 });
 
