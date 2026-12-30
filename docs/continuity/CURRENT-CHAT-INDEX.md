@@ -3214,3 +3214,162 @@ Carried forward unchanged from the previous nightly record and not re-checked by
 ### Note
 
 This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
+
+## Nightly continuity record – 2026-12-30
+
+### Date and stopping point
+
+30 December 2026, recorded by the GitHub Actions workflow `nightly-continuity.yml` (run 52646252710). The current stopping point visible in the repository is as follows.
+
+Live `approved` HEAD when this run read the branch is `9eae3bd14941e32d2e80b7900f8f9bb6e2202f87` ("Merge pull request #59 from ProjectCheck-Raffers/continuity-branch-29dec", 29 December 2026 19:48 Europe/London). The last non-continuity commit on `approved` within the fetched history is `9eae3bd14941e32d2e80b7900f8f9bb6e2202f87` ("Merge pull request #59 from ProjectCheck-Raffers/continuity-branch-29dec", 29 December 2026 19:48 Europe/London).
+
+Commits on `approved` in the 24 hours before this run:
+
+- `9eae3bd14941e32d2e80b7900f8f9bb6e2202f87` ("Merge pull request #59 from ProjectCheck-Raffers/continuity-branch-29dec", ProjectCheck-Raffers)
+- `8826c0123cb81e4d08afe1b93b18c9d7da4d5339` ("Merge remote-tracking branch 'origin/approved' into continuity-branch-29dec", Grok Bot)
+- `95dec20e07cd2e7399a27d989784c8051d9af773` ("Merge pull request #58 from ProjectCheck-Raffers/fix-storage-policy-29dec", ProjectCheck-Raffers)
+- `ed5302068e4565b5dd7e1c6c69d03460611a7d40` ("Fix storage upload policy: check the file path, not the project name", Grok Bot)
+- `63a292fff9d7dac9e4ccb913c9adbc6823a710db` ("Merge pull request #57 from ProjectCheck-Raffers/security-fixes-29dec", ProjectCheck-Raffers)
+- `6265ee98469617c19f8923d119d521b3a11f9d45` ("Add security fixes and Stage 2 coming soon switch", Grok Bot)
+- `787a4652860eb465278b1c3e788044228fa3caa6` ("Nightly continuity record writes to continuity-records branch, never approved; skip Vercel deploys for that branch", Grok Bot)
+- `2bfa2a42fbc16e8b40879832def8ea53c5e16301` ("Merge pull request #55 from ProjectCheck-Raffers/stage1-progress-29dec", ProjectCheck-Raffers)
+- `57494851b8fd8ba8a829e4c2769a81c25c72a240` ("My Projects: keep 'Stage 2 complete' status for finished Stage 2 projects", Grok Bot)
+- `526e40208f1e2bc14bbe2c857d408ab40823d9e6` ("Merge latest approved with Stage 2 only uploads", Grok Bot)
+- `513d2378868c6261d56b86cb4c31ddf21dcbc0f3` ("Merge pull request #56 from ProjectCheck-Raffers/stage1-no-uploads-29dec", ProjectCheck-Raffers)
+- `8fbb6d1fd710e437bd5f91734067d05f10760b1a` ("Stage 1: remove uploads (Stage 2 only)", Grok Bot)
+- `3c99820d88be857d6bba294934eec6054ecc8486` ("Stage 1: progress bar shows what's left", Grok Bot)
+- `bdd7bef21d911e83ccd51cd7bc9007515a1b5e36` ("Merge pull request #54 from ProjectCheck-Raffers/site-layout-help-29dec", ProjectCheck-Raffers)
+- `79d99ab7483573e0606aecceb26bf4935cb994e6` ("Combine Site Layout and Building Design step instructions from PR #53", Grok Bot)
+- `9bc63d02ddf455b05ed360d9b5b8c936646ff167` ("Site Layout: remove duplicate default boundary instruction", Grok Bot)
+- `ac1705f29eebad352ebedbe499d48fcb4cf0bebb` ("Site Layout: add step instructions", Grok Bot)
+- `404f0a1e299d6cbd687604ea8f5ff5b29c4479b1` ("Move Confirm full design under Edit Building Design and add step instructions (Claude Code)", Claude Code)
+- `538d5add950034074d60022d97621987611b34e7` ("Merge pull request #52 from ProjectCheck-Raffers/fire-exits-building-design-29dec", ProjectCheck-Raffers)
+- `21d5f3b08c0ebac4d838c678dcfaaffd9d1929fb` ("Remove duplicate Stage 2 building details and heating prompts (Claude Code)", Claude Code)
+- `d277434a7633fe9bfae1544a976dd703573b1cb2` ("Replace heated question with five required heating levels and list Width before Length everywhere (Claude Code)", Claude Code)
+- `c6c2333b4fa2f1d38950565c468a986f8cc27bfa` ("Put Board sign-off pack first and Unlock Stage 2 second in Stage 1 report (Claude Code)", Claude Code)
+- `4247352ad5b58e02a164d665c7a48734ab615cb0` ("Merge roller door recording from PR #51, keeping fire exits and roller count badge (Claude Code)", Claude Code)
+- `869029ae653d7b6fa560d1030ee27958cfd49d45` ("Keep Building Design edit and confirm button in the same place (Claude Code)", Claude Code)
+- `3a5adf1480df94d038c3925f652a1510bd334d8f` ("Place end-bay fire exits 0.4 m from corner columns on all walls (Claude Code)", Claude Code)
+- `98c180d4dd360316ab017284ff700f39f859e1fd` ("Show the same fire exits, doors and bays as Building Design on every drawing, including Stage 1 and its PDF (Claude Code)", Claude Code)
+- `138a00934ed915c84fb95397fcc0fff82ee0bb9d` ("Allow small gable spacing tolerance so nearly centred roller doors give matching bays (Claude Code)", Claude Code)
+- `0c88c3c5a2d57cbdd049676a03f03e8caf5e41d0` ("Add Confirm full design to lock fire exit positions and fix stale roller door count (Claude Code)", Claude Code)
+- `99e30b20373bfc43515c0e90e7ff15e621292ac1` ("Space gable posts evenly either side of roller doors and allow fire exits on the corner side of end bays (Claude Code)", Claude Code)
+- `ef0c7b8c980261e0ef9788790e3726794ec4f7d1` ("Show roller and bay fire exit position buttons as soon as the design is confirmed, without waiting for Stage 1 (Claude Code)", Claude Code)
+- `038ddff8d614801c1f5aef9453f19939831e3417` ("Add Left of bay / Right of bay choice for fire exits not beside a roller door, kept through Edit and reconfirm (Claude Code)", Claude Code)
+- `1a63aa10cac75a4ae650f6e1cd2777d8442c8a23` ("Draw indicative fire exits on Stage 2 drawings with the quotation note; keep them out of the free report (Claude Code)", Claude Code)
+- `c45636bc4a924145a5418dfb6e97d053982bb468` ("Move Edit Building Design button next to Undo under the drawing (Claude Code)", Claude Code)
+- `468dc63146cb98769e3c674fb250b6b690872d78` ("Show indicative fire exits on Building Design once the design is confirmed (Claude Code)", Claude Code)
+- `ff00ff6ba69631ce28b657bfb1c38c22c6b0431c` ("fix: Record roller doors from Building Design in project data (Claude Code)", Project Check Bot)
+- `a410b9b674d9704e95879f30a82fd9221492d186` ("docs(continuity): nightly continuity record – 2026-12-29 [skip ci]", github-actions[bot])
+
+Pull requests closed or merged in the same 24 hours:
+
+- PR #59, "Nightly record: write to continuity-records branch, not approved": merged (merge commit `9eae3bd14941e32d2e80b7900f8f9bb6e2202f87`) at 2026-12-29T19:48:17Z.
+- PR #58, "Record storage upload policy fix (already applied to live)": merged (merge commit `95dec20e07cd2e7399a27d989784c8051d9af773`) at 2026-12-29T19:45:05Z.
+- PR #57, "Security fixes and Stage 2 coming soon switch": merged (merge commit `63a292fff9d7dac9e4ccb913c9adbc6823a710db`) at 2026-12-29T19:37:28Z.
+- PR #55, "Stage 1: progress bar shows what's left": merged (merge commit `2bfa2a42fbc16e8b40879832def8ea53c5e16301`) at 2026-12-29T17:46:56Z.
+- PR #56, "Stage 1: remove uploads (Stage 2 only)": merged (merge commit `513d2378868c6261d56b86cb4c31ddf21dcbc0f3`) at 2026-12-29T17:25:18Z.
+- PR #53, "Building Design: step instructions and Confirm full design position": merged (merge commit `79d99ab7483573e0606aecceb26bf4935cb994e6`) at 2026-12-29T17:09:26Z.
+- PR #54, "Site Layout and Building Design: step instructions": merged (merge commit `bdd7bef21d911e83ccd51cd7bc9007515a1b5e36`) at 2026-12-29T17:09:24Z.
+- PR #51, "Fix roller door recording from Building Design": merged (merge commit `4247352ad5b58e02a164d665c7a48734ab615cb0`) at 2026-12-29T14:51:35Z.
+- PR #52, "Show indicative fire exits on Building Design once the design is confirmed": merged (merge commit `538d5add950034074d60022d97621987611b34e7`) at 2026-12-29T14:51:33Z.
+
+This run has no access to private chats, so any Project Check work outside GitHub cannot be determined from the repository.
+
+### Live-verified approved HEAD
+
+`9eae3bd14941e32d2e80b7900f8f9bb6e2202f87` on `approved` ("Merge pull request #59 from ProjectCheck-Raffers/continuity-branch-29dec", 29 December 2026 19:48 Europe/London), read live from GitHub immediately before this entry was written.
+
+### Open PRs
+
+Read live: 0 open PR(s); none touched by this record. Check-run results were not read by this run.
+
+None.
+
+### Unresolved blockers
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+- None recorded in the previous nightly record.
+
+### Note
+
+This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
