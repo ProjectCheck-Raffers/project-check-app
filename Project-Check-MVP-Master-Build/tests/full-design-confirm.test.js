@@ -185,7 +185,7 @@ test('cache-bust strings for the changed files', () => {
     assert.match(read(f), /building-layout\.js\?v=progress-20261229a/);
     assert.match(read(f), /background-checks\.js\?v=progress-20261229a/);
     assert.match(read(f), /drawing\.js\?v=progress-20261229a/);
-    assert.match(read(f), /app\.js\?v=progress-20261229a/);
+    assert.match(read(f), /app\.js\?v=your-project-20261230/);
   });
 });
 

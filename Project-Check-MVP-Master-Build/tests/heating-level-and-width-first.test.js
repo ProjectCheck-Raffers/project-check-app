@@ -50,7 +50,9 @@ const ID = '11111111-2222-4333-8444-555555555555';
 function baseProject(facts = {}) {
   return {
     id: ID, owner: 'u1', name: 'Example project', address: '1 Example Road, AB1 2CD', postcode: 'AB1 2CD', status: 'Active', stage: 'Stage 1',
-    facts: Object.assign({ role: 'Owner', buildingUse: 'Warehousing and general storage', buildingType: 'Free-standing building', length: '50', width: '30', height: '6', roofPitch: '10' }, facts),
+    facts: Object.assign({ role: 'Owner', buildingUse: 'Warehousing and general storage', buildingType: 'Free-standing building', length: '50', width: '30', height: '6', roofPitch: '10',
+      // Steel path with the questions before heating answered, so heating is the next question on the page.
+      buildingDuration: 'Permanently', base: 'Concrete slab', adjacentExistingBuilding: 'No — stands clear of other buildings' }, facts),
     stage2: {}, evidence: [], quotes: [], history: [], risks1: [], actions1: [], risks2: [], actions2: [], uploads: { s1: 0, s2: 0 }, stage1Complete: false, stage2Complete: false
   };
 }
@@ -69,8 +71,8 @@ test('heating question: exactly five options, short label plus explanation, no N
     'Temperature-controlled: held at a set temperature, hot or chilled'
   ]);
   const html = ctx.yourProjectMarkup(p);
-  const select = html.match(/<select id="yp_heatingLevel"[\s\S]*?<\/select>/)[0];
-  assert.strictEqual((select.match(/<option /g) || []).length, 6, 'Choose… plus five levels');
+  const select = html.match(/<div class="yp-options"[^>]*id="yp_heatingLevel"[\s\S]*?<\/div>/)[0];
+  assert.strictEqual((select.match(/<button /g) || []).length, 5, 'five levels as tap options');
   assert.ok(!/Not sure/i.test(select));
   assert.ok(html.includes('How will the building be heated?'));
   assert.ok(!html.includes('Will the building be heated?'), 'old question is gone');
@@ -100,10 +102,9 @@ test('heating level is required; Temperature-controlled needs a valid set temper
   // The number field is on the page, hidden unless Temperature-controlled is chosen.
   let html = ctx.yourProjectMarkup(p);
   assert.ok(/<label for="yp_requiredTemperatureC">Set temperature \(°C\)<\/label><input id="yp_requiredTemperatureC" type="number"/.test(html));
-  assert.ok(!/id="yp_requiredTemperatureC_wrap" hidden/.test(html), 'shown for Temperature-controlled');
   ctx.yourProjectApply(p, { heatingLevel: 'kept-warm', requiredTemperatureC: '-18' });
   html = ctx.yourProjectMarkup(p);
-  assert.ok(/id="yp_requiredTemperatureC_wrap" hidden/.test(html), 'hidden for every other level');
+  assert.ok(!/yp_requiredTemperatureC/.test(html), 'not on the page for every other level');
   assert.strictEqual(p.facts.requiredTemperatureC, undefined, 'a stale temperature is not kept');
 });
 
@@ -146,7 +147,7 @@ test('legacy mapping: only an explicit stored condition maps; everything else mu
   // A mapped legacy answer loads into the form and counts as answered.
   const q = baseProject({ temperatureCondition: 'Other temperature requirement', requiredTemperatureC: '-18' });
   assert.ok(!Array.from(ctx.yourProjectMissing(q)).includes('How will the building be heated?'));
-  assert.ok(/<option value="temperature-controlled" selected>/.test(ctx.yourProjectMarkup(q)));
+  assert.ok(/class="yp-option is-selected" role="radio" aria-checked="true" data-yp-key="heatingLevel" data-yp-value="temperature-controlled"/.test(ctx.yourProjectMarkup(q)));
   assert.strictEqual(ctx.projectHeatingSummary(q.facts), 'Temperature-controlled (-18°C)');
 });
 
@@ -318,7 +319,7 @@ test('cache-bust version is the same on every page for every changed script and 
   for (const html of pages) assert.ok(!html.includes(old), 'old version left behind');
   for (const html of pages) {
     for (const file of ['building-layout.css', 'drawing.js', 'background-checks.js', 'site-layout.js', 'building-layout.js', 'regs-checker/checker.js', 'stage2-content.js', 'app.js']) {
-      assert.ok(html.includes(file + '?v=progress-20261229a'), file);
+      assert.ok(html.includes(file + (file === 'app.js' ? '?v=your-project-20261230' : '?v=progress-20261229a')), file);
     }
   }
 });
