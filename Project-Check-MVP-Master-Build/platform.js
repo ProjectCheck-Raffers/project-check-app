@@ -211,7 +211,7 @@ async function hydrateState(){
  const projects=(rows||[]).map(r=>({...r.project_data,owner:user.id}));
  const localUser={id:user.id,email:profile.business_email||user.email,name:profile.full_name||"",company:profile.company_name||"",companyAddress:profile.company_address||"",mobile:profile.mobile_number||""};
  lastSnapshot=JSON.stringify({projects,users:[localUser]});
- return {enabled:true,user:{id:user.id,email:localUser.email,isCeo:isAdminProfile(profile)},users:[localUser],projects};
+ return {enabled:true,user:{id:user.id,email:localUser.email,authEmail:user.email||'',isCeo:isAdminProfile(profile)},users:[localUser],projects};
 }
 async function captureState(state){
  if(!enabled)return {enabled:false};

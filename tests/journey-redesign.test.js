@@ -556,8 +556,9 @@ test('Sign-in, Terms and quotations: internal wording removed', () => {
   assert(/body\[data-review-shell\]\.dc-active \.topbar/.test(read('site-layout-presentation.css')), 'logo no longer overlaps the menu');
 });
 
-test('Dashboard: Start a new project; several projects per account', () => {
+test('Dashboard: Start a new project; exempt accounts can have several projects', () => {
   const ctx = loadApp();
+  ctx.run('state.user.email="home@srathbone.co.uk"');
   const a = baseProject(), b = baseProject({ id: '99999999-2222-4333-8444-555555555555', name: 'Second project' });
   ctx.setProjects([a, b]);
   ctx.dashboard();
@@ -565,7 +566,7 @@ test('Dashboard: Start a new project; several projects per account', () => {
   assert(html.includes('Start a new project') && html.includes('Example project') && html.includes('Second project'));
   assert(/onclick="newProject\(\)"/.test(html));
   assert.strictEqual(ctx.run('myProjects().length'), 2);
-  assert(/case 'createProject':projectBriefModal\(undefined,false,true\)/.test(read('app.js')));
+  assert(/case 'createProject':.*projectBriefModal\(undefined,false,true\)/.test(read('app.js')));
   assert(/crypto\.randomUUID\(\),owner:state\.user\.id/.test(read('app.js')), 'a fresh project, nothing overwritten');
 });
 
