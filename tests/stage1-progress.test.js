@@ -92,23 +92,24 @@ test('an empty project is 0% and not started', () => {
   assert.strictEqual(ctx.stage1Progress(p).status, 'Stage 1 not started');
 });
 
-test('two blank Your Project answers reduce progress and link to that page', () => {
+test('a blank Your Project answer reduces progress and links to that page', () => {
   const { ctx, p } = setup();
-  delete p.facts.peopleOver60;
   delete p.facts.services;
-  assert.strictEqual(ctx.stage1WorkspaceReadiness(p), 94);
-  assert.deepStrictEqual(list(ctx, p), ['yourProject: 2 questions on Your Project']);
+  // All unanswered questions on the chosen path count.
+  assert.strictEqual(ctx.stage1WorkspaceReadiness(p), 96);
+  assert.deepStrictEqual(list(ctx, p), ['yourProject: 1 question on Your Project']);
   const html = ctx.stage1ProgressRemaining(p);
   assert.match(html, /Still to do: <a href="#yourProject\/11111111-2222-4333-8444-555555555555"/);
   assert.strictEqual(ctx.stage1Progress(p).status, 'Stage 1 in progress');
-  p.facts.peopleOver60 = 'No';
-  assert.deepStrictEqual(list(ctx, p), ['yourProject: 1 question on Your Project']);
+  p.facts.services = 'No';
+  assert.strictEqual(ctx.stage1WorkspaceReadiness(p), 100);
 });
 
 test('a required follow-up leaves its question incomplete', () => {
   const { ctx, p } = setup();
   p.facts.adjacentExistingBuilding = 'Yes';
-  assert.strictEqual(ctx.stage1WorkspaceReadiness(p), 97);
+  // Close to an existing building opens "Do you want to connect to it?", which is still to answer.
+  assert.strictEqual(ctx.stage1WorkspaceReadiness(p), 96);
   assert.deepStrictEqual(list(ctx, p), ['yourProject: 1 question on Your Project']);
 });
 
@@ -127,11 +128,11 @@ test('Site Layout not confirmed loses 20%, as does a missing building position o
   }
 });
 
-test('full Building Design not confirmed loses 20%', () => {
+test('a confirmed Building Design counts even without the old full-design step; an unconfirmed design loses 20%', () => {
   const { ctx, p } = setup();
   delete p.buildingDesign.fullDesignConfirmed;
-  assert.strictEqual(ctx.stage1WorkspaceReadiness(p), 80);
-  assert.deepStrictEqual(list(ctx, p), ['buildingLayout: confirm your full Building Design']);
+  assert.strictEqual(ctx.stage1WorkspaceReadiness(p), 100);
+  assert.deepStrictEqual(list(ctx, p), []);
   p.buildingDesign = { status: 'confirmed', fullDesignConfirmed: true, editing: true };
   assert.strictEqual(ctx.stage1WorkspaceReadiness(p), 80);
   assert.deepStrictEqual(list(ctx, p), ['buildingLayout: confirm your Building Design']);
@@ -155,7 +156,7 @@ test('project details count for 30%, scores round down, and uploads add nothing'
 
   const only = setup();
   only.p.facts.siteLayoutStatus = 'in_progress';
-  only.p.buildingDesign.fullDesignConfirmed = false;
+  only.p.buildingDesign.status = 'draft';
   assert.strictEqual(ctx.stage1WorkspaceReadiness(only.p), 60);
 });
 
@@ -207,11 +208,11 @@ test('dashboard and overview show the same percentage, status and remaining link
   p.buildingDesign.fullDesignConfirmed = false;
   const remaining = ctx.stage1ProgressRemaining(p);
   ctx.dashboard();
-  assert(ctx.app.innerHTML.includes('Stage 1 progress · 77%'));
+  assert(ctx.app.innerHTML.includes('Stage 1 progress · 96%'));
   assert(ctx.app.innerHTML.includes('Stage 1 in progress'));
   assert(ctx.app.innerHTML.includes(remaining));
   ctx.stage1Workspace(ID);
-  assert.match(ctx.app.innerHTML, /<strong>77%<\/strong>/);
+  assert.match(ctx.app.innerHTML, /<strong>96%<\/strong>/);
   assert(ctx.app.innerHTML.includes('<p>Stage 1 in progress</p>'));
   assert(ctx.app.innerHTML.includes(remaining));
 });

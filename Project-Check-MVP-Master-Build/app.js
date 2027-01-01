@@ -217,7 +217,7 @@ const drawer=document.querySelector("#siteDrawer"),backdrop=document.querySelect
 drawerReturnFocus=document.activeElement;drawer.inert=false;drawer.setAttribute("aria-hidden","false");backdrop.hidden=false;toggle.setAttribute("aria-expanded","true");document.body.classList.add("drawer-open");
 drawer.querySelector(".drawer-project-journey button:not([hidden]),.drawer-nav :is(button,a[data-route]):not([hidden])")?.focus();
 }
-document.addEventListener('click',e=>{let r=e.target.closest('[data-route]');if(r){if(r.tagName==='A'){if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault()}closeSiteDrawer(false);route(r.dataset.route,r.dataset.id)}});
+document.addEventListener('click',e=>{let r=e.target.closest('[data-route]');if(r){if(r.tagName==='A'){if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault()}closeSiteDrawer(false);if(r.dataset.route==='yourProject'&&r.dataset.id){stage1PendingQuestion=r.dataset.id;try{sessionStorage.setItem('stage1PendingQuestion',r.dataset.id)}catch(err){}}const already=location.hash.slice(1)===('yourProject/'+r.dataset.id);route(r.dataset.route,r.dataset.id);if(already&&r.dataset.route==='yourProject'&&r.dataset.id)stage1FocusPendingQuestion('yourProject',r.dataset.id)}});
 document.querySelector("#menuBtn").onclick=openSiteDrawer;
 document.querySelector("#drawerClose").onclick=()=>closeSiteDrawer();
 document.querySelector("#drawerBackdrop").onclick=()=>closeSiteDrawer();
@@ -267,7 +267,7 @@ const steps=[
   {key:"projectSettings",label:"Project Details",done:detailsComplete,hint:"Details to add"},
   {key:"yourProject",label:"Your project",done:yourProjectComplete,hint:`${yourProjectLeft} to answer`},
   {key:"siteLayout",label:"Site Layout",done:siteLayoutComplete,hint:stage1SiteBoundaryDrawn(p)?"Confirm your Site Layout":"Site boundary not drawn yet"},
-  {key:"buildingLayout",label:"Building Design",done:buildingDesignComplete,hint:facts.buildingDesignStatus==="confirmed"&&p.buildingDesign?.status==="confirmed"&&!p.buildingDesign.editing?"Confirm full design":"Building not designed yet"},
+  {key:"buildingLayout",label:"Building Design",done:buildingDesignComplete,hint:"Building not designed yet"},
   {key:"stage1Confirm",label:"Project Summary",done:summaryComplete,hint:"Not confirmed yet"}
 ];
 steps.push({key:"stage1Summary",label:"Stage 1 Free Report",done:reportComplete,hint:"Not generated yet"});
@@ -1568,152 +1568,317 @@ function stage1RollerOpeningListMarkup(p,drawing=p.geometry,drawingLabel='Saved 
     <h3>${esc(drawingLabel)} · ${drawn?.length??'Not recorded'}</h3>${drawn?list(drawn):''}
     ${needsReview.length?`<p><strong>Needs checking</strong></p><ul>${needsReview.map(note=>`<li>${esc(note)}</li>`).join('')}</ul>`:''}</section>`;
 }
-// ==== Journey redesign (12 Dec 2026) ===========================================================================
-// "Your project" (Stage 1, after Project Details and before Site Layout): one page of plain Yes / No / Not sure
-// questions, follow-ups only after Yes, then "What do you already have?" and the upload prompts.
-// Existing fact keys are reused: heated, base, services, adjacentExistingBuilding, mezzanine, hazardous.
-// New keys: buildingDuration, peopleOver60, mezzanineUse, siteInUseDuringBuild, alreadyHave.
+// ==== Your Project: one dynamic page (30 Dec 2026) ===============================================================
+// One page. Q1 shows first and each answer reveals the next relevant question underneath. Answered questions stay editable.
+// Changing an earlier answer removes (and clears) the questions that no longer apply. Nothing new is stored outside project facts.
+// Existing fact keys are reused: base, services, adjacentExistingBuilding, mezzanine, hazardous, heatingLevel, roofPitch, siteInUseDuringBuild.
+// New keys: buildingDuration (new values), durationPath, structureKind, adjacentConnection, planningTimeLimit. Roof pitch stays in Project Details.
+// Kept for old projects and Stage 2 but no longer asked in Stage 1: peopleOver60, alreadyHave.
 const YOUR_PROJECT_YES_NO=[['Yes','Yes'],['No','No'],['Not sure','Not sure']];
 const YOUR_PROJECT_LINKS=PROJECT_ADJACENT_BUILDING_OPTIONS[1],YOUR_PROJECT_CLOSE=PROJECT_ADJACENT_BUILDING_OPTIONS[2],YOUR_PROJECT_KIND_UNSURE=PROJECT_ADJACENT_BUILDING_OPTIONS[3];
-// Stored values match the existing base answers read by the regs checker (FOUNDATION_BASE).
-const YOUR_PROJECT_BASE_OPTIONS=[['Concrete slab','Concrete slab'],['Tarmac / asphalt','Tarmac'],['Hardcore / stone','Hardcore'],['Soil / grass','Soil or grass'],['Existing building / structure','Existing building'],['Mixed','Mixed'],['Not sure','Not sure']];
+const YOUR_PROJECT_DURATION_OPTIONS=[['Less than 1 year','Less than 1 year'],['More than 1 year','More than 1 year (temporary)'],['Permanently','Permanently'],['Not sure','Not sure']];
+// Answers saved by the old question load onto the nearest new choice (read only; the saved value is not rewritten).
+const YOUR_PROJECT_DURATION_LEGACY={'28 days or less':'Less than 1 year','Up to 1 year':'Less than 1 year','Longer than 1 year':'More than 1 year','Permanent':'Permanently'};
+const YOUR_PROJECT_UNSURE_NOTE='Aluminium buildings are temporary and can go on most surfaces. Steel buildings are permanent.';
+const YOUR_PROJECT_PATH_OPTIONS=[['aluminium','Temporary: aluminium'],['steel','Permanent: steel'],['unsure','Still not sure']];
+const YOUR_PROJECT_CANOPY_TYPES=['Loading or dispatch canopy','Covered loading bay','Service-yard canopy'];
+const YOUR_PROJECT_BUILDING_TYPES=['Free-standing building','Extension to an existing building','Building linked to existing premises','Enclosed workshop or process building'];
+// Stored values match the existing base answers read by the regs checker (FOUNDATION_BASE); the two new ones are not trigger values.
+const YOUR_PROJECT_BASE_NEW='New structural base';
+const YOUR_PROJECT_BASE_INSIDE='Existing building / structure';
+const YOUR_PROJECT_BASE_OPTIONS={
+  aluminium:[['Concrete slab','Existing concrete slab'],['Existing lorry park','Existing lorry park'],['Tarmac / asphalt','Tarmac'],['Hardcore / stone','Hardcore'],['Not sure','Not sure']],
+  steel:[[YOUR_PROJECT_BASE_NEW,'New structural base designed for the structure'],['Concrete slab','Existing concrete slab'],['Existing lorry park','Existing lorry park'],['Tarmac / asphalt','Tarmac'],['Hardcore / stone','Hardcore'],[YOUR_PROJECT_BASE_INSIDE,'Inside an existing building'],['Not sure','Not sure']]
+};
 // Surface answers saved by the old Project Details question load onto the same choices (nothing is lost).
 const YOUR_PROJECT_BASE_LEGACY={'Concrete slab or concrete hardstanding':'Concrete slab','Tarmac or asphalt':'Tarmac / asphalt','Hardcore or stone':'Hardcore / stone','Soil or grass':'Soil / grass','Mixed surfaces':'Mixed','Existing building':'Existing building / structure'};
+// Client wording for the connection is "weather seal", never the internal material name.
+const YOUR_PROJECT_CONNECTION_OPTIONS={
+  aluminium:[['free-standing','No, keep it free-standing'],['direct','Yes, connect directly (weather seal)'],['not-sure','Not sure']],
+  steel:[['free-standing','No, keep it free-standing'],['direct','Yes, connect directly'],['tunnel','Yes, with a tunnel or tunnels'],['not-sure','Not sure']]
+};
+const YOUR_PROJECT_PLANNING_OPTIONS=[['set-period','Yes, it is for a set period'],['not-limited','No, it is not limited to a set period'],['none-yet','I do not have planning permission yet'],['Not sure','Not sure']];
+// Questions in the order they appear. show(c) is an extra condition; branch limits a question to one path.
 const YOUR_PROJECT_ITEMS=[
-  {key:'buildingDuration',label:'How long do you need the building?',options:[['28 days or less','28 days or less (marquees and tents only)'],['Up to 1 year','Up to 1 year'],['Longer than 1 year','Longer than 1 year'],['Permanent','Permanent'],['Not sure','Not sure']]},
-  {key:'hazardous',label:'Will anything flammable or hazardous be stored or used inside?'},
-  {key:'peopleOver60',label:'Will a lot of people be inside at the busiest time?'},
+  {key:'buildingDuration',label:'How long do you need the building for?',note:YOUR_PROJECT_UNSURE_NOTE,options:()=>YOUR_PROJECT_DURATION_OPTIONS},
+  {key:'durationPath',label:'Which would you like to go with?',options:()=>YOUR_PROJECT_PATH_OPTIONS},
+  {key:'structureKind',label:'Is it a building or a canopy?',show:c=>c.kindAsk,options:()=>[['Building','Building'],['Canopy','Canopy']]},
+  {key:'base',label:'What will the structure be built on?',options:c=>YOUR_PROJECT_BASE_OPTIONS[c.path]||[]},
+  {key:'adjacentExisting',label:'Is it close to an existing building?',chip:v=>v==='Yes'?'Close to an existing building':v==='No'?'Not close to an existing building':'Existing building: not sure'},
+  {key:'adjacentConnection',label:'Do you want to connect to it?',show:c=>c.adjacent==='Yes',chip:(v,label,p)=>v==='free-standing'?'Free-standing':v==='direct'?(yourProjectContext(p).path==='aluminium'?'Connect with weather seal':'Connect directly'):v==='tunnel'?'Connect with tunnel':'Connection: not sure',options:c=>YOUR_PROJECT_CONNECTION_OPTIONS[c.path]||[]},
+  {key:'planningTimeLimit',label:'Does your planning permission limit how long the building can stay?',branch:'aluminium',options:()=>YOUR_PROJECT_PLANNING_OPTIONS,chip:(v,label)=>({'set-period':'Planning limited to a set period','not-limited':'Planning not time-limited','none-yet':'No planning permission yet'})[v]||'Planning time limit: not sure'},
   // Required choice with five levels and no "Not sure". Temperature-controlled asks for the set temperature (°C, negatives allowed).
-  {key:'heatingLevel',label:HEATING_LEVEL_QUESTION,prompt:HEATING_LEVEL_PROMPT,options:HEATING_LEVEL_OPTIONS,followUp:{key:'requiredTemperatureC',label:HEATING_TEMPERATURE_QUESTION,prompt:HEATING_TEMPERATURE_PROMPT,type:'number',required:true,when:HEATING_TEMPERATURE_LEVEL}},
-  {key:'mezzanine',label:'Is a mezzanine or upper floor planned?',followUp:{key:'mezzanineUse',label:'What will it be used for?',type:'text'}},
-  {key:'adjacentExisting',label:'Will it link to, or sit close to, an existing building?',followUp:{key:'adjacentKind',label:'Does it link to it, or sit close to it?',options:[[YOUR_PROJECT_LINKS,'It links to it'],[YOUR_PROJECT_CLOSE,'It sits close to it'],[YOUR_PROJECT_KIND_UNSURE,'Not sure']]}},
-  {key:'base',label:'What is on the area now?',options:YOUR_PROJECT_BASE_OPTIONS},
-  {key:'services',label:'Are there any underground services or overhead power lines near where the building will go?'},
-  {key:'siteInUseDuringBuild',label:'Will your business keep working on site during the build?'}
+  {key:'heatingLevel',label:HEATING_LEVEL_QUESTION,prompt:HEATING_LEVEL_PROMPT,branch:'steel',options:()=>HEATING_LEVELS.map(level=>[level[0],level[1]]),chip:(v,label,p)=>v===HEATING_TEMPERATURE_LEVEL?`${label} ${projectFacts(p).requiredTemperatureC}°C`:label,followUp:{key:'requiredTemperatureC',label:HEATING_TEMPERATURE_QUESTION,prompt:HEATING_TEMPERATURE_PROMPT,type:'number',required:true,when:v=>v===HEATING_TEMPERATURE_LEVEL}},
+  {key:'mezzanine',label:'Is a mezzanine or upper floor planned?',branch:'steel',chip:v=>v==='Yes'?'Mezzanine planned':v==='No'?'No mezzanine':'Mezzanine: not sure',followUp:{key:'mezzanineUse',label:'What will it be used for? (optional)',type:'text',when:v=>v==='Yes'}},
+  {key:'services',label:'Are there underground pipes or cables where the building will go?',chip:v=>v==='Yes'?'Underground pipes or cables':v==='No'?'No underground pipes or cables':'Underground pipes or cables: not sure'},
+  {key:'hazardous',label:'Will anything flammable or hazardous be stored or used inside?',chip:v=>v==='Yes'?'Flammable or hazardous items':v==='No'?'No flammable or hazardous items':'Flammable or hazardous items: not sure'},
+  {key:'siteInUseDuringBuild',label:'Will your business keep working on site during the build?',chip:v=>v==='Yes'?'Business keeps working':v==='No'?'Business stops during build':'Working during build: not sure'}
 ];
-const YOUR_PROJECT_HAVE=[['planningDecision','Planning decision'],['planningDrawings','Planning drawings'],['civils','Civils quote or drawings'],['buildingQuote','Building quote or supplier drawings'],['buildingControl','Building Control approval'],['none','None yet']];
+// Old "What do you already have?" answers stay stored for Stage 2; it is no longer a Stage 1 question.
+const YOUR_PROJECT_HAVE=[['planningDecision','Planning decision'],['planningDrawings','Planning drawings'],['civils','Civils quote or drawings'],['buildingQuote','Building quote or supplier drawings'],['buildingControl','Building Control or building warrant applied for'],['none','None yet']];
+// Labels for documents already stored (shown in Stage 2 and on the summary). Nothing is uploaded from Your Project any more.
 const YOUR_PROJECT_UPLOADS={planningDecisionNotice:'Planning decision notice',windSnowFigures:"Your supplier's wind and snow figures",planningDecision:'Your planning decision',planningDrawings:'Your planning drawings',civils:'Your civils quote or drawings',buildingQuote:'Your building quote or supplier drawings',buildingControl:'Your Building Control approval',sitePlan:'Site plan or existing drawings',sitePhotos:'Site photos',serviceDrawings:'Service drawings (underground services or power lines)'};
+function yourProjectDuration(f){const v=String(f.buildingDuration||'');return YOUR_PROJECT_DURATION_OPTIONS.some(([x])=>x===v)?v:(YOUR_PROJECT_DURATION_LEGACY[v]||'')}
+// Not sure was read back as No because "Not sure" starts with "No". Not sure is now checked first.
+function yourProjectAdjacent(f){
+  const adjacent=String(PROJECT_ADJACENT_LEGACY[f.adjacentExistingBuilding]||f.adjacentExistingBuilding||'');
+  return adjacent==='Not sure'?'Not sure':adjacent.startsWith('Yes')?'Yes':adjacent.startsWith('No')?'No':''
+}
+// The branch: aluminium (temporary) or steel (permanent). Not sure asks the client to pick; still unsure uses steel and marks the duration unknown.
+function yourProjectContext(p){
+  const f=projectFacts(p),duration=yourProjectDuration(f),pick=['aluminium','steel','unsure'].includes(f.durationPath)?f.durationPath:'';
+  let path='';
+  if(duration==='Less than 1 year'||duration==='More than 1 year')path='aluminium';
+  else if(duration==='Permanently')path='steel';
+  else if(duration==='Not sure'&&pick)path=pick==='aluminium'?'aluminium':'steel';
+  const type=f.buildingType||f.structure||'';
+  const kind=YOUR_PROJECT_CANOPY_TYPES.includes(type)||type==='Canopy'?'Canopy':YOUR_PROJECT_BUILDING_TYPES.includes(type)?'Building':'';
+  return {f,duration,pick,path,kind,kindAsk:!kind,adjacent:yourProjectAdjacent(f),durationUnknown:duration==='Not sure'&&pick!=='aluminium'&&pick!=='steel'}
+}
+function yourProjectOptions(item,c){return typeof item.options==='function'?item.options(c):YOUR_PROJECT_YES_NO}
+function yourProjectApplies(item,c){
+  if(item.key==='buildingDuration')return true;
+  if(item.key==='durationPath')return c.duration==='Not sure';
+  return Boolean(c.path)&&(!item.branch||item.branch===c.path)&&(!item.show||item.show(c))
+}
+function yourProjectStoredBase(f){return YOUR_PROJECT_BASE_LEGACY[f.base]||f.base||''}
 function yourProjectValue(p,key){
-  const f=projectFacts(p),adjacent=String(PROJECT_ADJACENT_LEGACY[f.adjacentExistingBuilding]||f.adjacentExistingBuilding||'');
-  if(key==='adjacentExisting')return adjacent.startsWith('Yes')?'Yes':adjacent.startsWith('No')?'No':adjacent==='Not sure'?'Not sure':'';
-  if(key==='adjacentKind'){const kind=projectAdjacentExistingBuilding(f);return [YOUR_PROJECT_LINKS,YOUR_PROJECT_CLOSE,YOUR_PROJECT_KIND_UNSURE].includes(kind)?kind:''}
+  const f=projectFacts(p),c=yourProjectContext(p),item=YOUR_PROJECT_ITEMS.find(i=>i.key===key);
+  if(key==='adjacentExisting')return c.adjacent;
   if(key==='heatingLevel')return projectHeatingLevel(f);
-  if(key==='base')return YOUR_PROJECT_BASE_LEGACY[f.base]||f.base||'';
+  if(key==='buildingDuration')return c.duration;
   if(key==='mezzanine'||key==='hazardous')return f[key]||(p.stage2&&p.stage2[key])||'';
-  return stage1HasValue(f[key])?String(f[key]):'';
+  let value=stage1HasValue(f[key])?String(f[key]):'';
+  if(key==='base')value=yourProjectStoredBase(f);
+  else if(key==='adjacentConnection'&&!value&&c.adjacent==='Yes'){
+    const kind=projectAdjacentExistingBuilding(f);
+    value=kind===YOUR_PROJECT_LINKS?'direct':kind===YOUR_PROJECT_CLOSE?'free-standing':kind===YOUR_PROJECT_KIND_UNSURE?'not-sure':''
+  }else if(key==='structureKind'&&c.kind)return c.kind;
+  if(item&&item.options&&value&&!yourProjectOptions(item,c).some(([v])=>v===value))return '';
+  return value
 }
 function yourProjectHave(p){const have=projectFacts(p).alreadyHave;return Array.isArray(have)?have.filter(id=>YOUR_PROJECT_HAVE.some(([key])=>key===id)):[]}
-// Labels of the questions still to answer (a follow-up counts only after Yes).
-function yourProjectMissing(p){
-  const missing=[];
-  YOUR_PROJECT_ITEMS.forEach(item=>{
+// The follow-up that applies to the current answer (null when none).
+function yourProjectFollow(item,value){return item.followUp&&item.followUp.when(value)?item.followUp:null}
+// The question is answered when it has a valid answer and any required follow-up is filled in.
+function yourProjectAnswered(p,item,value){
+  if(!value)return false;
+  const follow=yourProjectFollow(item,value);
+  if(!follow||!follow.required)return true;
+  const v=yourProjectValue(p,follow.key);
+  return follow.key==='requiredTemperatureC'?heatingTemperatureNumber(v)!==null:Boolean(v)
+}
+// The questions on screen: every applicable question up to and including the first one still to answer.
+function yourProjectVisible(p){
+  const c=yourProjectContext(p),out=[];
+  for(const item of YOUR_PROJECT_ITEMS){
+    if(!yourProjectApplies(item,c))continue;
+    const value=yourProjectValue(p,item.key),answered=yourProjectAnswered(p,item,value);
+    out.push({item,value,answered,options:yourProjectOptions(item,c),follow:yourProjectFollow(item,value)});
+    if(!answered)break
+  }
+  return out
+}
+// All unanswered questions that apply to the chosen path, including those not yet revealed.
+function yourProjectApplicable(p){
+  const c=yourProjectContext(p);
+  return YOUR_PROJECT_ITEMS.filter(item=>yourProjectApplies(item,c)).map(item=>{
     const value=yourProjectValue(p,item.key);
-    if(!value)missing.push(item.label);
-    else if(value==='Yes'&&item.followUp&&!item.followUp.type&&!yourProjectValue(p,item.followUp.key))missing.push(item.followUp.label);
-    // A required follow-up (the set temperature) must hold a valid number once its parent answer is chosen.
-    else if(item.followUp&&item.followUp.required&&value===item.followUp.when&&heatingTemperatureNumber(yourProjectValue(p,item.followUp.key))===null)missing.push(item.followUp.label);
-  });
-  if(!yourProjectHave(p).length)missing.push('What do you already have?');
-  return missing
+    return {item,value,answered:yourProjectAnswered(p,item,value),follow:yourProjectFollow(item,value)}
+  })
+}
+function yourProjectMissing(p){
+  return yourProjectApplicable(p).filter(e=>!e.answered).map(e=>e.value&&e.follow?e.follow.label:e.item.label)
 }
 // Clear wording for a missing answer, shown on the save prompt and in the Stage 1 gap lists.
 function yourProjectPrompt(label){
   const items=YOUR_PROJECT_ITEMS,found=items.find(item=>item.label===label)||items.map(item=>item.followUp).find(follow=>follow&&follow.label===label);
   return found&&found.prompt||`Please answer: ${label}`
 }
-// Saves the page's answers into the project facts. answers: {key: value, ..., alreadyHave: [ids]}.
+// Removes answers for questions that no longer apply (shared answers are kept). Runs only after the client changes an answer.
+function yourProjectPrune(p){
+  const f=projectFacts(p),c=yourProjectContext(p);
+  if(c.duration!=='Not sure')delete f.durationPath;
+  if(c.kind)delete f.structureKind;
+  if(!c.path)return;
+  // Switching between aluminium and steel clears everything that belonged to the previous branch (shared answers stay).
+  if(f.structurePath&&f.structurePath!==c.path){
+    delete f.base;delete f.adjacentConnection;delete f.structureKind;
+    if(c.adjacent==='Yes')f.adjacentExistingBuilding='Yes';
+    if(c.path==='steel'){delete f.heatingLevel;delete f.heated;delete f.requiredTemperatureC;delete f.temperatureCondition;delete f.mezzanine;delete f.mezzanineUse}
+  }
+  f.structurePath=c.path;
+  if(c.path==='aluminium')['heatingLevel','heated','requiredTemperatureC','temperatureCondition','mezzanine','mezzanineUse'].forEach(key=>delete f[key]);
+  else delete f.planningTimeLimit;
+  if(c.path==='aluminium'&&[YOUR_PROJECT_BASE_NEW,YOUR_PROJECT_BASE_INSIDE,'Existing building'].includes(f.base))delete f.base;
+  if(f.adjacentConnection&&(c.adjacent!=='Yes'||!(YOUR_PROJECT_CONNECTION_OPTIONS[c.path]||[]).some(([v])=>v===f.adjacentConnection))){
+    delete f.adjacentConnection;
+    if(c.adjacent==='Yes')f.adjacentExistingBuilding='Yes'
+  }
+}
+function yourProjectAdjacentFromConnection(connection){return connection==='free-standing'?YOUR_PROJECT_CLOSE:connection==='direct'||connection==='tunnel'?YOUR_PROJECT_LINKS:connection==='not-sure'?YOUR_PROJECT_KIND_UNSURE:'Yes'}
+// Saves answers into the project facts. answers: {key: value, ...}. Questions are applied in page order; answers the page
+// does not offer for the current path are ignored, and answers for questions that no longer apply are cleared.
 function yourProjectApply(p,answers){
   const f=projectFacts(p),set=(key,value)=>{if(stage1HasValue(value))f[key]=String(value).trim();else delete f[key]};
-  ['buildingDuration','hazardous','peopleOver60','mezzanine','services','siteInUseDuringBuild','base'].forEach(key=>{if(key in answers)set(key,answers[key])});
-  if('mezzanine' in answers){if(f.mezzanine==='Yes')set('mezzanineUse',answers.mezzanineUse);else delete f.mezzanineUse}
-  if('heatingLevel' in answers){
-    // The chosen level is the only heating answer. The old temperature condition is removed here, so a stale old value can never
-    // override it (an old project maps from that value only while no level is saved). facts.heated follows the level for older readers.
-    const level=heatingLevelKnown(answers.heatingLevel)?answers.heatingLevel:'';
-    delete f.temperatureCondition;
-    if(level){
-      f.heatingLevel=level;f.heated=HEATING_LEVELS.find(item=>item[0]===level)[3];
-      if(level===HEATING_TEMPERATURE_LEVEL)set('requiredTemperatureC',answers.requiredTemperatureC);else delete f.requiredTemperatureC;
-    }else{delete f.heatingLevel;delete f.heated;delete f.requiredTemperatureC}
-  }
-  if('adjacentExisting' in answers){
-    const value=answers.adjacentExisting;
-    if(value==='Yes'){if([YOUR_PROJECT_LINKS,YOUR_PROJECT_CLOSE,YOUR_PROJECT_KIND_UNSURE].includes(answers.adjacentKind))f.adjacentExistingBuilding=answers.adjacentKind;else if(!String(f.adjacentExistingBuilding||'').startsWith('Yes'))f.adjacentExistingBuilding='Yes'}
-    else if(value==='No')f.adjacentExistingBuilding=PROJECT_ADJACENT_BUILDING_OPTIONS[0];
-    else if(value==='Not sure')f.adjacentExistingBuilding='Not sure';
-    else delete f.adjacentExistingBuilding;
-  }
+  const SHARED=['buildingDuration','durationPath','adjacentExisting','services','hazardous','siteInUseDuringBuild'];
+  // Older projects have no stored path; record the current one before applying the client's change.
+  if(!f.structurePath){const before=yourProjectContext(p).path;if(before)f.structurePath=before}
+  YOUR_PROJECT_ITEMS.forEach(item=>{
+    if(!(item.key in answers))return;
+    const c=yourProjectContext(p),value=stage1HasValue(answers[item.key])?String(answers[item.key]).trim():'';
+    if(!SHARED.includes(item.key)&&!yourProjectApplies(item,c))return;
+    if(value&&!yourProjectOptions(item,c).some(([v])=>v===value))return;
+    if(item.key==='heatingLevel'){
+      // The chosen level is the only heating answer. The old temperature condition is removed here, so a stale old value can never
+      // override it (an old project maps from that value only while no level is saved). facts.heated follows the level for older readers.
+      delete f.temperatureCondition;
+      if(value){
+        f.heatingLevel=value;f.heated=HEATING_LEVELS.find(level=>level[0]===value)[3];
+        if(value===HEATING_TEMPERATURE_LEVEL){if('requiredTemperatureC' in answers)set('requiredTemperatureC',answers.requiredTemperatureC)}else delete f.requiredTemperatureC;
+      }else{delete f.heatingLevel;delete f.heated;delete f.requiredTemperatureC}
+    }else if(item.key==='mezzanine'){
+      set('mezzanine',value);
+      if(f.mezzanine==='Yes'){if('mezzanineUse' in answers)set('mezzanineUse',answers.mezzanineUse)}else delete f.mezzanineUse
+    }else if(item.key==='adjacentExisting'){
+      if(value==='Yes'){if(!String(f.adjacentExistingBuilding||'').startsWith('Yes'))f.adjacentExistingBuilding='Yes'}
+      else if(value==='No'){f.adjacentExistingBuilding=PROJECT_ADJACENT_BUILDING_OPTIONS[0];delete f.adjacentConnection}
+      else if(value==='Not sure'){f.adjacentExistingBuilding='Not sure';delete f.adjacentConnection}
+      else{delete f.adjacentExistingBuilding;delete f.adjacentConnection}
+    }else if(item.key==='adjacentConnection'){
+      set('adjacentConnection',value);
+      f.adjacentExistingBuilding=yourProjectAdjacentFromConnection(value)
+    }else set(item.key,value);
+    yourProjectPrune(p)
+  });
   if(Array.isArray(answers.alreadyHave)){
     let have=answers.alreadyHave.filter(id=>YOUR_PROJECT_HAVE.some(([key])=>key===id));
     if(have.length>1)have=have.filter(id=>id!=='none');
     if(have.length)f.alreadyHave=have;else delete f.alreadyHave;
   }
 }
-function yourProjectOptionLabel(item,value){const options=item.options||YOUR_PROJECT_YES_NO,match=options.find(([v])=>v===value);return match?match[1]:value}
-// [label, answer] rows for the Project Summary.
+function yourProjectOptionLabel(options,value){const match=options.find(([v])=>v===value);return match?match[1]:value}
+// [label, answer] rows for the Project Summary: the visible questions only.
 function yourProjectAnswerRows(p){
-  const rows=[];
-  YOUR_PROJECT_ITEMS.forEach(item=>{
-    const value=yourProjectValue(p,item.key);
-    if(item.key==='heatingLevel'){rows.push([item.label,projectHeatingGap(projectFacts(p))?'':projectHeatingText(projectFacts(p))]);return}
-    rows.push([item.label,value?yourProjectOptionLabel(item,value):'']);
-    if(value==='Yes'&&item.followUp){const follow=yourProjectValue(p,item.followUp.key);rows.push([item.followUp.label,item.followUp.options?yourProjectOptionLabel(item.followUp,follow):follow])}
+  const rows=[],f=projectFacts(p);
+  yourProjectVisible(p).forEach(({item,value,options,follow})=>{
+    if(item.key==='heatingLevel'){rows.push([item.label,projectHeatingGap(f)?'':projectHeatingText(f)]);return}
+    rows.push([item.label,value?yourProjectOptionLabel(options,value):'']);
+    if(follow){
+      const v=yourProjectValue(p,follow.key);
+      if(follow.required||v)rows.push([follow.label,v])
+    }
   });
-  rows.push(['What do you already have?',yourProjectHave(p).map(id=>YOUR_PROJECT_HAVE.find(([key])=>key===id)[1]).join(', ')]);
   return rows
 }
-function yourProjectSelect(id,options,value,extra=''){
-  const known=options.some(([v])=>v===value),list=value&&!known?[[value,value],...options]:options;
-  return `<select id="${id}"${extra}><option value="">Choose…</option>${list.map(([v,text])=>`<option value="${esc(v)}"${v===value?' selected':''}>${esc(text)}</option>`).join('')}</select>`
+// Tap options: one button per answer. The group holds the current answer in data-value.
+function yourProjectOptionButtons(item,options,value){
+  return `<div class="yp-options" role="radiogroup" aria-labelledby="yp_label_${item.key}" id="yp_${item.key}" data-value="${esc(value)}">${options.map(([v,text])=>`<button type="button" class="yp-option${v===value?' is-selected':''}" role="radio" aria-checked="${v===value}" data-yp-key="${item.key}" data-yp-value="${esc(v)}">${esc(text)}</button>`).join('')}</div>`
 }
-// 29 Dec 2026: uploads only happen in Stage 2, so the Stage 1 "Upload what you have" panel is replaced by one line.
-function yourProjectUploadPanel(){
-  return `<h2>Your documents</h2>${stage1UploadsNoteHTML()}`
+// One question block (plus its follow-up). fresh = newly revealed, so it fades in.
+function yourProjectItemMarkup(p,entry,fresh){
+  const {item,value,options,follow}=entry;
+  let html=`<div class="field your-project-item${fresh?' yp-reveal':''}" data-yp-item="${item.key}"><p class="yp-question" id="yp_label_${item.key}">${esc(item.label)}</p>${yourProjectOptionButtons(item,options,value)}${item.note&&value==='Not sure'?`<p class="field-note">${esc(item.note)}</p>`:''}`;
+  if(follow){
+    const v=yourProjectValue(p,follow.key),raw=follow.key==='requiredTemperatureC'?(projectFacts(p).requiredTemperatureC??''):v;
+    const input=follow.type==='text'?`<input id="yp_${follow.key}" type="text" value="${esc(v)}" data-yp-key="${item.key}">`:`<input id="yp_${follow.key}" type="number" step="any" value="${esc(raw)}"${follow.required?' required':''} data-yp-key="${item.key}">`;
+    html+=`<div class="field your-project-follow-up" id="yp_${follow.key}_wrap"><label for="yp_${follow.key}">${esc(follow.label)}</label>${input}</div>`
+  }
+  return html+'</div>'
+}
+// The trail: the facts chosen so far, in order. It is the client's map to Stage 2 and follows any change to an earlier answer.
+function yourProjectTrail(p){
+  const c=yourProjectContext(p),chips=[];
+  if(c.duration==='Less than 1 year'||c.duration==='More than 1 year')chips.push('Temporary');
+  else if(c.duration==='Permanently')chips.push('Permanent');
+  else if(c.duration==='Not sure')chips.push('Duration not sure');
+  if(c.path)chips.push(c.path==='aluminium'?'Aluminium':c.pick==='unsure'?'Steel (duration unknown)':'Steel');
+  yourProjectVisible(p).forEach(({item,value,options,answered})=>{
+    if(!answered||item.key==='buildingDuration'||item.key==='durationPath')return;
+    const label=yourProjectOptionLabel(options,value);
+    chips.push(item.chip?item.chip(value,label,p):label)
+  });
+  return chips
+}
+function yourProjectTrailMarkup(p){
+  const chips=yourProjectTrail(p);
+  return chips.length?`<ol class="yp-trail" aria-label="Your choices so far">${chips.map(text=>`<li>${esc(text)}</li>`).join('')}</ol>`:''
+}
+function yourProjectQuestionsMarkup(p,fresh=new Set()){
+  return yourProjectVisible(p).map(entry=>yourProjectItemMarkup(p,entry,fresh.has(entry.item.key))).join('')
 }
 function yourProjectMarkup(p){
-  const field=item=>{
-    const value=yourProjectValue(p,item.key),follow=item.followUp;
-    let html=`<div class="field your-project-item" data-yp-item="${item.key}"><label for="yp_${item.key}">${esc(item.label)}</label>${yourProjectSelect('yp_'+item.key,item.options||YOUR_PROJECT_YES_NO,value,follow?` data-yp-follow="yp_${follow.key}_wrap" data-yp-when="${esc(follow.when||'Yes')}"`:'')}${item.note?`<p class="field-note">${esc(item.note)}</p>`:''}</div>`;
-    if(follow){
-      const followValue=yourProjectValue(p,follow.key);
-      // Text and number follow-ups show only after the parent answer that asks for them (Yes, or Temperature-controlled).
-      const input=follow.type==='text'?`<input id="yp_${follow.key}" type="text" value="${esc(followValue)}">`:follow.type==='number'?`<input id="yp_${follow.key}" type="number" step="any" value="${esc(followValue)}"${follow.required?' required':''}>`:yourProjectSelect('yp_'+follow.key,follow.options,followValue);
-      html+=`<div class="field your-project-follow-up" id="yp_${follow.key}_wrap"${value===(follow.when||'Yes')?'':' hidden style="display:none"'}><label for="yp_${follow.key}">${esc(follow.label)}</label>${input}</div>`;
-    }
-    return html
-  };
-  const have=yourProjectHave(p);
   return `<main class="container stage1-workspace your-project-page">
 ${projectJourneyNav(p,"yourProject","stage1Workspace")}
-<section class="stage1-technical-header"><div><div class="eyebrow">Stage 1 · Your project</div><h1>Your project</h1><p>A few plain questions about your building and site. Where a question offers Not sure, choose it if you do not know. The heating question needs a choice from its list.</p></div></section>
-<section class="stage1-tech-card your-project-questions" aria-label="Your project questions"><div class="profile-form">${YOUR_PROJECT_ITEMS.map(field).join('')}</div></section>
-<section class="stage1-tech-card your-project-have" aria-labelledby="ypHaveTitle"><h2 id="ypHaveTitle">What do you already have?</h2><p class="meta">Tick all that apply.</p><div class="your-project-have-list" style="display:grid;gap:4px">${YOUR_PROJECT_HAVE.map(([id,text])=>`<label class="your-project-tick" style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" name="yp_have" value="${id}"${have.includes(id)?' checked':''} style="width:20px;height:20px;flex:none"> ${esc(text)}</label>`).join('')}</div></section>
-<section class="stage1-tech-card your-project-uploads" id="ypUploads" aria-label="Your documents">${yourProjectUploadPanel()}</section>
-<section class="stage1-workspace-action"><div><div class="eyebrow">Next</div><h2>Site Layout</h2><p>Place your building and draw your site boundary on the map.</p></div><button type="button" class="btn green" id="ypSave">Save and continue to Site Layout</button></section>
+<section class="stage1-technical-header"><div><h1>Your project</h1></div></section>
+<section class="stage1-tech-card your-project-trail" id="ypTrail" aria-label="Your choices so far">${yourProjectTrailMarkup(p)}</section>
+<section class="stage1-tech-card your-project-questions" aria-label="Your project questions" aria-live="polite"><div class="profile-form" id="ypQuestions">${yourProjectQuestionsMarkup(p)}</div></section>
+<section class="stage1-workspace-action"><button type="button" class="btn green" id="ypSave">Save and continue to Site Layout</button></section>
 </main>`
 }
-function yourProjectCollect(root){
-  const answers={},value=id=>{const el=root.querySelector('#'+id);return el?String(el.value||'').trim():''};
-  YOUR_PROJECT_ITEMS.forEach(item=>{answers[item.key]=value('yp_'+item.key);if(item.followUp)answers[item.followUp.key]=answers[item.key]===(item.followUp.when||'Yes')?value('yp_'+item.followUp.key):''});
-  answers.alreadyHave=[...root.querySelectorAll('input[name="yp_have"]:checked')].map(box=>box.value);
+// Reads the answers on screen. only = one question key (its follow-up included), otherwise every question on the page.
+function yourProjectCollect(root,only){
+  // A tap group holds its answer in data-value; a text or number box holds it in value.
+  const answers={},read=id=>{const el=root.querySelector('#'+id);if(!el)return null;const v=el.dataset&&el.dataset.value!==undefined?el.dataset.value:el.value;return String(v||'').trim()};
+  YOUR_PROJECT_ITEMS.forEach(item=>{
+    if(only&&item.key!==only)return;
+    const value=read('yp_'+item.key);
+    if(value===null)return;
+    answers[item.key]=value;
+    if(item.followUp){const follow=read('yp_'+item.followUp.key);if(follow!==null)answers[item.followUp.key]=follow}
+  });
   return answers
 }
 function yourProjectRerunChecks(p){if(p.backgroundChecks&&p.backgroundChecks.regsChecker&&typeof runRegsChecker==='function')runRegsChecker(p)}
+function yourProjectReducedMotion(){return typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches}
+// Moves to the control of a question: smooth scroll unless the visitor prefers reduced motion.
+function yourProjectGoTo(root,key){
+  const el=root.querySelector('#yp_'+key);if(!el)return;
+  const target=el.querySelector&&el.querySelector('button')||el;
+  if(target.focus)target.focus({preventScroll:true});
+  const block=el.closest?el.closest('.your-project-item')||el:el;
+  if(block.scrollIntoView)block.scrollIntoView({behavior:yourProjectReducedMotion()?'auto':'smooth',block:'center'})
+}
 function yourProject(id){
   if(!requireUser())return;const p=getP(id);if(!p)return route('dashboard');
   document.body.dataset.page='yourProject';
   app.innerHTML=yourProjectMarkup(p);
-  const root=app;
-  root.querySelectorAll('[data-yp-follow]').forEach(select=>select.addEventListener('change',()=>{const wrap=root.querySelector('#'+select.dataset.ypFollow);if(!wrap)return;const show=select.value===(select.dataset.ypWhen||'Yes');wrap.hidden=!show;wrap.style.display=show?'':'none';if(!show)wrap.querySelectorAll('select,input').forEach(el=>{el.value=''})}));
-  const ticks=[...root.querySelectorAll('input[name="yp_have"]')];
-  ticks.forEach(box=>box.addEventListener('change',()=>{
-    if(box.checked&&box.value==='none')ticks.forEach(other=>{if(other!==box)other.checked=false});
-    else if(box.checked)ticks.forEach(other=>{if(other.value==='none')other.checked=false});
-  }));
+  const root=app,host=root.querySelector('#ypQuestions');
+  let shown=new Set(yourProjectVisible(p).map(entry=>entry.item.key));
+  // Each answer saves straight away, then the questions below are rebuilt: new ones fade in, ones that no longer apply disappear.
+  const trail=root.querySelector('#ypTrail');
+  const commit=(key,answers)=>{
+    yourProjectApply(p,answers);
+    yourProjectRerunChecks(p);save();
+    const visible=yourProjectVisible(p),fresh=new Set(visible.map(entry=>entry.item.key).filter(k=>!shown.has(k)));
+    host.innerHTML=yourProjectQuestionsMarkup(p,fresh);
+    if(trail)trail.innerHTML=yourProjectTrailMarkup(p);
+    shown=new Set(visible.map(entry=>entry.item.key));
+    const firstFresh=visible.find(entry=>fresh.has(entry.item.key));
+    if(firstFresh)yourProjectGoTo(root,firstFresh.item.key);
+    else{const back=host.querySelector('#yp_'+key+' .is-selected');if(back&&back.focus)back.focus({preventScroll:true})}
+  };
+  host.addEventListener('click',event=>{
+    const button=event.target&&event.target.closest?event.target.closest('[data-yp-value]'):null;if(!button)return;
+    const key=button.dataset.ypKey,answers=yourProjectCollect(root,key);
+    if(answers[key]===button.dataset.ypValue)return;
+    answers[key]=button.dataset.ypValue;
+    commit(key,answers)
+  });
+  // The set temperature and the mezzanine use are typed, so they save when the box is left.
+  host.addEventListener('change',event=>{
+    const key=event.target&&event.target.dataset&&event.target.dataset.ypKey;if(!key||event.target.tagName==='BUTTON')return;
+    commit(key,yourProjectCollect(root,key))
+  });
   root.querySelector('#ypSave').onclick=()=>{
     yourProjectApply(p,yourProjectCollect(root));
     const missing=yourProjectMissing(p);
-    if(missing.length){save();return alert(yourProjectPrompt(missing[0]))}
+    if(missing.length){
+      save();
+      const entry=yourProjectVisible(p).find(e=>!e.answered);
+      if(entry)yourProjectGoTo(root,entry.value&&entry.follow?entry.follow.key:entry.item.key);
+      return alert(yourProjectPrompt(missing[0]))
+    }
     p.history.push({at:now(),text:'Your project answers saved'});
     yourProjectRerunChecks(p);save();route('siteLayout',id)
   };
@@ -1794,7 +1959,7 @@ function stage1RiskGroups(p){
   add('planning','Planning conditions before you start');
   if(stage1PlanningConsultationLikely(p))add('planning','Extra public consultation may be needed before you apply');
   {const siteChecks=stage1SiteCheckNames(p);siteChecks.flagged.forEach(name=>add('planning',name));if(siteChecks.history)add('planning',SITE_CHECKS_HISTORY_LINE);if(siteChecks.refusals)add('planning','Nearby council refusals');if(siteChecks.needInfo)add('needInfo',SITE_CHECKS_NEED_INFO_LINE)}
-  if(answer('buildingDuration')==='Not sure')add('needInfo','How long you need the building');
+  if(yourProjectContext(p).durationUnknown)add('needInfo','How long you need the building');
   // Answer checks and legacy Stage 1 risks (p.risks1).
   (p.risks1||[]).forEach(risk=>{if(!risk.ruleId||risk.ruleId==='NONE'||STAGE1_NOT_RISKS.includes(risk.ruleId))return;if(STAGE1_ENERGY_RULES.includes(risk.ruleId)&&!['kept-warm','fully-heated',HEATING_TEMPERATURE_LEVEL].includes(answer('heatingLevel')))return;const n=named(risk.ruleId,stage1RuleScope(risk.ruleId)==='customer'||risk.ruleId==='LOW_TEMPERATURE');if(n)add(n[0],n[1])});
   // Regs checker findings.
@@ -1811,19 +1976,35 @@ function stage1RiskGroups(p){
   // Your project answers.
   const yes=key=>answer(key)==='Yes',unsure=key=>answer(key)==='Not sure';
   if(yes('hazardous'))add('fire','Flammable or hazardous materials inside');else if(unsure('hazardous'))add('needInfo','Flammable or hazardous materials');
-  if(yes('peopleOver60'))add('fire','A lot of people inside');else if(unsure('peopleOver60'))add('needInfo','How many people will be inside');
-  {const heatingGap=projectHeatingGap(f);if(heatingGap==='level')add('needInfo','How the building will be heated');else if(heatingGap==='temperature')add('needInfo','The set temperature of the building')}
+  // The "lot of people inside" question is parked (30 Dec 2026), so an old answer to it no longer adds a line.
+  {const heatingGap=yourProjectContext(p).path==='aluminium'?'':projectHeatingGap(f);if(heatingGap==='level')add('needInfo','How the building will be heated');else if(heatingGap==='temperature')add('needInfo','The set temperature of the building')}
   // Wind and snow: the commercial risk is named only. No wind speed, snow zone or load figure is ever shown in Stage 1.
   add('regs',STAGE1_WIND_SNOW_LINE);
   if(yes('mezzanine'))add('regs',`Mezzanine or upper floor – ${STAGE1_GET_SUPPORT}`);else if(unsure('mezzanine'))add('needInfo','Mezzanine or upper floor');
   if(yes('adjacentExisting'))add('regs','Link to or close to an existing building');else if(unsure('adjacentExisting'))add('needInfo','Link to or close to an existing building');
-  if(yes('services'))add('groundworks','Underground services or power lines');else if(unsure('services'))add('needInfo','Underground services or power lines');
+  // Connected to an existing building: likely an extension. Problems only.
+  {const connection=yourProjectValue(p,'adjacentConnection');
+   if(connection==='direct'||connection==='tunnel'){
+     add('planning','Connecting to an existing building is likely to count as an extension, which can change the planning limits');
+     add('fire','Connecting to an existing building can affect fire separation at the opening');
+   }}
+  if(yes('services')||unsure('services'))add('groundworks','Underground pipes or cables');
   // Health and safety: every commercial client has duties.
   add('hs','Your health and safety duties as the client');
   // Risk only: people work inside a building that is not heated to a working level (no product or panel advice in Stage 1).
   if(projectHeatingNeedsHseRisk(f))add('hs',HEATING_HSE_RISK_LINE);
-  if(yes('services'))add('hs','Site services and overhead lines');
+  // Overhead lines are a Stage 2 crane and lifting question. Stage 1 only flags underground pipes or cables.
   if(yes('siteInUseDuringBuild'))add('hs','Keeping your site safe while you keep working');else if(unsure('siteInUseDuringBuild'))add('needInfo','Whether your business keeps working on site');
+  // Base answers from the one-page Your Project. Problems only, no solutions.
+  {const path=yourProjectContext(p).path, base=yourProjectValue(p,'base');
+   if(path==='steel'&&base==='Existing lorry park')add('groundworks','Lorry parks fall towards drains, so ground levels can vary and the columns may need different lengths');
+   if(path==='steel'&&base==='Tarmac / asphalt')add('groundworks','Tarmac may not hold the anchors, and may not suit some steel structures');
+   if(path==='steel'&&base==='Hardcore / stone')add('groundworks','Most steel structures on hardcore need a new base');
+   if(base==='New structural base'){
+     add('groundworks','The new base has to be designed for this structure by a structural engineer');
+     groups.groundworks=groups.groundworks.filter(name=>!/drainage|gradient|water inflow|site levels/i.test(name));
+   }}
+  if(f.existingBuildingOverlap==='yes')add('notMatching','The building overlaps an existing building.');
   // 29 Dec 2026: uploads only happen in Stage 2, so the Stage 1 report no longer depends on uploaded files
   // (uploaded conditions, "Not matching" against documents, unreadable files). Those are shown in Stage 2.
   return groups
@@ -1982,7 +2163,7 @@ function stage2SolutionSections(p,onlyKeys){
   const pick=[];
   if(stage1PermittedDevelopment(p).status==='unknown')pick.push('planningNeedInfo');
   if(['Approved','Submitted'].includes(s2.planning)||planned)pick.push('decisionNotice');
-  if(['Temporary','Not sure'].includes(s2.planningPermissionType)||['28 days or less','Up to 1 year'].includes(duration))pick.push('temporaryOrFull');
+  if(['Temporary','Not sure'].includes(s2.planningPermissionType)||yourProjectContext(p).path==='aluminium')pick.push('temporaryOrFull');
   if(hit('fireBoundary'))pick.push('fireBoundary');
   if(hit('fireExits'))pick.push('fireExits');
   if(stage2EnergyFrostNote(p)||(hit('energy')&&!stage2EnergyUnheated(p)))pick.push('energy');
@@ -2898,16 +3079,16 @@ const facts=projectFacts(p);
 const present=value=>value!==undefined&&value!==null&&String(value).trim()!=="";
 const basisValues=[facts.role,facts.buildingUse,facts.buildingType,p.address,facts.length,facts.width,facts.height,facts.roofPitch,projectRidgeHeight(p)];
 const basis=basisValues.filter(present).length,detailsLeft=basisValues.length-basis;
-// One point per Your Project question (a required follow-up makes its question incomplete), plus the required "What do you already have?" question.
+// One point per visible Your Project question (a required follow-up makes its question incomplete). Hidden questions do not count.
 const missingQuestions=yourProjectMissing(p);
-const questionsTotal=YOUR_PROJECT_ITEMS.length+1;
+const questionsTotal=Math.max(1,yourProjectApplicable(p).length);
 const questionsLeft=Math.min(questionsTotal,missingQuestions.length);
 const siteDone=facts.siteLayoutStatus==='confirmed'&&facts.buildingPositionStatus==='confirmed'&&Boolean(facts.buildingFootprint?.center)&&stage1SiteBoundaryDrawn(p);
 const bd=p.buildingDesign||{};
 const designDone=facts.buildingDesignStatus==='confirmed'&&bd.status==='confirmed'&&!bd.editing;
 // Canopies and other buildings without automatic fire exits do not offer "Confirm full design".
-const needsFullDesign=typeof pcFireExitIsIndustrial!=='function'||pcFireExitIsIndustrial(p);
-const buildingDone=designDone&&(!needsFullDesign||bd.fullDesignConfirmed===true);
+// 1 Jan 2027: one Confirm design button finishes Building Design. The separate full-design step is gone.
+const buildingDone=designDone;
 const remaining=[];
 if(detailsLeft)remaining.push({route:'projectSettings',label:detailsLeft+' project detail'+(detailsLeft===1?'':'s')});
 if(questionsLeft)remaining.push({route:'yourProject',label:questionsLeft+' question'+(questionsLeft===1?'':'s')+' on Your Project'});
@@ -2956,9 +3137,9 @@ function stage1FocusPendingQuestion(r,id){
    if(item.label===first)field=document.querySelector('#yp_'+item.key);
    else if(item.followUp&&item.followUp.label===first)field=document.querySelector('#yp_'+item.followUp.key)
  });
- if(!field&&first==='What do you already have?')field=document.querySelector('input[name="yp_have"]');
  if(!field)return;
- field.focus({preventScroll:true});
+ const focusTarget=field.querySelector&&field.querySelector('button')||field;
+ focusTarget.focus({preventScroll:true});
  if(field.scrollIntoView)field.scrollIntoView({block:'center'});
 }
 function stage1Workspace(id){
@@ -3084,7 +3265,7 @@ function stage1NotMatchingAreas(p){return [...new Set(stage1ConfirmationEvidence
 function stage1ConfirmMarkup(p){
 const facts=projectFacts(p),account=accountRecord()||state.user||{},ridge=projectRidgeHeight(p);
 const notSure=yourProjectAnswerRows(p).filter(([,value])=>value==='Not sure').map(([label])=>`${label} – you answered Not sure`);
-const outstanding=[...new Set([...stage1SteelReportGaps(p),...stage1RegsMissingInfo(p),...notSure])],notMatching=[];
+const outstanding=[...new Set([...stage1SteelReportGaps(p),...stage1RegsMissingInfo(p),...notSure])],notMatching=facts.existingBuildingOverlap==='yes'?['The building overlaps an existing building']:[];
 const changeLink=(label,onclick)=>`<button type="button" class="btn secondary journey-edit" onclick="${onclick}" aria-label="Change ${esc(label)}">Change</button>`;
 const tag=(label,type="customer")=>`<span class="stage1-source stage1-source--${type}"><span aria-hidden="true"></span>${esc(label)}</span>`;
 const missing='<span class="confirmation-missing">Still required</span>';
@@ -3112,7 +3293,7 @@ ${item("Roof pitch",stage1HasValue(facts.roofPitch)?esc(facts.roofPitch)+"°":mi
 ${item("Calculated ridge height",ridge===null?'<span class="confirmation-missing">Waiting for dimensions</span>':esc(ridge.toFixed(2))+" m","Calculated from your sizes and roof pitch","calculated")}
 </dl>`,changeLink("project details",`editProjectField('${p.id}','psName','stage1Confirm')`))}
 ${section("03","Your project","Your answers on the Your project page.",`<dl class="stage1-basis-grid">${yourProjectAnswerRows(p).map(([label,value])=>item(label,valueOr(value),value?"Customer entered":"Still required",value?"customer":"pending")).join("")}</dl>`,changeLink("your project answers",`route('yourProject','${p.id}')`))}
-${notMatching.length?section("04","Not matching","Your documents and your answers do not agree here.",`<ul class="stage1-not-matching">${notMatching.map(area=>`<li><strong>${esc(area)}</strong>: ${esc(STAGE1_NOT_MATCHING_LINE)}</li>`).join("")}</ul>`):""}
+${notMatching.length?section("04","Not matching","The building position does not match what is already on the site.",`<ul class="stage1-not-matching">${notMatching.map(area=>`<li><strong>${esc(area)}</strong>: ${esc(STAGE1_NOT_MATCHING_LINE)}</li>`).join("")}</ul>`):""}
 <section class="stage1-tech-card confirmation-section confirmation-outstanding"><div class="stage1-section-heading"><span>${notMatching.length?"05":"04"}</span><div><h2>Information still required</h2><p>Anything missing, or answered Not sure, is listed here.</p></div></div>
 ${outstanding.length?`<ul>${outstanding.map(text=>`<li>${esc(text)}</li>`).join("")}</ul>`:'<p class="confirmation-ready">No information is missing from the sections above.</p>'}</section>
 <section class="stage1-workspace-action confirmation-actions"><div><div class="eyebrow">Ready?</div><h2>Open your Stage 1 Free Report</h2><p>Your report names the risks we found from your answers.</p></div><div class="confirmation-action-buttons"><button class="btn secondary" onclick="route('buildingLayout','${p.id}')">Back to Building Design</button><button class="btn green" onclick="confirmSteelStage1Summary('${p.id}','stage1Summary')">Open Stage 1 Free Report</button></div></section>
@@ -3648,7 +3829,7 @@ const STAGE2_UNKNOWN="I don't know";
 const STAGE2_FROM_STAGE1_KEYS=['mezzanine','hazardous','buildingControl','supplierQuotes','slabThickness','reinforcement'];
 // What Stage 1 already told us, in the words of the Stage 2 answer ('' = nothing to fill in).
 function stage2PrefillValue(p,key){
-  const have=yourProjectHave(p),base=yourProjectValue(p,'base');
+  const have=yourProjectHave(p),base=yourProjectStoredBase(projectFacts(p));
   if(key==='mezzanine'||key==='hazardous')return yourProjectValue(p,key);
   if(key==='buildingControl')return have.includes('buildingControl')?'Approved / accepted stage reached':'';
   if(key==='supplierQuotes')return have.includes('buildingQuote')?'Yes — one':'';
@@ -3921,7 +4102,7 @@ function stage2StatusCounts(p){
   const needInfo=new Set(results.filter(item=>item.result==='need info'&&item.needInfo).map(item=>item.needInfo));
   const checks=typeof stage1SiteCheckNames==='function'?stage1SiteCheckNames(p):{needInfo:false};
   // The energy checks add no need-info line of their own while the heating level is missing, so the gap is counted here, once.
-  let need=needInfo.size+(projectHeatingGap(projectFacts(p))==='level'?1:0)+stage1UnreadableFileNames(p).length+(checks.needInfo?1:0)+(stage1PermittedDevelopment(p).status==='unknown'?1:0);
+  let need=needInfo.size+(yourProjectContext(p).path!=='aluminium'&&projectHeatingGap(projectFacts(p))==='level'?1:0)+stage1UnreadableFileNames(p).length+(checks.needInfo?1:0)+(stage1PermittedDevelopment(p).status==='unknown'?1:0);
   return {
     action:results.filter(item=>item.result==='potential problem'&&item.scope!=='customer'&&!quote(item)).length,
     supplier:results.filter(item=>quote(item)&&item.result!=='ok'&&item.result!=='need info').length+(stage2WindSnowDocs(p).length?0:1),
@@ -4439,7 +4620,7 @@ ${quotationBuildingMarkup(p)}${fireExitCard}
 }
 // Stage 2 design summary for quotation (#quotationSummary/<project id>). Shows the
 // confirmed Building Design with the Stage 2 background checks (background-
-// checks.js): distance to boundary, indicative fire exits (industrial only) and
+// checks.js): distance to boundary, indicative fire exits (every enclosed building) and
 // other flags. Read-only; not part of Stage 1, the free report, Site Layout or
 // Building Design, and reachable for free-standing (steel) projects, which the
 // legacy Stage 2 routes redirect away from.

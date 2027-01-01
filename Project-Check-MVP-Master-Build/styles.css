@@ -2119,3 +2119,26 @@ a.brand{text-decoration:none;color:var(--ink)}
 
 .account-deleted-banner{max-width:960px;margin:16px auto;scroll-margin-top:100px}
 @media(max-width:990px){.account-deleted-banner{margin-left:16px;margin-right:16px}}
+
+/* Your Project: tap options, chip trail, fade-in for each newly shown question (30 Dec 2026) */
+.your-project-page .yp-question{margin:0 0 10px;font-weight:600}
+.your-project-page .yp-options{display:flex;flex-wrap:wrap;gap:8px}
+.your-project-page .yp-option{min-height:44px;padding:10px 16px;border:1px solid #c9d6cf;border-radius:10px;background:#fff;color:inherit;font:inherit;cursor:pointer;text-align:left;max-width:100%;overflow-wrap:anywhere}
+.your-project-page .yp-option:hover{border-color:var(--green)}
+.your-project-page .yp-option:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.your-project-page .yp-option.is-selected{background:var(--green);border-color:var(--green);color:#fff}
+.your-project-page .your-project-item{margin-bottom:20px}
+.your-project-page .your-project-follow-up{margin-top:12px}
+.your-project-page .yp-trail{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 0}
+.your-project-page .yp-trail li{display:inline-block;padding:4px 12px;border-radius:999px;background:#eef4f0;border:1px solid #c9d6cf;font-size:.9rem}
+.your-project-page .yp-trail li+li::before{content:"→";margin:0 8px 0 4px;color:#5b6b63}
+.your-project-page .yp-trail li{position:relative}
+.your-project-page .yp-trail li+li{margin-left:0}
+.your-project-page #ypTrail:empty{display:none}
+.your-project-page .yp-reveal{animation:ypReveal .35s ease-out both}
+@keyframes ypReveal{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.your-project-page .yp-reveal{animation:none}}
+@media(max-width:600px){.your-project-page .yp-option{flex:1 1 100%}}
+
+.site-layout-overlap-warning{margin:8px 0;padding:12px 14px;border:2px solid #b42318;border-radius:9px;background:#fef3f2;color:#912018;font-weight:700}
+.site-layout-overlap-warning[hidden]{display:none}

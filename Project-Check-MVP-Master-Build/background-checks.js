@@ -3,7 +3,7 @@
 // Founder instruction, 14 Nov 2026, updated 29 Dec 2026. These checks run after
 // Building Design is confirmed and are shown on the Stage 2 design summary
 // (#quotationSummary), the Stage 2 summary and the Quotations page. From 29 Dec
-// 2026 the indicative fire exits (industrial only) are ALSO drawn on the Building
+// 2026 the indicative fire exits (every enclosed building, from 1 Jan 2027) are ALSO drawn on the Building
 // Design plan and elevations once the design is confirmed, and, so every drawing
 // matches Building Design, on every other drawing of the building: the free Stage 1
 // report and its PDF illustration, this card, the Doors & drawing review and the
@@ -18,7 +18,7 @@
 //    boundary lines, in a local equirectangular projection around the footprint
 //    centroid. Skipped / no boundary lines -> null, nothing shown.
 //    Flag: < 1 m high.
-// 2) Indicative fire exits (industrial only) — founder's "32 m rule": one exit
+// 2) Indicative fire exits (every enclosed building) — founder's "32 m rule": one exit
 //    every 32 m around the perimeter (closed loop, ceil(perimeter / 32) exits),
 //    each snapped into a bay beside a steel column (0.4 m from the column
 //    centreline, never on a column line or mid-bay), clear of customer openings,
@@ -46,7 +46,7 @@ var PC_FIRE_EXIT_COLUMN_CLEARANCE = 0.4; // 0.3 m clear of an indicative 0.2 m c
 var PC_FIRE_EXIT_DOOR_WIDTH = 1.0;
 // Bumped whenever placement inputs change (gable post spacing, grid rule), so saved projects that are
 // not locked recalculate. Saved Left/Right choices and a locked full-design snapshot are kept.
-var PC_BG_CHECKS_VERSION = 'bg-checks-20261229l';
+var PC_BG_CHECKS_VERSION = 'bg-checks-20270101a';
 // The one fire-exit label, used under every drawing that shows fire exits (29 Dec 2026).
 var PC_FIRE_EXIT_NOTE = 'Indicative fire exit, final positions depend on internal layout and fire strategy';
 var PC_BG_RACKING_NOTE = 'Internal racking, partitions and fit-out are not modelled. Distances are straight-line, so real travel routes around racking may be longer. Review once racking/layout documents are uploaded.';
@@ -74,8 +74,7 @@ function pcFireExitCentre(wall, offset, width, W, L) {
   return { x: (sgm.x1 + sgm.x2) / 2, y: (sgm.y1 + sgm.y2) / 2 };
 }
 
-// Industrial detection from the existing project facts (building use first,
-// then building type). Canopies/open-sided structures and leisure use are skipped.
+// Fire-exit eligibility depends only on the structure type, never on the building use.
 // Client option (stored at p.facts.personnelDoorsAsFireExits): use personnel
 // doors as fire exits — fire doors placed next to roller doors first.
 var PC_FIRE_EXIT_PD_NOTE = 'Fire exits can double as personnel doors. Indicative fire exits are placed beside roller doors; further exits are added once the design is confirmed.';
@@ -116,16 +115,22 @@ function pcFireExitRollerAdjacentPreview(p, geometry) {
   if (!g || !pcFireExitPersonnelOption(p) || !pcFireExitIsIndustrial(p)) return [];
   return pcFireExitPlace(g.width, g.length, g.doors || [], { columns: pcBgColumns({ ...p, geometry: g }), rollerAdjacent: true, rollerAdjacentOnly: true }).doors;
 }
+// Founder rule, 1 Jan 2027: fire exits are ALWAYS added automatically on Confirm design
+// for EVERY enclosed building, whatever its use (sports/leisure, retail, office, agricultural,
+// industrial, blank or unknown). Only open canopies or covered loading bays with no walls
+// are skipped. The original function name is kept for existing callers.
 function pcFireExitIsIndustrial(p) {
-  const facts = (p && p.facts) || {};
-  const use = String(facts.buildingUse || facts.use || '').toLowerCase();
-  const type = String(facts.buildingType || facts.structure || '').toLowerCase();
-  if (/canopy|covered loading bay/.test(type)) return false;
-  if (/sport|leisure/.test(use)) return false;
-  const industrialUse = /warehous|storage|distribution|logistic|manufactur|factory|workshop|vehicle|plant|timber|material|food production|chilled|spray|process|industrial/;
-  if (industrialUse.test(use)) return true;
-  if (!use && /workshop|process building/.test(type)) return true;
-  return false;
+  if (!p) return false;
+  const facts = p.facts || {};
+  const type = String(facts.buildingType || facts.structure || '').trim().toLowerCase();
+  if (/canopy|canopies|covered loading bay/.test(type)) return false;
+  const explicitBuildings = ['free-standing building', 'extension to an existing building', 'building linked to existing premises', 'enclosed workshop or process building'];
+  if (!explicitBuildings.includes(type)) {
+    // Your Project asks whether an otherwise unspecified structure is a building or a canopy.
+    if (String(facts.structureKind || '').trim().toLowerCase() === 'canopy') return false;
+    if (String(facts.structure || '').trim().toLowerCase() === 'canopy') return false;
+  }
+  return true;
 }
 
 // Existing openings block a stretch of wall (with a small clearance). Windows
@@ -600,7 +605,8 @@ function pcBgSourceFingerprint(p) {
     (p.buildingDesign && p.buildingDesign.sourceFingerprint) || '', (p.buildingDesign && p.buildingDesign.confirmedAt) || '',
     fp.center || null, fp.corners || null, Number(fp.angle) || 0, facts.siteBoundaryStatus || '', facts.relevantBoundaries || null,
     facts.buildingUse || facts.use || '', facts.buildingType || '', facts.personnelDoorsAsFireExits === true, pcFireExitRollerSides(p), pcFireExitBaySides(p), pcFireExitBayAnchors(p),
-    !!(p.buildingDesign && p.buildingDesign.fullDesignConfirmed)
+    !!(p.buildingDesign && p.buildingDesign.fullDesignConfirmed),
+    facts.structure || '', facts.structureKind || ''
   ]));
 }
 
@@ -720,6 +726,13 @@ function pcFireExitRefresh(p) {
       personnelDoorsAsFireExits: rollerAdjacent, rollerAdjacentCount: placement.rollerAdjacentCount || 0
     };
   }
+  // A design confirmed before 1 Jan 2027 may have locked an empty fire-exit snapshot
+  // because its use was not industrial. Fill that empty snapshot; keep existing locked positions.
+  const bd = p.buildingDesign;
+  if (industrial && fireExits && fireExits.doors.length && bd && bd.fullDesignConfirmed === true && !bd.editing &&
+      (!Array.isArray(bd.fullDesignFireExits) || !bd.fullDesignFireExits.length)) {
+    bd.fullDesignFireExits = JSON.parse(JSON.stringify(fireExits.doors));
+  }
   const keepRegsChecker = p.backgroundChecks && p.backgroundChecks.regsChecker;
   p.backgroundChecks = {
     version: PC_BG_CHECKS_VERSION,
@@ -743,7 +756,18 @@ function pcBackgroundChecksFor(p) {
   pcFireExitMigrateLockedSnapshots(p);
   if (!pcFireExitDesignConfirmed(p)) { pcFireExitClear(p); return null; }
   const stored = p.backgroundChecks;
-  if (stored && stored.sourceFingerprint === pcBgSourceFingerprint(p)) return stored;
+  const eligible = pcFireExitIsIndustrial(p);
+  if (stored && stored.version === PC_BG_CHECKS_VERSION && stored.sourceFingerprint === pcBgSourceFingerprint(p)) {
+    // Never trust stored checks that disagree with the rule for every enclosed building.
+    const bd = p.buildingDesign;
+    const missingLocked = eligible && stored.fireExits && Array.isArray(stored.fireExits.doors) && stored.fireExits.doors.length &&
+      bd && bd.fullDesignConfirmed === true && !bd.editing &&
+      (!Array.isArray(bd.fullDesignFireExits) || !bd.fullDesignFireExits.length);
+    const matches = eligible
+      ? stored.industrial === true && stored.fireExits && Array.isArray(stored.fireExits.doors) && !missingLocked
+      : stored.industrial === false && !stored.fireExits;
+    if (matches) return stored;
+  }
   return pcFireExitRefresh(p);
 }
 
@@ -948,9 +972,10 @@ function pcBackgroundChecksMarkup(p, options) {
 function pcBackgroundChecksRender(p, options) {
   const before = p && p.backgroundChecks ? p.backgroundChecks.sourceFingerprint : null;
   const legacy = Boolean(p && p.buildingDesign && p.buildingDesign.autoFireExits);
+  const beforeChecks = p && p.backgroundChecks;
   const markup = pcBackgroundChecksMarkup(p, options);
   const after = p && p.backgroundChecks ? p.backgroundChecks.sourceFingerprint : null;
-  if ((before !== after || legacy) && typeof save === 'function') save();
+  if ((before !== after || legacy || (p && p.backgroundChecks !== beforeChecks)) && typeof save === 'function') save();
   return markup;
 }
 
