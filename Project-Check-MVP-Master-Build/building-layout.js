@@ -907,6 +907,8 @@ function buildingDesignSaveModel(status){
   // everything re-runs now (fire exits only when the design is confirmed).
   if(typeof pcFireExitClear==='function')pcFireExitClear(p);
   if(status==='confirmed'&&typeof pcFireExitRefresh==='function')pcFireExitRefresh(p);
+  // 1 Jan 2027: confirming the design also locks the fire exits that were added automatically.
+  if(status==='confirmed')buildingDesignLockFullDesign(p);
   else if(typeof pcBuildingRegsRun==='function')pcBuildingRegsRun(p);
   p.facts=p.facts||{};
   p.facts.buildingDesignStatus=status;
@@ -1121,6 +1123,13 @@ function buildingDesignDropFullDesign(bd,dropStash){
 function buildingDesignFullDesignLocked(p){
   const bd=p&&p.buildingDesign;
   return Boolean(bd&&bd.fullDesignConfirmed===true&&!bd.editing&&bd.status==='confirmed')
+}
+function buildingDesignLockFullDesign(p){
+  if(!p||!p.buildingDesign)return;
+  const stored=(p.backgroundChecks&&p.backgroundChecks.fireExits&&p.backgroundChecks.fireExits.doors)||[];
+  p.buildingDesign.fullDesignFireExits=buildingDesignClone(stored);
+  p.buildingDesign.fullDesignConfirmed=true;
+  p.buildingDesign.fullDesignConfirmedAt=now();
 }
 function buildingDesignConfirmFullDesign(){
   const state=activeBuildingDesign;
@@ -1809,8 +1818,8 @@ window.buildingDesignSetPdFireExits=buildingDesignSetPdFireExits;
 // 29 Dec: plain-English next step for a first-time client, under the "Drag an opening" line. Button names are bold
 // and match the real buttons. No rule numbers or distances; Stage 1 wording only.
 const BUILDING_DESIGN_HELPER_BEFORE='Add your roller doors and any other doors by clicking on the drawing. When it looks right, press <strong>%CONFIRM%</strong>.';
-const BUILDING_DESIGN_HELPER_FIRE_EXITS="We've added fire exits to your drawing for you. You can move each one to the left or right of its bay or roller door using the fire exit buttons. When you're happy, press <strong>Confirm full design</strong> to finish Stage 1.";
-const BUILDING_DESIGN_HELPER_DONE='Your design is complete. Press <strong>Continue to Project Summary</strong> to see your free Stage 1 report. You can still change things with <strong>Edit Building Design</strong>.';
+const BUILDING_DESIGN_HELPER_FIRE_EXITS="We've added fire exits to your drawing for you. You can move each one to the left or right of its bay or roller door using the fire exit buttons.";
+const BUILDING_DESIGN_HELPER_DONE='Your design is complete. Press <strong>Open the report</strong> to continue. You can still change things with <strong>Edit Building Design</strong>.';
 function buildingDesignHelperMarkup(state){
   if(!state)return '';
   if(!state.locked)return BUILDING_DESIGN_HELPER_BEFORE.replace('%CONFIRM%',state.editingConfirmed?'Confirm design':'Confirm Building Design');
@@ -1832,13 +1841,7 @@ function buildingDesignRenderActions(){
   // If it was the button pressed, it stays in the same spot as Confirm design with Cancel editing under it, and
   // reverts to Edit after confirming or cancelling.
   // 29 Dec: Confirm full design sits directly under Edit Building Design (one button, no copy in the bottom bar).
-  const projectNow=getP(state.projectId),fullLocked=Boolean(state.locked&&buildingDesignFullDesignLocked(projectNow));
-  const fullReady=Boolean(state.locked&&!fullLocked&&buildingDesignAutoFireDoors().length);
-  const confirmButton=fullLocked
-    ?'<button type="button" class="btn secondary" id="buildingDesignConfirmFull" disabled>Full design confirmed</button>'
-    :fullReady
-      ?'<button type="button" class="btn green" id="buildingDesignConfirmFull" onclick="buildingDesignConfirmFullDesign()">Confirm full design</button>'
-      :'<button type="button" class="btn secondary" disabled>Design confirmed</button>';
+  const confirmButton='';
   const undoBtn=document.querySelector('#buildingDesignUndo'),oldSlot=document.querySelector('.bd-edit-slot');
   const hadEditFocus=Boolean(oldSlot&&oldSlot.contains(document.activeElement)&&document.activeElement.id==='buildingDesignEdit');
   if(oldSlot)oldSlot.remove();
@@ -1904,8 +1907,8 @@ function buildingDesignFreeReportReady(state){
 }
 function buildingDesignFreeReportMarkup(state){
   const ready=buildingDesignFreeReportReady(state);
-  return '<div class="bd-free-report" id="buildingDesignFreeReport"><button type="button" id="buildingDesignFreeReportButton" class="btn secondary" '+(ready?'':'disabled aria-describedby="buildingDesignFreeReportNote" ')+'onclick="buildingDesignOpenFreeReport()">Continue to Project Summary</button>'+
-    (ready?'':'<p id="buildingDesignFreeReportNote" class="meta">Complete Site Layout and Building Design to continue to your Project Summary.</p>')+'</div>'
+  return '<div class="bd-free-report" id="buildingDesignFreeReport"><button type="button" id="buildingDesignFreeReportButton" class="btn secondary" '+(ready?'':'disabled aria-describedby="buildingDesignFreeReportNote" ')+'onclick="buildingDesignOpenFreeReport()">Open the report</button>'+
+    (ready?'':'<p id="buildingDesignFreeReportNote" class="meta">Confirm your design before you open the report.</p>')+'</div>'
 }
 function buildingDesignOpenFreeReport(){
   const state=activeBuildingDesign;

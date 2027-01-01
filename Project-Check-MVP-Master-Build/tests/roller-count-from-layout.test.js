@@ -136,6 +136,6 @@ test('Stage 1 view of the badge is not added; html cache-busts changed files', (
   p.stage1Complete = false;
   assert.equal(ctx.h.box(p, p.geometry, 'Drawing', false, 0), '');
   for (const f of ['index.html', 'stage-2.html', 'pricing.html', 'privacy.html', 'terms.html']) {
-    assert(read(f).includes('app.js?v=your-project-20261230') && read(f).includes('building-layout.js?v=progress-20261229a'), f);
+    assert(read(f).includes('app.js?v=stage1-20270101') && read(f).includes('building-layout.js?v=stage1-20270101'), f);
   }
 });

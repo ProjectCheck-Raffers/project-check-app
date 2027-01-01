@@ -38,11 +38,9 @@ function project(extra) {
 const flip = s => (s === 'left' ? 'right' : 'left');
 const sig = doors => JSON.stringify(doors.map(d => [d.ref, d.wall, d.offset, d.bay, d.baySide, d.rollerSide]));
 
-test('button states: Confirm full design is active once fire exits show; locked reads Full design confirmed', () => {
+test('button states: the separate Confirm full design button is not shown', () => {
   const src = read('building-layout.js');
-  assert.match(src, /Confirm full design/);
-  assert.match(src, /Full design confirmed/);
-  assert.match(src, /id="buildingDesignConfirmFull"/);
+  assert.doesNotMatch(src, /id="buildingDesignConfirmFull"/);
   assert.match(src, /buildingDesignFullSummaryHost/);
 });
 
@@ -182,10 +180,10 @@ test('saving the design drops any full-design lock', () => {
 test('cache-bust strings for the changed files', () => {
   ['index.html', 'stage-2.html'].forEach(f => {
     assert.match(read(f), /building-layout\.css\?v=progress-20261229a/);
-    assert.match(read(f), /building-layout\.js\?v=progress-20261229a/);
+    assert.match(read(f), /building-layout\.js\?v=stage1-20270101/);
     assert.match(read(f), /background-checks\.js\?v=progress-20261229a/);
     assert.match(read(f), /drawing\.js\?v=progress-20261229a/);
-    assert.match(read(f), /app\.js\?v=your-project-20261230/);
+    assert.match(read(f), /app\.js\?v=stage1-20270101/);
   });
 });
 

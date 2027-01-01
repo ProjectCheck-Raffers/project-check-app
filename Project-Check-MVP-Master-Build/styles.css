@@ -2139,3 +2139,6 @@ a.brand{text-decoration:none;color:var(--ink)}
 @keyframes ypReveal{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.your-project-page .yp-reveal{animation:none}}
 @media(max-width:600px){.your-project-page .yp-option{flex:1 1 100%}}
+
+.site-layout-overlap-warning{margin:8px 0;padding:12px 14px;border:2px solid #b42318;border-radius:9px;background:#fef3f2;color:#912018;font-weight:700}
+.site-layout-overlap-warning[hidden]{display:none}

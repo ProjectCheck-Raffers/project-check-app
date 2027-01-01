@@ -45,24 +45,24 @@ test('helper note: while re-editing, it names the Confirm design button instead'
   assert.match(src, /class="btn green bd-edit-design is-editing" onclick="confirmBuildingDesign\(\)">Confirm design</);
 });
 
-test('helper note: confirmed but not full design shows the fire exit step; wording works on phone and laptop', () => {
+test('helper note: once the design is confirmed it explains the fire exits, with no second confirm step; wording works on phone and laptop', () => {
   const p = project();
   const c = load(p);
   c.buildingDesignAutoFireDoors = () => [{ ref: 'FE1' }];
   vm.runInContext('buildingDesignAutoFireDoors=()=>[{ref:"FE1"}]', c);
   const h = c.h.helper({ projectId: 'p1', locked: true });
-  assert.strictEqual(text(h), "We've added fire exits to your drawing for you. You can move each one to the left or right of its bay or roller door using the fire exit buttons. When you're happy, press Confirm full design to finish Stage 1.");
-  assert.match(h, /<strong>Confirm full design<\/strong>/);
+  assert.strictEqual(text(h), "We've added fire exits to your drawing for you. You can move each one to the left or right of its bay or roller door using the fire exit buttons.");
+  assert.doesNotMatch(h, /Confirm full design/);
   assert.doesNotMatch(h, /on the right/);
 });
 
-test('helper note: after full design confirmed shows the complete message with real button names', () => {
+test('helper note: after the design is confirmed shows the complete message with real button names', () => {
   const p = project({ fullDesignConfirmed: true });
   const c = load(p);
   vm.runInContext('buildingDesignAutoFireDoors=()=>[{ref:"FE1"}]', c);
   const h = c.h.helper({ projectId: 'p1', locked: true });
-  assert.strictEqual(h, 'Your design is complete. Press <strong>Continue to Project Summary</strong> to see your free Stage 1 report. You can still change things with <strong>Edit Building Design</strong>.');
-  assert.match(src, />Continue to Project Summary<\/button>/);
+  assert.strictEqual(h, 'Your design is complete. Press <strong>Open the report</strong> to continue. You can still change things with <strong>Edit Building Design</strong>.');
+  assert.match(src, />Open the report<\/button>/);
   assert.match(src, />Edit Building Design<\/button>/);
 });
 
@@ -87,18 +87,18 @@ test('helper sits directly under the Drag an opening line, in a span so the phon
   assert.match(src, /buildingDesignRenderHelper\(state\)/);
 });
 
-test('Confirm full design is built into the stack under Edit Building Design, once, and not in the bottom bar', () => {
-  assert.strictEqual((src.match(/id="buildingDesignConfirmFull"/g) || []).length, 2, 'active and locked variants only');
-  assert.strictEqual((src.match(/<button[^>]*>Confirm full design</g) || []).length, 1);
+test('1 Jan 2027: the second Confirm full design button is gone, and nothing adds it to the bottom bar', () => {
+  assert.strictEqual((src.match(/id="buildingDesignConfirmFull"/g) || []).length, 0);
+  assert.strictEqual((src.match(/<button[^>]*>Confirm full design</g) || []).length, 0);
   assert.match(src, /<span class="bd-edit-stack"><button id="buildingDesignEdit"[^>]*>Edit Building Design<\/button>'\+confirmButton\+'<\/span>/);
   const start = src.indexOf('const actions=state.locked');
   const bar = src.slice(start, src.indexOf('// 2026-11-19', start));
   assert.doesNotMatch(bar, /confirmButton|Confirm full design|buildingDesignConfirmFull/);
 });
 
-test('button states unchanged: active once confirmed, then disabled as Full design confirmed', () => {
-  assert.match(src, /\?'<button type="button" class="btn secondary" id="buildingDesignConfirmFull" disabled>Full design confirmed<\/button>'/);
-  assert.match(src, /\?'<button type="button" class="btn green" id="buildingDesignConfirmFull" onclick="buildingDesignConfirmFullDesign\(\)">Confirm full design<\/button>'/);
+test('one Confirm design button: confirming the design also locks the fire exits', () => {
+  assert.match(src, /if\(status==='confirmed'\)buildingDesignLockFullDesign\(p\);/);
+  assert.doesNotMatch(src, /Confirm full design<\/button>/);
 });
 
 test('layout CSS: stack is a column under Edit on laptop and full width on phone; Edit keeps its top position', () => {
@@ -113,7 +113,7 @@ test('cache-bust string updated on every page that loads the changed assets', ()
   for (const f of ['index.html', 'stage-2.html', 'pricing.html', 'privacy.html', 'terms.html']) {
     const html = read(f);
     assert.match(html, /building-layout\.css\?v=progress-20261229a/, f);
-    assert.match(html, /building-layout\.js\?v=progress-20261229a/, f);
+    assert.match(html, /building-layout\.js\?v=stage1-20270101/, f);
     assert.doesNotMatch(html, /heat-20261229b/, f);
   }
 });

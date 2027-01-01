@@ -400,7 +400,8 @@ test('the one agreed wording replaces the old general note everywhere', () => {
 test('cache-bust strings for every changed file on every page that loads them', () => {
   for (const f of ['index.html', 'stage-2.html', 'pricing.html', 'privacy.html', 'terms.html']) {
     const html = read(f);
-    for (const js of ['drawing.js', 'background-checks.js', 'building-layout.js']) assert(html.includes(`${js}?v=progress-20261229a`), `${f} ${js}`);
-    assert(html.includes('app.js?v=your-project-20261230'), f + ' app.js');
+    for (const js of ['drawing.js', 'background-checks.js']) assert(html.includes(`${js}?v=progress-20261229a`), `${f} ${js}`);
+    assert(html.includes('app.js?v=stage1-20270101'), f + ' app.js');
+    assert(html.includes('building-layout.js?v=stage1-20270101'), f + ' building-layout.js');
   }
 });

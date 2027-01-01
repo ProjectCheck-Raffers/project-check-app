@@ -396,6 +396,84 @@ try{
  mapEl?.classList.remove('is-locating')
 }
 }
+
+// Existing buildings: Site Layout stores no existing-building outlines, and the base maps are raster tiles.
+// Building shapes come from OpenStreetMap through /api/existing-buildings (same origin; CSP blocks Overpass directly).
+const SITE_LAYOUT_OVERLAP_WARNING='The building overlaps an existing building. This will show on your report as not matching.';
+function siteLayoutPointXY(point,origin){
+  const latRad=origin.lat*Math.PI/180;
+  return {x:(point.lng-origin.lng)*111320*Math.cos(latRad), y:(point.lat-origin.lat)*111320};
+}
+function siteLayoutOrient(a,b,c){return (b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x)}
+function siteLayoutSegmentsCross(a,b,c,d){
+  const o1=siteLayoutOrient(a,b,c),o2=siteLayoutOrient(a,b,d),o3=siteLayoutOrient(c,d,a),o4=siteLayoutOrient(c,d,b);
+  return o1*o2<0&&o3*o4<0;
+}
+function siteLayoutPointInRing(pt,ring){
+  let inside=false;
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+    const yi=ring[i].y,yj=ring[j].y,xi=ring[i].x,xj=ring[j].x;
+    if(((yi>pt.y)!==(yj>pt.y))&&(pt.x<(xj-xi)*(pt.y-yi)/((yj-yi)||1e-12)+xi))inside=!inside;
+  }
+  return inside;
+}
+function siteLayoutPolygonsOverlap(footprint,building){
+  if(!Array.isArray(footprint)||!Array.isArray(building)||footprint.length<3||building.length<3)return false;
+  const origin=footprint[0];
+  const a=footprint.map(pt=>siteLayoutPointXY(pt,origin));
+  const b=building.map(pt=>siteLayoutPointXY(pt,origin));
+  for(let i=0;i<a.length;i++){
+    const a1=a[i],a2=a[(i+1)%a.length];
+    for(let j=0;j<b.length;j++){
+      if(siteLayoutSegmentsCross(a1,a2,b[j],b[(j+1)%b.length]))return true;
+    }
+  }
+  if(siteLayoutPointInRing(a[0],b))return true;
+  if(siteLayoutPointInRing(b[0],a))return true;
+  return false;
+}
+function siteLayoutFootprintPoints(footprint){
+  if(!footprint||!Array.isArray(footprint.corners))return [];
+  return footprint.corners.map(pt=>({lat:Number(pt.lat),lng:Number(pt.lng)})).filter(pt=>Number.isFinite(pt.lat)&&Number.isFinite(pt.lng));
+}
+function siteLayoutShowOverlapWarning(show){
+  let el=document.querySelector('#siteLayoutOverlapWarning');
+  if(!el){
+    const status=document.querySelector('#siteLayoutStatus');
+    if(!status)return;
+    el=document.createElement('p');
+    el.id='siteLayoutOverlapWarning';
+    el.className='site-layout-overlap-warning';
+    el.setAttribute('role','alert');
+    status.insertAdjacentElement('afterend',el);
+  }
+  el.hidden=!show;
+  el.textContent=show?SITE_LAYOUT_OVERLAP_WARNING:'';
+}
+async function siteLayoutCheckExistingBuildingOverlap(p){
+  const footprint=p&&p.facts&&p.facts.buildingFootprint;
+  const points=siteLayoutFootprintPoints(footprint);
+  if(!p||points.length<3||!footprint.center)return;
+  const width=Number(footprint.width)||20,length=Number(footprint.length)||20;
+  const radius=Math.min(180,Math.max(40,Math.ceil(Math.hypot(width,length)/2)+25));
+  const key=[footprint.center.lat,footprint.center.lng,width,length,footprint.angle].join('|');
+  if(p.facts.existingBuildingOverlapKey===key&&(p.facts.existingBuildingOverlap==='yes'||p.facts.existingBuildingOverlap==='no')){siteLayoutShowOverlapWarning(p.facts.existingBuildingOverlap==='yes');return}
+  if(p.facts.existingBuildingOverlapKey&&p.facts.existingBuildingOverlapKey!==key){delete p.facts.existingBuildingOverlap;delete p.facts.existingBuildingOverlapKey;siteLayoutShowOverlapWarning(false)}
+  try{
+    const res=await fetch('/api/existing-buildings?lat='+encodeURIComponent(footprint.center.lat)+'&lng='+encodeURIComponent(footprint.center.lng)+'&radiusM='+radius);
+    let data=await res.json();
+    if(!data||data.status!=='ok'){const again=await fetch('/api/existing-buildings?lat='+encodeURIComponent(footprint.center.lat)+'&lng='+encodeURIComponent(footprint.center.lng)+'&radiusM='+radius);data=await again.json()}
+    if(!data||data.status!=='ok')return;
+    const overlap=(data.buildings||[]).some(item=>siteLayoutPolygonsOverlap(points,item.ring||[]));
+    p.facts.existingBuildingOverlap=overlap?'yes':'no';
+    p.facts.existingBuildingOverlapKey=key;
+    p.facts.existingBuildingSource='OpenStreetMap';
+    save();
+    siteLayoutShowOverlapWarning(overlap);
+  }catch(err){
+    // Leave any earlier result as it was. A failed lookup is not an all-clear.
+  }
+}
 function confirmSiteLayoutBuilding(id){
 const p=getP(id),dims=siteLayoutDims(p);
 if(!p||!dims.ready)return alert('Add building width and length first.');
@@ -418,6 +496,8 @@ save();
 activeSiteLayoutBuildingConfirmed=true;
 configureSiteLayoutMapInteractions();
 siteLayoutStatus('Building confirmed.');
+siteLayoutShowOverlapWarning(p.facts.existingBuildingOverlap==='yes');
+siteLayoutCheckExistingBuildingOverlap(p);
 siteLayoutBoundaryStatus('');
 refreshSiteLayoutBoundaryUI();
 document.querySelector('#siteLayoutBoundaryStep')?.scrollIntoView({behavior:'smooth',block:'nearest'})
@@ -549,6 +629,7 @@ ${projectJourneyNav(p,"siteLayout","yourProject")}
  </div>
  <p id="siteLayoutStatus" class="map-status">${savedMatches?'Saved position loaded.':'Drag the green handle to move. Drag ↻ to rotate.'}</p>
  <p id="siteLayoutHelper" class="site-layout-helper-note" role="note" aria-live="polite">${SITE_LAYOUT_HELPER[siteLayoutStep()]}</p>
+ <p id="siteLayoutOverlapWarning" class="site-layout-overlap-warning" role="alert" ${facts.existingBuildingOverlap==='yes'?'':'hidden'}>${facts.existingBuildingOverlap==='yes'?SITE_LAYOUT_OVERLAP_WARNING:''}</p>
  <div id="siteLayoutBuildingConfirmedState" class="site-layout-building-confirmed" ${activeSiteLayoutBuildingConfirmed?'':'hidden'}><strong>✓ Building confirmed</strong><button class="btn secondary" onclick="editSiteLayoutBuilding()">Edit</button></div>
  <p class="site-layout-disclaimer">Approximate layout only, not surveyed or approved.</p>
 </section>
@@ -565,6 +646,7 @@ ${projectJourneyNav(p,"siteLayout","yourProject")}
  <button id="siteLayoutMainBtn" type="button" class="btn green" onclick="siteLayoutMainAction('${esc(id)}')">Confirm building position</button>
 </div>
 </main>`;
+if(restoreSavedBuilding)siteLayoutCheckExistingBuildingOverlap(p);
 const restoredCenter=restoreSavedBuilding?{lat:Number(saved.center.lat),lng:Number(saved.center.lng)}:null;
 const mapCenter=savedView?.center&&restoreSavedBuilding?{lat:Number(savedView.center.lat),lng:Number(savedView.center.lng)}:(restoredCenter||{lat:54.5,lng:-3});
 const mapZoom=Number.isFinite(Number(savedView?.zoom))&&restoreSavedBuilding?Number(savedView.zoom):(restoreSavedBuilding?19:6);

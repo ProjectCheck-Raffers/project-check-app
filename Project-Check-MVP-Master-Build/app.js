@@ -217,7 +217,7 @@ const drawer=document.querySelector("#siteDrawer"),backdrop=document.querySelect
 drawerReturnFocus=document.activeElement;drawer.inert=false;drawer.setAttribute("aria-hidden","false");backdrop.hidden=false;toggle.setAttribute("aria-expanded","true");document.body.classList.add("drawer-open");
 drawer.querySelector(".drawer-project-journey button:not([hidden]),.drawer-nav :is(button,a[data-route]):not([hidden])")?.focus();
 }
-document.addEventListener('click',e=>{let r=e.target.closest('[data-route]');if(r){if(r.tagName==='A'){if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault()}closeSiteDrawer(false);route(r.dataset.route,r.dataset.id)}});
+document.addEventListener('click',e=>{let r=e.target.closest('[data-route]');if(r){if(r.tagName==='A'){if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault()}closeSiteDrawer(false);if(r.dataset.route==='yourProject'&&r.dataset.id){stage1PendingQuestion=r.dataset.id;try{sessionStorage.setItem('stage1PendingQuestion',r.dataset.id)}catch(err){}}const already=location.hash.slice(1)===('yourProject/'+r.dataset.id);route(r.dataset.route,r.dataset.id);if(already&&r.dataset.route==='yourProject'&&r.dataset.id)stage1FocusPendingQuestion('yourProject',r.dataset.id)}});
 document.querySelector("#menuBtn").onclick=openSiteDrawer;
 document.querySelector("#drawerClose").onclick=()=>closeSiteDrawer();
 document.querySelector("#drawerBackdrop").onclick=()=>closeSiteDrawer();
@@ -267,7 +267,7 @@ const steps=[
   {key:"projectSettings",label:"Project Details",done:detailsComplete,hint:"Details to add"},
   {key:"yourProject",label:"Your project",done:yourProjectComplete,hint:`${yourProjectLeft} to answer`},
   {key:"siteLayout",label:"Site Layout",done:siteLayoutComplete,hint:stage1SiteBoundaryDrawn(p)?"Confirm your Site Layout":"Site boundary not drawn yet"},
-  {key:"buildingLayout",label:"Building Design",done:buildingDesignComplete,hint:facts.buildingDesignStatus==="confirmed"&&p.buildingDesign?.status==="confirmed"&&!p.buildingDesign.editing?"Confirm full design":"Building not designed yet"},
+  {key:"buildingLayout",label:"Building Design",done:buildingDesignComplete,hint:"Building not designed yet"},
   {key:"stage1Confirm",label:"Project Summary",done:summaryComplete,hint:"Not confirmed yet"}
 ];
 steps.push({key:"stage1Summary",label:"Stage 1 Free Report",done:reportComplete,hint:"Not generated yet"});
@@ -1967,13 +1967,29 @@ function stage1RiskGroups(p){
   add('regs',STAGE1_WIND_SNOW_LINE);
   if(yes('mezzanine'))add('regs',`Mezzanine or upper floor – ${STAGE1_GET_SUPPORT}`);else if(unsure('mezzanine'))add('needInfo','Mezzanine or upper floor');
   if(yes('adjacentExisting'))add('regs','Link to or close to an existing building');else if(unsure('adjacentExisting'))add('needInfo','Link to or close to an existing building');
-  if(yes('services'))add('groundworks','Underground services or power lines');else if(unsure('services'))add('needInfo','Underground services or power lines');
+  // Connected to an existing building: likely an extension. Problems only.
+  {const connection=yourProjectValue(p,'adjacentConnection');
+   if(connection==='direct'||connection==='tunnel'){
+     add('planning','Connecting to an existing building is likely to count as an extension, which can change the planning limits');
+     add('fire','Connecting to an existing building can affect fire separation at the opening');
+   }}
+  if(yes('services')||unsure('services'))add('groundworks','Underground pipes or cables');
   // Health and safety: every commercial client has duties.
   add('hs','Your health and safety duties as the client');
   // Risk only: people work inside a building that is not heated to a working level (no product or panel advice in Stage 1).
   if(projectHeatingNeedsHseRisk(f))add('hs',HEATING_HSE_RISK_LINE);
-  if(yes('services'))add('hs','Site services and overhead lines');
+  // Overhead lines are a Stage 2 crane and lifting question. Stage 1 only flags underground pipes or cables.
   if(yes('siteInUseDuringBuild'))add('hs','Keeping your site safe while you keep working');else if(unsure('siteInUseDuringBuild'))add('needInfo','Whether your business keeps working on site');
+  // Base answers from the one-page Your Project. Problems only, no solutions.
+  {const path=yourProjectContext(p).path, base=yourProjectValue(p,'base');
+   if(path==='steel'&&base==='Existing lorry park')add('groundworks','Lorry parks fall towards drains, so ground levels can vary and the columns may need different lengths');
+   if(path==='steel'&&base==='Tarmac / asphalt')add('groundworks','Tarmac may not hold the anchors, and may not suit some steel structures');
+   if(path==='steel'&&base==='Hardcore / stone')add('groundworks','Most steel structures on hardcore need a new base');
+   if(base==='New structural base'){
+     add('groundworks','The new base has to be designed for this structure by a structural engineer');
+     groups.groundworks=groups.groundworks.filter(name=>!/drainage|gradient|water inflow|site levels/i.test(name));
+   }}
+  if(f.existingBuildingOverlap==='yes')add('notMatching','The building overlaps an existing building. This will show on your report as not matching.');
   // 29 Dec 2026: uploads only happen in Stage 2, so the Stage 1 report no longer depends on uploaded files
   // (uploaded conditions, "Not matching" against documents, unreadable files). Those are shown in Stage 2.
   return groups
@@ -3056,8 +3072,8 @@ const siteDone=facts.siteLayoutStatus==='confirmed'&&facts.buildingPositionStatu
 const bd=p.buildingDesign||{};
 const designDone=facts.buildingDesignStatus==='confirmed'&&bd.status==='confirmed'&&!bd.editing;
 // Canopies and other buildings without automatic fire exits do not offer "Confirm full design".
-const needsFullDesign=typeof pcFireExitIsIndustrial!=='function'||pcFireExitIsIndustrial(p);
-const buildingDone=designDone&&(!needsFullDesign||bd.fullDesignConfirmed===true);
+// 1 Jan 2027: one Confirm design button finishes Building Design. The separate full-design step is gone.
+const buildingDone=designDone;
 const remaining=[];
 if(detailsLeft)remaining.push({route:'projectSettings',label:detailsLeft+' project detail'+(detailsLeft===1?'':'s')});
 if(questionsLeft)remaining.push({route:'yourProject',label:questionsLeft+' question'+(questionsLeft===1?'':'s')+' on Your Project'});
@@ -3234,7 +3250,7 @@ function stage1NotMatchingAreas(p){return [...new Set(stage1ConfirmationEvidence
 function stage1ConfirmMarkup(p){
 const facts=projectFacts(p),account=accountRecord()||state.user||{},ridge=projectRidgeHeight(p);
 const notSure=yourProjectAnswerRows(p).filter(([,value])=>value==='Not sure').map(([label])=>`${label} – you answered Not sure`);
-const outstanding=[...new Set([...stage1SteelReportGaps(p),...stage1RegsMissingInfo(p),...notSure])],notMatching=[];
+const outstanding=[...new Set([...stage1SteelReportGaps(p),...stage1RegsMissingInfo(p),...notSure])],notMatching=facts.existingBuildingOverlap==='yes'?['The building overlaps an existing building']:[];
 const changeLink=(label,onclick)=>`<button type="button" class="btn secondary journey-edit" onclick="${onclick}" aria-label="Change ${esc(label)}">Change</button>`;
 const tag=(label,type="customer")=>`<span class="stage1-source stage1-source--${type}"><span aria-hidden="true"></span>${esc(label)}</span>`;
 const missing='<span class="confirmation-missing">Still required</span>';
@@ -3262,7 +3278,7 @@ ${item("Roof pitch",stage1HasValue(facts.roofPitch)?esc(facts.roofPitch)+"°":mi
 ${item("Calculated ridge height",ridge===null?'<span class="confirmation-missing">Waiting for dimensions</span>':esc(ridge.toFixed(2))+" m","Calculated from your sizes and roof pitch","calculated")}
 </dl>`,changeLink("project details",`editProjectField('${p.id}','psName','stage1Confirm')`))}
 ${section("03","Your project","Your answers on the Your project page.",`<dl class="stage1-basis-grid">${yourProjectAnswerRows(p).map(([label,value])=>item(label,valueOr(value),value?"Customer entered":"Still required",value?"customer":"pending")).join("")}</dl>`,changeLink("your project answers",`route('yourProject','${p.id}')`))}
-${notMatching.length?section("04","Not matching","Your documents and your answers do not agree here.",`<ul class="stage1-not-matching">${notMatching.map(area=>`<li><strong>${esc(area)}</strong>: ${esc(STAGE1_NOT_MATCHING_LINE)}</li>`).join("")}</ul>`):""}
+${notMatching.length?section("04","Not matching","The building position does not match what is already on the site.",`<ul class="stage1-not-matching">${notMatching.map(area=>`<li><strong>${esc(area)}</strong>: ${esc(STAGE1_NOT_MATCHING_LINE)}</li>`).join("")}</ul>`):""}
 <section class="stage1-tech-card confirmation-section confirmation-outstanding"><div class="stage1-section-heading"><span>${notMatching.length?"05":"04"}</span><div><h2>Information still required</h2><p>Anything missing, or answered Not sure, is listed here.</p></div></div>
 ${outstanding.length?`<ul>${outstanding.map(text=>`<li>${esc(text)}</li>`).join("")}</ul>`:'<p class="confirmation-ready">No information is missing from the sections above.</p>'}</section>
 <section class="stage1-workspace-action confirmation-actions"><div><div class="eyebrow">Ready?</div><h2>Open your Stage 1 Free Report</h2><p>Your report names the risks we found from your answers.</p></div><div class="confirmation-action-buttons"><button class="btn secondary" onclick="route('buildingLayout','${p.id}')">Back to Building Design</button><button class="btn green" onclick="confirmSteelStage1Summary('${p.id}','stage1Summary')">Open Stage 1 Free Report</button></div></section>

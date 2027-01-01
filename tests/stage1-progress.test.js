@@ -128,11 +128,11 @@ test('Site Layout not confirmed loses 20%, as does a missing building position o
   }
 });
 
-test('full Building Design not confirmed loses 20%', () => {
+test('a confirmed Building Design counts even without the old full-design step; an unconfirmed design loses 20%', () => {
   const { ctx, p } = setup();
   delete p.buildingDesign.fullDesignConfirmed;
-  assert.strictEqual(ctx.stage1WorkspaceReadiness(p), 80);
-  assert.deepStrictEqual(list(ctx, p), ['buildingLayout: confirm your full Building Design']);
+  assert.strictEqual(ctx.stage1WorkspaceReadiness(p), 100);
+  assert.deepStrictEqual(list(ctx, p), []);
   p.buildingDesign = { status: 'confirmed', fullDesignConfirmed: true, editing: true };
   assert.strictEqual(ctx.stage1WorkspaceReadiness(p), 80);
   assert.deepStrictEqual(list(ctx, p), ['buildingLayout: confirm your Building Design']);
@@ -156,7 +156,7 @@ test('project details count for 30%, scores round down, and uploads add nothing'
 
   const only = setup();
   only.p.facts.siteLayoutStatus = 'in_progress';
-  only.p.buildingDesign.fullDesignConfirmed = false;
+  only.p.buildingDesign.status = 'draft';
   assert.strictEqual(ctx.stage1WorkspaceReadiness(only.p), 60);
 });
 
@@ -208,11 +208,11 @@ test('dashboard and overview show the same percentage, status and remaining link
   p.buildingDesign.fullDesignConfirmed = false;
   const remaining = ctx.stage1ProgressRemaining(p);
   ctx.dashboard();
-  assert(ctx.app.innerHTML.includes('Stage 1 progress · 76%'));
+  assert(ctx.app.innerHTML.includes('Stage 1 progress · 96%'));
   assert(ctx.app.innerHTML.includes('Stage 1 in progress'));
   assert(ctx.app.innerHTML.includes(remaining));
   ctx.stage1Workspace(ID);
-  assert.match(ctx.app.innerHTML, /<strong>76%<\/strong>/);
+  assert.match(ctx.app.innerHTML, /<strong>96%<\/strong>/);
   assert(ctx.app.innerHTML.includes('<p>Stage 1 in progress</p>'));
   assert(ctx.app.innerHTML.includes(remaining));
 });
