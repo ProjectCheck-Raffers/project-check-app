@@ -106,7 +106,9 @@ test('overlap is listed under Not matching on the report lines used by the page 
   const report = lines(ctx, p);
   const at = report.findIndex(l => l === 'heading:Not matching');
   assert.ok(at >= 0);
-  assert.ok(report.slice(at + 1).some(l => l.includes('The building overlaps an existing building')));
+  assert.ok(report.slice(at + 1).some(l => l.includes('The building overlaps an existing building.')));
+  assert.ok(!report.some(l => l.includes('This will show on your report as not matching.')));
+  assert.ok(read('site-layout.js').includes("const SITE_LAYOUT_OVERLAP_WARNING='The building overlaps an existing building. This will show on your report as not matching.';"));
   const clear = project({ buildingDuration: 'Permanently', existingBuildingOverlap: 'no' });
   assert.ok(!lines(ctx, clear).some(l => l.includes('overlaps an existing building')));
 });

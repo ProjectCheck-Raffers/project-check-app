@@ -259,6 +259,7 @@ test('3c) real design flow: exits drawn only while confirmed, cleared on edit, n
   const NOTE = ctx.PC_FIRE_EXIT_NOTE;
   const card = ctx.pcBackgroundChecksMarkup(p);
   const industrial = ctx.pcFireExitIsIndustrial(p);
+  assert.strictEqual(industrial, true, 'every enclosed building gets fire exits');
   if (industrial) {
     assert(card.includes('FE Fire exit') && card.includes(NOTE), 'industrial confirmed shows exits and note');
     assert(!p.geometry.doors.some(d => d.type === 'fireExit'));

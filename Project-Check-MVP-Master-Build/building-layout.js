@@ -1101,7 +1101,7 @@ function buildingDesignLeafDoorSvg(x,y,w,h,opts={}){
 }
 // Auto-placed indicative fire exits (background-checks.js, p.backgroundChecks):
 // shown read-only on the Building Design plan and elevations ONLY while the design
-// is confirmed and locked, and only for industrial buildings. Never stored in
+// is confirmed and locked, for every enclosed building whatever its use. Never stored in
 // geometry.doors; Edit Building Design deletes them (editConfirmedBuildingDesign
 // -> pcFireExitClear). Founder rule, 29 Dec 2026: once the client confirms the
 // design they appear here, even if Stage 1 is not yet complete.
@@ -1162,6 +1162,16 @@ function buildingDesignDrawnBayText(columns,door){
 }
 function buildingDesignFullSummaryData(p){
   if(typeof pcFireExitMigrateLockedSnapshots==='function')pcFireExitMigrateLockedSnapshots(p);
+  // Recalculate a saved confirmed design whose locked fire-exit snapshot is missing or empty.
+  if(p&&p.buildingDesign&&p.buildingDesign.fullDesignConfirmed===true&&!p.buildingDesign.editing&&
+     (!Array.isArray(p.buildingDesign.fullDesignFireExits)||!p.buildingDesign.fullDesignFireExits.length)&&
+     typeof pcFireExitIsIndustrial==='function'&&pcFireExitIsIndustrial(p)&&typeof pcBackgroundChecksFor==='function'){
+    const before=p.backgroundChecks;
+    try{
+      pcBackgroundChecksFor(p);
+      if(p.backgroundChecks!==before&&typeof save==='function')save();
+    }catch(error){}
+  }
   const g=p.geometry||{},bd=p.buildingDesign||{};
   const letters={front:'A',right:'B',back:'C',left:'D'},order={front:0,right:1,back:2,left:3};
   const columns=typeof pcBgColumns==='function'?pcBgColumns(p):{};
@@ -1206,10 +1216,10 @@ function buildingDesignAutoFireDoors(){
   if(!state||!state.locked||state.editingConfirmed||typeof pcBackgroundChecksFor!=='function')return [];
   const p=getP(state.projectId);
   if(!p||typeof pcFireExitIsIndustrial!=='function'||!pcFireExitIsIndustrial(p)||!(typeof pcFireExitDesignConfirmed!=='function'||pcFireExitDesignConfirmed(p)))return [];
-  const before=p.backgroundChecks?p.backgroundChecks.sourceFingerprint:null;
+  const before=p.backgroundChecks?p.backgroundChecks.sourceFingerprint:null,beforeChecks=p.backgroundChecks;
   let checks=null;
   try{checks=pcBackgroundChecksFor(p)}catch(error){return []}
-  if((checks?checks.sourceFingerprint:null)!==before)save();
+  if((checks?checks.sourceFingerprint:null)!==before||p.backgroundChecks!==beforeChecks)save();
   return ((checks&&checks.fireExits&&checks.fireExits.doors)||[]).map(door=>({...door,type:'fireExit',height:Number(door.height)||2.1}));
 }
 function buildingDesignFireNoteSync(){

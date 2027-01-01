@@ -113,7 +113,7 @@ test('cache-bust string updated on every page that loads the changed assets', ()
   for (const f of ['index.html', 'stage-2.html', 'pricing.html', 'privacy.html', 'terms.html']) {
     const html = read(f);
     assert.match(html, /building-layout\.css\?v=progress-20261229a/, f);
-    assert.match(html, /building-layout\.js\?v=stage1-20270101/, f);
+    assert.match(html, /building-layout\.js\?v=fire-exits-20270101a/, f);
     assert.doesNotMatch(html, /heat-20261229b/, f);
   }
 });

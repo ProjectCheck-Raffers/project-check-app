@@ -1989,7 +1989,7 @@ function stage1RiskGroups(p){
      add('groundworks','The new base has to be designed for this structure by a structural engineer');
      groups.groundworks=groups.groundworks.filter(name=>!/drainage|gradient|water inflow|site levels/i.test(name));
    }}
-  if(f.existingBuildingOverlap==='yes')add('notMatching','The building overlaps an existing building. This will show on your report as not matching.');
+  if(f.existingBuildingOverlap==='yes')add('notMatching','The building overlaps an existing building.');
   // 29 Dec 2026: uploads only happen in Stage 2, so the Stage 1 report no longer depends on uploaded files
   // (uploaded conditions, "Not matching" against documents, unreadable files). Those are shown in Stage 2.
   return groups
@@ -4605,7 +4605,7 @@ ${quotationBuildingMarkup(p)}${fireExitCard}
 }
 // Stage 2 design summary for quotation (#quotationSummary/<project id>). Shows the
 // confirmed Building Design with the Stage 2 background checks (background-
-// checks.js): distance to boundary, indicative fire exits (industrial only) and
+// checks.js): distance to boundary, indicative fire exits (every enclosed building) and
 // other flags. Read-only; not part of Stage 1, the free report, Site Layout or
 // Building Design, and reachable for free-standing (steel) projects, which the
 // legacy Stage 2 routes redirect away from.

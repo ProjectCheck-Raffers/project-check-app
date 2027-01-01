@@ -225,7 +225,7 @@ test('Stage 1 PDF: no fire exits and no note for an unconfirmed design', async (
   assert(captured.svgs[0].includes('>R1<') && captured.svgs[0].includes('>P1<'), 'doors still drawn');
 });
 
-test('unconfirmed design, design being edited, and non-industrial use show no automatic fire exits on any drawing', () => {
+test('unconfirmed design, design being edited, and open canopies show no automatic fire exits on any drawing', () => {
   const ctx = loadApp(), p = confirmedDesign(ctx);
   const everywhere = () => [
     ctx.buildingDrawingForScreen(stage1Copy(ctx, p), { stage1: true, designProject: p }),
@@ -236,8 +236,10 @@ test('unconfirmed design, design being edited, and non-industrial use show no au
   assert(!/FE Fire exit|data-fire-exit|>FE\d</.test(everywhere()) && !everywhere().includes(NOTE), 'unconfirmed');
   p.buildingDesign = { status: 'confirmed', sourceFingerprint: ctx.run('buildingDesignFingerprint(state.projects[0],state.projects[0].geometry)'), editing: true };
   assert(!/FE Fire exit|data-fire-exit|>FE\d</.test(everywhere()) && !everywhere().includes(NOTE), 'Edit Building Design clicked');
-  const ctx2 = loadApp(), q = confirmedDesign(ctx2, { buildingUse: 'Sports hall' });
-  assert(!/FE Fire exit|data-fire-exit|>FE\d</.test(ctx2.buildingDrawingForScreen(stage1Copy(ctx2, q), { stage1: true, designProject: q })), 'non-industrial');
+  const ctx2 = loadApp(), q = confirmedDesign(ctx2, { buildingUse: 'Sports hall', buildingType: 'Service-yard canopy' });
+  assert(!/FE Fire exit|data-fire-exit|>FE\d</.test(ctx2.buildingDrawingForScreen(stage1Copy(ctx2, q), { stage1: true, designProject: q })), 'open canopy');
+  const ctx3 = loadApp(), sports = confirmedDesign(ctx3, { buildingUse: 'Sports hall' });
+  assert(/FE Fire exit/.test(ctx3.buildingDrawingForScreen(stage1Copy(ctx3, sports), { stage1: true, designProject: sports })), 'enclosed sports building');
 });
 
 test('Left/Right of bay choices and the roller-side choice show identically on the Stage 1 drawing, the Stage 2 drawing and the card', () => {
@@ -368,7 +370,7 @@ test('bay labels for personnel doors and windows on a gable follow the drawn gab
 
 test('the checks version is bumped so unlocked saved projects recalculate; saved Left/Right choices and a locked snapshot are preserved', () => {
   const ctx = loadApp(), p = confirmedDesign(ctx, { personnelDoorsAsFireExits: true });
-  assert.strictEqual(ctx.PC_BG_CHECKS_VERSION, 'bg-checks-20261229l');
+  assert.strictEqual(ctx.PC_BG_CHECKS_VERSION, 'bg-checks-20270101a');
   const free = ctx.run('buildingDesignAutoFireDoors()').find(d => d.bayKey && !d.bayMoveBlocked);
   ctx.buildingDesignSetFireExitBaySide(free.bayKey, free.baySide === 'left' ? 'right' : 'left');
   const choice = JSON.stringify(p.buildingDesign.fireExitBaySides), chosen = JSON.stringify(fireOf(p));
@@ -377,7 +379,7 @@ test('the checks version is bumped so unlocked saved projects recalculate; saved
   p.backgroundChecks.sourceFingerprint = 'saved-under-20261229b';
   p.backgroundChecks.fireExits.doors = p.backgroundChecks.fireExits.doors.map(d => ({ ...d, offset: 0.123 }));
   const recalculated = ctx.pcBackgroundChecksFor(p);
-  assert.strictEqual(recalculated.version, 'bg-checks-20261229l');
+  assert.strictEqual(recalculated.version, 'bg-checks-20270101a');
   assert.notStrictEqual(recalculated.sourceFingerprint, 'saved-under-20261229b');
   assert.strictEqual(JSON.stringify(p.buildingDesign.fireExitBaySides), choice, 'client side choices kept');
   assert.strictEqual(JSON.stringify(fireOf(p)), chosen, 'recalculated with the choices applied');
@@ -400,8 +402,8 @@ test('the one agreed wording replaces the old general note everywhere', () => {
 test('cache-bust strings for every changed file on every page that loads them', () => {
   for (const f of ['index.html', 'stage-2.html', 'pricing.html', 'privacy.html', 'terms.html']) {
     const html = read(f);
-    for (const js of ['drawing.js', 'background-checks.js']) assert(html.includes(`${js}?v=progress-20261229a`), `${f} ${js}`);
-    assert(html.includes('app.js?v=stage1-20270101'), f + ' app.js');
-    assert(html.includes('building-layout.js?v=stage1-20270101'), f + ' building-layout.js');
+    for (const js of ['drawing.js', 'background-checks.js']) assert(html.includes(`${js}?v=fire-exits-20270101a`), `${f} ${js}`);
+    assert(html.includes('app.js?v=fire-exits-20270101a'), f + ' app.js');
+    assert(html.includes('building-layout.js?v=fire-exits-20270101a'), f + ' building-layout.js');
   }
 });

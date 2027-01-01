@@ -1003,7 +1003,7 @@ test('29 Dec: confirmed industrial design shows indicative fire exits on Buildin
   assert.strictEqual(JSON.stringify(p.geometry.doors.filter(d => d.type === 'fireExit' || /fire/i.test(d.id || ''))), '[]', 'never in geometry.doors');
   assert(/PC_FIRE_EXIT_NOTE/.test(read('building-layout.js')) && /id="buildingDesignFireNote"/.test(read('building-layout.js')), 'note element wired');
 });
-test('29 Dec: no Building Design fire exits before confirmation, after Edit Building Design, or for non-industrial use', () => {
+test('29 Dec: no Building Design fire exits before confirmation, after Edit Building Design, or for open canopies', () => {
   const ctx = loadApp();
   const p = confirmedDesign(ctx);
   const confirmed = p.buildingDesign;
@@ -1015,9 +1015,13 @@ test('29 Dec: no Building Design fire exits before confirmation, after Edit Buil
   ctx.run('activeBuildingDesign.editingConfirmed=false;activeBuildingDesign.locked=false');
   assert.strictEqual(ctx.run('buildingDesignAutoFireDoors()').length, 0, 'unlocked');
   const ctx2 = loadApp();
-  confirmedDesign(ctx2, { buildingUse: 'Sports hall' });
-  assert.strictEqual(ctx2.run('buildingDesignAutoFireDoors()').length, 0, 'non-industrial');
+  confirmedDesign(ctx2, { buildingUse: 'Sports hall', buildingType: 'Service-yard canopy' });
+  assert.strictEqual(ctx2.run('buildingDesignAutoFireDoors()').length, 0, 'open canopy');
   assert(!/bd-auto-fire-door/.test(ctx2.run('buildingDesignPlanSvg()')));
+  const ctx3 = loadApp();
+  confirmedDesign(ctx3, { buildingUse: 'Sports hall' });
+  assert(ctx3.run('buildingDesignAutoFireDoors()').length > 0, 'enclosed sports building');
+  assert(/bd-auto-fire-door/.test(ctx3.run('buildingDesignPlanSvg()')));
 });
 test('29 Dec: Stage 1 report drawing carries the same indicative fire exits as Building Design (superseding commit 1a63aa1)', () => {
   const ctx = loadApp();
