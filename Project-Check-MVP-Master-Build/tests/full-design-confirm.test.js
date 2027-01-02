@@ -147,7 +147,7 @@ test('confirm is refused while editing, unconfirmed, or without fire exits', () 
   const p3 = project({}); p3.facts.buildingUse = 'dwelling';
   const c3 = load(p3, { projectId: 'p1', locked: true });
   c3.h.confirm();
-  assert.strictEqual(p3.buildingDesign.fullDesignConfirmed, undefined, 'non-industrial keeps existing behaviour');
+  assert.strictEqual(p3.buildingDesign.fullDesignConfirmed, true, 'every enclosed building now gets fire exits (1 Jan 2027)');
 });
 
 test('Edit clears the flag; Cancel restores the same locked exits; confirming the update discards them', () => {
@@ -182,10 +182,10 @@ test('saving the design drops any full-design lock', () => {
 test('cache-bust strings for the changed files', () => {
   ['index.html', 'stage-2.html'].forEach(f => {
     assert.match(read(f), /building-layout\.css\?v=progress-20261229a/);
-    assert.match(read(f), /building-layout\.js\?v=progress-20261229a/);
-    assert.match(read(f), /background-checks\.js\?v=progress-20261229a/);
-    assert.match(read(f), /drawing\.js\?v=progress-20261229a/);
-    assert.match(read(f), /app\.js\?v=progress-20261229a/);
+    assert.match(read(f), /building-layout\.js\?v=fire-restore-20270102/);
+    assert.match(read(f), /background-checks\.js\?v=fire-restore-20270102/);
+    assert.match(read(f), /drawing\.js\?v=fire-restore-20270102/);
+    assert.match(read(f), /app\.js\?v=fire-restore-20270102/);
   });
 });
 

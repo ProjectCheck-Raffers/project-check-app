@@ -237,7 +237,7 @@ test('unconfirmed design, design being edited, and non-industrial use show no au
   p.buildingDesign = { status: 'confirmed', sourceFingerprint: ctx.run('buildingDesignFingerprint(state.projects[0],state.projects[0].geometry)'), editing: true };
   assert(!/FE Fire exit|data-fire-exit|>FE\d</.test(everywhere()) && !everywhere().includes(NOTE), 'Edit Building Design clicked');
   const ctx2 = loadApp(), q = confirmedDesign(ctx2, { buildingUse: 'Sports hall' });
-  assert(!/FE Fire exit|data-fire-exit|>FE\d</.test(ctx2.buildingDrawingForScreen(stage1Copy(ctx2, q), { stage1: true, designProject: q })), 'non-industrial');
+  assert(/FE Fire exit|data-fire-exit|>FE\d</.test(ctx2.buildingDrawingForScreen(stage1Copy(ctx2, q), { stage1: true, designProject: q })), 'non-industrial enclosed building now shows fire exits (1 Jan 2027)');
 });
 
 test('Left/Right of bay choices and the roller-side choice show identically on the Stage 1 drawing, the Stage 2 drawing and the card', () => {
@@ -368,7 +368,7 @@ test('bay labels for personnel doors and windows on a gable follow the drawn gab
 
 test('the checks version is bumped so unlocked saved projects recalculate; saved Left/Right choices and a locked snapshot are preserved', () => {
   const ctx = loadApp(), p = confirmedDesign(ctx, { personnelDoorsAsFireExits: true });
-  assert.strictEqual(ctx.PC_BG_CHECKS_VERSION, 'bg-checks-20261229l');
+  assert.strictEqual(ctx.PC_BG_CHECKS_VERSION, 'bg-checks-20270101a');
   const free = ctx.run('buildingDesignAutoFireDoors()').find(d => d.bayKey && !d.bayMoveBlocked);
   ctx.buildingDesignSetFireExitBaySide(free.bayKey, free.baySide === 'left' ? 'right' : 'left');
   const choice = JSON.stringify(p.buildingDesign.fireExitBaySides), chosen = JSON.stringify(fireOf(p));
@@ -377,7 +377,7 @@ test('the checks version is bumped so unlocked saved projects recalculate; saved
   p.backgroundChecks.sourceFingerprint = 'saved-under-20261229b';
   p.backgroundChecks.fireExits.doors = p.backgroundChecks.fireExits.doors.map(d => ({ ...d, offset: 0.123 }));
   const recalculated = ctx.pcBackgroundChecksFor(p);
-  assert.strictEqual(recalculated.version, 'bg-checks-20261229l');
+  assert.strictEqual(recalculated.version, 'bg-checks-20270101a');
   assert.notStrictEqual(recalculated.sourceFingerprint, 'saved-under-20261229b');
   assert.strictEqual(JSON.stringify(p.buildingDesign.fireExitBaySides), choice, 'client side choices kept');
   assert.strictEqual(JSON.stringify(fireOf(p)), chosen, 'recalculated with the choices applied');
@@ -400,6 +400,6 @@ test('the one agreed wording replaces the old general note everywhere', () => {
 test('cache-bust strings for every changed file on every page that loads them', () => {
   for (const f of ['index.html', 'stage-2.html', 'pricing.html', 'privacy.html', 'terms.html']) {
     const html = read(f);
-    for (const js of ['drawing.js', 'background-checks.js', 'building-layout.js', 'app.js']) assert(html.includes(`${js}?v=progress-20261229a`), `${f} ${js}`);
+    for (const js of ['drawing.js', 'background-checks.js', 'building-layout.js', 'app.js']) assert(html.includes(`${js}?v=fire-restore-20270102`), `${f} ${js}`);
   }
 });
