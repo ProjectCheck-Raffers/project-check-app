@@ -45,11 +45,11 @@ function clientIp(req) {
   return real || String((req.socket && req.socket.remoteAddress) || 'unknown');
 }
 function rateCheck(req, now) {
-  if (rateHits.size >= RATE_MAX_KEYS) {
+  const ip = clientIp(req).slice(0, 64);
+  if (!rateHits.has(ip) && rateHits.size >= RATE_MAX_KEYS) {
     for (const [k, v] of rateHits) if (v.reset <= now) rateHits.delete(k);
     while (rateHits.size >= RATE_MAX_KEYS) rateHits.delete(rateHits.keys().next().value);
   }
-  const ip = clientIp(req).slice(0, 64);
   let e = rateHits.get(ip);
   if (!e || e.reset <= now) { e = { count: 0, reset: now + RATE_WINDOW_MS }; rateHits.set(ip, e); }
   e.count++;
@@ -67,7 +67,7 @@ function sendJson(res, status, body, extra) {
 function readNumber(req) {
   if (req.query && typeof req.query === 'object' && req.query.number !== undefined) {
     const q = req.query.number;
-    return Array.isArray(q) ? '' : String(q);
+    return typeof q === 'string' ? q : '';
   }
   try { return new URL(req.url || '', 'http://localhost').searchParams.get('number') || ''; } catch (e) { return ''; }
 }
@@ -93,7 +93,8 @@ async function handler(req, res) {
     response = await fetch(CH_BASE + encodeURIComponent(number), {
       method: 'GET',
       headers: { Authorization: 'Basic ' + Buffer.from(key + ':').toString('base64'), Accept: 'application/json' },
-      signal: AbortSignal.timeout(CH_TIMEOUT_MS)
+      signal: AbortSignal.timeout(CH_TIMEOUT_MS),
+      redirect: 'error'
     });
   } catch (e) {
     return sendJson(res, 200, { result: 'unavailable', company_number: number, reason: 'error' });
@@ -104,6 +105,7 @@ async function handler(req, res) {
   try { data = await response.json(); } catch (e) { return sendJson(res, 200, { result: 'unavailable', company_number: number, reason: 'error' }); }
   if (!data || typeof data !== 'object' || !data.company_name) return sendJson(res, 200, { result: 'unavailable', company_number: number, reason: 'error' });
   const status = cleanText(data.company_status, 60).toLowerCase();
+  if (!status) return sendJson(res, 200, { result: 'unavailable', company_number: number, reason: 'error' });
   return sendJson(res, 200, {
     result: 'found',
     company_number: number,

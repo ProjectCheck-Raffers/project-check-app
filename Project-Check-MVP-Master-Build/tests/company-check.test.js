@@ -126,10 +126,33 @@ test('company check result is stored in auth metadata', () => {
   assert.ok(platform.includes('metadata.company_status='));
 });
 
-test('cache-bust strings are company-20270102a', () => {
+test('cache-bust strings are company-20270102b', () => {
   for (const f of ['index.html', 'pricing.html', 'terms.html', 'privacy.html', 'stage-2.html']) {
     const html = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-    assert.ok(html.includes('app.js?v=company-20270102a'), f);
-    assert.ok(html.includes('styles.css?v=company-20270102a'), f);
+    assert.ok(html.includes('app.js?v=company-20270102b'), f);
+    assert.ok(html.includes('styles.css?v=company-20270102b'), f);
+  }
+});
+
+test('email rule keeps genuine business domains and normalises personal ones', () => {
+  const list = JSON.parse(app.match(/const PERSONAL_EMAIL_DOMAINS=(\[[^\]]*\]);/)[1].replace(/'/g, '"'));
+  const fn = app.match(/const isPersonalEmail=email=>\{[^\n]*\};/)[0];
+  const isPersonalEmail = new Function('PERSONAL_EMAIL_DOMAINS', fn + ';return isPersonalEmail')(list);
+  for (const e of ['a@notgmail.com', 'a@gmail.com.example.co.uk', 'a@live.mycompany.co.uk', 'a@zoho.com', 'a@me-builders.co.uk', 'a@mail.com-services.co.uk']) assert.strictEqual(isPersonalEmail(e), false, e);
+  for (const e of ['A@GMAIL.COM', 'a@gmail.com.', 'a@zohomail.com']) assert.strictEqual(isPersonalEmail(e), true, e);
+});
+
+test('endpoint treats missing company status as unavailable and rejects non-string input', async () => {
+  handler.resetRateLimit();
+  const saved = process.env.COMPANIES_HOUSE_API_KEY, savedFetch = global.fetch;
+  process.env.COMPANIES_HOUSE_API_KEY = 'test-key-value';
+  try {
+    global.fetch = async () => ({ status: 200, ok: true, json: async () => ({ company_name: 'EXAMPLE LTD' }) });
+    assert.strictEqual((await call({ number: '12345678' })).json().result, 'unavailable');
+    assert.strictEqual((await call({ number: { toString() { throw new Error('bad'); } } })).statusCode, 400);
+  } finally {
+    global.fetch = savedFetch;
+    if (saved === undefined) delete process.env.COMPANIES_HOUSE_API_KEY; else process.env.COMPANIES_HOUSE_API_KEY = saved;
+    handler.resetRateLimit();
   }
 });

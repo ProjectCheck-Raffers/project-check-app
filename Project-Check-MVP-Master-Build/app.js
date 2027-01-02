@@ -716,8 +716,8 @@ resendBtn.onclick=async()=>{
  finally{resendBtn.disabled=false}
 };
 // Companies House check at sign-up (preview, 2 Jan 2027).
-const PERSONAL_EMAIL_DOMAINS=['gmail.com','googlemail.com','outlook.com','outlook.co.uk','hotmail.com','hotmail.co.uk','live.com','live.co.uk','msn.com','yahoo.com','yahoo.co.uk','ymail.com','rocketmail.com','icloud.com','me.com','mac.com','aol.com','aol.co.uk','proton.me','protonmail.com','protonmail.ch','pm.me','gmx.com','gmx.co.uk','gmx.net','gmx.de','mail.com','btinternet.com','sky.com','virginmedia.com','talktalk.net','blueyonder.co.uk','ntlworld.com','yandex.com','yandex.ru','mail.ru','zoho.com','tutanota.com','tuta.io','fastmail.com','hushmail.com'];
-const isPersonalEmail=email=>{const domain=String(email||'').split('@')[1]||'';return PERSONAL_EMAIL_DOMAINS.some(d=>domain===d||domain.endsWith('.'+d))};
+const PERSONAL_EMAIL_DOMAINS=['gmail.com','googlemail.com','outlook.com','outlook.co.uk','hotmail.com','hotmail.co.uk','live.com','live.co.uk','msn.com','yahoo.com','yahoo.co.uk','ymail.com','rocketmail.com','icloud.com','me.com','mac.com','aol.com','aol.co.uk','proton.me','protonmail.com','protonmail.ch','pm.me','gmx.com','gmx.co.uk','gmx.net','gmx.de','mail.com','btinternet.com','sky.com','virginmedia.com','talktalk.net','blueyonder.co.uk','ntlworld.com','yandex.com','yandex.ru','mail.ru','zohomail.com','zohomail.eu','tutanota.com','tuta.io','fastmail.com','hushmail.com'];
+const isPersonalEmail=email=>{const parts=String(email||'').trim().toLowerCase().split('@'),domain=parts.length>1?parts[parts.length-1].replace(/\.+$/,''):'';return PERSONAL_EMAIL_DOMAINS.some(d=>domain===d||domain.endsWith('.'+d))};
 const normaliseCompanyNumber=value=>{let v=String(value||'').toUpperCase().replace(/[\s-]+/g,'');if(/^\d{1,8}$/.test(v))v=v.padStart(8,'0');const m=v.match(/^([A-Z]{2})(\d{1,6})$/);if(m)v=m[1]+m[2].padStart(6,'0');return v};
 const companyStatusLabel=st=>String(st||'').replace(/-/g,' ').replace(/^./,c=>c.toUpperCase());
 const companyCheck={number:'',outcome:'',status:'',name:''};
@@ -732,53 +732,108 @@ const applyCompanyPath=()=>{
  if(addrLabel)addrLabel.textContent=no?'Trading address':'Company address';
  d.querySelector('#caCompany').placeholder=no?'Enter your business name':'Enter your company name';
 };
-const runCompanyCheck=async()=>{
- const input=d.querySelector('#caCompanyNumber'),number=normaliseCompanyNumber(input.value);
- if(!number){companyCheck.number='';companyCheck.outcome='';setCompanyResult('','');return companyCheck}
+let activeCompanyPath='yes',companyLookupSeq=0,companyPending=null;
+const companyAuto={name:'',address:''};
+const companyPathSaved={yes:null,no:null};
+const readYesDetails=()=>activeCompanyPath==='no'?(companyPathSaved.yes||{name:'',address:''}):{name:d.querySelector('#caCompany').value,address:d.querySelector('#caCompanyAddress').value};
+const writeYesDetails=values=>{if(activeCompanyPath==='no'){companyPathSaved.yes={...values}}else{d.querySelector('#caCompany').value=values.name;d.querySelector('#caCompanyAddress').value=values.address}};
+const runCompanyCheck=(retry=false)=>{
+ const input=d.querySelector('#caCompanyNumber'),number=normaliseCompanyNumber(input.value),btn=d.querySelector('#caCompanyCheckBtn');
+ const resetPending=()=>{companyLookupSeq++;companyPending=null;btn.disabled=false};
+ if(!number){resetPending();Object.assign(companyCheck,{number:'',outcome:'',status:'',name:''});setCompanyResult('','');return Promise.resolve({...companyCheck})}
  input.value=number;
- if(!/^[A-Z0-9]{8}$/.test(number)){companyCheck.number=number;companyCheck.outcome='invalid';companyCheck.status='';setCompanyResult('bad','Enter a valid company number, for example 12345678, SC123456 or NI123456.');return companyCheck}
- if(companyCheck.number===number&&['verified','blocked','not_found','unverified'].includes(companyCheck.outcome))return companyCheck;
- setCompanyResult('pending','Checking Companies House\u2026');
- const btn=d.querySelector('#caCompanyCheckBtn');btn.disabled=true;
- let data=null;
- try{const res=await fetch('/api/company-lookup?number='+encodeURIComponent(number),{headers:{Accept:'application/json'}});if(res.status===400)data={result:'invalid'};else data=await res.json()}catch(e){data=null}
- finally{btn.disabled=false}
- companyCheck.number=number;companyCheck.name='';companyCheck.status='';
- if(data&&data.result==='found'&&data.active){
-  companyCheck.outcome='verified';companyCheck.status=data.company_status||'active';companyCheck.name=data.company_name||'';
-  setCompanyResult('ok','\u2713 '+companyCheck.name+' \u2014 Active');
-  const nameEl=d.querySelector('#caCompany'),addrEl=d.querySelector('#caCompanyAddress');
-  if(companyCheck.name)nameEl.value=companyCheck.name;
-  if(data.registered_office_address)addrEl.value=data.registered_office_address;
-  saveSignupDraft();
- }else if(data&&data.result==='found'){
-  companyCheck.outcome='blocked';companyCheck.status=data.company_status||'';
-  setCompanyResult('bad',(data.company_name||'This company')+' is listed as '+companyStatusLabel(companyCheck.status||'not active')+' at Companies House, so an account cannot be created with this company number.');
- }else if(data&&data.result==='not_found'){
-  companyCheck.outcome='not_found';
-  setCompanyResult('bad','We could not find that company number at Companies House. Please check it and try again.');
- }else if(data&&data.result==='invalid'){
-  companyCheck.outcome='invalid';
-  setCompanyResult('bad','Enter a valid company number, for example 12345678, SC123456 or NI123456.');
- }else{
-  companyCheck.outcome='unverified';
-  setCompanyResult('note','We could not check this company number just now. You can still create your account.');
- }
- return companyCheck;
+ if(!/^[A-Z0-9]{8}$/.test(number)){resetPending();Object.assign(companyCheck,{number,outcome:'invalid',status:'',name:''});setCompanyResult('bad','Enter a valid company number, for example 12345678, SC123456 or NI123456.');return Promise.resolve({...companyCheck})}
+ if(companyPending&&companyPending.number===number)return companyPending.promise;
+ if(companyCheck.number===number&&['verified','blocked','not_found','unverified'].includes(companyCheck.outcome)&&!(retry===true&&companyCheck.outcome==='unverified'))return Promise.resolve({...companyCheck});
+ const seq=++companyLookupSeq,startDetails=readYesDetails();
+ const promise=(async()=>{
+  setCompanyResult('pending','Checking Companies House\u2026');
+  btn.disabled=true;
+  let data=null;
+  try{
+   const res=await fetch('/api/company-lookup?number='+encodeURIComponent(number),{headers:{Accept:'application/json'},signal:typeof AbortSignal!=='undefined'&&AbortSignal.timeout?AbortSignal.timeout(12000):undefined});
+   if(res.status===400)data={result:'invalid'};else if(res.ok)data=await res.json();
+  }catch(e){data=null}
+  if(seq!==companyLookupSeq)return {...companyCheck};
+  companyPending=null;btn.disabled=false;
+  if(normaliseCompanyNumber(input.value)!==number)return {...companyCheck};
+  Object.assign(companyCheck,{number,outcome:'unverified',name:'',status:''});
+  if(data&&data.result==='found'&&data.company_number&&data.company_number!==number)data=null;
+  if(data&&data.result==='found'&&data.active&&data.company_status==='active'){
+   companyCheck.outcome='verified';companyCheck.status='active';companyCheck.name=data.company_name||'';
+   setCompanyResult('ok','\u2713 '+companyCheck.name+' \u2014 Active');
+   const current=readYesDetails(),next={...current};
+   // Fill empty fields and replace earlier automatic values; keep anything the user typed.
+   if(current.name===startDetails.name&&(!current.name.trim()||current.name===companyAuto.name)){
+    next.name=companyCheck.name;companyAuto.name=next.name;
+   }
+   if(current.address===startDetails.address&&(!current.address.trim()||current.address===companyAuto.address)){
+    next.address=data.registered_office_address||'';companyAuto.address=next.address;
+   }
+   writeYesDetails(next);
+   saveSignupDraft();
+  }else if(data&&data.result==='found'){
+   companyCheck.outcome='blocked';companyCheck.status=data.company_status||'';
+   setCompanyResult('bad',(data.company_name||'This company')+' is listed as '+companyStatusLabel(companyCheck.status||'not active')+' at Companies House, so an account cannot be created with this company number.');
+  }else if(data&&data.result==='not_found'){
+   companyCheck.outcome='not_found';
+   setCompanyResult('bad','We could not find that company number at Companies House. Please check it and try again.');
+  }else if(data&&data.result==='invalid'){
+   companyCheck.outcome='invalid';
+   setCompanyResult('bad','Enter a valid company number, for example 12345678, SC123456 or NI123456.');
+  }else{
+   setCompanyResult('note','We could not check this company number just now. You can still create your account.');
+  }
+  if(companyCheck.outcome!=='verified'){
+   // Remove details filled automatically for a different, previously checked company.
+   const current=readYesDetails();
+   if(companyAuto.number&&companyAuto.number!==number){
+    if(companyAuto.name&&current.name===companyAuto.name){current.name='';companyAuto.name=''}
+    if(companyAuto.address&&current.address===companyAuto.address){current.address='';companyAuto.address=''}
+    writeYesDetails(current);
+   }
+  }
+  if(companyCheck.outcome==='verified')companyAuto.number=number;
+  return {...companyCheck};
+ })();
+ companyPending={number,promise};
+ return promise;
 };
-d.querySelectorAll('input[name="caHasCompanyNumber"]').forEach(r=>r.addEventListener('change',()=>{applyCompanyPath();saveSignupDraft()}));
-d.querySelector('#caCompanyNumber').addEventListener('input',()=>{if(normaliseCompanyNumber(d.querySelector('#caCompanyNumber').value)!==companyCheck.number){companyCheck.outcome='';setCompanyResult('','')}});
-d.querySelector('#caCompanyNumber').addEventListener('blur',()=>{runCompanyCheck()});
-d.querySelector('#caCompanyCheckBtn').onclick=()=>{runCompanyCheck()};
+d.querySelectorAll('input[name="caHasCompanyNumber"]').forEach(r=>r.addEventListener('change',()=>{
+ const next=companyPathIsNo()?'no':'yes',n=d.querySelector('#caCompany'),a=d.querySelector('#caCompanyAddress');
+ if(next!==activeCompanyPath){
+  companyPathSaved[activeCompanyPath]={name:n.value,address:a.value};
+  if(companyPathSaved[next]){n.value=companyPathSaved[next].name;a.value=companyPathSaved[next].address}
+  else if(activeCompanyPath==='yes'){
+   // Carry over only details the user typed, not details filled in from Companies House.
+   if(companyAuto.name&&n.value===companyAuto.name)n.value='';
+   if(companyAuto.address&&a.value===companyAuto.address)a.value='';
+  }
+  activeCompanyPath=next;
+ }
+ applyCompanyPath();saveSignupDraft();
+}));
+d.querySelector('#caCompanyNumber').addEventListener('input',()=>{
+ const number=normaliseCompanyNumber(d.querySelector('#caCompanyNumber').value);
+ if(companyPending?number!==companyPending.number:number!==companyCheck.number){
+  companyLookupSeq++;companyPending=null;d.querySelector('#caCompanyCheckBtn').disabled=false;
+  companyCheck.outcome='';setCompanyResult('','');
+ }
+});
+// Wait until the click that moved focus has finished: showing a message sooner moves
+// the button under the pointer and the first click is lost.
+d.querySelector('#caCompanyNumber').addEventListener('blur',()=>{setTimeout(()=>{if(d.isConnected!==false&&!companyPathIsNo())runCompanyCheck()},150)});
+d.querySelector('#caCompanyCheckBtn').onclick=()=>{runCompanyCheck(true)};
 // Keep typed sign-up details (never the password) for this browser tab, so opening
 // the Terms or Privacy Policy and coming back does not lose them.
 const SIGNUP_DRAFT_KEY='pcSignupDraft';
 const signupDraftFields=['caName','caCompany','caCompanyAddress','caEmail','caMobile','siEmail','caCompanyNumber'];
 const signupDraftChecks=['caTerms','caMarketing','caSoleTrader'];
-const saveSignupDraft=()=>{try{const data={};signupDraftFields.forEach(id=>{const el=d.querySelector('#'+id);if(el)data[id]=el.value});signupDraftChecks.forEach(id=>{const el=d.querySelector('#'+id);if(el)data[id]=el.checked});data.caHasCompanyNumber=d.querySelector('#caHasCompanyNo')?.checked?'no':'yes';sessionStorage.setItem(SIGNUP_DRAFT_KEY,JSON.stringify(data))}catch(e){}};
+const saveSignupDraft=()=>{try{const data={};signupDraftFields.forEach(id=>{const el=d.querySelector('#'+id);if(el)data[id]=el.value});signupDraftChecks.forEach(id=>{const el=d.querySelector('#'+id);if(el)data[id]=el.checked});data.caHasCompanyNumber=d.querySelector('#caHasCompanyNo')?.checked?'no':'yes';data.companyAuto=companyAuto;data.companyPathSaved=companyPathSaved;sessionStorage.setItem(SIGNUP_DRAFT_KEY,JSON.stringify(data))}catch(e){}};
 const restoreSignupDraft=()=>{try{const raw=sessionStorage.getItem(SIGNUP_DRAFT_KEY);if(!raw)return;const data=JSON.parse(raw)||{};signupDraftFields.forEach(id=>{const el=d.querySelector('#'+id);if(el&&!el.value&&typeof data[id]==='string')el.value=data[id]});signupDraftChecks.forEach(id=>{const el=d.querySelector('#'+id);if(el&&typeof data[id]==='boolean')el.checked=data[id]})}catch(e){}};
 restoreSignupDraft();
-try{const raw=sessionStorage.getItem(SIGNUP_DRAFT_KEY),data=raw?JSON.parse(raw):null;if(data&&data.caHasCompanyNumber==='no')d.querySelector('#caHasCompanyNo').checked=true}catch(e){}
+try{const raw=sessionStorage.getItem(SIGNUP_DRAFT_KEY),data=raw?JSON.parse(raw):null;if(data){if(data.caHasCompanyNumber==='no')d.querySelector('#caHasCompanyNo').checked=true;if(data.companyAuto&&typeof data.companyAuto==='object')Object.assign(companyAuto,data.companyAuto);if(data.companyPathSaved&&typeof data.companyPathSaved==='object'){['yes','no'].forEach(k=>{const v=data.companyPathSaved[k];if(v&&typeof v.name==='string'&&typeof v.address==='string')companyPathSaved[k]={name:v.name,address:v.address}})}}}catch(e){}
+activeCompanyPath=companyPathIsNo()?'no':'yes';
 applyCompanyPath();
 signupDraftFields.concat(signupDraftChecks).forEach(id=>{const el=d.querySelector('#'+id);if(el){el.addEventListener('input',saveSignupDraft);el.addEventListener('change',saveSignupDraft)}});
 d.querySelectorAll('a[target="_blank"]').forEach(a=>a.addEventListener('click',saveSignupDraft));
@@ -813,9 +868,11 @@ if(!u)return warn('No Project Check account was found for that email. Use "Creat
 if(u.pass!==undefined){if(u.pass!==pass)return warn('Incorrect password.');let salt=randomSaltHex();u.salt=salt;u.passHash=await hashPassword(pass,salt);delete u.pass}
 else if(await hashPassword(pass,u.salt)!==u.passHash)return warn('Incorrect password.');
 state.user={id:u.id,email:u.email};save();closeAuthModal(d,previousBodyOverflow);syncAuth();route('dashboard')};
-d.querySelector('#createBtn').onclick=async()=>{
+let createAccountBusy=false;
+const submitCreateAccount=async()=>{
 let name=d.querySelector('#caName').value.trim(),company=d.querySelector('#caCompany').value.trim(),companyAddress=normaliseCompanyAddress(d.querySelector('#caCompanyAddress').value),email=d.querySelector('#caEmail').value.trim().toLowerCase(),pass=d.querySelector('#caPass').value;
-if(!name||!company||!companyAddress)return warn('Enter your full name, company name and company address.');
+const canPrefillCompany=!companyPathIsNo()&&Boolean(d.querySelector('#caCompanyNumber').value.trim());
+if(!name||((!company||!companyAddress)&&!canPrefillCompany))return warn(companyPathIsNo()?'Enter your full name, business name and trading address.':'Enter your full name, company name and company address.');
 if(!email||!d.querySelector('#caEmail').checkValidity())return warn('Enter a valid business email.');
 if(isPersonalEmail(email))return warn('Please use your business email address.');
 {const problem=passwordProblem(pass);if(problem)return warn(PASSWORD_RULE_TEXT+' '+problem)}
@@ -841,6 +898,10 @@ if(soleTrader){
  if(checked.outcome==='invalid')return warn('Enter a valid company number, for example 12345678, SC123456 or NI123456.');
  if(checked.outcome==='not_found')return warn('We could not find that company number at Companies House. Please check it and try again.');
  if(checked.outcome==='blocked')return warn('This company is listed as '+companyStatusLabel(checked.status||'not active')+' at Companies House, so an account cannot be created with this company number.');
+ if(companyPathIsNo()||checked.number!==normaliseCompanyNumber(d.querySelector('#caCompanyNumber').value)||!['verified','unverified'].includes(checked.outcome))return warn('Your company details changed while checking. Please check them and press Create account again.');
+ company=d.querySelector('#caCompany').value.trim();
+ companyAddress=normaliseCompanyAddress(d.querySelector('#caCompanyAddress').value);
+ if(!company||!companyAddress)return warn('Enter your full name, company name and company address.');
  companyNumber=checked.number;
  companyCheckState=checked.outcome==='verified'?'verified':'unverified';
  companyStatus=checked.status||null;
@@ -856,6 +917,8 @@ if(window.ProjectCheckPlatform?.enabled){
 }
 let salt=randomSaltHex(),u={id:crypto.randomUUID(),email,name,company,companyAddress,mobile,salt,passHash:await hashPassword(pass,salt),termsAcceptedAt:now(),marketingConsent};
 try{sessionStorage.removeItem(SIGNUP_DRAFT_KEY)}catch(e){}state.users.push(u);state.user={id:u.id,email:u.email};save();closeAuthModal(d,previousBodyOverflow);syncAuth();route('dashboard')};
+d.querySelector('#createBtn').onclick=async()=>{if(createAccountBusy)return;createAccountBusy=true;try{await submitCreateAccount()}finally{createAccountBusy=false}};
+
 }
 // Business Terms & Conditions — 22-section live draft. This array and
 // termsPage() below mirror the static /terms page (terms.html). Square-bracketed
