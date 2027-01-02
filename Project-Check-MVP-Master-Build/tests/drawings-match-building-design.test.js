@@ -401,6 +401,6 @@ test('cache-bust strings for every changed file on every page that loads them', 
   for (const f of ['index.html', 'stage-2.html', 'pricing.html', 'privacy.html', 'terms.html']) {
     const html = read(f);
     for (const js of ['drawing.js', 'background-checks.js', 'building-layout.js']) assert(html.includes(`${js}?v=fire-restore-20270102`), `${f} ${js}`);
-    assert(html.includes('app.js?v=signup-20270102b'), `${f} app.js`);
+    assert(html.includes('app.js?v=company-20270102b'), `${f} app.js`);
   }
 });

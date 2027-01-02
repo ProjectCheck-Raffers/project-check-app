@@ -2196,3 +2196,21 @@ body:has(.signup-layout) .home-footer{max-width:1180px}
 .legal-back{display:inline-flex;align-items:center;text-decoration:none;background:#207a3d;border-color:#207a3d;color:#fff}
 .legal-business-use{border:1px solid #cfe6d6;background:#f4faf5;border-radius:12px;padding:18px 20px;margin-bottom:8px}
 .legal-business-use h2{border-top:0;padding-top:0;margin-top:0}
+
+/* Companies House check at sign-up (preview, 2 Jan 2027) */
+.company-number-choice{border:0;margin:0 0 6px;padding:0;min-width:0}
+.company-number-choice legend{font-size:14px;font-weight:600;color:#101828;padding:0;margin:0 0 8px}
+.company-number-options{display:flex;flex-wrap:wrap;gap:10px}
+.company-number-option{display:flex;align-items:center;gap:8px;border:1px solid #dfe3e1;border-radius:12px;padding:11px 14px;font-size:14px;font-weight:500;color:#101828;cursor:pointer;background:#fff}
+.company-number-option:has(input:checked){border-color:#207a3d;background:#f1f8f3}
+.company-number-option input{accent-color:#207a3d;width:18px;height:18px;margin:0}
+.company-number-row{display:flex;gap:10px;align-items:stretch}
+.company-number-row input{flex:1 1 auto;min-width:0;text-transform:uppercase}
+.company-number-row input::placeholder{text-transform:none}
+.company-number-row .btn{flex:0 0 auto;margin:0;white-space:nowrap}
+.company-check-result{margin:8px 0 0;font-size:14px;line-height:1.45}
+.company-check-result.is-ok{color:#207a3d;font-weight:600}
+.company-check-result.is-bad{color:#b42318}
+.company-check-result.is-note,.company-check-result.is-pending{color:#667085}
+#caCompanyNumberBlock[hidden],#caSoleTraderRow[hidden]{display:none}
+@media (max-width:480px){.company-number-options{flex-direction:column}.company-number-option{width:100%;box-sizing:border-box}}

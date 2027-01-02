@@ -163,10 +163,12 @@ async function updatePassword(password){
  const {data:{session},error:se}=await client.auth.getSession();assert(se);if(!session)throw new Error("This password recovery link is invalid or has expired.");
  const {data,error}=await client.auth.updateUser({password});assert(error);recoveryPending=false;return data.user;
 }
-async function signUp({email,password,name,company,companyAddress,mobile,marketingConsent,captchaToken}){
+async function signUp({email,password,name,company,companyAddress,mobile,marketingConsent,captchaToken,companyNumber,companyCheck,companyStatus}){
 if(!enabled)throw new Error("Platform is not configured");
 email=String(email||"").trim().toLowerCase();
 const metadata={full_name:name,company_name:company,company_address:companyAddress,mobile_number:mobile,marketing_consent:Boolean(marketingConsent)};
+// Companies House check result, kept in the user's auth metadata (no profiles column needed).
+if(['verified','unverified','sole_trader'].includes(companyCheck)){metadata.company_check=companyCheck;metadata.company_number=companyCheck==='sole_trader'?null:(companyNumber||null);metadata.company_status=companyCheck==='sole_trader'?null:(companyStatus||null)}
 
 const signUpOptions={data:metadata,emailRedirectTo:window.location.origin};if(captchaToken)signUpOptions.captchaToken=captchaToken;
 const {data,error}=await client.auth.signUp({email,password,options:signUpOptions});assert(error);
