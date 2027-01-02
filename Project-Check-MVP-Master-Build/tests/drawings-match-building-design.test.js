@@ -225,7 +225,7 @@ test('Stage 1 PDF: no fire exits and no note for an unconfirmed design', async (
   assert(captured.svgs[0].includes('>R1<') && captured.svgs[0].includes('>P1<'), 'doors still drawn');
 });
 
-test('unconfirmed design, design being edited, and open canopies show no automatic fire exits on any drawing', () => {
+test('unconfirmed design, design being edited, and non-industrial use show no automatic fire exits on any drawing', () => {
   const ctx = loadApp(), p = confirmedDesign(ctx);
   const everywhere = () => [
     ctx.buildingDrawingForScreen(stage1Copy(ctx, p), { stage1: true, designProject: p }),
@@ -236,10 +236,8 @@ test('unconfirmed design, design being edited, and open canopies show no automat
   assert(!/FE Fire exit|data-fire-exit|>FE\d</.test(everywhere()) && !everywhere().includes(NOTE), 'unconfirmed');
   p.buildingDesign = { status: 'confirmed', sourceFingerprint: ctx.run('buildingDesignFingerprint(state.projects[0],state.projects[0].geometry)'), editing: true };
   assert(!/FE Fire exit|data-fire-exit|>FE\d</.test(everywhere()) && !everywhere().includes(NOTE), 'Edit Building Design clicked');
-  const ctx2 = loadApp(), q = confirmedDesign(ctx2, { buildingUse: 'Sports hall', buildingType: 'Service-yard canopy' });
-  assert(!/FE Fire exit|data-fire-exit|>FE\d</.test(ctx2.buildingDrawingForScreen(stage1Copy(ctx2, q), { stage1: true, designProject: q })), 'open canopy');
-  const ctx3 = loadApp(), sports = confirmedDesign(ctx3, { buildingUse: 'Sports hall' });
-  assert(/FE Fire exit/.test(ctx3.buildingDrawingForScreen(stage1Copy(ctx3, sports), { stage1: true, designProject: sports })), 'enclosed sports building');
+  const ctx2 = loadApp(), q = confirmedDesign(ctx2, { buildingUse: 'Sports hall' });
+  assert(/FE Fire exit|data-fire-exit|>FE\d</.test(ctx2.buildingDrawingForScreen(stage1Copy(ctx2, q), { stage1: true, designProject: q })), 'non-industrial enclosed building now shows fire exits (1 Jan 2027)');
 });
 
 test('Left/Right of bay choices and the roller-side choice show identically on the Stage 1 drawing, the Stage 2 drawing and the card', () => {
@@ -402,8 +400,6 @@ test('the one agreed wording replaces the old general note everywhere', () => {
 test('cache-bust strings for every changed file on every page that loads them', () => {
   for (const f of ['index.html', 'stage-2.html', 'pricing.html', 'privacy.html', 'terms.html']) {
     const html = read(f);
-    for (const js of ['drawing.js', 'background-checks.js']) assert(html.includes(`${js}?v=fire-exits-20270101a`), `${f} ${js}`);
-    assert(html.includes('app.js?v=fire-exits-20270101a'), f + ' app.js');
-    assert(html.includes('building-layout.js?v=fire-exits-20270101a'), f + ' building-layout.js');
+    for (const js of ['drawing.js', 'background-checks.js', 'building-layout.js', 'app.js']) assert(html.includes(`${js}?v=fire-restore-20270102`), `${f} ${js}`);
   }
 });

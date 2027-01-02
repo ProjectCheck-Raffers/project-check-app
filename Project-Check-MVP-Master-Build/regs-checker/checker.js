@@ -39,7 +39,7 @@
     var n = num(f.regsTempDays);
     if (n !== null) return n;
     if (f.buildingDuration === '28 days or less') return 28;
-    return ['Up to 1 year', 'Longer than 1 year', 'Permanent', 'Less than 1 year', 'More than 1 year', 'Permanently'].indexOf(f.buildingDuration) !== -1 ? Infinity : null;
+    return ['Up to 1 year', 'Longer than 1 year', 'Permanent'].indexOf(f.buildingDuration) !== -1 ? Infinity : null;
   }
 
   function inputs(p) {

@@ -151,10 +151,13 @@ test('a failing or throwing platform delete keeps the document, shows an error a
 test('Your project panel no longer offers uploads or deletes, and keeps earlier files stored', () => {
   // 29 Dec 2026: uploads only happen in Stage 2. Files uploaded earlier in Stage 1 stay stored.
   const { ctx, p } = setup({ enabled: true, deleteProjectDocument: async () => {} });
-  // 30 Dec 2026: Your Project has no documents section at all.
-  const page = ctx.run(`yourProjectMarkup(state.projects[0])`);
-  assert(!page.includes('Your documents') && !page.includes('ypUploads'));
-  assert(!page.includes('data-yp-delete') && !page.includes('data-yp-upload') && !page.includes('type="file"'));
+  const panel = ctx.run('yourProjectUploadPanel()');
+  assert(panel.includes('Got drawings or planning documents? You can upload them in Stage 2 for us to check.'));
+  assert(!panel.includes('data-yp-delete') && !panel.includes('data-yp-upload') && !panel.includes('type="file"'));
+  ctx.run(`yourProject("${ID}")`);
+  const uploads = ctx.app.querySelector('#ypUploads');
+  assert(uploads.innerHTML.includes('Got drawings or planning documents? You can upload them in Stage 2 for us to check.'));
+  assert(!uploads.innerHTML.includes('type="file"'));
   assert.deepStrictEqual(names(p), ['plan-a.pdf', 'photo-b.png', 'old-c.pdf']);
 });
 

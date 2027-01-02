@@ -105,7 +105,7 @@ test('unread drawings give plain messages and are detected for the Stage 1 line'
 });
 
 test('Stage 1 pages never contain the figures panel; Stage 2 pages do', () => {
-  ['yourProjectMarkup', 'stage1Workspace', 'stage1ReportLines', 'stage1ReportMarkup', 'projectDocuments'].forEach(name => {
+  ['yourProjectUploadPanel', 'stage1Workspace', 'stage1ReportLines', 'stage1ReportMarkup', 'projectDocuments'].forEach(name => {
     assert.doesNotMatch(body(name), /drawingReadingHost|drawingReading\.panelInner|stage2SpottedMarkup/, name + ' must not show reading figures');
   });
   ['stage2EvidencePanelHTML', 'stage2WindSnowMarkup', 'stage2PackSections'].forEach(name => {

@@ -49,9 +49,7 @@ const ID = '11111111-2222-4333-8444-555555555555';
 function baseProject(facts = {}) {
   return {
     id: ID, owner: 'u1', name: 'Example project', address: '1 Example Road, AB1 2CD', postcode: 'AB1 2CD', status: 'Active', stage: 'Stage 1',
-    facts: Object.assign({ role: 'Owner', buildingUse: 'Warehousing and general storage', buildingType: 'Free-standing building', length: '50', width: '30', height: '6', roofPitch: '10',
-      // Steel path with the questions before heating answered, so heating is the next question on the page.
-      buildingDuration: 'Permanently', base: 'Concrete slab', adjacentExistingBuilding: 'No — stands clear of other buildings' }, facts),
+    facts: Object.assign({ role: 'Owner', buildingUse: 'Warehousing and general storage', buildingType: 'Free-standing building', length: '50', width: '30', height: '6', roofPitch: '10' }, facts),
     stage2: {}, evidence: [], quotes: [], history: [], risks1: [], actions1: [], risks2: [], actions2: [], uploads: { s1: 0, s2: 0 }, stage1Complete: false, stage2Complete: false
   };
 }
