@@ -2122,7 +2122,7 @@ a.brand{text-decoration:none;color:var(--ink)}
 
 /* Create account page, 2 Jan 2027 preview. Matches the approved Figma design.
    Desktop (>=900px): two-column card, soft-green brand panel left, form right.
-   Below 900px: one column, B2B notice under the heading. Sign-in is unchanged. */
+   Below 900px: one column, B2B notice under the heading. Sign-in and password recovery share this layout. */
 .signup-brand[hidden]{display:none}
 .signup-brand{display:none}
 .signup-b2b-inline{display:none}
@@ -2131,9 +2131,9 @@ a.brand{text-decoration:none;color:var(--ink)}
 .signup-pair{display:grid;grid-template-columns:1fr;gap:0}
 .signin-screen #authPanelCreate .field textarea{display:block;width:100%;min-height:112px;padding:14px 16px;border:1px solid #dfe3e1;border-radius:12px;background:#fff;font:400 16px/1.45 Inter,Segoe UI,Arial,sans-serif;color:#101828;resize:vertical;box-sizing:border-box}
 .signin-screen #authPanelCreate .field textarea::placeholder{color:#98a2b3;opacity:1}
-.signin-screen #authPanelCreate .pw-toggle[data-label]{width:auto;padding:0 12px;gap:6px;color:#475467;font-size:14px}
-.signin-screen #authPanelCreate .pw-toggle[data-label] svg{width:20px;height:20px}
-.signin-screen #authPanelCreate .password-field input{padding-right:92px}
+.signin-screen :is(#authPanelCreate,#authPanelSignin) .pw-toggle[data-label]{width:auto;padding:0 12px;gap:6px;color:#475467;font-size:14px}
+.signin-screen :is(#authPanelCreate,#authPanelSignin) .pw-toggle[data-label] svg{width:20px;height:20px}
+.signin-screen :is(#authPanelCreate,#authPanelSignin) .password-field input{padding-right:92px}
 .pw-toggle-label{font-weight:500}
 .signup-b2b{background:#f1f8f3;border:1px solid #d7eadc;border-radius:14px;padding:16px 18px}
 .signup-b2b p{margin:0}
@@ -2158,7 +2158,7 @@ a.brand{text-decoration:none;color:var(--ink)}
 .signin-screen.signup-layout .auth-banner,
 .signin-screen.signup-layout .auth-panel{grid-column:2}
 .signin-screen.signup-layout .auth-banner{padding:24px 48px 0}
-.signin-screen.signup-layout #authPanelCreate{grid-column:2;border:0;border-radius:0;box-shadow:none;padding:44px 48px 36px;background:#fff}
+.signin-screen.signup-layout .auth-panel{grid-column:2;border:0;border-radius:0;box-shadow:none;padding:44px 48px 36px;background:#fff}
 .signin-screen.signup-layout .auth-b2b-notice{display:none}
 .signin-screen.signup-layout .signup-b2b-inline{display:none}
 .signup-brand-logo{width:210px;height:auto;mix-blend-mode:multiply;margin:0 0 36px}
@@ -2179,6 +2179,16 @@ a.brand{text-decoration:none;color:var(--ink)}
 .signin-screen.signup-layout .signup-pair .field{margin:16px 0}
 .signin-screen.signup-layout #createBtn{margin-top:8px}
 body:has(.signup-layout) .home-footer{max-width:1180px}
+}
+
+/* Sign-in and recovery details within the shared layout */
+.signin-screen.signup-layout .auth-panel:not(#authPanelCreate) .auth-badge{display:none}
+@media (max-width:899px){
+.signin-screen.signup-layout .auth-panel:not(#authPanelCreate) .auth-intro p{display:block;text-align:left;font-size:15px;line-height:1.45}
+.signin-screen.signup-layout .auth-panel:not(#authPanelCreate) .auth-intro h2{margin-bottom:8px}
+}
+@media (min-width:900px){
+.signin-screen.signup-layout #signupBrand .signup-benefits{margin-bottom:36px}
 }
 
 /* Terms and Privacy: back to create account */
