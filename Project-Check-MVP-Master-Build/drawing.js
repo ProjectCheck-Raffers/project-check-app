@@ -2,7 +2,9 @@
 // Project Check — preliminary drawing renderer.
 // Standard buildings: reads the saved Building Design geometry (building-layout.js
 // buildingDesignSourceGeometry) so the report matches the Plan / A / B / C / D views.
-// Canopy: consumes buildGeometry(p) from geometry.js. No geometry/business logic lives here —
+// Canopy and aluminium buildings use the same renderer and the same saved Building Design settings
+// (exact pitch, walls, frame). renderCanopyDrawingSVG below is the old fixed 10° sheet and is no longer
+// used for reports or PDFs. No geometry/business logic lives here —
 // this file can be swapped for a better rendering/CAD engine later without touching
 // the geometry model or the customer journey (see Sprint 2 note 12).
 //
@@ -134,7 +136,7 @@ function pcTitleBlock(p, tbX, tbY, tbW, tbH) {
     ${logoBlock}
     <text x="${textX}" y="${tbY + 18}" font-size="8" font-weight="700" fill="${PC_INK}">${pcEscXml(p.name || 'Project')}</text>
     <text x="${textX}" y="${tbY + 30}" font-size="${address.length > 62 ? 5.4 : 6.5}" fill="${PC_DIM}">${pcEscXml(address)}</text>
-    <text x="${textX}" y="${tbY + 44}" font-size="6.5" fill="${PC_DIM}">Drawing: Preliminary plan &amp; elevations</text>
+    <text x="${textX}" y="${tbY + 44}" font-size="6.5" fill="${PC_DIM}">Drawing: ${pcDrawingTitleName(p)}plan &amp; elevations</text>
     <text x="${textX}" y="${tbY + 56}" font-size="6.5" fill="${PC_DIM}">Ref: ${ref}</text>
     <text x="${textX}" y="${tbY + 68}" font-size="6.5" fill="${PC_DIM}">Date: ${new Date().toLocaleDateString('en-GB')}</text>
     <text x="${textX}" y="${tbY + 80}" font-size="6.5" fill="${PC_DIM}">Status: ${stageLabel} — preliminary</text>
@@ -156,12 +158,13 @@ function pcTitleBlockNarrow(p, geom, tbX, tbY, tbW, tbH, opts, hasFireExits) {
     <line x1="${textX - 10}" y1="${tbY + 6}" x2="${textX - 10}" y2="${tbY + 90}" stroke="${PC_INK}" stroke-width=".6"/>${logo}
     <text x="${textX}" y="${tbY + 17}" font-size="${PC_NARROW_TB.name}" font-weight="700" fill="${PC_INK}">${pcEscXml(name)}</text>
     <text x="${textX}" y="${tbY + 29}" font-size="${fs}" fill="${PC_DIM}">${pcEscXml(address)}</text>
-    ${line(0, 'Drawing: Preliminary plan &amp; elevations')}${line(1, 'Ref: ' + ref)}${line(2, 'Date: ' + new Date().toLocaleDateString('en-GB'))}${line(3, 'Status: ' + stageLabel + ' — preliminary')}
+    ${line(0, 'Drawing: ' + pcDrawingTitleName(p) + 'plan &amp; elevations')}${line(1, 'Ref: ' + ref)}${line(2, 'Date: ' + new Date().toLocaleDateString('en-GB'))}${line(3, 'Status: ' + stageLabel + ' — preliminary')}
     <text x="${tbX + 8}" y="${tbY + 106}" font-size="${fs}" font-weight="700" fill="#a15c00">Not for construction. Not structurally verified.</text>
     <line x1="${tbX + 6}" y1="${tbY + 114}" x2="${tbX + tbW - 6}" y2="${tbY + 114}" stroke="${PC_INK}" stroke-width=".4"/>`;
-  return top + pcDesignLegendNarrow(geom, tbX + 10, tbY + 120, hasFireExits);
+  return top + pcDesignLegendNarrow(geom, tbX + 10, tbY + 120, hasFireExits, p);
 }
-function pcDesignLegendNarrow(geom, x, y, hasFireExits) {
+function pcDesignLegendNarrow(geom, x, y, hasFireExits, p) {
+  if (p && pcDrawingMode(p) !== 'steel') return pcModeLegendNarrow(p, geom, x, y, hasFireExits);
   const showFire = !!hasFireExits || geom.doors.some(d => d && d.type === 'fireExit'), fs = PC_NARROW_TB.detail, c2 = 124, rh = 14;
   const panels = geom.solarArrays.reduce((t, a) => t + Math.max(1, Math.floor(Number(a.columns) || 1)) * Math.max(1, Math.floor(Number(a.rows) || 1)), 0);
   const roofLine = `Roof: ${geom.skylights.length} skylight${geom.skylights.length === 1 ? '' : 's'} · ${geom.solarArrays.length} solar array${geom.solarArrays.length === 1 ? '' : 's'}${panels ? ' (' + panels + ' panels)' : ''}`;
@@ -196,7 +199,7 @@ function buildingDrawingSVG(p, opts) {
   const geom = buildGeometry(p);
   const w = geom.width, l = geom.length, h = geom.eaveHeight;
   if (!w || !l || !h) return '';
-  if (geom.structureType === 'canopy') return renderCanopyDrawingSVG(p, geom);
+  // Canopies and aluminium buildings use the same report renderer as steel (pcReportDesignGeometry keeps their exact pitch and ridge).
   const design = pcReportDesignGeometry(p, geom);
   // opts.designProject: the real saved project, when the caller passes a modified copy of it (the Stage 1
   // report overrides a few facts). Fire exits, bays and gable posts always come from the real project.
@@ -237,11 +240,11 @@ const PC_DESIGN_VIEWS = [
 const PC_WINDOW = '#3a8fb7', PC_SKY = '#7cc4e4', PC_SOLAR = '#1d3f8f';
 
 function pcWallLength(geom, wall) { return wall === 'front' || wall === 'back' ? Number(geom.width) || 0 : Number(geom.length) || 0; }
-function pcOpeningKind(d) { return d?.type === 'window' ? 'window' : d?.type === 'roller' ? 'roller' : d?.type === 'fireExit' ? 'fire' : d?.subtype === 'double' ? 'double' : 'personnel'; }
+function pcOpeningKind(d) { return d?.type === 'window' ? 'window' : d?.type === 'roller' ? (d.subtype === 'pvc-sliding' ? 'sliding' : 'roller') : d?.type === 'fireExit' ? 'fire' : d?.subtype === 'double' ? 'double' : 'personnel'; }
 function pcPlanRef(d) {
   const n = String(d?.ref || '').match(/\d+/)?.[0] || '';
   const k = pcOpeningKind(d);
-  return k === 'fire' ? String(d.ref || 'FE') : k === 'window' ? 'W' + n : k === 'roller' ? 'RD' + n : k === 'double' ? 'DD' + n : 'PD' + n;
+  return k === 'fire' ? String(d.ref || 'FE') : k === 'window' ? 'W' + n : k === 'roller' ? 'RD' + n : k === 'sliding' ? 'SD' + n : k === 'double' ? 'DD' + n : 'PD' + n;
 }
 function pcFootprintAngle(p) {
   const facts = typeof projectFacts === 'function' ? projectFacts(p) : (p?.facts || {});
@@ -295,7 +298,7 @@ function pcPlanOpening(d, geom, x, y, pw, ph, lane, narrow) {
   let sym = '', doorLeaf = 0;
   if (k === 'window') {
     sym = `<line x1="${f(x1 + nx * 1.5)}" y1="${f(y1 + ny * 1.5)}" x2="${f(x2 + nx * 1.5)}" y2="${f(y2 + ny * 1.5)}" stroke="${PC_WINDOW}" stroke-width="1"/><line x1="${f(x1 + nx * 3)}" y1="${f(y1 + ny * 3)}" x2="${f(x2 + nx * 3)}" y2="${f(y2 + ny * 3)}" stroke="${PC_WINDOW}" stroke-width="1"/>`;
-  } else if (k === 'roller') {
+  } else if (k === 'roller' || k === 'sliding') {
     sym = `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="${PC_INK}" stroke-width="3.2"/>`;
   } else {
     const colour = k === 'fire' ? PC_GREEN : PC_INK, leaf = Math.min(7, Math.max(3, Math.hypot(x2 - x1, y2 - y1)));
@@ -357,17 +360,24 @@ function pcDesignPlanPanel(p, geom, fireExits, slotX, slotY, maxW, maxH, opts) {
   let frames = '';
   const lengthBay = pcBayInfo(p, geom, 'right');
   for (let i = 1; i < lengthBay.count; i++) { const xx = x + pw * i / lengthBay.count; frames += `<line x1="${f(xx)}" y1="${f(y)}" x2="${f(xx)}" y2="${f(y + ph)}" stroke="${PC_GREEN}" stroke-width=".6" stroke-dasharray="2,1.5"/>`; }
+  // Canopy / aluminium buildings: posts on every frame line; a canopy's open sides are dashed and its walls solid.
+  const planMode = pcDrawingMode(p), canopyWalls = planMode === 'canopy' ? pcCanopySettings(p).walls : null;
+  let modePosts = '';
+  if (planMode !== 'steel') {
+    const pz = nw ? 4 : 3.2, postFill = planMode === 'canopy' && pcCanopySettings(p).frame !== 'aluminium' ? PC_INK : PC_ALU;
+    for (let i = 0; i <= lengthBay.count; i++) [y, y + ph].forEach(yy => { modePosts += `<rect x="${f(x + pw * i / lengthBay.count - pz / 2)}" y="${f(yy - pz / 2)}" width="${f(pz)}" height="${f(pz)}" fill="${postFill}" data-report-post="1"/>`; });
+  }
   // Gable posts on the plan edges (front on the right, back on the left), as on the Building Design plan.
   {
     const W = Number(geom.width) || 1, tick = nw ? 6 : 8;
-    ['back', 'front'].forEach(wall => pcColumnPositions(p, geom, wall).slice(1, -1).forEach(c => {
+    ['back', 'front'].forEach(wall => (planMode === 'aluminium' || (canopyWalls && !canopyWalls[wall]) ? [] : pcColumnPositions(p, geom, wall).slice(1, -1)).forEach(c => {
       const yy = wall === 'back' ? y + ph * (1 - c.metres / W) : y + ph * c.metres / W, x1 = wall === 'back' ? x : x + pw - tick;
       frames += `<line x1="${f(x1)}" y1="${f(yy)}" x2="${f(x1 + tick)}" y2="${f(yy)}" stroke="${PC_GREEN}" stroke-width="${c.adjusted ? .9 : .6}"/>`;
     }));
   }
   const openings = geom.doors.concat(fireExits);
   const lanes = pcPlanLanes(openings, geom, x, y, pw, ph, nw);
-  const order = { window: 0, personnel: 1, double: 1, fire: 1, roller: 2 };
+  const order = { window: 0, personnel: 1, double: 1, fire: 1, roller: 2, sliding: 2 };
   const openingSvg = openings.slice().sort((a, b) => (order[pcOpeningKind(a)] || 0) - (order[pcOpeningKind(b)] || 0)).map(d => pcPlanOpening(d, geom, x, y, pw, ph, lanes[d.ref + '|' + d.wall + '|' + d.offset] || 0, nw)).join('');
   const solar = geom.solarArrays.map(a => pcPlanRoofItem(a, geom, x, y, pw, ph, 'solar')).join('');
   const skylights = geom.skylights.map(s => pcPlanRoofItem(s, geom, x, y, pw, ph, 'skylight')).join('');
@@ -376,7 +386,12 @@ function pcDesignPlanPanel(p, geom, fireExits, slotX, slotY, maxW, maxH, opts) {
   const north = `<g><circle cx="${nx}" cy="${ny}" r="6" fill="#ffffff" stroke="${PC_DIM}" stroke-width=".6"/><text x="${nx}" y="${ny - 1}" font-size="4.6" font-weight="700" text-anchor="middle" fill="${PC_GREEN}">N</text><text x="${nx}" y="${ny + 4}" font-size="4.6" text-anchor="middle" fill="${PC_INK}">↑</text></g>`;
   const cx = x + pw / 2, cy = y + ph / 2;
   const axis = `<g transform="rotate(${Math.round(angle)} ${f(cx)} ${f(cy)})"><line x1="${f(cx)}" y1="${f(cy - 6)}" x2="${f(cx)}" y2="${f(cy + 8)}" stroke="${PC_GREEN}" stroke-width=".9"/><path d="M${f(cx)} ${f(cy - 10)} l-2.5 5 h5 z" fill="${PC_GREEN}"/></g>`;
-  const svg = `<rect x="${f(x)}" y="${f(y)}" width="${f(pw)}" height="${f(ph)}" fill="#ffffff" stroke="${PC_INK}" stroke-width="1.4"/>${frames}${solar}${skylights}${openingSvg}${axis}${north}
+  let outline = `<rect x="${f(x)}" y="${f(y)}" width="${f(pw)}" height="${f(ph)}" fill="#ffffff" stroke="${PC_INK}" stroke-width="1.4"/>`;
+  if (canopyWalls) {
+    const edges = { front: [x + pw, y, x + pw, y + ph], back: [x, y, x, y + ph], left: [x, y, x + pw, y], right: [x, y + ph, x + pw, y + ph] };
+    outline = `<rect x="${f(x)}" y="${f(y)}" width="${f(pw)}" height="${f(ph)}" fill="#ffffff" stroke="none"/>` + ['front', 'right', 'back', 'left'].map(w => `<line x1="${f(edges[w][0])}" y1="${f(edges[w][1])}" x2="${f(edges[w][2])}" y2="${f(edges[w][3])}" stroke="${PC_INK}" stroke-width="${canopyWalls[w] ? 1.6 : .9}"${canopyWalls[w] ? '' : ' stroke-dasharray="3,2"'} data-report-edge="${w}" data-side="${canopyWalls[w] ? 'wall' : 'open'}"/>`).join('');
+  }
+  const svg = `${outline}${frames}${modePosts}${solar}${skylights}${openingSvg}${axis}${north}
     ${pcDimLine(x, y - (nw ? 28 : 17), x + pw, y - (nw ? 28 : 17))}<text x="${f(x + pw / 2)}" y="${f(y - (nw ? 31 : 20))}" font-size="${nw ? 8 : 6.5}" text-anchor="middle" fill="${PC_DIM}">${L} m length</text>
     ${pcDimLine(x - (nw ? 32 : 18), y, x - (nw ? 32 : 18), y + ph)}<text x="${f(x - (nw ? 35 : 21))}" y="${f(y + ph / 2)}" font-size="${nw ? 8 : 6.5}" text-anchor="middle" fill="${PC_DIM}" transform="rotate(-90 ${f(x - (nw ? 35 : 21))} ${f(y + ph / 2)})">${W} m width</text>
     <text x="${slotX + maxW / 2}" y="${slotY + maxH + (nw ? 14 : 24)}" font-size="${nw ? PC_NARROW.capTitle : 9}" text-anchor="middle" fill="${PC_INK}" font-weight="700">PLAN</text>
@@ -404,6 +419,7 @@ function pcElevationOpening(d, geom, x0, x1, yFloor, yEave, len, lab) {
   const x = x0 + (Number(d.offset) || 0) * sx, y = yFloor - bottom - h;
   let body;
   if (k === 'window') body = `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="#eaf5fb" stroke="${PC_WINDOW}" stroke-width=".7"/><line x1="${f(x + w / 2)}" y1="${f(y)}" x2="${f(x + w / 2)}" y2="${f(y + h)}" stroke="${PC_WINDOW}" stroke-width=".4"/><line x1="${f(x)}" y1="${f(y + h / 2)}" x2="${f(x + w)}" y2="${f(y + h / 2)}" stroke="${PC_WINDOW}" stroke-width=".4"/>`;
+  else if (k === 'sliding') { body = `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="${PC_PVC}" stroke="${PC_GREEN}" stroke-width=".9"/>`; for (let i = 1; i <= 3; i++) body += `<line x1="${f(x + w / 2 * i / 4)}" y1="${f(y)}" x2="${f(x + w / 2 * i / 4)}" y2="${f(y + h)}" stroke="${PC_GREEN}" stroke-width=".3"/><line x1="${f(x + w / 2 + w / 2 * i / 4)}" y1="${f(y)}" x2="${f(x + w / 2 + w / 2 * i / 4)}" y2="${f(y + h)}" stroke="${PC_GREEN}" stroke-width=".3"/>`; body += `<line x1="${f(x + w / 2)}" y1="${f(y)}" x2="${f(x + w / 2)}" y2="${f(y + h)}" stroke="${PC_GREEN}" stroke-width=".8"/>`; }
   else if (k === 'roller') { body = `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="#e3f1e6" stroke="${PC_GREEN}" stroke-width=".9"/>`; for (let i = 1; i <= 6; i++) body += `<line x1="${f(x + 1)}" y1="${f(y + i * h / 7)}" x2="${f(x + w - 1)}" y2="${f(y + i * h / 7)}" stroke="${PC_GREEN}" stroke-width=".35"/>`; }
   else body = pcLeafDoor(x, y, w, h, { double: k === 'double', fire: k === 'fire' });
   const label = k === 'fire' ? String(d.ref || 'FE') : String(d.ref || pcPlanRef(d));
@@ -422,6 +438,8 @@ function pcElevationOpening(d, geom, x0, x1, yFloor, yEave, len, lab) {
 }
 function pcDesignElevationPanel(p, geom, view, fireExits, slotX, slotY, maxW, maxH, opts) {
   opts = opts || {};
+  const designMode = pcDrawingMode(p);
+  if (designMode !== 'steel') return pcModeElevationPanel(p, geom, view, fireExits, slotX, slotY, maxW, maxH, opts, designMode);
   const wall = view.wall, len = Math.max(.1, pcWallLength(geom, wall));
   const eave = Math.max(.1, Number(geom.eaveHeight) || 0), ridge = Math.max(eave, Number(geom.ridgeHeight) || eave);
   const gable = wall === 'front' || wall === 'back', f = n => n.toFixed(1);
@@ -453,8 +471,134 @@ function pcDesignElevationPanel(p, geom, view, fireExits, slotX, slotY, maxW, ma
   return svg;
 }
 
+// ---- Canopy and aluminium buildings in the report drawings (1 Jan 2027) ----
+// Same saved Building Design settings as the Building Design page (building-layout.js): canopy frame, roof,
+// pitch and walls, and the aluminium building's 18° translucent PVC roof. Steel drawings never reach this code.
+function pcDrawingMode(p) {
+  try { return typeof buildingDesignMode === 'function' ? buildingDesignMode(p) : 'steel'; } catch (e) { return 'steel'; }
+}
+function pcCanopySettings(p) {
+  return typeof buildingDesignCanopySettings === 'function' ? buildingDesignCanopySettings(p) : { frame: 'steel', roof: 'pvc', hardRoofPitch5: false, walls: {} };
+}
+function pcModePitch(p) {
+  try { return typeof buildingDesignModePitch === 'function' ? buildingDesignModePitch(p) : null; } catch (e) { return null; }
+}
+const PC_PVC = '#d4ecdc', PC_ALU = '#8a94a3', PC_ALU_FILL = '#e6e9ee', PC_HARD = '#2f4a66';
+function pcModeSummary(p, geom) {
+  const mode = pcDrawingMode(p);
+  if (mode === 'canopy') {
+    const s = pcCanopySettings(p), walled = ['front', 'right', 'back', 'left'].filter(w => s.walls[w]), letters = { front: 'A', right: 'B', back: 'C', left: 'D' };
+    return `Canopy · ${s.frame === 'aluminium' ? 'Aluminium' : 'Steel'} frame · ${s.roof === 'hard' ? 'Hard' : 'PVC'} roof · Roof pitch ${pcModePitch(p)}° · ${walled.length ? 'Walls: ' + walled.map(w => letters[w]).join(', ') : 'No walls'}`;
+  }
+  const s = typeof buildingDesignAluminiumSettings === 'function' ? buildingDesignAluminiumSettings(p) : { roofCover: 'pvc', wallCladding: 'pvc', baySize: 5 };
+  const cover = s.roofCover === 'insulated-pvc' ? 'Insulated PVC' : 'PVC', clad = s.wallCladding === 'metal' ? 'metal sheet' : 'PVC';
+  return `Aluminium building · ${cover === 'PVC' && clad === 'PVC' ? 'PVC roof and walls' : cover + ' roof and ' + clad + ' walls'} · Roof pitch 18°`;
+}
+function pcModeSummaryShort(p, geom) {
+  const mode = pcDrawingMode(p);
+  if (mode === 'canopy') {
+    const s = pcCanopySettings(p), walled = ['front', 'right', 'back', 'left'].filter(w => s.walls[w]), letters = { front: 'A', right: 'B', back: 'C', left: 'D' };
+    return `Canopy · ${s.frame === 'aluminium' ? 'Aluminium' : 'Steel'} · ${s.roof === 'hard' ? 'Hard' : 'PVC'} roof · ${pcModePitch(p)}° · ${walled.length ? 'Walls ' + walled.map(w => letters[w]).join(', ') : 'No walls'}`;
+  }
+  const s = typeof buildingDesignAluminiumSettings === 'function' ? buildingDesignAluminiumSettings(p) : { baySize: 5 };
+  return `Aluminium building · PVC roof · 18° · ${s.baySize} m bays`;
+}
+// Legend for canopy / aluminium drawings: no skylight or solar key; SD PVC sliding door when drawn.
+function pcModeLegendItems(p, geom, hasFireExits) {
+  const mode = pcDrawingMode(p), doors = (geom.doors || []).filter(d => d && d.wall);
+  const has = fn => doors.some(fn);
+  const items = [['pd', mode === 'aluminium' ? 'PD Pedestrian door' : 'PD Personnel door']];
+  if (mode === 'canopy' && has(d => d.type === 'window')) items.push(['w', 'W Casement window']);
+  items.push(['rd', mode === 'aluminium' ? 'RD Steel roller door' : 'RD Roller door']);
+  if (mode === 'aluminium' && has(d => d.subtype === 'pvc-sliding')) items.push(['sd', 'SD PVC sliding door']);
+  if (hasFireExits || has(d => d.type === 'fireExit')) items.push(['fe', 'FE Fire exit']);
+  return items;
+}
+function pcModeLegendIcon(kind, x, y, narrow) {
+  const w = narrow ? 13 : 10, h = narrow ? 8 : 5, cy = y + (narrow ? 4 : 2.5);
+  if (kind === 'pd') return `<path d="M${x} ${y + h} L${x} ${y - (narrow ? 1 : 2)} L${x + (narrow ? 9 : 6)} ${y + h}" fill="none" stroke="${PC_INK}" stroke-width=".8"/>`;
+  if (kind === 'fe') return `<path d="M${x} ${y + h} L${x} ${y - (narrow ? 1 : 2)} L${x + (narrow ? 9 : 6)} ${y + h}" fill="none" stroke="${PC_GREEN}" stroke-width=".8"/>`;
+  if (kind === 'w') return `<line x1="${x}" y1="${cy - 1.5}" x2="${x + w}" y2="${cy - 1.5}" stroke="${PC_WINDOW}" stroke-width="1"/><line x1="${x}" y1="${cy + 1.5}" x2="${x + w}" y2="${cy + 1.5}" stroke="${PC_WINDOW}" stroke-width="1"/>`;
+  if (kind === 'sd') return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${PC_PVC}" stroke="${PC_GREEN}" stroke-width=".6"/><line x1="${x + w / 2}" y1="${y}" x2="${x + w / 2}" y2="${y + h}" stroke="${PC_GREEN}" stroke-width=".6"/>`;
+  return `<line x1="${x}" y1="${cy}" x2="${x + w}" y2="${cy}" stroke="${PC_INK}" stroke-width="3"/>`;
+}
+function pcModeLegend(p, geom, x, y, hasFireExits) {
+  const items = pcModeLegendItems(p, geom, hasFireExits), colW = 76, out = items.map((it, i) => {
+    const cx = x + (i % 3) * colW, cy = y + Math.floor(i / 3) * 9;
+    return `${pcModeLegendIcon(it[0], cx, cy, false)}<text x="${cx + 12}" y="${cy + 5}" font-size="5.5" fill="${PC_INK}">${pcEscXml(it[1])}</text>`;
+  }).join('');
+  return `<g data-report-legend="1">${out}<text x="${x}" y="${y + 24}" font-size="5.5" fill="${PC_DIM}">${pcEscXml(pcModeSummary(p, geom))}</text></g>`;
+}
+function pcModeLegendNarrow(p, geom, x, y, hasFireExits) {
+  const items = pcModeLegendItems(p, geom, hasFireExits), fs = PC_NARROW_TB.detail, c2 = 124, rh = 14;
+  const out = items.map((it, i) => {
+    const cx = x + (i % 2) * c2, cy = y + Math.floor(i / 2) * rh;
+    return `${pcModeLegendIcon(it[0], cx, cy, true)}<text x="${cx + 17}" y="${cy + 7}" font-size="${fs}" fill="${PC_INK}">${pcEscXml(it[1])}</text>`;
+  }).join('');
+  return `<g data-report-legend="1">${out}<text x="${x}" y="${y + 3 * rh + 8}" font-size="${fs}" fill="${PC_DIM}">${pcEscXml(pcModeSummaryShort(p, geom))}</text></g>`;
+}
+function pcModePitchArc(x0, yEave, cx, ridgeY, pitch, narrow) {
+  const run = cx - x0, rise = yEave - ridgeY;
+  if (!(run > 0 && rise > 0.5)) return '';
+  const f = n => n.toFixed(1), theta = Math.atan2(rise, run), r = Math.max(10, Math.min(22, run * .3)), ex = x0 + r * Math.cos(theta), ey = yEave - r * Math.sin(theta);
+  const fs = narrow ? PC_NARROW.label - 1 : 4.6, below = theta < .17;
+  return `<g data-report-pitch="${pcEscXml(pitch)}"><line x1="${f(x0)}" y1="${f(yEave)}" x2="${f(x0 + r + 12)}" y2="${f(yEave)}" stroke="${PC_DIM}" stroke-width=".5" stroke-dasharray="2,1.5"/><path d="M ${f(x0 + r)} ${f(yEave)} A ${f(r)} ${f(r)} 0 0 0 ${f(ex)} ${f(ey)}" fill="none" stroke="${PC_INK}" stroke-width=".7"/><text x="${f(x0 + r + 3)}" y="${f(below ? yEave + fs + 2 : yEave - 2)}" font-size="${fs}" font-weight="700" fill="${PC_INK}">${pcEscXml(pitch)}°</text></g>`;
+}
+function pcModeElevationPanel(p, geom, view, fireExits, slotX, slotY, maxW, maxH, opts, mode) {
+  const wall = view.wall, len = Math.max(.1, pcWallLength(geom, wall)), f = n => n.toFixed(1);
+  const eave = Math.max(.1, Number(geom.eaveHeight) || 0), ridge = Math.max(eave, Number(geom.ridgeHeight) || eave), gable = wall === 'front' || wall === 'back';
+  const canopy = mode === 'canopy', settings = canopy ? pcCanopySettings(p) : null, enclosed = canopy ? settings.walls[wall] === true : true;
+  const hard = canopy && settings.roof === 'hard', aluFrame = canopy ? settings.frame === 'aluminium' : true, pitch = pcModePitch(p);
+  const scale = Math.min((maxW - 30) / len, (maxH - 34) / ridge), dw = len * scale;
+  const x0 = slotX + (maxW - dw) / 2 + 8, x1 = x0 + dw, cx = (x0 + x1) / 2, yFloor = slotY + maxH - 14, yEave = yFloor - eave * scale, ridgeY = yFloor - ridge * scale;
+  const rise = Math.max(0, yEave - ridgeY), inset = Math.min(8, rise), roofColour = hard ? PC_HARD : PC_GREEN;
+  const cols = pcColumnPositions(p, geom, wall), xAt = m => x0 + dw * m / len;
+  let roof, wallRect = '', bays = '', caption = '';
+  const translucent = `fill="${PC_PVC}" fill-opacity="0.55"`;
+  if (gable) {
+    const apex = `M ${f(x0)} ${f(yEave)} L ${f(cx)} ${f(ridgeY)} L ${f(x1)} ${f(yEave)}`;
+    roof = canopy && !enclosed
+      ? `<path d="${apex}" fill="none" stroke="${roofColour}" stroke-width="2.2"/>`
+      : `<path d="${apex} Z" ${canopy ? `fill="${hard ? '#e3e8ee' : '#e3f1e6'}"` : translucent} stroke="${roofColour}" stroke-width=".9"/>`;
+  } else {
+    const path = `M ${f(x0)} ${f(yEave)} L ${f(x0 + inset)} ${f(ridgeY)} L ${f(x1 - inset)} ${f(ridgeY)} L ${f(x1)} ${f(yEave)} Z`;
+    roof = `<path d="${path}" ${canopy ? `fill="${hard ? '#e3e8ee' : '#e3f1e6'}"` : translucent} stroke="${roofColour}" stroke-width="${canopy && !enclosed ? 1.6 : .9}"/>`;
+    if (!canopy) cols.forEach((c, i) => { if (i === 0 || i === cols.length - 1) return; const x = xAt(c.metres), top = x0 + inset + (x - x0) * ((dw - 2 * inset) / dw); roof += `<line x1="${f(x)}" y1="${f(yEave)}" x2="${f(top)}" y2="${f(ridgeY)}" stroke="${PC_ALU}" stroke-width=".4"/>`; });
+  }
+  if (enclosed) wallRect = `<rect x="${f(x0)}" y="${f(yEave)}" width="${f(dw)}" height="${f(yFloor - yEave)}" fill="#ffffff" stroke="${PC_INK}" stroke-width="1.3"/>`;
+  const post = (x, n) => `<rect x="${f(x - 1.6)}" y="${f(yEave)}" width="3.2" height="${f(yFloor - yEave)}" fill="${aluFrame ? PC_ALU_FILL : '#ffffff'}" stroke="${aluFrame ? PC_ALU : PC_INK}" stroke-width=".7"/><rect x="${f(x - 3.4)}" y="${f(yFloor - 1.4)}" width="6.8" height="1.8" fill="${PC_INK}"/>${n ? `<circle cx="${f(x)}" cy="${f(yFloor + 8)}" r="3.4" fill="#ffffff" stroke="${PC_GREEN}" stroke-width=".6"/><text x="${f(x)}" y="${f(yFloor + 9.4)}" font-size="3.8" text-anchor="middle" fill="${PC_GREEN}">${n}</text>` : ''}`;
+  if (canopy && !enclosed) {
+    (gable ? [0, len] : cols.map(c => c.metres)).forEach((m, i) => { bays += post(xAt(m), i + 1); });
+    caption = `<text x="${f(cx)}" y="${f(yFloor + (gable ? 10 : 17))}" font-size="4.2" text-anchor="middle" fill="${PC_DIM}">Open side · posts and roof only</text>`;
+  } else if (!canopy) {
+    (gable ? [0, len] : cols.map(c => c.metres)).forEach(m => { const x = xAt(m); bays += `<rect x="${f(x - 1.6)}" y="${f(yEave)}" width="3.2" height="${f(yFloor - yEave)}" fill="${PC_ALU_FILL}" stroke="${PC_ALU}" stroke-width=".7"/>`; });
+  }
+  if (enclosed && (canopy || !gable)) cols.forEach((c, i) => {
+    const x = xAt(c.metres), edge = i === 0 || i === cols.length - 1;
+    if (canopy && !edge) bays += `<line x1="${f(x)}" y1="${f(yEave)}" x2="${f(x)}" y2="${f(yFloor)}" stroke="${c.adjusted ? PC_GREEN : '#d0d5dd'}" stroke-width="${c.adjusted ? .8 : .5}"/>`;
+    if (i < cols.length - 1) bays += `<text x="${f((x + xAt(cols[i + 1].metres)) / 2)}" y="${f(yFloor + 12)}" font-size="3.8" text-anchor="middle" fill="${PC_DIM}">B${i + 1} ${(cols[i + 1].metres - c.metres).toFixed(1)} m</text>`;
+  });
+  const lab = opts.narrow ? { placed: [] } : null;
+  const openings = enclosed
+    ? geom.doors.filter(d => d.wall === wall).map(d => pcElevationOpening(d, geom, x0, x1, yFloor, yEave, len, lab)).join('') + fireExits.filter(d => d.wall === wall).map(d => pcElevationOpening(d, geom, x0, x1, yFloor, yEave, len, lab)).join('')
+    : '';
+  const arc = gable ? pcModePitchArc(x0, yEave, cx, ridgeY, pitch, !!opts.narrow) : '';
+  return `<g data-report-view="${view.key}" data-wall="${wall}" data-mode="${mode}"${canopy ? ` data-side="${enclosed ? 'wall' : 'open'}"` : ''}>
+    ${wallRect}${roof}${bays}${openings}${arc}${caption}
+    ${pcGroundLine(x0 - 6, x1 + 6, yFloor)}
+    ${pcDimLine(x0, ridgeY - 9, x1, ridgeY - 9)}<text x="${f(cx)}" y="${f(ridgeY - 12)}" font-size="6" text-anchor="middle" fill="${PC_DIM}">${len.toFixed(1)} m overall ${gable ? 'width' : 'length'}</text>
+    <text x="${f(cx)}" y="${f(ridgeY - 2)}" font-size="4.4" font-weight="700" text-anchor="middle" fill="${PC_GREEN}">INDICATIVE RIDGE ${Number(geom.ridgeHeight || ridge).toFixed(2)} m</text>
+    ${pcDimLine(x0 - 9, yEave, x0 - 9, yFloor)}<text x="${f(x0 - 13)}" y="${f((yEave + yFloor) / 2)}" font-size="5.5" text-anchor="middle" fill="${PC_DIM}" transform="rotate(-90 ${f(x0 - 13)} ${f((yEave + yFloor) / 2)})">${eave.toFixed(1)} m eaves</text>
+    <text x="${slotX + maxW / 2}" y="${slotY + maxH + (opts.narrow ? 14 : 24)}" font-size="${opts.narrow ? PC_NARROW.capTitle : 8}" text-anchor="middle" fill="${PC_INK}" font-weight="700">${pcEscXml(view.title)}</text>
+    <text x="${slotX + maxW / 2}" y="${slotY + maxH + (opts.narrow ? 25 : 33)}" font-size="${opts.narrow ? PC_NARROW.capSub : 6}" text-anchor="middle" fill="${PC_DIM}">${pcEscXml(pcWallBearing(p, wall))}</text></g>`;
+}
+function pcDrawingTitleName(p) {
+  const mode = pcDrawingMode(p);
+  return mode === 'canopy' ? 'Canopy ' : mode === 'aluminium' ? 'Aluminium building ' : 'Preliminary ';
+}
 // Legend + roof summary under the title block text.
-function pcDesignLegend(geom, x, y, opts, hasFireExits) {
+function pcDesignLegend(geom, x, y, opts, hasFireExits, p) {
+  if (p && pcDrawingMode(p) !== 'steel') return pcModeLegend(p, geom, x, y, hasFireExits);
   const showFire = !!hasFireExits || geom.doors.some(d => d && d.type === 'fireExit');
   const panels = geom.solarArrays.reduce((t, a) => t + Math.max(1, Math.floor(Number(a.columns) || 1)) * Math.max(1, Math.floor(Number(a.rows) || 1)), 0);
   const roofLine = `Roof: ${geom.skylights.length} skylight${geom.skylights.length === 1 ? '' : 's'} · ${geom.solarArrays.length} solar array${geom.solarArrays.length === 1 ? '' : 's'}${panels ? ' (' + panels + ' panels)' : ''}`;
@@ -509,7 +653,7 @@ function renderStandardDrawingSVG(p, geom, opts) {
   const elevations = PC_DESIGN_VIEWS.map((v, i) => pcDesignElevationPanel(p, geom, v, fireExits, slots[i][0], slots[i][1], g.maxW, g.maxH, opts)).join('');
 
   const tbX = g.cols[2], tbY = g.row2Y, tbW = 300, tbH = g.maxH;
-  const titleBlock = pcTitleBlock(p, tbX, tbY, tbW, tbH) + pcDesignLegend(geom, tbX + 106, tbY + 108, opts, fireExits.length > 0);
+  const titleBlock = pcTitleBlock(p, tbX, tbY, tbW, tbH) + pcDesignLegend(geom, tbX + 106, tbY + 108, opts, fireExits.length > 0, p);
 
   const notes = `<text x="44" y="460" font-size="7" fill="${PC_DIM}">FACT: eaves height (${h} m) and openings are from your confirmed Building Design. INFERENCE: roof form and ridge height are a Project Check</text>
     <text x="44" y="471" font-size="7" fill="${PC_DIM}">indicative preliminary assumption only, not a surveyed or engineered eaves/roof design — final roof geometry requires professional design.</text>`;

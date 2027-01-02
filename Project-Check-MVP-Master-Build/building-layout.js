@@ -54,6 +54,9 @@ function buildingDesignOpeningKind(door){
 function buildingDesignDoorName(door){
   const number=String(door.ref||'').match(/\d+/)?.[0]||'';
   const kind=buildingDesignOpeningKind(door);
+  if(kind==='roller'&&door.subtype===ALUMINIUM_SLIDING_SUBTYPE)return 'PVC sliding door '+number;
+  if(kind==='roller'&&buildingDesignMode(buildingDesignCurrent()?.project)==='aluminium')return 'Steel roller door '+number;
+  if(kind==='personnel'&&buildingDesignMode(buildingDesignCurrent()?.project)==='aluminium')return 'Pedestrian door '+number;
   return kind==='double'?'Double door '+number:kind==='personnel'?'Personnel door '+number:kind==='window'?'Casement window '+number:kind==='skylight'?'Skylight '+number:kind==='solar'?'Solar array '+number:'Roller door '+number
 }
 function buildingDesignViewForWall(wall){return BUILDING_DESIGN_WALL_VIEW[wall]||'a'}
@@ -63,13 +66,15 @@ function buildingDesignCurrent(){
 }
 function buildingDesignFingerprint(p,geometry){
   const footprint=buildingDesignProjectFacts(p).buildingFootprint||{};
-  const roofPitch=typeof projectRoofPitch==='function'?Number(projectRoofPitch(p)):(Number(buildingDesignProjectFacts(p).roofPitch)||0);
-  const steel=buildingDesignIsSteelProject(p);
+  const modePitch=buildingDesignModePitch(p);
+  const roofPitch=modePitch!==null?modePitch:(typeof projectRoofPitch==='function'?Number(projectRoofPitch(p)):(Number(buildingDesignProjectFacts(p).roofPitch)||0));
+  const steel=buildingDesignIsSteelProject(p),mode=buildingDesignMode(p);
   return [
     buildingDesignRound(geometry.width),buildingDesignRound(geometry.length),
     buildingDesignRound(geometry.eaveHeight),buildingDesignRound(geometry.ridgeHeight),
     buildingDesignRound(roofPitch),buildingDesignRound(footprint.angle),
-    'unknown',steel?'steel':'non-steel'
+    'unknown',steel?'steel':'non-steel',
+    ...(mode==='steel'?[]:[mode,mode==='canopy'?JSON.stringify(buildingDesignCanopySettings(p)):JSON.stringify(buildingDesignAluminiumSettings(p))])
   ].join('|')
 }
 function buildingDesignBearing(value){
@@ -93,7 +98,79 @@ function buildingDesignWindLoad(project){
   }
   return null
 }
+// ---- Building Design modes (1 Jan 2027) -----------------------------------------------
+// 'steel' (the existing building path, unchanged), 'canopy' (open-sided unless walls are added)
+// and 'aluminium' (aluminium-framed PVC building). The mode is read from the saved project
+// facts only; the design settings live at project.buildingDesign.canopy / .aluminium.
+const BUILDING_DESIGN_CANOPY_TYPES=['Loading or dispatch canopy','Covered loading bay','Service-yard canopy'];
+const BUILDING_DESIGN_WALL_KEYS=['front','right','back','left'];
+const BUILDING_DESIGN_WALL_SIDE={front:'A',right:'B',back:'C',left:'D'};
+const ALUMINIUM_WIDTH_OPTIONS=[5,7.5,10,12.5,15,17.5,20,22.5,25,30,35,40];
+const ALUMINIUM_BAY_SIZES=[5,4];
+const ALUMINIUM_EAVES_OPTIONS=[3.4,4.4,5.4,6.4,7.4];
+const ALUMINIUM_ROOF_PITCH=18;
+const ALUMINIUM_WIDE_LIMIT=25;
+const ALUMINIUM_WIDE_MAX_EAVES=6.4;
+const ALUMINIUM_SLIDING_SUBTYPE='pvc-sliding';
+if(typeof window!=='undefined'){
+  window.ALUMINIUM_WIDTH_OPTIONS=ALUMINIUM_WIDTH_OPTIONS;window.ALUMINIUM_BAY_SIZES=ALUMINIUM_BAY_SIZES;
+  window.ALUMINIUM_EAVES_OPTIONS=ALUMINIUM_EAVES_OPTIONS;window.ALUMINIUM_ROOF_PITCH=ALUMINIUM_ROOF_PITCH
+}
+function buildingDesignMode(project){
+  const facts=buildingDesignProjectFacts(project||{});
+  const canopyText=/canopy|canopies|covered loading bay/i;
+  if(BUILDING_DESIGN_CANOPY_TYPES.includes(facts.buildingType)||[facts.buildingType,facts.structure,facts.structureKind].some(value=>canopyText.test(String(value==null?'':value))))return 'canopy';
+  const material=[facts.constructionMaterial,facts.structuralMaterial,facts.frameMaterial,facts.frameType,project&&project.constructionMaterial].join(' ');
+  if(facts.buildingType==='Temporary or demountable building'||/aluminium|aluminum/i.test(material))return 'aluminium';
+  return 'steel'
+}
+function buildingDesignCanopySettings(project){
+  const facts=buildingDesignProjectFacts(project||{}),raw=project&&project.buildingDesign&&project.buildingDesign.canopy,saved=raw&&typeof raw==='object'?raw:{};
+  const frame=saved.frame==='steel'||saved.frame==='aluminium'?saved.frame:(/aluminium|aluminum/i.test(String(facts.constructionMaterial||''))?'aluminium':'steel');
+  const roof=frame==='aluminium'?'pvc':(saved.roof==='hard'?'hard':'pvc'),walls={};
+  BUILDING_DESIGN_WALL_KEYS.forEach(wall=>{walls[wall]=Boolean(saved.walls&&saved.walls[wall]===true)});
+  return {frame,roof,hardRoofPitch5:saved.hardRoofPitch5===true,walls}
+}
+// Aluminium + PVC 18°, steel + PVC 22°, hard roof (steel only) 10°, or 5° when chosen.
+function buildingDesignCanopyPitch(settings){
+  const s=settings||{};
+  if(s.frame==='aluminium')return 18;
+  if(s.roof==='hard')return s.hardRoofPitch5===true?5:10;
+  return 22
+}
+function buildingDesignCanopyWalledSides(project){
+  const walls=buildingDesignCanopySettings(project).walls;
+  return BUILDING_DESIGN_WALL_KEYS.filter(wall=>walls[wall])
+}
+function buildingDesignNearest(list,value){
+  return list.reduce((best,option)=>Math.abs(option-value)<Math.abs(best-value)?option:best,list[0])
+}
+function buildingDesignAluminiumEavesOptions(width){
+  return Number(width)>ALUMINIUM_WIDE_LIMIT?ALUMINIUM_EAVES_OPTIONS.filter(value=>value<=ALUMINIUM_WIDE_MAX_EAVES):ALUMINIUM_EAVES_OPTIONS.slice()
+}
+function buildingDesignAluminiumSettings(project){
+  const facts=buildingDesignProjectFacts(project||{}),raw=project&&project.buildingDesign&&project.buildingDesign.aluminium,saved=raw&&typeof raw==='object'?raw:{};
+  const widthSource=Number(saved.width)>0?Number(saved.width):(Number(facts.width)>0?Number(facts.width):20);
+  const width=ALUMINIUM_WIDTH_OPTIONS.includes(widthSource)?widthSource:buildingDesignNearest(ALUMINIUM_WIDTH_OPTIONS,widthSource);
+  const baySize=ALUMINIUM_BAY_SIZES.includes(Number(saved.baySize))?Number(saved.baySize):5;
+  const eavesSource=Number(saved.eaveHeight)>0?Number(saved.eaveHeight):(Number(facts.height)>0?Number(facts.height):5.4);
+  const eaveHeight=buildingDesignNearest(buildingDesignAluminiumEavesOptions(width),eavesSource);
+  return {width,baySize,eaveHeight,roofCover:saved.roofCover==='insulated-pvc'?'insulated-pvc':'pvc',wallCladding:saved.wallCladding==='metal'?'metal':'pvc'}
+}
+// The roof pitch a mode fixes, or null for steel buildings (which use the project roof pitch as before).
+function buildingDesignModePitch(project){
+  const mode=buildingDesignMode(project);
+  if(mode==='canopy')return buildingDesignCanopyPitch(buildingDesignCanopySettings(project));
+  if(mode==='aluminium')return ALUMINIUM_ROOF_PITCH;
+  return null
+}
+function buildingDesignRidgeFor(width,eaveHeight,pitch){
+  return buildingDesignRound((Number(eaveHeight)||0)+((Number(width)||0)/2)*Math.tan(Number(pitch)*Math.PI/180),2)
+}
 function buildingDesignIsSteelProject(project){
+  const mode=buildingDesignMode(project);
+  if(mode==='aluminium')return false;
+  if(mode==='canopy')return buildingDesignCanopySettings(project).frame!=='aluminium';
   const facts=buildingDesignProjectFacts(project||{});
   const material=[facts.constructionMaterial,facts.structuralMaterial,facts.frameMaterial,facts.material,facts.structureMaterial,facts.frameType,facts.structureType,project?.constructionMaterial].filter(value=>value!==undefined&&value!==null).join(' ').toLowerCase();
   if(/aluminium|aluminum/.test(material))return false;
@@ -212,7 +289,8 @@ function buildingDesignIsFreeGableRoller(door){return door?.type==='roller'&&bui
 function buildingDesignShouldSnapDoor(door){return Boolean(activeBuildingDesign?.snap)&&door?.type==='roller'&&!buildingDesignIsFreeGableRoller(door)}
 function buildingDesignSourceGeometry(p){
   const facts=buildingDesignProjectFacts(p),derived=deriveGeometryFromFacts(p),persisted=buildGeometry(p);
-  const calculatedRidge=typeof projectRidgeHeight==='function'?Number(projectRidgeHeight(p)):Number(derived.ridgeHeight);
+  const modePitch=buildingDesignModePitch(p);
+  const calculatedRidge=modePitch!==null?buildingDesignRidgeFor(facts.width,facts.height,modePitch):typeof projectRidgeHeight==='function'?Number(projectRidgeHeight(p)):Number(derived.ridgeHeight);
   if(Number.isFinite(calculatedRidge)&&calculatedRidge>0)derived.ridgeHeight=buildingDesignRound(calculatedRidge,2);
   const expected=[Number(facts.width)||0,Number(facts.length)||0,Number(facts.height)||0,Number(derived.ridgeHeight)||0];
   const actual=[Number(persisted.width)||0,Number(persisted.length)||0,Number(persisted.eaveHeight)||0,Number(persisted.ridgeHeight)||0];
@@ -234,11 +312,39 @@ function buildingDesignSourceGeometry(p){
   // doors. Preserve Page 15B skylights from the same persisted geometry record.
   geometry.skylights=hasPersisted&&Array.isArray(p.geometry.skylights)?buildingDesignClone(p.geometry.skylights):[];
   geometry.solarArrays=hasPersisted&&Array.isArray(p.geometry.solarArrays)?buildingDesignClone(p.geometry.solarArrays):[];
+  const mode=buildingDesignMode(p);
+  if(mode!=='steel'){
+    // Canopies and aluminium buildings have no skylights or solar panels. A canopy has doors only on the sides that have a wall.
+    geometry.skylights=[];geometry.solarArrays=[];
+    if(mode==='canopy'){const walls=buildingDesignCanopySettings(p).walls;geometry.doors=geometry.doors.filter(door=>walls[door.wall])}
+  }
   return {geometry:buildingDesignSanitizeGeometry(geometry),dimensionsChanged}
+}
+// Canopy and aluminium settings (and the facts they keep in step) travel with Undo, Redo, Reset and Cancel editing.
+function buildingDesignModeSnapshot(project){
+  const mode=buildingDesignMode(project);
+  if(!project||mode==='steel')return null;
+  const facts=buildingDesignProjectFacts(project),design=project.buildingDesign||{};
+  return {mode,settings:design[mode]?buildingDesignClone(design[mode]):null,baySpacing:design.baySpacing===undefined?null:design.baySpacing,facts:{width:facts.width,length:facts.length,height:facts.height,roofPitch:facts.roofPitch}}
+}
+function buildingDesignRestoreModeSnapshot(project,snapshot){
+  if(!project||!snapshot||!snapshot.mode)return;
+  project.buildingDesign=project.buildingDesign||{};
+  if(snapshot.settings)project.buildingDesign[snapshot.mode]=buildingDesignClone(snapshot.settings);else delete project.buildingDesign[snapshot.mode];
+  if(snapshot.baySpacing===null)delete project.buildingDesign.baySpacing;else project.buildingDesign.baySpacing=snapshot.baySpacing;
+  const facts=buildingDesignProjectFacts(project);
+  ['width','length','height','roofPitch'].forEach(key=>{if(snapshot.facts&&snapshot.facts[key]!==undefined)facts[key]=snapshot.facts[key]});
+  if(typeof save==='function')save()
+}
+function buildingDesignIsDirty(){
+  const state=activeBuildingDesign;
+  if(!state)return false;
+  return !buildingDesignSame(state.geometry,state.baseline.geometry)||!buildingDesignSame(buildingDesignModeSnapshot(getP(state.projectId)),state.baseline.modeSettings||null)
 }
 function buildingDesignSnapshot(){
   if(!activeBuildingDesign)return null;
   return {
+    modeSettings:buildingDesignModeSnapshot(getP(activeBuildingDesign.projectId)),
     geometry:buildingDesignClone(activeBuildingDesign.geometry),
     selectedDoorId:activeBuildingDesign.selectedDoorId,
     view:activeBuildingDesign.view,
@@ -251,13 +357,14 @@ function buildingDesignSnapshot(){
 function buildingDesignApplySnapshot(snapshot){
   if(!activeBuildingDesign||!snapshot)return;
   activeBuildingDesign.geometry=buildingDesignClone(snapshot.geometry);
+  buildingDesignRestoreModeSnapshot(getP(activeBuildingDesign.projectId),snapshot.modeSettings);
   activeBuildingDesign.selectedDoorId=snapshot.selectedDoorId||null;
   activeBuildingDesign.view=BUILDING_DESIGN_VIEWS[snapshot.view]?snapshot.view:'b';
   activeBuildingDesign.snap=snapshot.snap!==false;
   activeBuildingDesign.zoom=Number(snapshot.zoom)||1;
   activeBuildingDesign.skylightAnchorId=snapshot.skylightAnchorId||null;
   activeBuildingDesign.solarAnchorId=snapshot.solarAnchorId||null;
-  activeBuildingDesign.dirty=!buildingDesignSame(activeBuildingDesign.geometry,activeBuildingDesign.baseline.geometry);
+  activeBuildingDesign.dirty=buildingDesignIsDirty();
   buildingDesignRenderInteractive()
 }
 function buildingDesignRecord(){
@@ -267,7 +374,7 @@ function buildingDesignRecord(){
   activeBuildingDesign.future=[]
 }
 function buildingDesignMarkDirty(){
-  if(activeBuildingDesign)activeBuildingDesign.dirty=!buildingDesignSame(activeBuildingDesign.geometry,activeBuildingDesign.baseline.geometry)
+  if(activeBuildingDesign)activeBuildingDesign.dirty=buildingDesignIsDirty()
 }
 function buildingDesignSelectedDoor(){
   if(!activeBuildingDesign)return null;
@@ -457,6 +564,10 @@ function buildingDesignAddDoor(type){
     activeBuildingDesign.announcement='Casement windows can be added to sidewalls B and D only.';
     buildingDesignRenderInteractive();return
   }
+  if(buildingDesignMode(getP(activeBuildingDesign.projectId))==='canopy'&&!buildingDesignCanopySettings(getP(activeBuildingDesign.projectId)).walls[view.wall]){
+    activeBuildingDesign.announcement='Add a wall to this side before adding doors or fire exits.';
+    buildingDesignRenderInteractive();return
+  }
   const personnel=type==='personnel'||type==='double';
   const windowOpening=type==='window';
   const height=windowOpening?0.8:personnel?2.1:buildingDesignRound(Math.max(2.4,Math.min(5,(Number(activeBuildingDesign.geometry.eaveHeight)||4)-.2)),1);
@@ -469,8 +580,169 @@ function buildingDesignAddDoor(type){
   activeBuildingDesign.selectedDoorId=id;
   buildingDesignRenderInteractive()
 }
+// ---- Canopy and aluminium design actions (1 Jan 2027) ----------------------------------
+// Settings are saved at project.buildingDesign.canopy / .aluminium. Every change keeps
+// project.facts (width, length, eaves height, roof pitch) and the drawing geometry (ridge height) in step.
+function buildingDesignSyncFootprint(project){
+  project.history=project.history||[];
+  if(typeof reconcileFootprintWithCurrentDimensions==='function'){try{reconcileFootprintWithCurrentDimensions(project)}catch(error){}}
+}
+function buildingDesignCanopyApply(project,geometry,changes){
+  const design=project.buildingDesign=project.buildingDesign||{},facts=buildingDesignProjectFacts(project),before=buildingDesignCanopySettings(project);
+  const next={...before,...changes,walls:{...before.walls,...((changes&&changes.walls)||{})}};
+  const settings=buildingDesignCanopySettings({facts,buildingDesign:{canopy:next}}),pitch=buildingDesignCanopyPitch(settings);
+  design.canopy=settings;
+  facts.roofPitch=String(pitch);
+  if(geometry){
+    geometry.ridgeHeight=buildingDesignRidgeFor(geometry.width,geometry.eaveHeight,pitch);
+    geometry.doors=(geometry.doors||[]).filter(door=>settings.walls[door.wall])
+  }
+  return settings
+}
+function buildingDesignAluminiumApply(project,geometry,changes,bayDelta){
+  const design=project.buildingDesign=project.buildingDesign||{},facts=buildingDesignProjectFacts(project),before=buildingDesignAluminiumSettings(project);
+  const settings=buildingDesignAluminiumSettings({facts,buildingDesign:{aluminium:{...before,...changes}}});
+  const currentLength=Number(geometry&&geometry.length)>0?Number(geometry.length):(Number(facts.length)>0?Number(facts.length):settings.baySize*4);
+  let bays=Math.max(1,Math.round(currentLength/settings.baySize));
+  if(bayDelta)bays=buildingDesignClamp(bays+Number(bayDelta),1,80);
+  const length=buildingDesignRound(bays*settings.baySize,2);
+  design.aluminium=settings;
+  design.baySpacing=settings.baySize;
+  facts.width=String(settings.width);facts.length=String(length);facts.height=String(settings.eaveHeight);facts.roofPitch=String(ALUMINIUM_ROOF_PITCH);
+  if(geometry){
+    geometry.width=settings.width;geometry.length=length;geometry.eaveHeight=settings.eaveHeight;
+    geometry.ridgeHeight=buildingDesignRidgeFor(settings.width,settings.eaveHeight,ALUMINIUM_ROOF_PITCH);
+    const cap=buildingDesignRound(Math.max(1,settings.eaveHeight-.2),1);
+    (geometry.doors||[]).forEach(door=>{
+      const wallLength=buildingDesignWallLength(geometry,door.wall);
+      door.width=Math.min(Number(door.width)||0,wallLength);
+      door.height=Math.min(Number(door.height)||0,cap);
+      door.offset=buildingDesignRound(buildingDesignClamp(Number(door.offset)||0,0,Math.max(0,wallLength-door.width)),2)
+    })
+  }
+  return settings
+}
+// Opening a canopy or aluminium design: tidy the saved settings and snap the size to standard sizes before anything is drawn.
+function buildingDesignModeInit(project){
+  const mode=buildingDesignMode(project);
+  if(!project||mode==='steel')return;
+  const facts=buildingDesignProjectFacts(project),before=JSON.stringify([facts.width,facts.length,facts.height,facts.roofPitch,project.buildingDesign&&project.buildingDesign[mode]]);
+  if(mode==='canopy')buildingDesignCanopyApply(project,null,{});
+  else{
+    const design=project.buildingDesign=project.buildingDesign||{};
+    if(!design.aluminium)design.aluminium=buildingDesignAluminiumSettings(project);
+    buildingDesignAluminiumApply(project,null,{})
+  }
+  if(before!==JSON.stringify([facts.width,facts.length,facts.height,facts.roofPitch,project.buildingDesign[mode]])){
+    if(mode==='aluminium')buildingDesignSyncFootprint(project);
+    if(typeof save==='function')save()
+  }
+}
+function buildingDesignModeChange(mode,mutator,announcement){
+  const state=activeBuildingDesign;
+  if(!state||state.locked)return false;
+  const project=getP(state.projectId);
+  if(!project||buildingDesignMode(project)!==mode)return false;
+  buildingDesignRecord();
+  mutator(project,state.geometry);
+  if(mode==='aluminium')buildingDesignSyncFootprint(project);
+  buildingDesignMarkDirty();
+  const text=typeof announcement==='function'?announcement(project):announcement;
+  if(text)state.announcement=text;
+  if(typeof save==='function')save();
+  buildingDesignRenderInteractive();
+  return true
+}
+function buildingDesignSetCanopyFrame(frame){
+  if(frame!=='steel'&&frame!=='aluminium')return;
+  buildingDesignModeChange('canopy',(project,geometry)=>buildingDesignCanopyApply(project,geometry,{frame}),project=>'Canopy frame set to '+frame+'. Roof pitch is now '+buildingDesignCanopyPitch(buildingDesignCanopySettings(project))+'°.')
+}
+function buildingDesignSetCanopyRoof(roof){
+  if(roof!=='pvc'&&roof!=='hard')return;
+  const project=activeBuildingDesign&&getP(activeBuildingDesign.projectId);
+  if(roof==='hard'&&project&&buildingDesignCanopySettings(project).frame==='aluminium'){
+    activeBuildingDesign.announcement='Hard roof on aluminium needs a special design.';buildingDesignRenderInteractive();return
+  }
+  buildingDesignModeChange('canopy',(proj,geometry)=>buildingDesignCanopyApply(proj,geometry,{roof}),'Roof set to '+(roof==='hard'?'hard roof (sheet)':'PVC (tarpaulin)')+'.')
+}
+function buildingDesignToggleCanopyPitch5(){
+  const project=activeBuildingDesign&&getP(activeBuildingDesign.projectId);
+  if(!project||buildingDesignMode(project)!=='canopy')return;
+  const settings=buildingDesignCanopySettings(project);
+  if(settings.roof!=='hard'||settings.frame!=='steel')return;
+  buildingDesignModeChange('canopy',(proj,geometry)=>buildingDesignCanopyApply(proj,geometry,{hardRoofPitch5:!settings.hardRoofPitch5}),'Roof pitch set to '+(settings.hardRoofPitch5?10:5)+'°.')
+}
+function buildingDesignToggleCanopyWall(wall){
+  const state=activeBuildingDesign;
+  if(!state||state.locked||!BUILDING_DESIGN_WALL_KEYS.includes(wall))return;
+  const project=getP(state.projectId);
+  if(!project||buildingDesignMode(project)!=='canopy')return;
+  const adding=!buildingDesignCanopySettings(project).walls[wall],side='Side '+BUILDING_DESIGN_WALL_SIDE[wall];
+  buildingDesignModeChange('canopy',(proj,geometry)=>buildingDesignCanopyApply(proj,geometry,{walls:{[wall]:adding}}),adding?'Wall added to '+side+'. Doors and fire exits are now available on that side.':'Wall removed from '+side+'. Any doors on that side were removed.')
+}
+function buildingDesignAddCanopyWall(){
+  const state=activeBuildingDesign;
+  if(!state||state.locked)return;
+  const view=BUILDING_DESIGN_VIEWS[state.view];
+  if(view.wall)buildingDesignToggleCanopyWall(view.wall);
+  else{
+    buildingDesignToggleCanopyWall('front');
+    if(activeBuildingDesign&&activeBuildingDesign.view==='plan')buildingDesignSetView('a')
+  }
+}
+function buildingDesignSetAluminiumWidth(value){
+  const width=Number(value);
+  if(!ALUMINIUM_WIDTH_OPTIONS.includes(width))return;
+  buildingDesignModeChange('aluminium',(project,geometry)=>buildingDesignAluminiumApply(project,geometry,{width}),'Width set to '+width+' m.')
+}
+function buildingDesignSetAluminiumBaySize(size){
+  const baySize=Number(size);
+  if(!ALUMINIUM_BAY_SIZES.includes(baySize))return;
+  buildingDesignModeChange('aluminium',(project,geometry)=>buildingDesignAluminiumApply(project,geometry,{baySize}),'Bay size set to '+baySize+' m.')
+}
+function buildingDesignAluminiumBays(delta){
+  const step=Number(delta)<0?-1:1;
+  buildingDesignModeChange('aluminium',(project,geometry)=>buildingDesignAluminiumApply(project,geometry,{},step),step>0?'One bay added.':'One bay removed.')
+}
+function buildingDesignSetAluminiumEaves(value){
+  const eaveHeight=Number(value);
+  if(!ALUMINIUM_EAVES_OPTIONS.includes(eaveHeight))return;
+  buildingDesignModeChange('aluminium',(project,geometry)=>buildingDesignAluminiumApply(project,geometry,{eaveHeight}),'Eaves height set to '+eaveHeight+' m.')
+}
+function buildingDesignSetAluminiumRoofCover(value){
+  if(value!=='pvc'&&value!=='insulated-pvc')return;
+  buildingDesignModeChange('aluminium',(project,geometry)=>buildingDesignAluminiumApply(project,geometry,{roofCover:value}),'Roof cover set to '+(value==='pvc'?'PVC':'insulated PVC')+'.')
+}
+function buildingDesignSetAluminiumCladding(value){
+  if(value!=='pvc'&&value!=='metal')return;
+  buildingDesignModeChange('aluminium',(project,geometry)=>buildingDesignAluminiumApply(project,geometry,{wallCladding:value}),'Wall cladding set to '+(value==='pvc'?'PVC sheet':'metal sheet (trapezoidal)')+'.')
+}
+function buildingDesignAddAluminiumDoor(kind){
+  const state=activeBuildingDesign;
+  if(!state||state.locked||!['personnel','roller','sliding'].includes(kind))return;
+  const project=getP(state.projectId);
+  if(!project||buildingDesignMode(project)!=='aluminium')return;
+  let view=BUILDING_DESIGN_VIEWS[state.view];
+  if(!view.wall){state.view='a';view=BUILDING_DESIGN_VIEWS.a}
+  const geometry=state.geometry,cap=buildingDesignRound(Math.max(1,(Number(geometry.eaveHeight)||0)-.2),1);
+  const spec=kind==='personnel'?{type:'personnel',prefix:'PD',width:1,height:2.1}
+    :kind==='sliding'?{type:'roller',subtype:ALUMINIUM_SLIDING_SUBTYPE,prefix:'SD',width:3,height:Math.min(3.2,cap)}
+    :{type:'roller',prefix:'RD',width:4,height:Math.min(4,cap)};
+  const sameKind=door=>kind==='personnel'?door.type==='personnel':kind==='sliding'?door.subtype===ALUMINIUM_SLIDING_SUBTYPE:(door.type==='roller'&&door.subtype!==ALUMINIUM_SLIDING_SUBTYPE);
+  const number=Math.max(0,...geometry.doors.filter(sameKind).map(door=>Number(String(door.ref||'').match(/\d+/)?.[0])||0))+1;
+  const idPrefix=spec.type==='personnel'?'pd':'rd';
+  let id=idPrefix+Date.now(),serial=0;
+  while(geometry.doors.some(door=>door.id===id))id=idPrefix+(Date.now()+(++serial));
+  const placement=spec.type==='personnel'?buildingDesignFindBayPlacement(view.wall,spec.width,spec.height,'personnel',0):null;
+  // A pedestrian door keeps the free spot found beside a frame post (left or right of its bay), so it never lands on another door.
+  const bayStart=placement?placement.bayIndex*buildingDesignBayInfo(geometry,view.wall).spacing:0,baySide=placement&&Math.abs(placement.offset-(bayStart+.1))>.02?'right':'left';
+  const door={id,ref:spec.prefix+number,type:spec.type,wall:view.wall,offset:placement?placement.offset:buildingDesignFindOffset(view.wall,spec.width),width:spec.width,height:spec.height,source:'customer',...(spec.subtype?{subtype:spec.subtype}:{}),...(spec.type==='personnel'?{baySide,bayIndex:placement.bayIndex}:{})};
+  buildingDesignMutate(list=>list.doors.push(door),buildingDesignDoorName(door)+' added to '+view.label+'.');
+  state.selectedDoorId=id;
+  buildingDesignRenderInteractive()
+}
 function buildingDesignAddSkylight(){
-  if(!activeBuildingDesign||activeBuildingDesign.locked||activeBuildingDesign.view!=='plan')return;
+  if(!activeBuildingDesign||activeBuildingDesign.locked||activeBuildingDesign.view!=='plan'||buildingDesignMode(getP(activeBuildingDesign.projectId))!=='steel')return;
   const width=1,length=2,existing=activeBuildingDesign.geometry.skylights||[];
   let serial=existing.length,id='sk'+Date.now()+serial;
   while(existing.some(skylight=>skylight.id===id))id='sk'+Date.now()+(++serial);
@@ -979,6 +1251,7 @@ function cancelConfirmedBuildingDesignEdit(){
   const state=activeBuildingDesign,origin=state?.editOrigin;
   if(!state||!state.editingConfirmed||!origin)return;
   state.geometry=buildingDesignClone(origin.geometry);
+  buildingDesignRestoreModeSnapshot(getP(state.projectId),origin.modeSettings);
   state.selectedDoorId=origin.selectedDoorId||null;
   state.view=BUILDING_DESIGN_VIEWS[origin.view]?origin.view:'b';
   state.snap=origin.snap!==false;
@@ -1253,13 +1526,123 @@ function buildingDesignSvgOpening(door,geometry,x0,x1,yFloor,yEave,wallLength){
     ?(door.subtype==='double'
       ?buildingDesignLeafDoorSvg(x,y,width,height,{double:true})
       :'<image href="assets/page15b-personnel.svg" x="'+x+'" y="'+y+'" width="'+width+'" height="'+height+'" preserveAspectRatio="none"/>')
+    :door.subtype===ALUMINIUM_SLIDING_SUBTYPE
+    ?buildingDesignPvcSlidingSvg(x,y,width,height)
     :'<g><rect x="'+x+'" y="'+y+'" width="'+width+'" height="'+height+'" rx="2" class="bd-roller-fill"/>'+Array.from({length:6},(_,index)=>'<line x1="'+(x+5)+'" y1="'+(y+(index+1)*height/7)+'" x2="'+(x+width-5)+'" y2="'+(y+(index+1)*height/7)+'" class="bd-door-slat"/>').join('')+'</g>';
   return '<g class="'+klass+'" data-door-id="'+esc(door.id)+'" role="button" tabindex="0" aria-label="'+esc(buildingDesignDoorName(door))+'" onclick="buildingDesignSelectDoor(\''+esc(door.id)+'\')" onpointerdown="buildingDesignStartDrag(event,\''+esc(door.id)+'\')" onmousedown="buildingDesignStartDrag(event,\''+esc(door.id)+'\')">'+
     doorBody+'<text x="'+(x+width/2)+'" y="'+Math.max(24,y-10)+'" text-anchor="middle" class="bd-opening-label">'+label+'</text>'+
     (selected&&!activeBuildingDesign.locked?'<image href="assets/page15b-drag.svg" x="'+(x+width/2-10)+'" y="'+(y-10)+'" width="20" height="20"/>':'')+
     '</g>'
 }
+// ---- Canopy and aluminium drawings (1 Jan 2027) -----------------------------------------
+function buildingDesignModeStatusText(project,viewLabel,geometry){
+  const mode=buildingDesignMode(project);
+  if(mode==='canopy'){
+    const s=buildingDesignCanopySettings(project),walled=buildingDesignCanopyWalledSides(project);
+    return viewLabel+' · Canopy · '+(s.frame==='aluminium'?'Aluminium':'Steel')+' frame · '+(s.roof==='hard'?'Hard':'PVC')+' roof · Roof pitch '+buildingDesignCanopyPitch(s)+'° · '+(walled.length?'Walls: '+walled.map(wall=>'Side '+BUILDING_DESIGN_WALL_SIDE[wall]).join(', '):'No walls')
+  }
+  const s=buildingDesignAluminiumSettings(project),cover=s.roofCover==='insulated-pvc'?'Insulated PVC':'PVC',cladding=s.wallCladding==='metal'?'metal sheet':'PVC';
+  return viewLabel+' · Aluminium building · '+Number(geometry.width).toFixed(1)+' m wide × '+Number(geometry.length).toFixed(1)+' m long · Roof pitch '+ALUMINIUM_ROOF_PITCH+'° · '+(cover==='PVC'&&cladding==='PVC'?'PVC roof and walls':cover+' roof and '+cladding+' walls')
+}
+// Pitch angle: dashed level line, arc and label at the left eaves of a gable elevation.
+function buildingDesignPitchArcSvg(x0,yEave,centreX,ridgeY,pitch){
+  const run=centreX-x0,rise=yEave-ridgeY;
+  if(!(run>0)||!(rise>0))return '';
+  const theta=Math.atan2(rise,run),radius=Math.max(26,Math.min(70,run*.28)),endX=x0+radius*Math.cos(theta),endY=yEave-radius*Math.sin(theta);
+  const below=theta<.17,labelX=x0+radius+8,labelY=below?yEave+16:yEave-7;
+  return '<g class="bd-pitch" data-pitch="'+esc(pitch)+'"><line x1="'+x0+'" y1="'+yEave+'" x2="'+(x0+radius+38)+'" y2="'+yEave+'" class="bd-pitch-baseline"/><path d="M '+(x0+radius)+' '+yEave+' A '+radius+' '+radius+' 0 0 0 '+endX.toFixed(1)+' '+endY.toFixed(1)+'" class="bd-pitch-arc"/><text x="'+labelX.toFixed(1)+'" y="'+labelY.toFixed(1)+'" class="bd-pitch-label">'+esc(pitch)+'°</text></g>'
+}
+function buildingDesignPostSvg(x,yTop,yFloor,number,aluminium){
+  return '<g class="bd-canopy-column'+(aluminium?' is-aluminium':'')+'"><rect x="'+(x-5)+'" y="'+yTop+'" width="10" height="'+(yFloor-yTop)+'" class="bd-canopy-post"/><rect x="'+(x-9)+'" y="'+(yFloor-3)+'" width="18" height="5" class="bd-canopy-base"/>'+
+    (number?'<circle cx="'+x+'" cy="'+(yFloor+19)+'" r="9" class="bd-grid-circle"/><text x="'+x+'" y="'+(yFloor+23)+'" text-anchor="middle" class="bd-grid-circle-text">'+number+'</text>':'')+'</g>'
+}
+function buildingDesignPvcSlidingSvg(x,y,width,height){
+  let lines='';
+  for(let step=1;step<=3;step++)lines+='<line x1="'+(x+width/2*step/4)+'" y1="'+y+'" x2="'+(x+width/2*step/4)+'" y2="'+(y+height)+'" class="bd-pvc-curtain-line"/><line x1="'+(x+width/2+width/2*step/4)+'" y1="'+y+'" x2="'+(x+width/2+width/2*step/4)+'" y2="'+(y+height)+'" class="bd-pvc-curtain-line"/>';
+  return '<g class="bd-pvc-sliding"><rect x="'+x+'" y="'+y+'" width="'+width+'" height="'+height+'" rx="2" class="bd-pvc-sliding-fill"/>'+lines+'<line x1="'+(x+width/2)+'" y1="'+y+'" x2="'+(x+width/2)+'" y2="'+(y+height)+'" class="bd-pvc-sliding-split"/></g>'
+}
+function buildingDesignModeElevationSvg(mode){
+  const state=activeBuildingDesign,geometry=state.geometry,project=getP(state.projectId),view=BUILDING_DESIGN_VIEWS[state.view],wall=view.wall;
+  const wallLength=Math.max(.1,buildingDesignWallLength(geometry,wall));
+  const eaveHeight=Math.max(.1,Number(geometry.eaveHeight)||0),overallHeight=Math.max(eaveHeight,Number(geometry.ridgeHeight)||eaveHeight);
+  const canopy=mode==='canopy',settings=canopy?buildingDesignCanopySettings(project):null,aluminiumSettings=canopy?null:buildingDesignAluminiumSettings(project);
+  const gable=buildingDesignIsGableWall(wall),enclosed=canopy?Boolean(settings.walls[wall]):true,aluminiumFrame=canopy?settings.frame==='aluminium':true;
+  const hardRoof=canopy&&settings.roof==='hard',pitch=buildingDesignModePitch(project);
+  const drawingLeft=105,drawingRight=795,drawingTop=98,drawingBottom=394,drawingCentreX=(drawingLeft+drawingRight)/2,drawingCentreY=(drawingTop+drawingBottom)/2;
+  const metresToPixels=Math.min((drawingRight-drawingLeft)/wallLength,(drawingBottom-drawingTop)/overallHeight);
+  const drawnWidth=wallLength*metresToPixels,drawnHeight=overallHeight*metresToPixels;
+  const x0=drawingCentreX-drawnWidth/2,x1=drawingCentreX+drawnWidth/2,ridgeY=drawingCentreY-drawnHeight/2,yFloor=drawingCentreY+drawnHeight/2,yEave=yFloor-eaveHeight*metresToPixels,centreX=(x0+x1)/2;
+  state.canvas={x0,x1,wallLength,yFloor,yEave,eaveHeight,overallHeight,metresToPixels};
+  const bay=buildingDesignBayInfo(geometry,wall),bearing=buildingDesignWallBearing(wall);
+  const columns=gable?buildingDesignGableColumnPositions(geometry,wall,bay):Array.from({length:bay.count+1},(_,index)=>({metres:index*bay.spacing,adjusted:false}));
+  const rise=Math.max(0,yEave-ridgeY),roofInset=Math.min(24,rise),slope=rise/Math.max(1,centreX-x0);
+  const xAt=metres=>x0+(x1-x0)*metres/wallLength;
+  let structure='',caption='';
+  // Roof
+  if(gable){
+    const apex='M '+x0+' '+yEave+' L '+centreX+' '+ridgeY+' L '+x1+' '+yEave,under=rise>12&&slope>0?'M '+(x0+9/slope)+' '+yEave+' L '+centreX+' '+(ridgeY+9)+' L '+(x1-9/slope)+' '+yEave:'';
+    if(!canopy)structure+='<path d="'+apex+' Z" class="bd-alu-roof"/>'+(under?'<path d="'+under+'" class="bd-alu-roof-inner"/>':'')+'<line x1="'+x0+'" y1="'+yEave+'" x2="'+x1+'" y2="'+yEave+'" class="bd-eaves-line"/>';
+    else if(enclosed)structure+='<path d="'+apex+'" class="bd-roof-profile'+(hardRoof?' is-hard':'')+'"/><line x1="'+x0+'" y1="'+yEave+'" x2="'+x1+'" y2="'+yEave+'" class="bd-eaves-line'+(hardRoof?' is-hard':'')+'"/>';
+    else structure+='<path d="'+apex+'" class="bd-canopy-roof'+(hardRoof?' is-hard':'')+'"/>'+(under?'<path d="'+under+'" class="bd-canopy-roof-under'+(hardRoof?' is-hard':'')+'"/>':'')
+  }else{
+    const path='M '+x0+' '+yEave+' L '+(x0+roofInset)+' '+ridgeY+' L '+(x1-roofInset)+' '+ridgeY+' L '+x1+' '+yEave+' Z';
+    let frameLines='';
+    if(!canopy)columns.forEach((column,index)=>{
+      if(index===0||index===columns.length-1)return;
+      const x=xAt(column.metres),top=x0+roofInset+(x-x0)*((x1-x0-2*roofInset)/(x1-x0));
+      frameLines+='<line x1="'+x+'" y1="'+yEave+'" x2="'+top+'" y2="'+ridgeY+'" class="bd-alu-frame-line"/>'
+    });
+    structure+='<path d="'+path+'" class="'+(canopy?(enclosed?'bd-roof-profile':'bd-canopy-roof-side')+(hardRoof?' is-hard':''):'bd-alu-roof')+'"/>'+(canopy&&enclosed?'':frameLines)+'<line x1="'+x0+'" y1="'+yEave+'" x2="'+x1+'" y2="'+yEave+'" class="bd-eaves-line'+(hardRoof?' is-hard':'')+'"/>'
+  }
+  // Wall, bays and posts (walls sit under the roof lines)
+  let below='';
+  if(enclosed){
+    below+='<rect x="'+x0+'" y="'+yEave+'" width="'+(x1-x0)+'" height="'+(yFloor-yEave)+'" class="bd-wall'+(canopy?'':' bd-alu-wall')+'"/>';
+    if(!canopy&&aluminiumSettings.wallCladding==='metal'){
+      for(let x=x0+9;x<x1-4;x+=9)below+='<line x1="'+x+'" y1="'+(yEave+3)+'" x2="'+x+'" y2="'+(yFloor-1)+'" class="bd-alu-rib"/>'
+    }
+  }
+  let bays='';
+  if(canopy&&!enclosed){
+    const posts=gable?[{metres:0},{metres:wallLength}]:columns;
+    posts.forEach((column,index)=>{bays+=buildingDesignPostSvg(xAt(column.metres),yEave,yFloor,index+1,aluminiumFrame)});
+    caption='<text x="'+centreX+'" y="'+(yFloor+(gable?23:44))+'" text-anchor="middle" class="bd-mode-caption">Open sides · posts and roof only · '+(gable?Number(geometry.length).toFixed(1)+' m long':Number(geometry.width).toFixed(1)+' m wide')+'</text>'
+  }else if(!canopy){
+    const posts=gable?[{metres:0},{metres:wallLength}]:columns;
+    posts.forEach(column=>{bays+='<rect x="'+(xAt(column.metres)-5)+'" y="'+yEave+'" width="10" height="'+(yFloor-yEave)+'" class="bd-alu-column"/>'});
+    const aluminiumBays=Math.max(1,Math.round(Number(geometry.length)/aluminiumSettings.baySize));
+    if(gable)caption='<text x="'+centreX+'" y="'+(yFloor+21)+'" text-anchor="middle" class="bd-mode-caption">Aluminium frame at each bay · '+aluminiumBays+(aluminiumBays===1?' bay':' bays')+' of '+aluminiumSettings.baySize.toFixed(1)+' m along the '+Number(geometry.length).toFixed(1)+' m length</text>'
+  }
+  if(enclosed&&(canopy||!gable)){
+    columns.forEach((column,index)=>{
+      const x=xAt(column.metres),edge=index===0||index===columns.length-1;
+      if(canopy)bays+='<line x1="'+x+'" y1="'+yEave+'" x2="'+x+'" y2="'+yFloor+'" class="'+(edge?'bd-wall-edge':column.adjusted?'bd-gable-column is-adjusted':'bd-bay-line')+'"/>';
+      if(index<columns.length-1){
+        const next=columns[index+1],span=next.metres-column.metres;
+        bays+='<text x="'+((x+xAt(next.metres))/2)+'" y="'+(yFloor+19)+'" text-anchor="middle" class="bd-bay-label">B'+(index+1)+' '+span.toFixed(1)+' m</text>'
+      }
+    })
+  }
+  const doors=enclosed?geometry.doors.filter(door=>door.wall===wall).map(door=>buildingDesignSvgOpening(door,geometry,x0,x1,yFloor,yEave,wallLength)).join('')+buildingDesignAutoFireDoors().filter(door=>door.wall===wall).map(door=>buildingDesignSvgFireDoor(door,geometry,x0,x1,yFloor,yEave,wallLength)).join(''):'';
+  const gableFrames=gable&&enclosed&&canopy?buildingDesignGableDoorFrames(geometry,wall,x0,x1,yFloor,yEave,wallLength):'';
+  const pitchArc=gable?buildingDesignPitchArcSvg(x0,yEave,centreX,ridgeY,pitch):'';
+  const ground='<line x1="'+(x0-40)+'" y1="'+yFloor+'" x2="'+(x1+40)+'" y2="'+yFloor+'" class="bd-ground-line"/>';
+  return '<svg id="buildingDesignSvg" data-mode="'+mode+'" data-open-side="'+(enclosed?'false':'true')+'" data-elevation-kind="'+(gable?'gable':'sidewall')+'" data-metres-scale="'+metresToPixels.toFixed(6)+'" data-horizontal-scale="'+((x1-x0)/wallLength).toFixed(6)+'" data-vertical-scale="'+((yFloor-yEave)/eaveHeight).toFixed(6)+'" viewBox="0 0 900 480" role="img" aria-label="'+esc(view.label+' '+view.side)+'" style="width:'+(state.zoom*100)+'%">'+
+    buildingDesignSvgGrid()+
+    '<text x="18" y="26" class="bd-canvas-title">'+esc(view.label.toUpperCase()+' — '+view.side.toUpperCase())+'</text>'+
+    '<rect x="690" y="10" width="190" height="30" rx="8" class="bd-orientation-badge"/><text x="785" y="30" text-anchor="middle" class="bd-orientation-label">Facing '+bearing.label+' '+bearing.degrees+'°</text>'+
+    '<line x1="'+x0+'" y1="62" x2="'+x1+'" y2="62" class="bd-dimension-line"/><line x1="'+x0+'" y1="52" x2="'+x0+'" y2="72" class="bd-dimension-line"/><line x1="'+x1+'" y1="52" x2="'+x1+'" y2="72" class="bd-dimension-line"/><text x="450" y="53" text-anchor="middle" class="bd-dimension-label">'+wallLength.toFixed(1)+' m overall '+(gable?'width':'length')+'</text>'+
+    below+structure+bays+doors+gableFrames+pitchArc+ground+caption+
+    '<line x1="70" y1="'+yEave+'" x2="70" y2="'+yFloor+'" class="bd-dimension-line"/><line x1="60" y1="'+yEave+'" x2="80" y2="'+yEave+'" class="bd-dimension-line"/><line x1="60" y1="'+yFloor+'" x2="80" y2="'+yFloor+'" class="bd-dimension-line"/><text x="55" y="'+((yEave+yFloor)/2)+'" text-anchor="middle" transform="rotate(-90 55 '+((yEave+yFloor)/2)+')" class="bd-dimension-label">'+Number(geometry.eaveHeight).toFixed(1)+' m eaves height</text>'+
+    '<text x="450" y="'+Math.max(86,ridgeY-8)+'" text-anchor="middle" class="bd-ridge-label">INDICATIVE RIDGE '+Number(geometry.ridgeHeight).toFixed(2)+' m</text>'+
+    '<rect x="18" y="438" width="864" height="32" rx="8" class="bd-canvas-status"/><text x="30" y="459" class="bd-canvas-status-text">'+esc(buildingDesignModeStatusText(project,view.label,geometry))+'</text>'+
+    '</svg>'
+}
 function buildingDesignElevationSvg(){
+  const mode=buildingDesignMode(getP(activeBuildingDesign.projectId));
+  return mode==='steel'?buildingDesignSteelElevationSvg():buildingDesignModeElevationSvg(mode)
+}
+function buildingDesignSteelElevationSvg(){
   const state=activeBuildingDesign,geometry=state.geometry,view=BUILDING_DESIGN_VIEWS[state.view],wall=view.wall;
   const wallLength=Math.max(.1,buildingDesignWallLength(geometry,wall));
   const eaveHeight=Math.max(.1,Number(geometry.eaveHeight)||0),overallHeight=Math.max(eaveHeight,Number(geometry.ridgeHeight)||eaveHeight);
@@ -1307,7 +1690,7 @@ function buildingDesignPlanOpeningGeometry(door,geometry,x,y,width,height){
 function buildingDesignPlanOpeningRef(door){
   const number=String(door?.ref||'').match(/\d+/)?.[0]||'';
   const kind=buildingDesignOpeningKind(door);
-  return kind==='window'?'W'+number:kind==='roller'?'RD'+number:kind==='double'?'DD'+number:'PD'+number
+  return kind==='window'?'W'+number:kind==='roller'?(door.subtype===ALUMINIUM_SLIDING_SUBTYPE?'SD':'RD')+number:kind==='double'?'DD'+number:'PD'+number
 }
 function buildingDesignPlanOpeningTitle(door){
   return buildingDesignDoorName(door)+' · '+Number(door.width).toFixed(2)+' m wide × '+Number(door.height).toFixed(2)+' m high'
@@ -1383,7 +1766,54 @@ function buildingDesignPlanSkylight(skylight,geometry,x,y,width,height){
   const issue=buildingDesignIssues(geometry).some(item=>item.doorId===skylight.id);
   return '<g class="bd-plan-skylight '+(selected?'is-selected ':'')+(issue?'has-issue ':'')+(activeBuildingDesign.locked?'is-locked':'')+'" data-skylight-id="'+esc(skylight.id)+'" role="button" tabindex="0" aria-label="'+esc(buildingDesignDoorName(skylight))+'" onclick="buildingDesignSelectDoor(\''+esc(skylight.id)+'\')" onpointerdown="buildingDesignStartDrag(event,\''+esc(skylight.id)+'\')" onmousedown="buildingDesignStartDrag(event,\''+esc(skylight.id)+'\')"><rect x="'+sx+'" y="'+sy+'" width="'+sw+'" height="'+sh+'" rx="2"/><line x1="'+(sx+sw*.25)+'" y1="'+sy+'" x2="'+(sx+sw*.25)+'" y2="'+(sy+sh)+'"/><line x1="'+(sx+sw*.75)+'" y1="'+sy+'" x2="'+(sx+sw*.75)+'" y2="'+(sy+sh)+'"/><text x="'+(sx+sw/2)+'" y="'+Math.max(y+12,sy-6)+'" text-anchor="middle">'+esc(skylight.ref||'Skylight')+'</text></g>'
 }
+function buildingDesignModePlanSvg(mode){
+  const state=activeBuildingDesign,geometry=state.geometry,project=getP(state.projectId),x=175,y=64,width=550,height=330;
+  const angle=Number(buildingDesignProjectFacts(project).buildingFootprint?.angle)||0,canopy=mode==='canopy',settings=canopy?buildingDesignCanopySettings(project):null;
+  state.canvas={x,y,width,height,roofWidth:Number(geometry.width)||0,roofLength:Number(geometry.length)||0,planAxesTransposed:true};
+  const lengthBay=buildingDesignBayInfo(geometry,'right'),widthBay=buildingDesignBayInfo(geometry,'front');
+  let bays='',posts='';
+  for(let index=1;index<lengthBay.count;index++){
+    const xx=x+width*index/lengthBay.count;
+    bays+='<line x1="'+xx+'" y1="'+y+'" x2="'+xx+'" y2="'+(y+height)+'" class="bd-plan-bay bd-roof-frame-line" data-frame-index="'+index+'"/>'
+  }
+  for(let index=0;index<=lengthBay.count;index++){
+    const xx=x+width*index/lengthBay.count;
+    [y,y+height].forEach(yy=>{posts+='<rect x="'+(xx-4)+'" y="'+(yy-4)+'" width="8" height="8" class="bd-plan-post'+((canopy?settings.frame==='aluminium':true)?' is-aluminium':'')+'"/>'})
+  }
+  const wallsOn=wall=>!canopy||settings.walls[wall];
+  if(canopy){
+    const backColumns=buildingDesignGableColumnPositions(geometry,'back',widthBay),frontColumns=buildingDesignGableColumnPositions(geometry,'front',widthBay);
+    if(wallsOn('back'))backColumns.slice(1,-1).forEach(column=>{const yy=y+height*(1-column.metres/(Number(geometry.width)||1));bays+='<line x1="'+x+'" y1="'+yy+'" x2="'+(x+26)+'" y2="'+yy+'" class="bd-plan-bay bd-gable-grid-line '+(column.adjusted?'is-adjusted':'')+'"/>'});
+    if(wallsOn('front'))frontColumns.slice(1,-1).forEach(column=>{const yy=y+height*column.metres/(Number(geometry.width)||1);bays+='<line x1="'+(x+width-26)+'" y1="'+yy+'" x2="'+(x+width)+'" y2="'+yy+'" class="bd-plan-bay bd-gable-grid-line '+(column.adjusted?'is-adjusted':'')+'"/>'})
+  }
+  const labelLanes=buildingDesignPlanLabelLanes(geometry.doors,geometry,x,y,width,height);
+  const planOpeningOrder={window:0,personnel:1,double:1,roller:2};
+  const doors=geometry.doors.filter(door=>wallsOn(door.wall)).sort((first,second)=>(planOpeningOrder[buildingDesignOpeningKind(first)]||0)-(planOpeningOrder[buildingDesignOpeningKind(second)]||0)).map(door=>buildingDesignPlanDoor(door,geometry,x,y,width,height,labelLanes[door.id]||0)).join('');
+  const fireDoors=buildingDesignAutoFireDoors().filter(door=>wallsOn(door.wall)).map(door=>buildingDesignPlanFireDoor(door,geometry,x,y,width,height)).join('');
+  const edges={front:[x+width,y,x+width,y+height],back:[x,y,x,y+height],left:[x,y,x+width,y],right:[x,y+height,x+width,y+height]};
+  const footprint=canopy
+    ?'<rect x="'+x+'" y="'+y+'" width="'+width+'" height="'+height+'" class="bd-plan-footprint is-canopy"/>'+BUILDING_DESIGN_WALL_KEYS.map(wall=>{const e=edges[wall];return '<line x1="'+e[0]+'" y1="'+e[1]+'" x2="'+e[2]+'" y2="'+e[3]+'" class="bd-plan-edge '+(settings.walls[wall]?'is-wall':'is-open')+'" data-wall="'+wall+'" data-side="'+(settings.walls[wall]?'wall':'open')+'"/>'}).join('')
+    :'<rect x="'+x+'" y="'+y+'" width="'+width+'" height="'+height+'" class="bd-plan-footprint"/>';
+  const legend=canopy
+    ?'<g class="bd-plan-legend" transform="translate(34 450)"><line x1="0" y1="8" x2="24" y2="8" class="bd-plan-legend-open"/><text x="30" y="12">Open side</text><line x1="110" y1="8" x2="134" y2="8" class="bd-plan-legend-wall"/><text x="140" y="12">Wall</text><rect x="190" y="3" width="8" height="8" class="bd-plan-post"/><text x="204" y="12">Post</text><path d="M260 14 L260 2 L272 14" class="bd-plan-legend-personnel"/><text x="278" y="12">PD Personnel door</text></g>'
+    :'<g class="bd-plan-legend" transform="translate(34 450)"><path d="M0 14 L0 2 L12 14" class="bd-plan-legend-personnel"/><text x="18" y="13">PD Pedestrian door</text><line x1="132" y1="9" x2="154" y2="9" class="bd-plan-legend-roller"/><text x="161" y="13">RD Steel roller door</text><rect x="282" y="2" width="16" height="10" class="bd-plan-legend-sliding"/><text x="304" y="13">SD PVC sliding door</text></g>';
+  const statusText=canopy?buildingDesignModeStatusText(project,'Plan',geometry):'Plan · Aluminium building · Roof pitch '+ALUMINIUM_ROOF_PITCH+'° · '+Math.max(1,lengthBay.count)+(lengthBay.count===1?' bay':' bays')+' of '+buildingDesignAluminiumSettings(project).baySize+' m';
+  return '<svg id="buildingDesignSvg" data-mode="'+mode+'" viewBox="0 0 900 480" role="img" aria-label="Building plan" style="width:'+(state.zoom*100)+'%">'+
+    buildingDesignSvgGrid()+'<text x="18" y="26" class="bd-canvas-title">PLAN — CONFIRMED SITE ORIENTATION</text>'+
+    footprint+bays+posts+doors+fireDoors+
+    '<text x="450" y="16" text-anchor="middle" class="bd-dimension-label">'+Number(geometry.length).toFixed(1)+' m length</text>'+
+    '<text x="145" y="229" text-anchor="middle" transform="rotate(-90 145 229)" class="bd-dimension-label">'+Number(geometry.width).toFixed(1)+' m width</text>'+
+    '<g transform="translate(790 62)"><image href="assets/page15b-compass.svg" width="54" height="54"/><text x="27" y="22" text-anchor="middle" class="bd-compass-n">N</text><text x="27" y="43" text-anchor="middle" class="bd-compass-arrow">↑</text></g>'+
+    '<g transform="rotate('+angle+' 450 240)"><line x1="450" y1="205" x2="450" y2="275" class="bd-orientation-axis"/><path d="M450 190 l-9 18 h18 z" class="bd-orientation-arrow"/></g>'+
+    '<rect x="18" y="444" width="864" height="28" rx="8" class="bd-canvas-status"/>'+legend+
+    '<text x="874" y="460" text-anchor="end" class="bd-plan-status-text">'+esc(statusText)+'</text>'+
+    '</svg>'
+}
 function buildingDesignPlanSvg(){
+  const mode=buildingDesignMode(getP(activeBuildingDesign.projectId));
+  return mode==='steel'?buildingDesignSteelPlanSvg():buildingDesignModePlanSvg(mode)
+}
+function buildingDesignSteelPlanSvg(){
   const state=activeBuildingDesign,geometry=state.geometry,x=175,y=64,width=550,height=330;
   const angle=Number(buildingDesignProjectFacts(buildingDesignCurrent().project).buildingFootprint?.angle)||0;
   state.canvas={x,y,width,height,roofWidth:Number(geometry.width)||0,roofLength:Number(geometry.length)||0,planAxesTransposed:true};
@@ -1566,23 +1996,86 @@ function buildingDesignOpeningControls(){
     '<div class="bd-selected-footer bd-selected-meta">'+(freeGableRoller?'<span class="bd-free-position">Free position on gable</span>':windowOpening?'<span class="bd-free-position">Free position within '+esc(bay)+'</span>':'<button type="button" class="bd-snap" aria-pressed="'+state.snap+'" '+(locked?'disabled':'')+' onclick="buildingDesignToggleSnap()">Snap to bay&nbsp; '+(state.snap?'ON':'OFF')+'</button>')+'</div>'+
     '</section><section id="buildingDesignValidation" class="bd-validation '+(issue?'has-issue':'is-valid')+'" role="status"><strong>'+(issue?'!':'✓')+'</strong><div><b>'+esc(issue?issue.message:'Opening fits within '+bay)+'</b><span>'+esc(issue?'Adjust the opening before confirming.':'No geometric overlap or wall-edge issue detected.')+'</span></div></section>'
 }
-function buildingDesignFindOpeningMarkup(){
+function buildingDesignFindOpeningMarkup(options){
   // One compact dropdown listing every opening, skylight and solar array,
   // grouped by elevation and roof. Choosing one jumps to its view and selects it.
   const state=activeBuildingDesign,geometry=state.geometry,selectedId=state.selectedDoorId;
   const kindOrder={roller:0,personnel:1,double:2,window:3};
   const fireDoors=buildingDesignAutoFireDoors();
   const option=item=>'<option value="'+esc(item.id)+'"'+(item.id===selectedId?' selected':'')+'>'+esc((item.ref?item.ref+' · ':'')+(item.type==='fireExit'?'Fire exit (indicative) '+item.ref:buildingDesignDoorName(item)))+'</option>';
-  const groups=['a','b','c','d'].map(key=>{
+  const onlyWall=options&&options.currentElevation?BUILDING_DESIGN_VIEWS[state.view].wall:null;
+  const groups=['a','b','c','d'].filter(key=>!onlyWall||BUILDING_DESIGN_VIEWS[key].wall===onlyWall).map(key=>{
     const wall=BUILDING_DESIGN_VIEWS[key].wall;
     const items=geometry.doors.filter(door=>door.wall===wall).sort((first,second)=>(kindOrder[buildingDesignOpeningKind(first)]??9)-(kindOrder[buildingDesignOpeningKind(second)]??9)||(Number(first.offset)||0)-(Number(second.offset)||0));
     items.push(...fireDoors.filter(door=>door.wall===wall));
     return items.length?'<optgroup label="'+esc(BUILDING_DESIGN_VIEWS[key].label)+'">'+items.map(option).join('')+'</optgroup>':''
   }).join('');
-  const roofItems=[...(geometry.skylights||[]),...(geometry.solarArrays||[])];
+  const roofItems=onlyWall?[]:[...(geometry.skylights||[]),...(geometry.solarArrays||[])];
   const roof=roofItems.length?'<optgroup label="Roof (Plan)">'+roofItems.map(option).join('')+'</optgroup>':'';
-  const total=geometry.doors.length+fireDoors.length+roofItems.length;
-  return '<div class="bd-find-opening"><label class="bd-add-label" for="buildingDesignFindOpening">Find an opening</label><select id="buildingDesignFindOpening" class="bd-find-select" '+(total?'':'disabled')+'><option value="">'+(total?'Choose from '+total+' item'+(total===1?'':'s')+'…':'No openings yet')+'</option>'+groups+roof+'</select></div>'
+  const total=onlyWall?geometry.doors.filter(door=>door.wall===onlyWall).length+fireDoors.filter(door=>door.wall===onlyWall).length:geometry.doors.length+fireDoors.length+roofItems.length;
+  return '<div class="bd-find-opening"><label class="bd-add-label" for="buildingDesignFindOpening">'+(onlyWall?'Openings on this elevation':'Find an opening')+'</label><select id="buildingDesignFindOpening" class="bd-find-select" '+(total?'':'disabled')+'><option value="">'+(total?'Choose from '+total+' item'+(total===1?'':'s')+'…':'No openings yet')+'</option>'+groups+roof+'</select></div>'
+}
+// ---- Canopy and aluminium control panels (1 Jan 2027) ----------------------------------
+function buildingDesignSegMarkup(label,options,current,handler,locked){
+  return '<div class="bd-mode-field"><div class="bd-add-label">'+esc(label)+'</div><div class="bd-seg" role="group" aria-label="'+esc(label)+'">'+
+    options.map(option=>'<button type="button" class="bd-seg-btn'+(option.value===current?' is-active':'')+'" aria-pressed="'+(option.value===current)+'" data-value="'+esc(option.value)+'" '+(locked||option.disabled?'disabled ':'')+(option.title?'title="'+esc(option.title)+'" ':'')+'onclick="'+handler+'(\''+esc(option.value)+'\')">'+esc(option.label)+'</button>').join('')+'</div></div>'
+}
+function buildingDesignFixedBoxMarkup(label,text,id){
+  return '<div class="bd-mode-field"><div class="bd-add-label">'+esc(label)+'</div><div class="bd-fixed-box"'+(id?' id="'+id+'"':'')+'>'+esc(text)+'</div></div>'
+}
+function buildingDesignCanopyControlsMarkup(state,project){
+  const s=buildingDesignCanopySettings(project),pitch=buildingDesignCanopyPitch(s),locked=state.locked,hard=s.roof==='hard',aluminium=s.frame==='aluminium',view=BUILDING_DESIGN_VIEWS[state.view];
+  const pitchToggleOff=locked||!hard||aluminium;
+  const sides=BUILDING_DESIGN_WALL_KEYS.map(wall=>{
+    const on=s.walls[wall],side=BUILDING_DESIGN_WALL_SIDE[wall];
+    return '<button type="button" class="bd-side-chip'+(on?' is-wall':'')+(view.wall===wall?' is-current':'')+'" data-wall="'+wall+'" aria-pressed="'+on+'" '+(locked?'disabled ':'')+'onclick="buildingDesignToggleCanopyWall(\''+wall+'\')"><b>Side '+side+'</b><span>'+(on?'Wall':'Open')+'</span></button>'
+  }).join('');
+  return buildingDesignSegMarkup('Frame',[{value:'steel',label:'Steel'},{value:'aluminium',label:'Aluminium'}],s.frame,'buildingDesignSetCanopyFrame',locked)+
+    buildingDesignSegMarkup('Roof',[{value:'pvc',label:'PVC (tarpaulin)'},{value:'hard',label:'Hard roof (sheet)',disabled:aluminium,title:aluminium?'Hard roof on aluminium needs a special design':''}],s.roof,'buildingDesignSetCanopyRoof',locked)+
+    '<p class="bd-mode-note">Hard roof on aluminium needs a special design</p>'+
+    buildingDesignFixedBoxMarkup('Roof pitch',pitch+'°','buildingDesignCanopyPitch')+
+    '<p class="bd-mode-hint">Set by the frame and roof: aluminium + PVC 18°, steel + PVC 22°, hard roof 10°.</p>'+
+    '<div class="bd-pitch-row"><button type="button" class="bd-chip-btn'+(hard&&!aluminium&&s.hardRoofPitch5?' is-active':'')+'" id="buildingDesignPitch5" aria-pressed="'+(hard&&!aluminium&&s.hardRoofPitch5)+'" '+(pitchToggleOff?'disabled ':'')+'onclick="buildingDesignToggleCanopyPitch5()">Use 5° pitch</button><span class="bd-inline-note">Hard roof only</span></div>'+
+    '<div class="bd-add-label">Walls</div><button type="button" class="bd-wall-add" id="buildingDesignAddWall" '+(locked?'disabled ':'')+'onclick="buildingDesignAddCanopyWall()">＋ Add a wall to a side</button>'+
+    '<div class="bd-side-chips" role="group" aria-label="Walls by side">'+sides+'</div>'+
+    '<p class="bd-mode-hint is-green">Optional. If you add a wall to a side, doors and fire exits become available on that side.</p>'
+}
+function buildingDesignCanopyOpenSideMarkup(state,project,view){
+  const walled=buildingDesignCanopyWalledSides(project),planView=!view.wall;
+  const text=planView
+    ?(walled.length?'Choose a walled side (Elevation '+walled.map(wall=>BUILDING_DESIGN_WALL_SIDE[wall]).join(', ')+') to place doors or fire exits.':'All four sides are open. Add a wall to a side to place doors or fire exits there.')
+    :(walled.length?'This side is open. Add a wall to this side to place doors or fire exits there.':'All four sides are open. Add a wall to a side to place doors or fire exits there.');
+  return '<div class="bd-add-label">Doors and fire exits</div><div class="bd-open-card" id="buildingDesignOpenSideCard"><strong>'+(planView&&walled.length?'Choose a walled side':'Not available on open sides')+'</strong><p>'+esc(text)+'</p></div>'
+}
+function buildingDesignSelectMarkup(label,id,options,current,handler,locked,tag){
+  return '<div class="bd-mode-field"><label class="bd-add-label" for="'+id+'">'+esc(label)+'</label><div class="bd-select-field"><select id="'+id+'" '+(locked?'disabled ':'')+'onchange="'+handler+'(this.value)">'+
+    options.map(option=>'<option value="'+esc(option.value)+'"'+(option.value===current?' selected':'')+(option.disabled?' disabled':'')+'>'+esc(option.label)+'</option>').join('')+'</select>'+(tag?'<span class="bd-select-tag">'+esc(tag)+'</span>':'')+'</div></div>'
+}
+function buildingDesignMetresText(value){return String(buildingDesignRound(value,2))}
+function buildingDesignAluminiumBayText(geometry,settings){
+  const length=Number(geometry.length)||0,bays=Math.max(1,Math.round(length/settings.baySize));
+  return {bays,text:'Length builds in bays: '+length.toFixed(1)+' m long = '+bays+(bays===1?' bay':' bays')+' of '+settings.baySize+' m.'}
+}
+function buildingDesignAluminiumControlsMarkup(state,project){
+  const s=buildingDesignAluminiumSettings(project),locked=state.locked,geometry=state.geometry,bay=buildingDesignAluminiumBayText(geometry,s),planView=!BUILDING_DESIGN_VIEWS[state.view].wall;
+  const eaves=ALUMINIUM_EAVES_OPTIONS.map(value=>({value:String(value),label:value.toFixed(1)+' m',disabled:s.width>ALUMINIUM_WIDE_LIMIT&&value>ALUMINIUM_WIDE_MAX_EAVES}));
+  return buildingDesignSelectMarkup('Width','buildingDesignAluminiumWidth',ALUMINIUM_WIDTH_OPTIONS.map(value=>({value:String(value),label:value+' m'})),String(s.width),'buildingDesignSetAluminiumWidth',locked,'Standard sizes')+
+    buildingDesignSegMarkup('Bay size',ALUMINIUM_BAY_SIZES.map(size=>({value:String(size),label:size+' m'})),String(s.baySize),'buildingDesignSetAluminiumBaySize',locked)+
+    '<div class="bd-bay-row"><p class="bd-mode-hint" id="buildingDesignAluminiumBays">'+esc(bay.text)+'</p><span class="bd-bay-stepper" role="group" aria-label="Add or remove a bay"><button type="button" aria-label="Remove a bay" '+(locked||bay.bays<=1?'disabled ':'')+'onclick="buildingDesignAluminiumBays(-1)">−</button><button type="button" aria-label="Add a bay" '+(locked?'disabled ':'')+'onclick="buildingDesignAluminiumBays(1)">＋</button></span></div>'+
+    buildingDesignSelectMarkup('Eaves height','buildingDesignAluminiumEaves',eaves,String(s.eaveHeight),'buildingDesignSetAluminiumEaves',locked)+
+    '<p class="bd-mode-hint">From 3.4 m to 7.4 m. Max 6.4 m over 25 m wide.</p>'+
+    buildingDesignFixedBoxMarkup('Roof pitch',ALUMINIUM_ROOF_PITCH+'° (standard for this type of building)','buildingDesignAluminiumPitch')+
+    buildingDesignSegMarkup('Roof cover',[{value:'pvc',label:'PVC'},{value:'insulated-pvc',label:'Insulated PVC'}],s.roofCover,'buildingDesignSetAluminiumRoofCover',locked)+
+    buildingDesignSegMarkup('Wall cladding',[{value:'pvc',label:'PVC sheet'},{value:'metal',label:'Metal sheet (trapezoidal)'}],s.wallCladding,'buildingDesignSetAluminiumCladding',locked)+
+    buildingDesignFixedBoxMarkup('Colour','White PVC as standard','buildingDesignAluminiumColour')+
+    (planView
+      ?'<p class="bd-mode-hint is-green" id="buildingDesignAluminiumRoofNote">Skylights and solar panels are not available on PVC-roofed aluminium buildings.</p>'
+      :'')
+}
+function buildingDesignAluminiumDoorsMarkup(state,selectedOpening){
+  const locked=state.locked,deleteDisabled=locked||!selectedOpening||selectedOpening.type==='skylight'||selectedOpening.type==='solar';
+  return '<div class="bd-add-label">Add a door</div><div class="bd-add-buttons is-aluminium"><button type="button" class="btn green" '+(locked?'disabled ':'')+'onclick="buildingDesignAddAluminiumDoor(\'personnel\')">＋ Pedestrian door</button><button type="button" class="btn secondary" '+(locked?'disabled ':'')+'onclick="buildingDesignAddAluminiumDoor(\'roller\')">＋ Steel roller door</button><button type="button" class="btn secondary is-wide" '+(locked?'disabled ':'')+'onclick="buildingDesignAddAluminiumDoor(\'sliding\')">＋ PVC sliding door</button><button type="button" class="bd-delete bd-delete-placement" '+(deleteDisabled?'disabled ':'')+'onclick="buildingDesignDeleteDoor()">Delete opening</button></div>'+
+    '<p class="bd-mode-hint is-green">Fire exits are added automatically when you confirm the design, shown as FE1, FE2 and so on.</p>'
 }
 function buildingDesignRenderControls(){
   const state=activeBuildingDesign,view=BUILDING_DESIGN_VIEWS[state.view],host=document.querySelector('#buildingDesignControls');
@@ -1591,22 +2084,29 @@ function buildingDesignRenderControls(){
   const openingNavigation=buildingDesignFindOpeningMarkup();
   const bearing=view.wall?buildingDesignWallBearing(view.wall):buildingDesignBearing(Number(facts.buildingFootprint?.angle)||0);
   const windowUnavailable=Boolean(view.wall&&!['right','left'].includes(view.wall)),planView=!view.wall,selectedOpening=buildingDesignSelectedDoor(),deleteOpeningDisabled=state.locked||!selectedOpening||selectedOpening.type==='skylight'||selectedOpening.type==='solar',deleteSkylightDisabled=state.locked||!selectedOpening||selectedOpening.type!=='skylight',deleteSolarDisabled=state.locked||!selectedOpening||selectedOpening.type!=='solar';
-  host.innerHTML='<div class="eyebrow">Building controls</div><div class="bd-controls-title"><div><h2>'+esc(view.label)+'</h2><p>'+esc(view.side)+(view.wall?' · '+(buildingDesignIsGableWall(view.wall)?buildingDesignGableColumnPositions(state.geometry,view.wall,buildingDesignBayInfo(state.geometry,view.wall)).length-1:buildingDesignBayInfo(state.geometry,view.wall).count)+' bays':'')+'</p></div>'+(state.locked?'<span class="bd-locked-badge">Confirmed</span>':'')+'</div>'+
-    (planView
+  const mode=buildingDesignMode(project),controlsSubtitle=mode==='canopy'?view.side+' · Canopy':mode==='aluminium'?view.side+' · '+buildingDesignAluminiumBayText(state.geometry,buildingDesignAluminiumSettings(project)).bays+' bays along the length':esc(view.side)+(view.wall?' · '+(buildingDesignIsGableWall(view.wall)?buildingDesignGableColumnPositions(state.geometry,view.wall,buildingDesignBayInfo(state.geometry,view.wall)).length-1:buildingDesignBayInfo(state.geometry,view.wall).count)+' bays':'');
+  const controlsHead='<div class="eyebrow">Building controls</div><div class="bd-controls-title"><div><h2>'+esc(view.label)+'</h2><p>'+esc(controlsSubtitle)+'</p></div>'+(state.locked?'<span class="bd-locked-badge">Confirmed</span>':'')+'</div>';
+  const steelOpenings=(planView
       ?'<div class="bd-add-label">Add a roof opening</div><div class="bd-add-buttons is-plan"><button type="button" class="btn green" '+(state.locked?'disabled':'')+' onclick="buildingDesignAddSkylight()">＋ Skylight</button><button type="button" class="bd-delete bd-delete-placement" '+(deleteSkylightDisabled?'disabled':'')+' onclick="buildingDesignDeleteDoor()">Delete skylight</button></div><p class="bd-opening-guidance">Skylights are available in Plan view only and sit between the indicative structural roof frames.</p>'+
         '<div class="bd-add-label">Add solar panels</div><div class="bd-add-buttons is-plan"><button type="button" class="btn green" '+(state.locked?'disabled':'')+' onclick="buildingDesignAddSolarArray()">＋ Solar panels</button><button type="button" class="btn secondary bd-fill-solar" '+(state.locked?'disabled':'')+' onclick="buildingDesignFillRoofSolar()">Fill roof with solar</button><button type="button" class="bd-delete bd-delete-placement" '+(deleteSolarDisabled?'disabled':'')+' onclick="buildingDesignDeleteDoor()">Delete solar array</button></div><p class="bd-opening-guidance">Each click fills the next free roof bay with a solar array, between the roof frames and clear of the skylight rows. Drag an array to snap it to another free bay, or use Fill roof with solar to fill every free bay.</p>'
-      :'<div class="bd-add-label">Add an opening</div><div class="bd-add-buttons"><button type="button" class="btn green" '+(state.locked?'disabled':'')+' onclick="buildingDesignAddDoor(\'roller\')">＋ Roller door</button><button type="button" class="btn secondary" '+(state.locked?'disabled':'')+' onclick="buildingDesignAddDoor(\'personnel\')">＋ Personnel door</button><button type="button" class="btn secondary" '+(state.locked?'disabled':'')+' onclick="buildingDesignAddDoor(\'double\')">＋ Double door</button><button type="button" class="btn secondary" '+(state.locked||windowUnavailable?'disabled':'')+' '+(windowUnavailable?'title="Casement windows are available on sidewalls B and D only"':'')+' onclick="buildingDesignAddDoor(\'window\')">＋ Casement window</button>'+buildingDesignFireExitOptionMarkup(state)+'<button type="button" class="bd-delete bd-delete-placement" '+(deleteOpeningDisabled?'disabled':'')+' onclick="buildingDesignDeleteDoor()">Delete opening</button>'+buildingDesignFireExitInfoMarkup(state)+'</div>')+
-    openingNavigation+
-    '<section class="bd-selected-orientation"><strong>'+esc(view.label)+'</strong><span>'+esc(view.side)+(view.wall?' · Facing '+esc(bearing.label)+' '+bearing.degrees+'°':'')+'</span></section>'+
-    buildingDesignOpeningControls()+
-    (state.locked?'<button type="button" class="btn secondary bd-edit-confirmed" onclick="editConfirmedBuildingDesign(\'panel\')">Edit confirmed design</button>'
+      :'<div class="bd-add-label">Add an opening</div><div class="bd-add-buttons"><button type="button" class="btn green" '+(state.locked?'disabled':'')+' onclick="buildingDesignAddDoor(\'roller\')">＋ Roller door</button><button type="button" class="btn secondary" '+(state.locked?'disabled':'')+' onclick="buildingDesignAddDoor(\'personnel\')">＋ Personnel door</button><button type="button" class="btn secondary" '+(state.locked?'disabled':'')+' onclick="buildingDesignAddDoor(\'double\')">＋ Double door</button><button type="button" class="btn secondary" '+(state.locked||windowUnavailable?'disabled':'')+' '+(windowUnavailable?'title="Casement windows are available on sidewalls B and D only"':'')+' onclick="buildingDesignAddDoor(\'window\')">＋ Casement window</button>'+buildingDesignFireExitOptionMarkup(state)+'<button type="button" class="bd-delete bd-delete-placement" '+(deleteOpeningDisabled?'disabled':'')+' onclick="buildingDesignDeleteDoor()">Delete opening</button>'+buildingDesignFireExitInfoMarkup(state)+'</div>');
+  const orientationMarkup='<section class="bd-selected-orientation"><strong>'+esc(view.label)+'</strong><span>'+esc(view.side)+(view.wall?' · Facing '+esc(bearing.label)+' '+bearing.degrees+'°':'')+'</span></section>';
+  const editMarkup=(state.locked?'<button type="button" class="btn secondary bd-edit-confirmed" onclick="editConfirmedBuildingDesign(\'panel\')">Edit confirmed design</button>'
       :state.editingConfirmed&&state.editSource==='panel'?'<div class="bd-edit-confirmed-slot"><button type="button" class="btn green bd-edit-confirmed is-editing" onclick="confirmBuildingDesign()">Confirm design</button><button type="button" class="btn secondary bd-edit-cancel" onclick="cancelConfirmedBuildingDesignEdit()">Cancel editing</button></div>':'');
+  const doorsAvailable=mode!=='canopy'||Boolean(view.wall&&buildingDesignCanopySettings(project).walls[view.wall]);
+  let modeBody;
+  if(mode==='canopy'){
+    modeBody=buildingDesignCanopyControlsMarkup(state,project)+(doorsAvailable?'<div class="bd-add-label">Doors and fire exits</div>'+steelOpenings.replace(/<div class="bd-add-label">Add an opening<\/div>/,'')+openingNavigation+orientationMarkup+buildingDesignOpeningControls():buildingDesignCanopyOpenSideMarkup(state,project,view))
+  }else if(mode==='aluminium'){
+    modeBody=buildingDesignAluminiumControlsMarkup(state,project)+(planView?'':buildingDesignAluminiumDoorsMarkup(state,selectedOpening)+buildingDesignFindOpeningMarkup({currentElevation:true})+orientationMarkup+buildingDesignOpeningControls())
+  }else modeBody=steelOpenings+openingNavigation+orientationMarkup+buildingDesignOpeningControls();
+  host.innerHTML=controlsHead+modeBody+editMarkup;
   // Confirmed design: left/right choice for each fire exit beside a roller door.
   const fireSides=buildingDesignFireExitSideControls(state,project);
   if(fireSides)host.insertAdjacentHTML('afterbegin',fireSides);
   // Optional wall and roof colours, saved at project.buildingDesign.colours (shown in the Stage 2 site plan section only).
   const colours=(project&&project.buildingDesign&&project.buildingDesign.colours)||{};
-  if(typeof host.insertAdjacentHTML==='function')host.insertAdjacentHTML('beforeend','<section class="bd-colours"><div class="bd-add-label">Wall and roof colours (optional)</div><label>Wall colour<input type="text" maxlength="40" placeholder="e.g. RAL 9002" value="'+esc(colours.wall||'')+'" onchange="buildingDesignSetColour(\'wall\',this.value)"></label><label>Roof colour<input type="text" maxlength="40" placeholder="e.g. RAL 7016" value="'+esc(colours.roof||'')+'" onchange="buildingDesignSetColour(\'roof\',this.value)"></label></section>');
+  if(typeof host.insertAdjacentHTML==='function'&&(mode==='steel'||(mode==='canopy'&&buildingDesignCanopyWalledSides(project).length)))host.insertAdjacentHTML('beforeend','<section class="bd-colours"><div class="bd-add-label">Wall and roof colours (optional)</div><label>Wall colour<input type="text" maxlength="40" placeholder="e.g. RAL 9002" value="'+esc(colours.wall||'')+'" onchange="buildingDesignSetColour(\'wall\',this.value)"></label><label>Roof colour<input type="text" maxlength="40" placeholder="e.g. RAL 7016" value="'+esc(colours.roof||'')+'" onchange="buildingDesignSetColour(\'roof\',this.value)"></label></section>');
   const finder=host.querySelector('#buildingDesignFindOpening');
   if(finder)finder.onchange=()=>{
     if(!finder.value)return;
@@ -1821,8 +2321,17 @@ window.buildingDesignSetPdFireExits=buildingDesignSetPdFireExits;
 const BUILDING_DESIGN_HELPER_BEFORE='Add your roller doors and any other doors by clicking on the drawing. When it looks right, press <strong>%CONFIRM%</strong>.';
 const BUILDING_DESIGN_HELPER_FIRE_EXITS="We've added fire exits to your drawing for you. You can move each one to the left or right of its bay or roller door using the fire exit buttons. When you're happy, press <strong>Confirm full design</strong> to finish Stage 1.";
 const BUILDING_DESIGN_HELPER_DONE='Your design is complete. Press <strong>Continue to Project Summary</strong> to see your free Stage 1 report. You can still change things with <strong>Edit Building Design</strong>.';
+const BUILDING_DESIGN_HELPER_OPEN_CANOPY='This canopy is open-sided, so it has no doors or fire exits. Add a wall to a side if you need them there.';
+const BUILDING_DESIGN_HELPER_OPEN_SIDE='This side is open, so it has no doors or fire exits. Add a wall to this side if you need them there.';
+const BUILDING_DESIGN_HELPER_ALUMINIUM='Fire exits are added automatically. Drag a door along the elevation or enter exact dimensions in the control panel.';
 function buildingDesignHelperMarkup(state){
   if(!state)return '';
+  const project=getP(state.projectId),mode=buildingDesignMode(project);
+  if(mode==='canopy'){
+    const walled=buildingDesignCanopyWalledSides(project),wall=BUILDING_DESIGN_VIEWS[state.view].wall;
+    if(!walled.length||(wall&&!walled.includes(wall)))return (walled.length?BUILDING_DESIGN_HELPER_OPEN_SIDE:BUILDING_DESIGN_HELPER_OPEN_CANOPY)+(state.locked?' '+BUILDING_DESIGN_HELPER_DONE:'')
+  }
+  if(mode==='aluminium'&&!state.locked)return BUILDING_DESIGN_HELPER_ALUMINIUM;
   if(!state.locked)return BUILDING_DESIGN_HELPER_BEFORE.replace('%CONFIRM%',state.editingConfirmed?'Confirm design':'Confirm Building Design');
   const p=getP(state.projectId);
   if(p&&!buildingDesignFullDesignLocked(p)&&buildingDesignAutoFireDoors().length)return BUILDING_DESIGN_HELPER_FIRE_EXITS;
@@ -1952,7 +2461,9 @@ function buildingDesignRenderInteractive(){
   const focusToken=buildingDesignFocusToken();
   buildingDesignEnsureSelection();
   const tabs=document.querySelector('#buildingDesignTabs');
-  if(tabs)tabs.innerHTML=buildingDesignTabsMarkup()+'<strong>'+esc(BUILDING_DESIGN_VIEWS[activeBuildingDesign.view].side.toUpperCase())+'</strong>';
+  const tabProject=getP(activeBuildingDesign.projectId),tabLabel=buildingDesignMode(tabProject)==='canopy'&&!buildingDesignCanopyWalledSides(tabProject).length?'OPEN-SIDED CANOPY':BUILDING_DESIGN_VIEWS[activeBuildingDesign.view].side.toUpperCase();
+  if(tabs)tabs.innerHTML=buildingDesignTabsMarkup()+'<strong>'+esc(tabLabel)+'</strong>';
+  buildingDesignRenderFactsLine();
   buildingDesignRenderDrawing();
   buildingDesignRenderControls();
   buildingDesignRenderActions();
@@ -2145,7 +2656,7 @@ function buildingDesignSolarDropCandidate(array,across,along,geometry){
   return {candidate:null,bay:'RF'+(bay+1)}
 }
 function buildingDesignFillRoofSolar(){
-  if(!activeBuildingDesign||activeBuildingDesign.locked||activeBuildingDesign.view!=='plan')return;
+  if(!activeBuildingDesign||activeBuildingDesign.locked||activeBuildingDesign.view!=='plan'||buildingDesignMode(getP(activeBuildingDesign.projectId))!=='steel')return;
   const free=buildingDesignSolarFreeSlots(activeBuildingDesign.geometry);
   if(!free.length){
     activeBuildingDesign.announcement='Every free roof bay already has a solar array.';
@@ -2183,7 +2694,7 @@ function buildingDesignSolarNextPlacement(id,ref,geometry){
   return free[0]?buildingDesignSolarSlotDraft(free[0],id,ref):null
 }
 function buildingDesignAddSolarArray(){
-  if(!activeBuildingDesign||activeBuildingDesign.locked||activeBuildingDesign.view!=='plan')return;
+  if(!activeBuildingDesign||activeBuildingDesign.locked||activeBuildingDesign.view!=='plan'||buildingDesignMode(getP(activeBuildingDesign.projectId))!=='steel')return;
   const existing=activeBuildingDesign.geometry.solarArrays||[];
   const id=buildingDesignSolarNewId(existing,existing.length),ref=buildingDesignNextRef('solar');
   // Continue from the last placed/moved array; fall back to any clear roof space.
@@ -2254,11 +2765,30 @@ function buildingDesignSolarControls(array){
     '<div class="bd-position-label">Position along roof</div><div class="bd-window-height-controls"><button type="button" class="btn secondary" '+(locked?'disabled':'')+' onclick="buildingDesignNudgeSolarArray(0,-.1)">↑ 0.1 m</button><button type="button" class="btn secondary" '+(locked?'disabled':'')+' onclick="buildingDesignNudgeSolarArray(0,.1)">↓ 0.1 m</button></div>'+
     '</section><section id="buildingDesignValidation" class="bd-validation '+(issue?'has-issue':'is-valid')+'" role="status"><strong>'+(issue?'!':'✓')+'</strong><div><b>'+esc(issue?issue.message:'Solar array fits on the roof')+'</b><span>'+esc(issue?'Adjust the solar array before confirming.':'Clear of the roof edges and skylights.')+'</span></div></section>'
 }
+function buildingDesignIntroText(p){
+  const mode=buildingDesignMode(p);
+  if(mode==='canopy')return 'Choose the frame and roof, check the dimensions, then add walls, doors or fire exits only where you need them.';
+  if(mode==='aluminium')return 'Choose the size, roof and wall options, position doors on the correct elevation, then confirm the preliminary design.';
+  return 'Position doors on the correct elevation, check the dimensions, then confirm the preliminary design.'
+}
+// The header facts card: width before length, and the same pitch and ridge the drawing uses.
+function buildingDesignFactsLine(p,geometry){
+  const facts=buildingDesignProjectFacts(p),modePitch=buildingDesignModePitch(p);
+  const roofPitch=modePitch!==null?modePitch:(typeof projectRoofPitch==='function'?Number(projectRoofPitch(p)):(Number(facts.roofPitch)||Number(facts.pitch)||0));
+  return Number(geometry.width).toFixed(1)+' m wide × '+Number(geometry.length).toFixed(1)+' m long · Eaves height '+Number(geometry.eaveHeight).toFixed(1)+' m'+(roofPitch?' · Roof pitch '+buildingDesignRound(roofPitch,1)+'°':'')+' · Indicative ridge '+Number(geometry.ridgeHeight).toFixed(2)+' m'+(buildingDesignHeatingText(p)?' · Heating: '+esc(buildingDesignHeatingText(p)):'')
+}
+function buildingDesignRenderFactsLine(){
+  const state=activeBuildingDesign,line=document.querySelector('#buildingDesignFactsLine');
+  const p=state&&getP(state.projectId);
+  if(line&&p)line.innerHTML=buildingDesignFactsLine(p,state.geometry)
+}
 function buildingLayout(id){
   if(activeBuildingDesignSiteMap){try{activeBuildingDesignSiteMap.remove()}catch(e){}activeBuildingDesignSiteMap=null;activeBuildingDesignSiteMarkers=[]}
   if(!requireUser())return;
   const p=getP(id);
   if(!p)return route('dashboard');
+  // Canopy and aluminium designs: tidy the saved settings and snap the size before anything reads the project facts.
+  buildingDesignModeInit(p);
   document.body.dataset.page='buildingLayout';
   const facts=buildingDesignProjectFacts(p),footprint=facts.buildingFootprint;
   const currentWidth=Number(facts.width),currentLength=Number(facts.length);
@@ -2276,10 +2806,9 @@ function buildingLayout(id){
   const saved=p.buildingDesign||{},fingerprint=buildingDesignFingerprint(p,geometry),sourceMatches=!saved.sourceFingerprint||saved.sourceFingerprint===fingerprint;
   const selected=saved.selectedDoorId&&(geometry.doors.some(door=>door.id===saved.selectedDoorId)||(geometry.skylights||[]).some(skylight=>skylight.id===saved.selectedDoorId)||(geometry.solarArrays||[]).some(array=>array.id===saved.selectedDoorId))?saved.selectedDoorId:null;
   const defaultView=BUILDING_DESIGN_VIEWS[saved.lastView]?saved.lastView:((geometry.skylights||[])[0]||(geometry.solarArrays||[])[0]?'plan':geometry.doors[0]?buildingDesignViewForWall(geometry.doors[0].wall):'b');
-  const roofPitch=typeof projectRoofPitch==='function'?Number(projectRoofPitch(p)):(Number(facts.roofPitch)||Number(facts.pitch)||0);
   activeBuildingDesign={
     projectId:id,geometry,initialGeometry:buildingDesignClone(geometry),
-    baseline:{geometry:buildingDesignClone(geometry),selectedDoorId:selected,view:defaultView,snap:true,zoom:1,skylightAnchorId:selected&&geometry.skylights.some(skylight=>skylight.id===selected)?selected:null},
+    baseline:{modeSettings:buildingDesignModeSnapshot(p),geometry:buildingDesignClone(geometry),selectedDoorId:selected,view:defaultView,snap:true,zoom:1,skylightAnchorId:selected&&geometry.skylights.some(skylight=>skylight.id===selected)?selected:null},
     selectedDoorId:selected,view:defaultView,
     snap:true,zoom:1,history:[],future:[],dirty:false,
     skylightAnchorId:selected&&geometry.skylights.some(skylight=>skylight.id===selected)?selected:(geometry.skylights[geometry.skylights.length-1]?.id||null),
@@ -2293,7 +2822,7 @@ function buildingLayout(id){
   buildingDesignSelectFirstDoor();
   activeBuildingDesign.baseline.selectedDoorId=activeBuildingDesign.selectedDoorId;
   app.innerHTML='<main class="building-design-page">'+projectJourneyNav(p,'buildingLayout','siteLayout')+
-    '<header class="bd-page-header"><div><div class="bd-breadcrumb">'+esc(p.name)+' / Stage 1 / Building Design</div><h1>Design your building</h1><p>Position doors on the correct elevation, check the dimensions, then confirm the preliminary design.</p></div><dl class="bd-project-facts"><div><dt>'+esc(p.name)+'</dt><dd>'+esc(buildingDesignAddress(p))+'</dd><span>'+Number(geometry.width).toFixed(1)+' m wide × '+Number(geometry.length).toFixed(1)+' m long · Eaves height '+Number(geometry.eaveHeight).toFixed(1)+' m'+(roofPitch?' · Roof pitch '+buildingDesignRound(roofPitch,1)+'°':'')+' · Indicative ridge '+Number(geometry.ridgeHeight).toFixed(2)+' m'+(buildingDesignHeatingText(p)?' · Heating: '+esc(buildingDesignHeatingText(p)):'')+'</span></div></dl></header>'+
+    '<header class="bd-page-header"><div><div class="bd-breadcrumb">'+esc(p.name)+' / Stage 1 / Building Design</div><h1>Design your building</h1><p id="buildingDesignIntro">'+esc(buildingDesignIntroText(p))+'</p></div><dl class="bd-project-facts"><div><dt>'+esc(p.name)+'</dt><dd>'+esc(buildingDesignAddress(p))+'</dd><span id="buildingDesignFactsLine">'+buildingDesignFactsLine(p,geometry)+'</span></div></dl></header>'+
     (source.dimensionsChanged?'<div class="bd-source-warning">Project dimensions or roof pitch changed after the last saved geometry. This design has been refreshed from the current project facts and must be reviewed again.</div>':'')+
     buildingDesignSiteReferenceMarkup()+'<div class="building-design-grid"><section class="bd-workspace" aria-label="Building drawing workspace"><div id="buildingDesignTabs" class="bd-view-tabs" role="toolbar" aria-label="Drawing views"></div><div class="bd-canvas-shell"><div id="buildingDesignCanvas" class="bd-canvas"></div></div><p id="buildingDesignFireNote" class="bd-fire-note" role="note" hidden></p><div class="bd-workspace-footer"><span class="bd-footer-copy"><p>Drag an opening along the elevation or enter exact dimensions in the control panel.</p><span id="buildingDesignHelper" class="bd-helper-note" role="note"></span></span><div><button id="buildingDesignUndo" type="button" class="btn secondary" onclick="buildingDesignUndo()">Undo</button><button id="buildingDesignRedo" type="button" class="btn secondary" onclick="buildingDesignRedo()">Redo</button><button type="button" class="btn secondary" onclick="buildingDesignFitView()">Fit view</button><span class="bd-zoom-controls"><button type="button" aria-label="Zoom out" onclick="buildingDesignZoom(-.1)">−</button><b id="buildingDesignZoom">100%</b><button type="button" aria-label="Zoom in" onclick="buildingDesignZoom(.1)">＋</button></span><button id="buildingDesignResetButton" type="button" class="btn secondary" '+(activeBuildingDesign.locked?'disabled':'')+' onclick="buildingDesignReset()">Reset</button></div></div></section><aside id="buildingDesignControls" class="bd-controls" aria-label="Building controls"></aside></div><div id="buildingDesignPhoneFire" class="bd-phone-only"></div>'+
     (projectIsSteelFreeStanding(facts)?'<div id="buildingDesignRollerComparison"></div>':'')+
@@ -2336,6 +2865,22 @@ window.saveBuildingDesignDraft=saveBuildingDesignDraft;
 window.confirmBuildingDesign=confirmBuildingDesign;
 window.editConfirmedBuildingDesign=editConfirmedBuildingDesign;
 window.cancelConfirmedBuildingDesignEdit=cancelConfirmedBuildingDesignEdit;
+window.buildingDesignMode=buildingDesignMode;
+window.buildingDesignCanopySettings=buildingDesignCanopySettings;
+window.buildingDesignAluminiumSettings=buildingDesignAluminiumSettings;
+window.buildingDesignModePitch=buildingDesignModePitch;
+window.buildingDesignSetCanopyFrame=buildingDesignSetCanopyFrame;
+window.buildingDesignSetCanopyRoof=buildingDesignSetCanopyRoof;
+window.buildingDesignToggleCanopyPitch5=buildingDesignToggleCanopyPitch5;
+window.buildingDesignToggleCanopyWall=buildingDesignToggleCanopyWall;
+window.buildingDesignAddCanopyWall=buildingDesignAddCanopyWall;
+window.buildingDesignSetAluminiumWidth=buildingDesignSetAluminiumWidth;
+window.buildingDesignSetAluminiumBaySize=buildingDesignSetAluminiumBaySize;
+window.buildingDesignAluminiumBays=buildingDesignAluminiumBays;
+window.buildingDesignSetAluminiumEaves=buildingDesignSetAluminiumEaves;
+window.buildingDesignSetAluminiumRoofCover=buildingDesignSetAluminiumRoofCover;
+window.buildingDesignSetAluminiumCladding=buildingDesignSetAluminiumCladding;
+window.buildingDesignAddAluminiumDoor=buildingDesignAddAluminiumDoor;
 
 
 

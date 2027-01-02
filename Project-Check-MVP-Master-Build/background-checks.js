@@ -113,25 +113,35 @@ function pcFireExitPersonnelOption(p) { return Boolean(p && p.facts && p.facts.p
 function pcFireExitRollerAdjacentPreview(p, geometry) {
   const g = geometry || (p && p.geometry);
   if (!g || !pcFireExitPersonnelOption(p) || !pcFireExitIsIndustrial(p)) return [];
-  return pcFireExitPlace(g.width, g.length, g.doors || [], { columns: pcBgColumns({ ...p, geometry: g }), rollerAdjacent: true, rollerAdjacentOnly: true }).doors;
+  return pcFireExitPlace(g.width, g.length, g.doors || [], { columns: pcBgColumns({ ...p, geometry: g }), rollerAdjacent: true, rollerAdjacentOnly: true, allowedWalls: pcFireExitAllowedWalls(p) }).doors;
 }
 // Founder rule, 1 Jan 2027: fire exits are ALWAYS added automatically on Confirm design
 // for EVERY enclosed building, whatever its use (sports/leisure, retail, office, agricultural,
-// industrial, blank or unknown). Only open canopies or covered loading bays with no walls
-// are skipped. The original function name is kept for existing callers.
+// industrial, blank or unknown), steel or aluminium framed. A canopy is enclosed only on the
+// sides where the client added a wall (p.buildingDesign.canopy.walls): no walls = no fire exits,
+// and exits are only ever placed on the walled sides. The original function name is kept for existing callers.
+function pcBgIsCanopy(p) {
+  if (!p) return false;
+  if (typeof buildingDesignMode === 'function') return buildingDesignMode(p) === 'canopy';
+  const facts = p.facts || {}, text = /canopy|canopies|covered loading bay/i;
+  return ['Loading or dispatch canopy', 'Covered loading bay', 'Service-yard canopy'].includes(facts.buildingType) ||
+    [facts.buildingType, facts.structure, facts.structureKind].some(v => text.test(String(v == null ? '' : v)));
+}
+function pcBgCanopyWalls(p) {
+  const walls = p && p.buildingDesign && p.buildingDesign.canopy && p.buildingDesign.canopy.walls;
+  return walls && typeof walls === 'object' ? walls : {};
+}
+function pcBgCanopyWalledSides(p) {
+  const walls = pcBgCanopyWalls(p);
+  return ['front', 'right', 'back', 'left'].filter(wall => walls[wall] === true);
+}
 function pcFireExitIsIndustrial(p) {
   if (!p) return false;
-  const facts = p.facts || {};
-  const type = String(facts.buildingType || facts.structure || '').trim().toLowerCase();
-  if (/canopy|canopies|covered loading bay/.test(type)) return false;
-  const explicitBuildings = ['free-standing building', 'extension to an existing building', 'building linked to existing premises', 'enclosed workshop or process building'];
-  if (!explicitBuildings.includes(type)) {
-    // Your Project asks whether an otherwise unspecified structure is a building or a canopy.
-    if (String(facts.structureKind || '').trim().toLowerCase() === 'canopy') return false;
-    if (String(facts.structure || '').trim().toLowerCase() === 'canopy') return false;
-  }
+  if (pcBgIsCanopy(p)) return pcBgCanopyWalledSides(p).length > 0;
   return true;
 }
+// Walls fire exits may use: every wall, or only the walled sides of a canopy.
+function pcFireExitAllowedWalls(p) { return pcBgIsCanopy(p) ? pcBgCanopyWalledSides(p) : null; }
 
 // Existing openings block a stretch of wall (with a small clearance). Windows
 // whose sill sits above a door head do not block a door below them.
@@ -275,7 +285,10 @@ function pcFireExitPlace(width, length, openings, options) {
   // cornerOnly: spots held at the corner limit beside a corner column (normally empty now the corner limit is 0.4 m). They are
   // never chosen by the 32 m rule itself, only offered as a Left/Right of bay move.
   const candidates = [], cornerOnly = [];
+  const allowedWalls = Array.isArray(opts.allowedWalls) ? opts.allowedWalls : null;
   ['front', 'right', 'back', 'left'].forEach(wall => {
+    // A canopy with open sides: never a candidate spot on an open side.
+    if (allowedWalls && !allowedWalls.includes(wall)) return;
     const len = pcFireExitWallLength(wall, W, L), cols = (columns[wall] || []).slice().sort((a, b) => a - b);
     cols.forEach(c => {
       // A column inside the corner clearance (the corner column itself) cannot
@@ -424,6 +437,25 @@ function pcFireExitPlace(width, length, openings, options) {
 
   let count = minCount, best = null;
   for (; count <= minCount + 6 && !best; count++) best = tryCount(count);
+  if (!best && allowedWalls && allowedWalls.length && allowedWalls.length < 4) {
+    // Partly walled canopy: the 32 m loop cannot close over an open side, so each walled side gets one
+    // fire exit per 32 m of its own length (at least one), on the column-side spots nearest even spacing.
+    const picks = [];
+    allowedWalls.forEach(wall => {
+      const len = pcFireExitWallLength(wall, W, L), need = Math.max(1, Math.ceil(len / spacing - 1e-9));
+      for (let k = 0; k < need; k++) {
+        const target = (k + 0.5) * len / need;
+        let pick = null, bd = Infinity;
+        candidates.forEach(c => {
+          if (c.wall !== wall || picks.includes(c) || picks.some(q => q.wall === c.wall && c.offset < q.offset + q.width + 0.3 && c.offset + c.width > q.offset - 0.3)) return;
+          const d = Math.abs(c.offset + c.width / 2 - target);
+          if (d < bd) { bd = d; pick = c; }
+        });
+        if (pick) picks.push({ ...pick, bayMoveBlocked: { left: 'this canopy has open sides', right: 'this canopy has open sides' } });
+      }
+    });
+    if (picks.length) return { ...base, doors: toDoors(picks), maxPerimeterGap: null, feasible: true, perimeter: P, minimumCount: picks.length, partialWalls: true };
+  }
   if (!best) return { ...base, doors: [], maxPerimeterGap: null, feasible: false, reason: 'Column-side wall space does not allow a fire exit at least every 32 m (plus snap tolerance).' };
   const used = best.chosen.length;
   const chosenList = applyBaySides(best.chosen.map(i => candidates[i]));
@@ -606,7 +638,8 @@ function pcBgSourceFingerprint(p) {
     fp.center || null, fp.corners || null, Number(fp.angle) || 0, facts.siteBoundaryStatus || '', facts.relevantBoundaries || null,
     facts.buildingUse || facts.use || '', facts.buildingType || '', facts.personnelDoorsAsFireExits === true, pcFireExitRollerSides(p), pcFireExitBaySides(p), pcFireExitBayAnchors(p),
     !!(p.buildingDesign && p.buildingDesign.fullDesignConfirmed),
-    facts.structure || '', facts.structureKind || ''
+    facts.structure || '', facts.structureKind || '',
+    ...(pcBgIsCanopy(p) ? ['canopy', pcBgCanopyWalledSides(p)] : [])
   ]));
 }
 
@@ -717,7 +750,7 @@ function pcFireExitRefresh(p) {
   let fireExits = null;
   if (industrial) {
     const rollerAdjacent = pcFireExitPersonnelOption(p);
-    const placement = pcFireExitPlace(g.width, g.length, g.doors || [], { columns: pcBgColumns(p), rollerAdjacent, rollerSides: pcFireExitRollerSides(p), baySides: pcFireExitBaySides(p), bayAnchors: pcFireExitBayAnchors(p) });
+    const placement = pcFireExitPlace(g.width, g.length, g.doors || [], { columns: pcBgColumns(p), rollerAdjacent, rollerSides: pcFireExitRollerSides(p), baySides: pcFireExitBaySides(p), bayAnchors: pcFireExitBayAnchors(p), allowedWalls: pcFireExitAllowedWalls(p) });
     fireExits = {
       rule: '32 m rule: one fire exit every 32 m around the perimeter',
       limit: placement.limit || PC_FIRE_EXIT_MAX_TRAVEL, maxPerimeterGap: placement.maxPerimeterGap,
