@@ -582,6 +582,12 @@ ${turnstileKey()?'<div class="turnstile-slot" id="siTurnstile"></div>':''}
 <div class="auth-intro"><h2>Create your Project Check account</h2><p class="meta auth-center">Your project information stays together as you move through each stage.</p></div>
 <div class="signup-b2b signup-b2b-inline"><p class="signup-b2b-heading"><b>Project Check is for Commercial &amp; Business Projects Only</b></p><p class="signup-b2b-text">Project Check operates strictly on a business-to-business (B2B) basis. Please register using your official company details. Due to statutory consumer protection laws, our platform is not available for private, personal, or domestic projects.</p></div>
 <div class="signup-fields">
+<fieldset class="company-number-choice" id="caCompanyChoice"><legend>Do you have a company number?</legend>
+<div class="company-number-options"><label class="company-number-option"><input type="radio" name="caHasCompanyNumber" id="caHasCompanyYes" value="yes" checked><span>Yes</span></label>
+<label class="company-number-option"><input type="radio" name="caHasCompanyNumber" id="caHasCompanyNo" value="no"><span>No, I'm a sole trader or partnership</span></label></div></fieldset>
+<div class="field company-number-field" id="caCompanyNumberBlock"><label for="caCompanyNumber">Company number</label>
+<div class="company-number-row"><input id="caCompanyNumber" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="e.g. 12345678, SC123456 or NI123456"><button type="button" class="btn outline-green" id="caCompanyCheckBtn">Check</button></div>
+<p class="company-check-result" id="caCompanyCheckResult" role="status" aria-live="polite" hidden></p></div>
 <div class="signup-pair"><div class="field"><label for="caName">Full name</label><input id="caName" type="text" autocomplete="name" placeholder="Enter your full name"></div>
 <div class="field"><label for="caCompany">Company name</label><input id="caCompany" type="text" autocomplete="organization" placeholder="Enter your company name"></div></div>
 <div class="field"><label for="caCompanyAddress">Company address</label><textarea id="caCompanyAddress" rows="4" autocomplete="street-address" placeholder="Building, street, town, postcode"></textarea></div>
@@ -590,6 +596,7 @@ ${turnstileKey()?'<div class="turnstile-slot" id="siTurnstile"></div>':''}
 <div class="field signup-password"><label for="caPass">Password</label><div class="password-field"><input id="caPass" type="password" autocomplete="new-password" placeholder="Create a password"><button type="button" class="pw-toggle" data-target="caPass" data-label="1" aria-label="Show password">${AUTH_EYE_ICON}<span class="pw-toggle-label" aria-hidden="true">Show</span></button></div></div>
 <p class="field-note pw-rules" id="caPassRules">${PASSWORD_RULE_TEXT}</p><p class="pw-live" id="caPassLive" aria-live="polite"></p>
 </div>
+<div class="consent-row" id="caSoleTraderRow" hidden><input type="checkbox" id="caSoleTrader"><label for="caSoleTrader">I confirm I trade as a business, not as a private individual.</label></div>
 <div class="consent-row"><input type="checkbox" id="caTerms"><label for="caTerms">I agree to the <a class="linklike" href="/terms" target="_blank" rel="noopener">Terms &amp; Conditions</a> and <a class="linklike" href="/privacy" target="_blank" rel="noopener">Privacy Policy</a></label></div>
 <p class="signup-legal-note">Opens in a new window. Your details stay filled in.</p>
 <div class="consent-row"><input type="checkbox" id="caMarketing"><label for="caMarketing">I'm happy to receive occasional marketing updates about Project Check <span class="meta">(optional)</span></label></div>
@@ -708,14 +715,71 @@ resendBtn.onclick=async()=>{
  catch(e){warn(e.message||'The confirmation email could not be sent. Please try again.',true)}
  finally{resendBtn.disabled=false}
 };
+// Companies House check at sign-up (preview, 2 Jan 2027).
+const PERSONAL_EMAIL_DOMAINS=['gmail.com','googlemail.com','outlook.com','outlook.co.uk','hotmail.com','hotmail.co.uk','live.com','live.co.uk','msn.com','yahoo.com','yahoo.co.uk','ymail.com','rocketmail.com','icloud.com','me.com','mac.com','aol.com','aol.co.uk','proton.me','protonmail.com','protonmail.ch','pm.me','gmx.com','gmx.co.uk','gmx.net','gmx.de','mail.com','btinternet.com','sky.com','virginmedia.com','talktalk.net','blueyonder.co.uk','ntlworld.com','yandex.com','yandex.ru','mail.ru','zoho.com','tutanota.com','tuta.io','fastmail.com','hushmail.com'];
+const isPersonalEmail=email=>{const domain=String(email||'').split('@')[1]||'';return PERSONAL_EMAIL_DOMAINS.some(d=>domain===d||domain.endsWith('.'+d))};
+const normaliseCompanyNumber=value=>{let v=String(value||'').toUpperCase().replace(/[\s-]+/g,'');if(/^\d{1,8}$/.test(v))v=v.padStart(8,'0');const m=v.match(/^([A-Z]{2})(\d{1,6})$/);if(m)v=m[1]+m[2].padStart(6,'0');return v};
+const companyStatusLabel=st=>String(st||'').replace(/-/g,' ').replace(/^./,c=>c.toUpperCase());
+const companyCheck={number:'',outcome:'',status:'',name:''};
+const companyPathIsNo=()=>Boolean(d.querySelector('#caHasCompanyNo')?.checked);
+const setCompanyResult=(kind,text)=>{const el=d.querySelector('#caCompanyCheckResult');if(!el)return;el.hidden=!text;el.textContent=text||'';el.className='company-check-result'+(kind?' is-'+kind:'')};
+const applyCompanyPath=()=>{
+ const no=companyPathIsNo();
+ d.querySelector('#caCompanyNumberBlock').hidden=no;
+ d.querySelector('#caSoleTraderRow').hidden=!no;
+ const nameLabel=d.querySelector('label[for="caCompany"]'),addrLabel=d.querySelector('label[for="caCompanyAddress"]');
+ if(nameLabel)nameLabel.textContent=no?'Business name':'Company name';
+ if(addrLabel)addrLabel.textContent=no?'Trading address':'Company address';
+ d.querySelector('#caCompany').placeholder=no?'Enter your business name':'Enter your company name';
+};
+const runCompanyCheck=async()=>{
+ const input=d.querySelector('#caCompanyNumber'),number=normaliseCompanyNumber(input.value);
+ if(!number){companyCheck.number='';companyCheck.outcome='';setCompanyResult('','');return companyCheck}
+ input.value=number;
+ if(!/^[A-Z0-9]{8}$/.test(number)){companyCheck.number=number;companyCheck.outcome='invalid';companyCheck.status='';setCompanyResult('bad','Enter a valid company number, for example 12345678, SC123456 or NI123456.');return companyCheck}
+ if(companyCheck.number===number&&['verified','blocked','not_found','unverified'].includes(companyCheck.outcome))return companyCheck;
+ setCompanyResult('pending','Checking Companies House\u2026');
+ const btn=d.querySelector('#caCompanyCheckBtn');btn.disabled=true;
+ let data=null;
+ try{const res=await fetch('/api/company-lookup?number='+encodeURIComponent(number),{headers:{Accept:'application/json'}});if(res.status===400)data={result:'invalid'};else data=await res.json()}catch(e){data=null}
+ finally{btn.disabled=false}
+ companyCheck.number=number;companyCheck.name='';companyCheck.status='';
+ if(data&&data.result==='found'&&data.active){
+  companyCheck.outcome='verified';companyCheck.status=data.company_status||'active';companyCheck.name=data.company_name||'';
+  setCompanyResult('ok','\u2713 '+companyCheck.name+' \u2014 Active');
+  const nameEl=d.querySelector('#caCompany'),addrEl=d.querySelector('#caCompanyAddress');
+  if(companyCheck.name)nameEl.value=companyCheck.name;
+  if(data.registered_office_address)addrEl.value=data.registered_office_address;
+  saveSignupDraft();
+ }else if(data&&data.result==='found'){
+  companyCheck.outcome='blocked';companyCheck.status=data.company_status||'';
+  setCompanyResult('bad',(data.company_name||'This company')+' is listed as '+companyStatusLabel(companyCheck.status||'not active')+' at Companies House, so an account cannot be created with this company number.');
+ }else if(data&&data.result==='not_found'){
+  companyCheck.outcome='not_found';
+  setCompanyResult('bad','We could not find that company number at Companies House. Please check it and try again.');
+ }else if(data&&data.result==='invalid'){
+  companyCheck.outcome='invalid';
+  setCompanyResult('bad','Enter a valid company number, for example 12345678, SC123456 or NI123456.');
+ }else{
+  companyCheck.outcome='unverified';
+  setCompanyResult('note','We could not check this company number just now. You can still create your account.');
+ }
+ return companyCheck;
+};
+d.querySelectorAll('input[name="caHasCompanyNumber"]').forEach(r=>r.addEventListener('change',()=>{applyCompanyPath();saveSignupDraft()}));
+d.querySelector('#caCompanyNumber').addEventListener('input',()=>{if(normaliseCompanyNumber(d.querySelector('#caCompanyNumber').value)!==companyCheck.number){companyCheck.outcome='';setCompanyResult('','')}});
+d.querySelector('#caCompanyNumber').addEventListener('blur',()=>{runCompanyCheck()});
+d.querySelector('#caCompanyCheckBtn').onclick=()=>{runCompanyCheck()};
 // Keep typed sign-up details (never the password) for this browser tab, so opening
 // the Terms or Privacy Policy and coming back does not lose them.
 const SIGNUP_DRAFT_KEY='pcSignupDraft';
-const signupDraftFields=['caName','caCompany','caCompanyAddress','caEmail','caMobile','siEmail'];
-const signupDraftChecks=['caTerms','caMarketing'];
-const saveSignupDraft=()=>{try{const data={};signupDraftFields.forEach(id=>{const el=d.querySelector('#'+id);if(el)data[id]=el.value});signupDraftChecks.forEach(id=>{const el=d.querySelector('#'+id);if(el)data[id]=el.checked});sessionStorage.setItem(SIGNUP_DRAFT_KEY,JSON.stringify(data))}catch(e){}};
+const signupDraftFields=['caName','caCompany','caCompanyAddress','caEmail','caMobile','siEmail','caCompanyNumber'];
+const signupDraftChecks=['caTerms','caMarketing','caSoleTrader'];
+const saveSignupDraft=()=>{try{const data={};signupDraftFields.forEach(id=>{const el=d.querySelector('#'+id);if(el)data[id]=el.value});signupDraftChecks.forEach(id=>{const el=d.querySelector('#'+id);if(el)data[id]=el.checked});data.caHasCompanyNumber=d.querySelector('#caHasCompanyNo')?.checked?'no':'yes';sessionStorage.setItem(SIGNUP_DRAFT_KEY,JSON.stringify(data))}catch(e){}};
 const restoreSignupDraft=()=>{try{const raw=sessionStorage.getItem(SIGNUP_DRAFT_KEY);if(!raw)return;const data=JSON.parse(raw)||{};signupDraftFields.forEach(id=>{const el=d.querySelector('#'+id);if(el&&!el.value&&typeof data[id]==='string')el.value=data[id]});signupDraftChecks.forEach(id=>{const el=d.querySelector('#'+id);if(el&&typeof data[id]==='boolean')el.checked=data[id]})}catch(e){}};
 restoreSignupDraft();
+try{const raw=sessionStorage.getItem(SIGNUP_DRAFT_KEY),data=raw?JSON.parse(raw):null;if(data&&data.caHasCompanyNumber==='no')d.querySelector('#caHasCompanyNo').checked=true}catch(e){}
+applyCompanyPath();
 signupDraftFields.concat(signupDraftChecks).forEach(id=>{const el=d.querySelector('#'+id);if(el){el.addEventListener('input',saveSignupDraft);el.addEventListener('change',saveSignupDraft)}});
 d.querySelectorAll('a[target="_blank"]').forEach(a=>a.addEventListener('click',saveSignupDraft));
 showPanel(initialPanel==='reset'?'reset':(mfaPending&&window.ProjectCheckPlatform?.enabled&&initialPanel==='signin'?'mfa':initialPanel));
@@ -753,6 +817,7 @@ d.querySelector('#createBtn').onclick=async()=>{
 let name=d.querySelector('#caName').value.trim(),company=d.querySelector('#caCompany').value.trim(),companyAddress=normaliseCompanyAddress(d.querySelector('#caCompanyAddress').value),email=d.querySelector('#caEmail').value.trim().toLowerCase(),pass=d.querySelector('#caPass').value;
 if(!name||!company||!companyAddress)return warn('Enter your full name, company name and company address.');
 if(!email||!d.querySelector('#caEmail').checkValidity())return warn('Enter a valid business email.');
+if(isPersonalEmail(email))return warn('Please use your business email address.');
 {const problem=passwordProblem(pass);if(problem)return warn(PASSWORD_RULE_TEXT+' '+problem)}
 const reusableTestEmail=["newcustomer@test.co.uk","testcustomer@test.co.uk"].includes(email);
 if(!reusableTestEmail&&state.users.find(x=>x.email===email))return warn('An account already exists for that email. Use "Sign in" instead.');
@@ -764,12 +829,28 @@ if(!reusableTestEmail&&state.users.find(x=>x.email===email))return warn('An acco
 // button, not a <form> submit, so `required` alone would not block it).
 let mobile=d.querySelector('#caMobile').value.trim();
 if(!mobile)return warn('Enter your mobile number.');
+const soleTrader=companyPathIsNo();
+let companyNumber=null,companyCheckState='',companyStatus=null;
+if(soleTrader){
+ if(!d.querySelector('#caSoleTrader').checked)return warn('Please confirm that you trade as a business, not as a private individual.');
+ companyCheckState='sole_trader';
+}else{
+ const typed=d.querySelector('#caCompanyNumber').value.trim();
+ if(!typed)return warn('Enter your company number, or choose "No, I\'m a sole trader or partnership".');
+ const checked=await runCompanyCheck();
+ if(checked.outcome==='invalid')return warn('Enter a valid company number, for example 12345678, SC123456 or NI123456.');
+ if(checked.outcome==='not_found')return warn('We could not find that company number at Companies House. Please check it and try again.');
+ if(checked.outcome==='blocked')return warn('This company is listed as '+companyStatusLabel(checked.status||'not active')+' at Companies House, so an account cannot be created with this company number.');
+ companyNumber=checked.number;
+ companyCheckState=checked.outcome==='verified'?'verified':'unverified';
+ companyStatus=checked.status||null;
+}
 if(!d.querySelector('#caTerms').checked)return warn('Please accept the Terms & Conditions to continue.');
 let marketingConsent=d.querySelector('#caMarketing').checked;
 if(window.ProjectCheckPlatform?.enabled){
  const captchaToken=turnstile.token('caTurnstile');
  if(turnstileKey()&&!captchaToken)return warn('Please complete the security check.');
- try{let result;try{result=await ProjectCheckPlatform.signUp({email,password:pass,name,company,companyAddress,mobile,marketingConsent,captchaToken:captchaToken||undefined})}finally{turnstile.reset('caTurnstile')}try{sessionStorage.removeItem(SIGNUP_DRAFT_KEY)}catch(e){}
+ try{let result;try{result=await ProjectCheckPlatform.signUp({email,password:pass,name,company,companyAddress,mobile,marketingConsent,captchaToken:captchaToken||undefined,companyNumber,companyCheck:companyCheckState,companyStatus})}finally{turnstile.reset('caTurnstile')}try{sessionStorage.removeItem(SIGNUP_DRAFT_KEY)}catch(e){}
  if(!result.session){goSignin(email,'Account created. We have sent a confirmation email to '+email+'. Open it to confirm your account, then sign in.',true);return}await finishSignIn()}catch(e){warn(e.message||'Account creation failed.')}
  return;
 }
