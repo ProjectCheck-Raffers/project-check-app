@@ -523,6 +523,11 @@ function turnstileWidgets(root){
 }
 // Email and message handed from the create-account page to the sign-in page (see goSignin inside authModal).
 let authCarry=null;
+// Company address can be typed on several lines. Store it as one line, with the
+// lines joined by commas, so profile, metadata and summaries show it cleanly.
+function normaliseCompanyAddress(value){
+return String(value||'').replace(/\r\n?/g,'\n').split('\n').map(part=>part.trim().replace(/,+$/,'').trim()).filter(Boolean).join(', ').replace(/[ \t]+/g,' ').trim();
+}
 function authModal(initialPanel='signin',embedded=false){
 if(['signin','create'].includes(initialPanel)&&!embedded){route(initialPanel);return;}
 let previousBodyOverflow=document.body.style.overflow;if(!embedded)document.body.style.overflow='hidden';
@@ -530,6 +535,17 @@ let d=document.createElement('div');d.className=embedded?'signin-screen':'modal'
 const journeyHtml=HOMEPAGE_JOURNEY.map(j=>`<div class="journey-step"><div class="journey-icon">${HOMEPAGE_JOURNEY_ICONS[j.icon]}</div><div><div class="eyebrow">${j.label}</div></div></div>`).join('');
 d.innerHTML=`<div class="card auth-modal">
 <div class="auth-main">
+<aside class="signup-brand" id="signupBrand" hidden aria-label="About the free Stage 1 check">
+<img class="signup-brand-logo" src="assets/project-check-banner-logo.png" width="1000" height="280" alt="Project Check — Know before you build.">
+<p class="signup-strapline">Know before you build.</p>
+<div class="signup-benefits"><p class="signup-benefits-label">Your free Stage 1 check</p>
+<ul class="signup-points">
+<li><span class="signup-point-icon"><svg viewBox="0 0 34 34" fill="none" aria-hidden="true"><circle cx="17" cy="17" r="15" fill="#ffffff" stroke="#138025" stroke-width="2"/><path d="M10 17l5 5 9-10" stroke="#138025" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><b>Spot risks early</b><span>Understand planning, building regulations and site risks before you commit.</span></div></li>
+<li><span class="signup-point-icon"><svg viewBox="0 0 34 34" fill="none" aria-hidden="true"><circle cx="17" cy="17" r="15" fill="#ffffff" stroke="#138025" stroke-width="2"/><path d="M10 17l5 5 9-10" stroke="#138025" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><b>Get your free Stage 1 report</b><span>See your risks by name and the information still missing.</span></div></li>
+<li><span class="signup-point-icon"><svg viewBox="0 0 34 34" fill="none" aria-hidden="true"><circle cx="17" cy="17" r="15" fill="#ffffff" stroke="#138025" stroke-width="2"/><path d="M10 17l5 5 9-10" stroke="#138025" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><b>Start free, with no card needed</b><span>Start your free check.</span></div></li>
+</ul></div>
+<div class="signup-b2b signup-b2b-side"><p class="signup-b2b-heading"><b>Project Check is for Commercial &amp; Business Projects Only</b></p><p class="signup-b2b-text">Project Check operates strictly on a business-to-business (B2B) basis. Please register using your official company details. Due to statutory consumer protection laws, our platform is not available for private, personal, or domestic projects.</p></div>
+</aside>
 <div class="auth-modal-header"><img class="auth-logo" src="assets/project-check-logo.png" alt="Project Check — Know before you build."><button type="button" class="auth-close" id="authClose" aria-label="Close">&times;</button></div>
 <div class="auth-banner" id="authBanner"><p class="form-status" id="authStatus" role="status" hidden></p><p class="form-error" id="authError" role="alert" hidden></p><div class="auth-resend" id="authResendRow" hidden><button type="button" class="btn outline-green full" id="resendConfirmBtn">Resend confirmation email</button></div></div>
 <div class="auth-panel" id="authPanelSignin">
@@ -564,14 +580,18 @@ ${turnstileKey()?'<div class="turnstile-slot" id="siTurnstile"></div>':''}
 </div>
 <div class="auth-panel" id="authPanelCreate" style="display:none">
 <div class="auth-intro"><h2>Create your Project Check account</h2><p class="meta auth-center">Your project information stays together as you move through each stage.</p></div>
-<div class="field"><label for="caName">Full name</label><input id="caName" type="text" autocomplete="name" placeholder="Enter your full name"></div>
-<div class="field"><label for="caCompany">Company name</label><input id="caCompany" type="text" autocomplete="organization" placeholder="Enter your company name"></div>
-<div class="field"><label for="caCompanyAddress">Company address</label><input id="caCompanyAddress" type="text" autocomplete="street-address" placeholder="Enter your company address including postcode"></div>
-<div class="field"><label for="caEmail">Business email</label><input id="caEmail" type="email" autocomplete="email" placeholder="name@company.com"></div>
-<div class="field"><label for="caMobile">Mobile number</label><input id="caMobile" type="tel" inputmode="tel" autocomplete="tel" required placeholder="e.g. 07700 900000"></div>
-<div class="field"><label for="caPass">Password</label><div class="password-field"><input id="caPass" type="password" autocomplete="new-password" placeholder="Create a password"><button type="button" class="pw-toggle" data-target="caPass" aria-label="Show password">${AUTH_EYE_ICON}</button></div></div>
+<div class="signup-b2b signup-b2b-inline"><p class="signup-b2b-heading"><b>Project Check is for Commercial &amp; Business Projects Only</b></p><p class="signup-b2b-text">Project Check operates strictly on a business-to-business (B2B) basis. Please register using your official company details. Due to statutory consumer protection laws, our platform is not available for private, personal, or domestic projects.</p></div>
+<div class="signup-fields">
+<div class="signup-pair"><div class="field"><label for="caName">Full name</label><input id="caName" type="text" autocomplete="name" placeholder="Enter your full name"></div>
+<div class="field"><label for="caCompany">Company name</label><input id="caCompany" type="text" autocomplete="organization" placeholder="Enter your company name"></div></div>
+<div class="field"><label for="caCompanyAddress">Company address</label><textarea id="caCompanyAddress" rows="4" autocomplete="street-address" placeholder="Building, street, town, postcode"></textarea></div>
+<div class="signup-pair"><div class="field"><label for="caEmail">Business email</label><input id="caEmail" type="email" autocomplete="email" placeholder="name@company.com"></div>
+<div class="field"><label for="caMobile">Mobile number</label><input id="caMobile" type="tel" inputmode="tel" autocomplete="tel" required placeholder="e.g. 07700 900000"></div></div>
+<div class="field signup-password"><label for="caPass">Password</label><div class="password-field"><input id="caPass" type="password" autocomplete="new-password" placeholder="Create a password"><button type="button" class="pw-toggle" data-target="caPass" data-label="1" aria-label="Show password">${AUTH_EYE_ICON}<span class="pw-toggle-label" aria-hidden="true">Show</span></button></div></div>
 <p class="field-note pw-rules" id="caPassRules">${PASSWORD_RULE_TEXT}</p><p class="pw-live" id="caPassLive" aria-live="polite"></p>
-<div class="consent-row"><input type="checkbox" id="caTerms"><label for="caTerms">I agree to the <button type="button" class="linklike" data-route="terms">Terms &amp; Conditions</button> and <button type="button" class="linklike" data-route="privacy">Privacy Policy</button></label></div>
+</div>
+<div class="consent-row"><input type="checkbox" id="caTerms"><label for="caTerms">I agree to the <a class="linklike" href="/terms" target="_blank" rel="noopener">Terms &amp; Conditions</a> and <a class="linklike" href="/privacy" target="_blank" rel="noopener">Privacy Policy</a></label></div>
+<p class="signup-legal-note">Opens in a new window. Your details stay filled in.</p>
 <div class="consent-row"><input type="checkbox" id="caMarketing"><label for="caMarketing">I'm happy to receive occasional marketing updates about Project Check <span class="meta">(optional)</span></label></div>
 
 ${turnstileKey()?'<div class="turnstile-slot" id="caTurnstile"></div>':''}
@@ -611,7 +631,7 @@ let inp=d.querySelector('#'+btn.dataset.target);
 const reveal=inp.type==='password';
 inp.type=reveal?'text':'password';
 btn.setAttribute('aria-label',reveal?'Hide password':'Show password');
-btn.innerHTML=reveal?AUTH_EYE_OFF_ICON:AUTH_EYE_ICON;
+btn.innerHTML=(reveal?AUTH_EYE_OFF_ICON:AUTH_EYE_ICON)+(btn.dataset.label?'<span class="pw-toggle-label" aria-hidden="true">'+(reveal?'Hide':'Show')+'</span>':'');
 });
 const turnstile=turnstileWidgets(d);
 let afterMfa=null;
@@ -622,7 +642,7 @@ const clearBanner=()=>{statusEl.hidden=true;errorEl.hidden=true;resendRow.hidden
 const showBanner=(el,text,resend)=>{clearBanner();el.textContent=text;el.hidden=false;resendRow.hidden=!resend;try{el.scrollIntoView({block:'nearest'})}catch(e){}};
 const say=(text,resend)=>showBanner(statusEl,text,resend);
 const warn=(text,resend)=>showBanner(errorEl,text,resend);
-const showPanel=which=>{clearBanner();['Signin','Recovery','Reset','Create','Mfa'].forEach(name=>{d.querySelector('#authPanel'+name).style.display=which===name.toLowerCase()?'block':'none'});if(which==='signin')turnstile.render('siTurnstile');if(which==='create')turnstile.render('caTurnstile');if(which==='mfa'){const c=d.querySelector('#mfaCode');setTimeout(()=>c.focus(),0)}};
+const showPanel=which=>{clearBanner();['Signin','Recovery','Reset','Create','Mfa'].forEach(name=>{d.querySelector('#authPanel'+name).style.display=which===name.toLowerCase()?'block':'none'});if(which==='signin')turnstile.render('siTurnstile');if(which==='create')turnstile.render('caTurnstile');if(which==='mfa'){const c=d.querySelector('#mfaCode');setTimeout(()=>c.focus(),0)}const brand=d.querySelector('#signupBrand');if(brand)brand.hidden=which!=='create';d.classList.toggle('signup-layout',which==='create')};
 const finishSignIn=async()=>{const remote=await ProjectCheckPlatform.hydrateState();if(remote.mfaRequired){showMfaStep(null);return}if(!remote.user)throw new Error('Sign in failed.');mfaPending=false;state.user=remote.user;state.users=remote.users;state.projects=remote.projects;save();closeAuthModal(d,previousBodyOverflow);syncAuth();route('dashboard')};
 const showMfaStep=(next,message)=>{afterMfa=next||finishSignIn;mfaPending=true;const c=d.querySelector('#mfaCode'),er=d.querySelector('#mfaError');c.value='';er.hidden=!message;er.textContent=message||'';showPanel('mfa')};
 const mfaCancel=async()=>{try{await ProjectCheckPlatform.signOut()}catch(e){console.error('Project Check: sign out failed',e)}mfaPending=false;state.user=null;state.users=[];state.projects=[];save();syncAuth();d.querySelector('#mfaCode').value='';d.querySelector('#mfaError').hidden=true;showPanel('signin')};
@@ -686,6 +706,16 @@ resendBtn.onclick=async()=>{
  catch(e){warn(e.message||'The confirmation email could not be sent. Please try again.',true)}
  finally{resendBtn.disabled=false}
 };
+// Keep typed sign-up details (never the password) for this browser tab, so opening
+// the Terms or Privacy Policy and coming back does not lose them.
+const SIGNUP_DRAFT_KEY='pcSignupDraft';
+const signupDraftFields=['caName','caCompany','caCompanyAddress','caEmail','caMobile','siEmail'];
+const signupDraftChecks=['caTerms','caMarketing'];
+const saveSignupDraft=()=>{try{const data={};signupDraftFields.forEach(id=>{const el=d.querySelector('#'+id);if(el)data[id]=el.value});signupDraftChecks.forEach(id=>{const el=d.querySelector('#'+id);if(el)data[id]=el.checked});sessionStorage.setItem(SIGNUP_DRAFT_KEY,JSON.stringify(data))}catch(e){}};
+const restoreSignupDraft=()=>{try{const raw=sessionStorage.getItem(SIGNUP_DRAFT_KEY);if(!raw)return;const data=JSON.parse(raw)||{};signupDraftFields.forEach(id=>{const el=d.querySelector('#'+id);if(el&&!el.value&&typeof data[id]==='string')el.value=data[id]});signupDraftChecks.forEach(id=>{const el=d.querySelector('#'+id);if(el&&typeof data[id]==='boolean')el.checked=data[id]})}catch(e){}};
+restoreSignupDraft();
+signupDraftFields.concat(signupDraftChecks).forEach(id=>{const el=d.querySelector('#'+id);if(el){el.addEventListener('input',saveSignupDraft);el.addEventListener('change',saveSignupDraft)}});
+d.querySelectorAll('a[target="_blank"]').forEach(a=>a.addEventListener('click',saveSignupDraft));
 showPanel(initialPanel==='reset'?'reset':(mfaPending&&window.ProjectCheckPlatform?.enabled&&initialPanel==='signin'?'mfa':initialPanel));
 afterMfa=null;
 if(authCarry){const c=authCarry;authCarry=null;if(c.email){d.querySelector('#siEmail').value=c.email;resendEmail=c.email}if(c.message)say(c.message,c.resend)}
@@ -718,7 +748,7 @@ if(u.pass!==undefined){if(u.pass!==pass)return warn('Incorrect password.');let s
 else if(await hashPassword(pass,u.salt)!==u.passHash)return warn('Incorrect password.');
 state.user={id:u.id,email:u.email};save();closeAuthModal(d,previousBodyOverflow);syncAuth();route('dashboard')};
 d.querySelector('#createBtn').onclick=async()=>{
-let name=d.querySelector('#caName').value.trim(),company=d.querySelector('#caCompany').value.trim(),companyAddress=d.querySelector('#caCompanyAddress').value.trim(),email=d.querySelector('#caEmail').value.trim().toLowerCase(),pass=d.querySelector('#caPass').value;
+let name=d.querySelector('#caName').value.trim(),company=d.querySelector('#caCompany').value.trim(),companyAddress=normaliseCompanyAddress(d.querySelector('#caCompanyAddress').value),email=d.querySelector('#caEmail').value.trim().toLowerCase(),pass=d.querySelector('#caPass').value;
 if(!name||!company||!companyAddress)return warn('Enter your full name, company name and company address.');
 if(!email||!d.querySelector('#caEmail').checkValidity())return warn('Enter a valid business email.');
 {const problem=passwordProblem(pass);if(problem)return warn(PASSWORD_RULE_TEXT+' '+problem)}
@@ -737,11 +767,12 @@ let marketingConsent=d.querySelector('#caMarketing').checked;
 if(window.ProjectCheckPlatform?.enabled){
  const captchaToken=turnstile.token('caTurnstile');
  if(turnstileKey()&&!captchaToken)return warn('Please complete the security check.');
- try{let result;try{result=await ProjectCheckPlatform.signUp({email,password:pass,name,company,companyAddress,mobile,marketingConsent,captchaToken:captchaToken||undefined})}finally{turnstile.reset('caTurnstile')}if(!result.session){goSignin(email,'Account created. We have sent a confirmation email to '+email+'. Open it to confirm your account, then sign in.',true);return}await finishSignIn()}catch(e){warn(e.message||'Account creation failed.')}
+ try{let result;try{result=await ProjectCheckPlatform.signUp({email,password:pass,name,company,companyAddress,mobile,marketingConsent,captchaToken:captchaToken||undefined})}finally{turnstile.reset('caTurnstile')}try{sessionStorage.removeItem(SIGNUP_DRAFT_KEY)}catch(e){}
+ if(!result.session){goSignin(email,'Account created. We have sent a confirmation email to '+email+'. Open it to confirm your account, then sign in.',true);return}await finishSignIn()}catch(e){warn(e.message||'Account creation failed.')}
  return;
 }
 let salt=randomSaltHex(),u={id:crypto.randomUUID(),email,name,company,companyAddress,mobile,salt,passHash:await hashPassword(pass,salt),termsAcceptedAt:now(),marketingConsent};
-state.users.push(u);state.user={id:u.id,email:u.email};save();closeAuthModal(d,previousBodyOverflow);syncAuth();route('dashboard')};
+try{sessionStorage.removeItem(SIGNUP_DRAFT_KEY)}catch(e){}state.users.push(u);state.user={id:u.id,email:u.email};save();closeAuthModal(d,previousBodyOverflow);syncAuth();route('dashboard')};
 }
 // Business Terms & Conditions — 22-section live draft. This array and
 // termsPage() below mirror the static /terms page (terms.html). Square-bracketed
@@ -775,10 +806,11 @@ const TERMS_SECTIONS=[
 ];
 const TERMS_INTRO=["Version: [EFFECTIVE DATE] · Effective from: [EFFECTIVE DATE]", "These Terms apply to your use of Project Check. Please read them before you create an account."];
 function termsPage(){
-app.innerHTML=`<div class="container"><div class="pagehead"><div><div class="eyebrow">Legal</div><h1>Project Check — Business Terms &amp; Conditions</h1><p class="meta">${TERMS_INTRO[0]}</p></div></div>
+app.innerHTML=`<div class="container legal-page"><p class="legal-back-row"><a class="btn green legal-back" href="/create">← Back to create account</a></p><div class="pagehead"><div><div class="eyebrow">Legal</div><h1>Project Check — Business Terms &amp; Conditions</h1><p class="meta">${TERMS_INTRO[0]}</p></div></div>
 <div class="banner"><b>DRAFT. Not legal advice.</b><div class="meta" style="margin-top:6px">These Terms need solicitor sign-off before paid plans launch. Items in square brackets are placeholders until the company is set up.</div></div>
 <div class="card legal-doc"><p>${TERMS_INTRO[1]}</p></div>
-${TERMS_SECTIONS.map(([n,title,body])=>`<div class="card legal-doc"><h2>${n}. ${title}</h2>${body}</div>`).join('')}</div>`}
+<div class="card legal-doc legal-business-use"><h2>Business Use Only – No Consumer Contracts</h2><p>Project Check is exclusively for commercial and business-related projects. By creating an account with your registered company details, you confirm that you are acting in the course of a business and not as a private individual. Because different legal frameworks govern consumer rights, we cannot accept or support private or domestic projects.</p></div>
+${TERMS_SECTIONS.map(([n,title,body])=>`<div class="card legal-doc"><h2>${n}. ${title}</h2>${body}</div>`).join('')}<p class="legal-back-row"><a class="btn green legal-back" href="/create">← Back to create account</a></p></div>`}
 // Privacy Policy — UK GDPR & PECR live draft (15 sections). This array and
 // privacyPage() below mirror the static /privacy page (privacy.html), the same
 // way TERMS_SECTIONS/termsPage() mirror terms.html. Square-bracketed items are
@@ -803,10 +835,10 @@ const PRIVACY_SECTIONS=[
 ];
 const PRIVACY_INTRO=["Version: [EFFECTIVE DATE] · Effective from: [EFFECTIVE DATE]","Status: DRAFT — requires legal review before public production launch.","This Privacy Policy needs solicitor sign-off before paid plans launch. Items in square brackets are placeholders until the company is set up.","<p>This Privacy Policy explains how Project Check collects, uses, stores and shares personal information. It should be read with our <button type=\"button\" class=\"linklike\" data-route=\"terms\">Business Terms &amp; Conditions</button>.</p>"];
 function privacyPage(){
-app.innerHTML=`<div class="container"><div class="pagehead"><div><div class="eyebrow">Legal</div><h1>Project Check — Privacy Policy</h1><p class="meta">${PRIVACY_INTRO[0]}</p></div></div>
+app.innerHTML=`<div class="container legal-page"><p class="legal-back-row"><a class="btn green legal-back" href="/create">← Back to create account</a></p><div class="pagehead"><div><div class="eyebrow">Legal</div><h1>Project Check — Privacy Policy</h1><p class="meta">${PRIVACY_INTRO[0]}</p></div></div>
 <div class="banner"><b>${PRIVACY_INTRO[1]}</b><div class="meta" style="margin-top:6px">${PRIVACY_INTRO[2]}</div></div>
 <div class="card legal-doc">${PRIVACY_INTRO[3]}</div>
-${PRIVACY_SECTIONS.map(([n,title,body])=>`<div class="card legal-doc"><h2>${n}. ${title}</h2>${body}</div>`).join('')}</div>`}
+${PRIVACY_SECTIONS.map(([n,title,body])=>`<div class="card legal-doc"><h2>${n}. ${title}</h2>${body}</div>`).join('')}<p class="legal-back-row"><a class="btn green legal-back" href="/create">← Back to create account</a></p></div>`}
 function logout(){
   if(stage1ReviewRequested){
     sessionStorage.removeItem(STAGE1_REVIEW_KEY);

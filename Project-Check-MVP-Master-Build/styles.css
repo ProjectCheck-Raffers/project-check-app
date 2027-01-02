@@ -2119,3 +2119,70 @@ a.brand{text-decoration:none;color:var(--ink)}
 
 .account-deleted-banner{max-width:960px;margin:16px auto;scroll-margin-top:100px}
 @media(max-width:990px){.account-deleted-banner{margin-left:16px;margin-right:16px}}
+
+/* Create account page, 2 Jan 2027 preview. Matches the approved Figma design.
+   Desktop (>=900px): two-column card, soft-green brand panel left, form right.
+   Below 900px: one column, B2B notice under the heading. Sign-in is unchanged. */
+.signup-brand[hidden]{display:none}
+.signup-brand{display:none}
+.signup-b2b-inline{display:none}
+.signup-legal-note{margin:-8px 0 12px 28px;font-size:12px;line-height:1.4;color:#667085}
+.signin-screen .consent-row a.linklike{color:#207a3d;text-decoration:underline}
+.signup-pair{display:grid;grid-template-columns:1fr;gap:0}
+.signin-screen #authPanelCreate .field textarea{display:block;width:100%;min-height:112px;padding:14px 16px;border:1px solid #dfe3e1;border-radius:12px;background:#fff;font:400 16px/1.45 Inter,Segoe UI,Arial,sans-serif;color:#101828;resize:vertical;box-sizing:border-box}
+.signin-screen #authPanelCreate .field textarea::placeholder{color:#98a2b3;opacity:1}
+.signin-screen #authPanelCreate .pw-toggle[data-label]{width:auto;padding:0 12px;gap:6px;color:#475467;font-size:14px}
+.signin-screen #authPanelCreate .pw-toggle[data-label] svg{width:20px;height:20px}
+.signin-screen #authPanelCreate .password-field input{padding-right:92px}
+.pw-toggle-label{font-weight:500}
+.signup-b2b{background:#f1f8f3;border:1px solid #d7eadc;border-radius:14px;padding:16px 18px}
+.signup-b2b p{margin:0}
+.signup-b2b-heading{font-size:15px;line-height:1.4;color:#101828;margin-bottom:6px!important}
+.signup-b2b-text{font-size:13.5px;line-height:1.5;color:#344054}
+
+/* Phone / narrow: stacked create form */
+@media (max-width:899px){
+.signin-screen.signup-layout .auth-b2b-notice{display:none}
+.signin-screen.signup-layout .signup-b2b-inline{display:block;margin:0 0 18px}
+.signin-screen.signup-layout .auth-intro{background:transparent;border:0;padding:8px 0 0;margin:0 0 14px;text-align:left}
+.signin-screen.signup-layout .auth-intro h2{font-size:28px;line-height:1.2;text-align:left}
+.signin-screen.signup-layout .auth-intro p{display:none}
+.signin-screen.signup-layout{background:transparent}
+}
+
+@media (min-width:900px){
+.signin-screen.signup-layout{width:min(calc(100% - 64px),1180px);padding:36px 0 24px}
+.signin-screen.signup-layout .auth-modal{background:transparent;padding:0}
+.signin-screen.signup-layout .auth-main{display:grid;grid-template-columns:minmax(300px,0.78fr) minmax(0,1.22fr);gap:0;align-items:stretch;justify-content:stretch;background:#fff;border:1px solid #e4e7ec;border-radius:18px;box-shadow:0 12px 32px rgba(16,24,40,.06);overflow:hidden}
+.signin-screen.signup-layout .signup-brand{display:flex;flex-direction:column;grid-column:1;grid-row:1 / span 12;background:#eef7f0;padding:48px 44px 40px}
+.signin-screen.signup-layout .auth-banner,
+.signin-screen.signup-layout .auth-panel{grid-column:2}
+.signin-screen.signup-layout .auth-banner{padding:24px 48px 0}
+.signin-screen.signup-layout #authPanelCreate{grid-column:2;border:0;border-radius:0;box-shadow:none;padding:44px 48px 36px;background:#fff}
+.signin-screen.signup-layout .auth-b2b-notice{display:none}
+.signin-screen.signup-layout .signup-b2b-inline{display:none}
+.signup-brand-logo{width:210px;height:auto;mix-blend-mode:multiply;margin:0 0 36px}
+.signup-strapline{margin:0 0 36px;font-size:32px;line-height:1.2;font-weight:700;color:#101828}
+.signup-benefits-label{margin:0 0 18px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#207a3d}
+.signup-points{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:22px}
+.signup-points li{display:flex;gap:14px;align-items:flex-start}
+.signup-point-icon{flex:0 0 28px;width:28px;height:28px;margin-top:2px}
+.signup-point-icon svg{width:28px;height:28px;display:block}
+.signup-points b{display:block;font-size:16px;line-height:1.35;color:#101828;margin-bottom:4px}
+.signup-points span{display:block;font-size:14px;line-height:1.45;color:#475467}
+.signup-b2b-side{margin-top:auto;background:#fff;border:1px solid #d9e6dc;border-radius:14px;padding:20px 20px 18px}
+.signup-b2b-side .signup-b2b-heading{font-size:16px}
+.signin-screen.signup-layout .auth-intro{background:transparent;border:0;padding:0;margin:0 0 28px;text-align:left}
+.signin-screen.signup-layout .auth-intro h2{font-size:30px;line-height:1.2;text-align:left;margin:0 0 8px}
+.signin-screen.signup-layout .auth-intro p{text-align:left;font-size:15px;color:#667085}
+.signin-screen.signup-layout .signup-pair{grid-template-columns:1fr 1fr;gap:16px}
+.signin-screen.signup-layout .signup-pair .field{margin:16px 0}
+.signin-screen.signup-layout #createBtn{margin-top:8px}
+body:has(.signup-layout) .home-footer{max-width:1180px}
+}
+
+/* Terms and Privacy: back to create account */
+.legal-back-row{max-width:760px;margin:8px auto 18px}
+.legal-back{display:inline-flex;align-items:center;text-decoration:none;background:#207a3d;border-color:#207a3d;color:#fff}
+.legal-business-use{border:1px solid #cfe6d6;background:#f4faf5;border-radius:12px;padding:18px 20px;margin-bottom:8px}
+.legal-business-use h2{border-top:0;padding-top:0;margin-top:0}
