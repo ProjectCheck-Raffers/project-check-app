@@ -3615,3 +3615,130 @@ Carried forward unchanged from the previous nightly record and not re-checked by
 ### Note
 
 This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
+
+## Nightly continuity record – 2027-01-02
+
+### Date and stopping point
+
+2 January 2027, recorded by the GitHub Actions workflow `nightly-continuity.yml` (run 53222974819). The current stopping point visible in the repository is as follows.
+
+Live `approved` HEAD when this run read the branch is `f77348e16774824cc8cdfdc8f34f521988b85347` ("Merge pull request #61 from ProjectCheck-Raffers/your-project-one-page-30dec", 1 January 2027 17:31 Europe/London). The last non-continuity commit on `approved` within the fetched history is `f77348e16774824cc8cdfdc8f34f521988b85347` ("Merge pull request #61 from ProjectCheck-Raffers/your-project-one-page-30dec", 1 January 2027 17:31 Europe/London).
+
+Commits on `approved` in the 24 hours before this run:
+
+- `f77348e16774824cc8cdfdc8f34f521988b85347` ("Merge pull request #61 from ProjectCheck-Raffers/your-project-one-page-30dec", ProjectCheck-Raffers)
+- `92975ce34281eb212d35236465dfe56dccf1e13a` ("Merge approved (PR #60 one-project limit) into your-project-one-page-30dec", Grok Bot)
+- `7694a9e0ef0791e3b66070889bc6844c7635045c` ("Merge pull request #60 from ProjectCheck-Raffers/one-project-limit-30dec", ProjectCheck-Raffers)
+- `35b94798a3862622d129c57c8fced8d0cd565353` ("Add automatic fire exits to every enclosed building and shorten the report overlap line", Grok Bot)
+- `c402e354f3f83c9221f7e221df00598353f73d50` ("Link Your Project answers to the Stage 1 report, use one Confirm design button, and warn when the footprint overlaps an existing building", Grok Bot)
+
+Pull requests closed or merged in the same 24 hours:
+
+- PR #61, "Your Project: one dynamic page": merged (merge commit `f77348e16774824cc8cdfdc8f34f521988b85347`) at 2027-01-01T17:31:05Z.
+- PR #60, "Limit accounts to one project except exempt accounts": merged (merge commit `7694a9e0ef0791e3b66070889bc6844c7635045c`) at 2027-01-01T17:28:46Z.
+
+This run has no access to private chats, so any Project Check work outside GitHub cannot be determined from the repository.
+
+### Live-verified approved HEAD
+
+`f77348e16774824cc8cdfdc8f34f521988b85347` on `approved` ("Merge pull request #61 from ProjectCheck-Raffers/your-project-one-page-30dec", 1 January 2027 17:31 Europe/London), read live from GitHub immediately before this entry was written.
+
+### Open PRs
+
+Read live: 0 open PR(s); none touched by this record. Check-run results were not read by this run.
+
+None.
+
+### Unresolved blockers
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+Carried forward unchanged from the previous nightly record and not re-checked by this automated run:
+
+- None recorded in the previous nightly record.
+
+### Note
+
+This is an automated GitHub-state record, not a full transcript. It was generated without an AI model and has no access to private chats. It changes only this file.
