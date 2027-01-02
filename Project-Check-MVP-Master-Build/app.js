@@ -586,7 +586,7 @@ ${turnstileKey()?'<div class="turnstile-slot" id="siTurnstile"></div>':''}
 <div class="company-number-options"><label class="company-number-option"><input type="radio" name="caHasCompanyNumber" id="caHasCompanyYes" value="yes" checked><span>Yes</span></label>
 <label class="company-number-option"><input type="radio" name="caHasCompanyNumber" id="caHasCompanyNo" value="no"><span>No, I'm a sole trader or partnership</span></label></div></fieldset>
 <div class="field company-number-field" id="caCompanyNumberBlock"><label for="caCompanyNumber">Company number</label>
-<div class="company-number-row"><input id="caCompanyNumber" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="e.g. 12345678 or SC123456"><button type="button" class="btn outline-green" id="caCompanyCheckBtn">Check</button></div>
+<div class="company-number-row"><input id="caCompanyNumber" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="e.g. 12345678"><button type="button" class="btn outline-green" id="caCompanyCheckBtn">Check</button></div>
 <p class="company-check-result" id="caCompanyCheckResult" role="status" aria-live="polite" hidden></p></div>
 <div class="signup-pair"><div class="field"><label for="caName">Full name</label><input id="caName" type="text" autocomplete="name" placeholder="Enter your full name"></div>
 <div class="field"><label for="caCompany">Company name</label><input id="caCompany" type="text" autocomplete="organization" placeholder="Enter your company name"></div></div>
