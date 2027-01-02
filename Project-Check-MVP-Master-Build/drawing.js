@@ -523,11 +523,11 @@ function pcModeLegendIcon(kind, x, y, narrow) {
   return `<line x1="${x}" y1="${cy}" x2="${x + w}" y2="${cy}" stroke="${PC_INK}" stroke-width="3"/>`;
 }
 function pcModeLegend(p, geom, x, y, hasFireExits) {
-  const items = pcModeLegendItems(p, geom, hasFireExits), colW = 76, out = items.map((it, i) => {
-    const cx = x + (i % 3) * colW, cy = y + Math.floor(i / 3) * 9;
+  const items = pcModeLegendItems(p, geom, hasFireExits), colW = 92, rows = Math.max(1, Math.ceil(items.length / 2)), out = items.map((it, i) => {
+    const cx = x + (i % 2) * colW, cy = y + Math.floor(i / 2) * 9;
     return `${pcModeLegendIcon(it[0], cx, cy, false)}<text x="${cx + 12}" y="${cy + 5}" font-size="5.5" fill="${PC_INK}">${pcEscXml(it[1])}</text>`;
   }).join('');
-  return `<g data-report-legend="1">${out}<text x="${x}" y="${y + 24}" font-size="5.5" fill="${PC_DIM}">${pcEscXml(pcModeSummary(p, geom))}</text></g>`;
+  return `<g data-report-legend="1">${out}<text x="${x}" y="${y + rows * 9 + 6}" font-size="5.5" fill="${PC_DIM}">${pcEscXml(pcModeSummary(p, geom))}</text></g>`;
 }
 function pcModeLegendNarrow(p, geom, x, y, hasFireExits) {
   const items = pcModeLegendItems(p, geom, hasFireExits), fs = PC_NARROW_TB.detail, c2 = 124, rh = 14;
