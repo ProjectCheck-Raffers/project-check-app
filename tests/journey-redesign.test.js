@@ -57,7 +57,6 @@ function baseProject(extra = {}) {
     stage2: {}, evidence: [], quotes: [], history: [], risks1: [], actions1: [], risks2: [], actions2: [], uploads: { s1: 0, s2: 0 }, stage1Complete: false, stage2Complete: false
   }, extra);
 }
-function withFacts(facts) { const p = baseProject(); Object.assign(p.facts, facts); return p; }
 function answered(facts = {}) {
   return Object.assign({ buildingDuration: 'Permanent', hazardous: 'No', peopleOver60: 'No', heatingLevel: 'not-heated', heated: 'No', mezzanine: 'No', adjacentExistingBuilding: 'No — stands clear of other buildings', base: 'Concrete slab', services: 'No', siteInUseDuringBuild: 'No', alreadyHave: ['none'] }, facts);
 }
@@ -87,113 +86,57 @@ const FORBIDDEN_STAGE1 = p => [/3\.7/, /0\.6/, /41\.3/, /27\.9/, /why it matters
 const GROUPS = ['Your planning risks', 'Your fire risks', 'Your building regulations risks', 'Your groundworks risks', 'Your health and safety duties', 'Not matching', 'Need info'];
 const stripSvg = html => html.replace(/<svg[\s\S]*?<\/svg>/g, '');
 
-test('Your project page: starts with Q1 only, tap options, no uploads, no removed questions', () => {
+test('Your project page: items 3-12 in plain English, upload prompts, no removed questions', () => {
   const ctx = loadApp();
   const p = baseProject(); ctx.setProjects([p]);
   const html = ctx.yourProjectMarkup(p);
-  assert(html.includes('How long do you need the building for?'));
-  ['Less than 1 year', 'More than 1 year (temporary)', 'Permanently', 'Not sure'].forEach(text => assert(html.includes(text), text));
-  ['28 days or less', 'Will a lot of people', 'What do you already have?', 'Your documents', 'type="file"', 'Upload what you have', '<select', 'Site photos'].forEach(text => assert(!html.includes(text), text));
-  assert(!/How will the building be heated/.test(html), 'later questions are not shown yet');
-  assert(/<button type="button" class="yp-option"[^>]*data-yp-value="Permanently"/.test(html));
-  assert(html.includes('Save and continue to Site Layout'));
-  assert.strictEqual(ctx.yourProjectMissing(p).length, 1);
+  ['How long do you need the building?', 'Will anything flammable or hazardous be stored or used inside?', 'Will a lot of people be inside at the busiest time?',
+    'How will the building be heated?', 'Is a mezzanine or upper floor planned?', 'Will it link to, or sit close to, an existing building?', 'What is on the area now?',
+    'Are there any underground services or overhead power lines near where the building will go?', 'Will your business keep working on site during the build?',
+    'What do you already have?', 'Planning decision', 'Building Control approval', 'None yet'].forEach(text => assert(html.includes(text), text));
+  // 29 Dec 2026: uploads only happen in Stage 2, so the Stage 1 upload prompts are gone.
+  ['Site photos', 'Service drawings', 'Upload what you have', 'type="file"'].forEach(text => assert(!html.includes(text), text));
+  assert(html.includes('Got drawings or planning documents? You can upload them in Stage 2 for us to check.'));
+  ['28 days or less', 'Up to 1 year', 'Permanent'].forEach(text => assert(html.includes(text), text));
+  [/Will the building be heated/, /existing surface if it proves suitable/i, /drawings, surveys/i, /Who is the building for/i, /agricultur/i, /first-time buyer/i].forEach(re => assert(!re.test(html), String(re)));
+  // The old upload panel is now one line pointing to Stage 2.
+  const panel = ctx.yourProjectUploadPanel();
+  assert(panel.includes('Got drawings or planning documents? You can upload them in Stage 2 for us to check.'));
+  assert(!/type="file"|data-yp-upload|Uploads \(/.test(panel), 'no Stage 1 upload control');
 });
 
-test('Your project: Q1 chooses the branch; Not sure shows the one-line note then asks which to use', () => {
+test('Your project page: follow-ups only after Yes, and the answers are required', () => {
   const ctx = loadApp();
   const p = baseProject(); ctx.setProjects([p]);
-  const path = () => ctx.yourProjectContext(p).path;
-  ctx.yourProjectApply(p, { buildingDuration: 'Less than 1 year' }); assert.strictEqual(path(), 'aluminium');
-  ctx.yourProjectApply(p, { buildingDuration: 'More than 1 year' }); assert.strictEqual(path(), 'aluminium');
-  ctx.yourProjectApply(p, { buildingDuration: 'Permanently' }); assert.strictEqual(path(), 'steel');
-  ctx.yourProjectApply(p, { buildingDuration: 'Not sure' });
-  assert.strictEqual(path(), '');
   let html = ctx.yourProjectMarkup(p);
-  assert(html.includes('Aluminium buildings are temporary and can go on most surfaces. Steel buildings are permanent.'));
-  assert(/data-yp-value="aluminium"/.test(html) && /data-yp-value="steel"/.test(html));
-  assert(!/built on\?/.test(html), 'nothing else until the client picks');
-  ctx.yourProjectApply(p, { durationPath: 'unsure' });
-  assert.strictEqual(path(), 'steel'); assert.strictEqual(ctx.yourProjectContext(p).durationUnknown, true);
-  ctx.yourProjectApply(p, { durationPath: 'aluminium' });
-  assert.strictEqual(path(), 'aluminium'); assert.strictEqual(ctx.yourProjectContext(p).durationUnknown, false);
-  // Old saved durations load without being rewritten.
-  const old = withFacts({ buildingDuration: 'Up to 1 year' });
-  assert.strictEqual(ctx.yourProjectValue(old, 'buildingDuration'), 'Less than 1 year');
-  assert.strictEqual(old.facts.buildingDuration, 'Up to 1 year');
-});
-
-test('Your project: questions appear one after another per branch', () => {
-  const ctx = loadApp();
-  const p = withFacts({ buildingType: 'Temporary or demountable building' }); ctx.setProjects([p]);
-  const keys = () => Array.from(ctx.yourProjectVisible(p), e => e.item.key);
-  ctx.yourProjectApply(p, { buildingDuration: 'Less than 1 year' });
-  assert.deepStrictEqual(keys(), ['buildingDuration', 'structureKind']);
-  ctx.yourProjectApply(p, { structureKind: 'Canopy', base: 'Existing lorry park' });
-  assert.deepStrictEqual(keys(), ['buildingDuration', 'structureKind', 'base', 'adjacentExisting']);
-  ctx.yourProjectApply(p, { adjacentExisting: 'Yes' });
-  assert.deepStrictEqual(keys(), ['buildingDuration', 'structureKind', 'base', 'adjacentExisting', 'adjacentConnection']);
-  ctx.yourProjectApply(p, { adjacentConnection: 'tunnel' });
-  assert.strictEqual(ctx.yourProjectValue(p, 'adjacentConnection'), '', 'no tunnel on the aluminium path');
-  ctx.yourProjectApply(p, { adjacentConnection: 'direct' });
+  assert(/id="yp_mezzanineUse_wrap" hidden/.test(html));
+  assert(/id="yp_adjacentKind_wrap" hidden/.test(html));
+  assert.strictEqual(ctx.yourProjectMissing(p).length, 10);
+  ctx.yourProjectApply(p, { buildingDuration: 'Permanent', hazardous: 'No', peopleOver60: 'No', heatingLevel: 'fully-heated', mezzanine: 'Yes', mezzanineUse: 'Storage', adjacentExisting: 'Yes', adjacentKind: '', base: 'Tarmac / asphalt', services: 'Not sure', siteInUseDuringBuild: 'No', alreadyHave: ['none'] });
+  assert.deepStrictEqual(Array.from(ctx.yourProjectMissing(p)), ['Does it link to it, or sit close to it?']);
+  html = ctx.yourProjectMarkup(p);
+  assert(!/id="yp_mezzanineUse_wrap" hidden/.test(html) && /value="Storage"/.test(html));
+  assert(!/id="yp_adjacentKind_wrap" hidden/.test(html));
+  ctx.yourProjectApply(p, { adjacentExisting: 'Yes', adjacentKind: 'Yes — links or joins to an existing building' });
+  assert.strictEqual(ctx.yourProjectMissing(p).length, 0);
+  // Existing fact keys reused.
+  assert.strictEqual(p.facts.heated, 'Yes');
+  assert.strictEqual(p.facts.base, 'Tarmac / asphalt');
   assert.strictEqual(p.facts.adjacentExistingBuilding, 'Yes — links or joins to an existing building');
-  assert(ctx.yourProjectMarkup(p).includes('Yes, connect directly (weather seal)'));
-  assert.deepStrictEqual(keys().slice(-1), ['planningTimeLimit']);
-  ctx.yourProjectApply(p, { planningTimeLimit: 'Not sure' });
-  assert.deepStrictEqual(keys().slice(-2), ['planningTimeLimit', 'services']);
-  ctx.yourProjectApply(p, { services: 'No', hazardous: 'No', siteInUseDuringBuild: 'No' });
-  assert.strictEqual(ctx.yourProjectMissing(p).length, 0);
-  assert(!keys().includes('heatingLevel') && !keys().includes('mezzanine'), 'no heating or mezzanine on aluminium');
-  // Definite building type skips the building or canopy question.
-  const q = withFacts({ buildingType: 'Loading or dispatch canopy' }); ctx.setProjects([q]);
-  ctx.yourProjectApply(q, { buildingDuration: 'Permanently' });
-  assert(!Array.from(ctx.yourProjectVisible(q), e => e.item.key).includes('structureKind'));
-});
-
-test('Your project: steel path asks heating (with °C) and mezzanine; changing branch clears the old branch only', () => {
-  const ctx = loadApp();
-  const p = baseProject(); ctx.setProjects([p]);
-  ctx.yourProjectApply(p, { buildingDuration: 'Permanently', base: 'New structural base', adjacentExisting: 'No', heatingLevel: 'temperature-controlled', requiredTemperatureC: '-18', mezzanine: 'Yes', mezzanineUse: 'Storage', services: 'Not sure', hazardous: 'No', siteInUseDuringBuild: 'Yes' });
-  assert.strictEqual(ctx.yourProjectMissing(p).length, 0);
-  assert.strictEqual(p.facts.mezzanineUse, 'Storage');
-  assert.deepStrictEqual(Array.from(ctx.yourProjectTrail(p)).slice(0, 3), ['Permanent', 'Steel', 'New structural base designed for the structure']);
-  // Steel to aluminium: steel answers and the branch's surface answer go; shared answers stay.
-  ctx.yourProjectApply(p, { buildingDuration: 'Less than 1 year' });
-  ['heatingLevel', 'heated', 'requiredTemperatureC', 'mezzanine', 'mezzanineUse', 'base'].forEach(k => assert.strictEqual(p.facts[k], undefined, k));
-  assert.strictEqual(p.facts.services, 'Not sure'); assert.strictEqual(p.facts.hazardous, 'No'); assert.strictEqual(p.facts.siteInUseDuringBuild, 'Yes');
-  assert.strictEqual(ctx.yourProjectValue(p, 'adjacentExisting'), 'No');
-  ctx.yourProjectApply(p, { base: 'Hardcore / stone', planningTimeLimit: 'set-period' });
-  // Aluminium to steel: aluminium answers go. Switching between the two temporary durations keeps them.
-  ctx.yourProjectApply(p, { buildingDuration: 'More than 1 year' });
-  assert.strictEqual(p.facts.base, 'Hardcore / stone'); assert.strictEqual(p.facts.planningTimeLimit, 'set-period');
-  ctx.yourProjectApply(p, { buildingDuration: 'Permanently' });
-  assert.strictEqual(p.facts.planningTimeLimit, undefined); assert.strictEqual(p.facts.base, undefined);
-  // Old projects: stored values for questions that no longer apply are not rewritten just by loading.
-  const old = withFacts({ buildingDuration: 'Permanent', peopleOver60: 'Yes', alreadyHave: ['civils'], base: 'Soil / grass' }); ctx.setProjects([old]);
-  ctx.yourProjectMarkup(old);
-  assert.strictEqual(old.facts.peopleOver60, 'Yes'); assert.deepStrictEqual(Array.from(old.facts.alreadyHave), ['civils']); assert.strictEqual(old.facts.base, 'Soil / grass');
-});
-
-test('Your project: Not sure for the existing building reads back as Not sure, not No', () => {
-  const ctx = loadApp();
-  const p = baseProject(); ctx.setProjects([p]);
-  ctx.yourProjectApply(p, { buildingDuration: 'Permanently', base: 'Concrete slab', adjacentExisting: 'Not sure' });
-  assert.strictEqual(ctx.yourProjectValue(p, 'adjacentExisting'), 'Not sure');
-  assert(!Array.from(ctx.yourProjectVisible(p), e => e.item.key).includes('adjacentConnection'), 'no connection question when Not sure');
-  ctx.yourProjectApply(p, { adjacentExisting: 'No' });
-  assert.strictEqual(ctx.yourProjectValue(p, 'adjacentExisting'), 'No');
+  assert.strictEqual(p.facts.mezzanine, 'Yes');
+  ctx.yourProjectApply(p, { mezzanine: 'No' });
+  assert.strictEqual(p.facts.mezzanineUse, undefined);
 });
 
 test('Your project: old saved values load; heated drives the old temperature fact; checker reads the answers', () => {
   const ctx = loadApp();
   const p = baseProject(); p.facts.base = 'Tarmac or asphalt'; p.facts.temperatureCondition = 'Ambient storage — unheated'; p.facts.heated = 'No'; p.facts.adjacentExistingBuilding = 'Yes — sits close to an existing building (within about 1 m)';
   ctx.setProjects([p]);
-  Object.assign(p.facts, { buildingDuration: 'Permanent' });
-  assert.strictEqual(ctx.yourProjectValue(p, 'base'), 'Tarmac / asphalt');
-  // The old saved answer carried a figure; it loads as a plain Yes, and the connection reads as free-standing.
-  assert.strictEqual(ctx.yourProjectValue(p, 'adjacentExisting'), 'Yes');
-  assert.strictEqual(ctx.yourProjectValue(p, 'adjacentConnection'), 'free-standing');
-  assert(!/within about 1 m/.test(ctx.yourProjectMarkup(p)));
+  const html = ctx.yourProjectMarkup(p);
+  assert(/<option value="Tarmac \/ asphalt" selected>/.test(html));
+  // The old saved answer carried a figure; it loads onto the same choice without it.
+  assert(/<option value="Yes — sits close to an existing building" selected>/.test(html));
+  assert(!/within about 1 m/.test(html));
   ctx.yourProjectApply(p, { heatingLevel: 'fully-heated' });
   assert.strictEqual(p.facts.temperatureCondition, undefined, 'the old condition is removed so it cannot override the level');
   assert.strictEqual(p.facts.heated, 'Yes');
@@ -269,7 +212,7 @@ test('Project Summary: answers and sizes only, one not-matching line per area', 
   ctx.assessStage1QuestionEvidence = (proj, key) => (key === 'width' || key === 'length' ? { status: 'CONFLICTING_EVIDENCE', conflictProposedValue: key === 'width' ? '22' : '31', conflictingRecord: { source_file: 'example-plan.pdf', source_page_or_section: 'page 2' } } : null);
   ctx.stage1Confirm(ID);
   const html = ctx.app.innerHTML;
-  assert(/Eaves height/.test(html) && /Calculated ridge height/.test(html) && /What will the structure be built on\?/.test(html));
+  assert(/Eaves height/.test(html) && /Calculated ridge height/.test(html) && /What is on the area now\?/.test(html));
   [/example-plan\.pdf/, /EXTRACTED/, /Evidence needing confirmation/, /Documents and evidence/, /page 2/, />22</, /3\.7/, /0\.6/, /Site boundaries/, /Boundary 1/].forEach(re => assert(!re.test(html), String(re)));
   const matches = html.match(/Not matching – we will go through this in Stage 2\./g) || [];
   // 29 Dec 2026: uploads only happen in Stage 2, so the Stage 1 Project Summary no longer compares answers with documents.
@@ -461,38 +404,38 @@ test('Report status: "STAGE 1 COMPLETE" only when nothing is still needed', () =
   assert.strictEqual(ctx.stage1ReportStatus(p), 'Stage 1 – still needed · Free report');
 });
 
-test('Your project: tap answers are read from the page, and the connection clears unless the close answer is Yes', () => {
+test('Your project: follow-up hides and clears unless the parent is Yes; Not sure is allowed', () => {
   const ctx = loadApp();
   const p = baseProject(); ctx.setProjects([p]);
-  // A tap group holds its answer in data-value; a stale follow-up answer is ignored when the parent says No.
-  const els = { '#yp_adjacentExisting': { dataset: { value: 'No' } }, '#yp_adjacentConnection': { dataset: { value: 'tunnel' } }, '#yp_heatingLevel': { dataset: { value: 'temperature-controlled' } }, '#yp_requiredTemperatureC': { value: '-5' } };
-  const root = { querySelector: sel => els[sel] || null, querySelectorAll: () => [] };
-  const got = ctx.yourProjectCollect(root);
-  assert.strictEqual(got.adjacentExisting, 'No'); assert.strictEqual(got.requiredTemperatureC, '-5');
-  assert.deepStrictEqual(Object.keys(ctx.yourProjectCollect(root, 'heatingLevel')).sort(), ['heatingLevel', 'requiredTemperatureC']);
-  ctx.yourProjectApply(p, { buildingDuration: 'Permanently', base: 'Concrete slab', adjacentExisting: 'Yes', adjacentConnection: 'tunnel' });
-  assert.strictEqual(ctx.yourProjectValue(p, 'adjacentConnection'), 'tunnel');
+  const html = ctx.yourProjectMarkup(p);
+  assert(/id="yp_adjacentKind_wrap" hidden style="display:none"/.test(html));
+  assert(html.includes('It links to it') && html.includes('It sits close to it') && !/within about/.test(html));
+  const kindOptions = (html.match(/id="yp_adjacentKind"[\s\S]*?<\/select>/) || [''])[0];
+  assert(/>Not sure<\/option>/.test(kindOptions));
+  // A stale follow-up answer is ignored when the parent says No.
+  const root = { querySelector: sel => ({ value: { '#yp_adjacentExisting': 'No', '#yp_adjacentKind': 'Yes — links or joins to an existing building' }[sel] || '' }), querySelectorAll: () => [] };
+  assert.strictEqual(ctx.yourProjectCollect(root).adjacentKind, '');
+  ctx.yourProjectApply(p, { adjacentExisting: 'Yes', adjacentKind: 'Yes — not sure whether it links or sits close' });
+  assert.strictEqual(ctx.yourProjectValue(p, 'adjacentKind'), 'Yes — not sure whether it links or sits close');
   assert.strictEqual(ctx.projectAdjacentBuildingNeedsJunction(p.facts), true);
-  ctx.yourProjectApply(p, { adjacentExisting: 'No' });
-  assert.strictEqual(ctx.yourProjectValue(p, 'adjacentConnection'), '');
-  assert.strictEqual(p.facts.adjacentConnection, undefined);
-  assert.strictEqual(ctx.projectAdjacentBuildingNeedsJunction(p.facts), false);
+  ctx.yourProjectApply(p, { adjacentExisting: 'No', adjacentKind: 'Yes — links or joins to an existing building' });
+  assert.strictEqual(ctx.yourProjectValue(p, 'adjacentKind'), '');
 });
 
 test('Every Stage 1 answer saves and shows on the Project Summary; Not sure is never "no information missing"', () => {
   const ctx = loadApp();
   const p = baseProject(); ctx.setProjects([p]);
   Object.assign(p.facts, withBoundary({ regsNation: 'England' }));
-  const all = { buildingDuration: 'Permanently', hazardous: 'Yes', heatingLevel: 'fully-heated', mezzanine: 'Yes', mezzanineUse: 'Storage', adjacentExisting: 'Yes', adjacentConnection: 'tunnel', base: 'Hardcore / stone', services: 'Yes', siteInUseDuringBuild: 'Yes' };
+  const all = { buildingDuration: 'Up to 1 year', hazardous: 'Yes', peopleOver60: 'Yes', heatingLevel: 'fully-heated', mezzanine: 'Yes', mezzanineUse: 'Storage', adjacentExisting: 'Yes', adjacentKind: 'Yes — links or joins to an existing building', base: 'Hardcore / stone', services: 'Yes', siteInUseDuringBuild: 'Yes', alreadyHave: ['civils', 'buildingControl'] };
   ctx.yourProjectApply(p, all);
   const rows = Object.fromEntries(Array.from(ctx.yourProjectAnswerRows(p), r => Array.from(r)));
   assert.strictEqual(rows['How will the building be heated?'], 'Fully heated');
   assert.strictEqual(rows['Will anything flammable or hazardous be stored or used inside?'], 'Yes');
-  assert.strictEqual(rows['What will the structure be built on?'], 'Hardcore');
-  assert.strictEqual(rows['Is it close to an existing building?'], 'Yes');
-  assert.strictEqual(rows['Do you want to connect to it?'], 'Yes, with a tunnel or tunnels');
-  assert.strictEqual(rows['What will it be used for? (optional)'], 'Storage');
-  assert(!('What do you already have?' in rows));
+  assert.strictEqual(rows['Will a lot of people be inside at the busiest time?'], 'Yes');
+  assert.strictEqual(rows['What is on the area now?'], 'Hardcore');
+  assert.strictEqual(rows['Does it link to it, or sit close to it?'], 'It links to it');
+  assert.strictEqual(rows['What will it be used for?'], 'Storage');
+  assert.strictEqual(rows['What do you already have?'], 'Civils quote or drawings, Building Control approval');
   assert.strictEqual(Array.from(ctx.yourProjectMissing(p)).length, 0);
   ctx.stage1Confirm(ID);
   let html = ctx.app.innerHTML;
@@ -1004,7 +947,7 @@ test('29 Dec: confirmed industrial design shows indicative fire exits on Buildin
   assert.strictEqual(JSON.stringify(p.geometry.doors.filter(d => d.type === 'fireExit' || /fire/i.test(d.id || ''))), '[]', 'never in geometry.doors');
   assert(/PC_FIRE_EXIT_NOTE/.test(read('building-layout.js')) && /id="buildingDesignFireNote"/.test(read('building-layout.js')), 'note element wired');
 });
-test('29 Dec: no Building Design fire exits before confirmation, after Edit Building Design, or for open canopies', () => {
+test('29 Dec: no Building Design fire exits before confirmation, after Edit Building Design, or for non-industrial use', () => {
   const ctx = loadApp();
   const p = confirmedDesign(ctx);
   const confirmed = p.buildingDesign;
@@ -1016,13 +959,9 @@ test('29 Dec: no Building Design fire exits before confirmation, after Edit Buil
   ctx.run('activeBuildingDesign.editingConfirmed=false;activeBuildingDesign.locked=false');
   assert.strictEqual(ctx.run('buildingDesignAutoFireDoors()').length, 0, 'unlocked');
   const ctx2 = loadApp();
-  confirmedDesign(ctx2, { buildingUse: 'Sports hall', buildingType: 'Service-yard canopy' });
-  assert.strictEqual(ctx2.run('buildingDesignAutoFireDoors()').length, 0, 'open canopy');
+  confirmedDesign(ctx2, { buildingUse: 'Sports hall' });
+  assert.strictEqual(ctx2.run('buildingDesignAutoFireDoors()').length, 0, 'non-industrial');
   assert(!/bd-auto-fire-door/.test(ctx2.run('buildingDesignPlanSvg()')));
-  const ctx3 = loadApp();
-  confirmedDesign(ctx3, { buildingUse: 'Sports hall' });
-  assert(ctx3.run('buildingDesignAutoFireDoors()').length > 0, 'enclosed sports building');
-  assert(/bd-auto-fire-door/.test(ctx3.run('buildingDesignPlanSvg()')));
 });
 test('29 Dec: Stage 1 report drawing carries the same indicative fire exits as Building Design (superseding commit 1a63aa1)', () => {
   const ctx = loadApp();
@@ -1031,34 +970,4 @@ test('29 Dec: Stage 1 report drawing carries the same indicative fire exits as B
   const drawn = ctx.pcDrawingFireExits(p, { stage1: true });
   assert(drawn.length > 0);
   assert.strictEqual(JSON.stringify(drawn.map(d => [d.ref, d.wall, d.offset])), JSON.stringify(onPage.map(d => [d.ref, d.wall, d.offset])));
-});
-
-test('Your project: other pages render new answers on every branch', () => {
-  const cases = [
-    ['Less than 1 year', { buildingDuration: 'Less than 1 year', base: 'Existing lorry park', planningTimeLimit: 'set-period' }],
-    ['More than 1 year', { buildingDuration: 'More than 1 year', base: 'Concrete slab', planningTimeLimit: 'Not sure' }],
-    ['Permanently', { buildingDuration: 'Permanently', base: 'New structural base', heatingLevel: 'temperature-controlled', requiredTemperatureC: '-5', mezzanine: 'Yes', mezzanineUse: 'Storage' }],
-    ['Permanently', { buildingDuration: 'Permanently', base: 'Existing lorry park', heatingLevel: 'not-heated', mezzanine: 'No' }],
-    ['Not sure', { buildingDuration: 'Not sure', durationPath: 'unsure', base: 'Existing building / structure', heatingLevel: 'not-heated', mezzanine: 'Not sure' }]
-  ];
-  for (const [, first] of cases) {
-    const ctx = loadApp();
-    const p = reportProject(ctx);
-    ctx.yourProjectApply(p, { ...first, adjacentExisting: 'Yes', adjacentConnection: first.buildingDuration === 'Permanently' ? 'tunnel' : 'direct', services: 'Yes', hazardous: 'No', siteInUseDuringBuild: 'No' });
-    assert.strictEqual(ctx.yourProjectMissing(p).length, 0);
-    const checks = {
-      report: () => ctx.stage1ReportMarkup(p),
-      lines: () => ctx.stage1ReportLines(p),
-      quotes: () => ctx.budgetQuoteDetails(p),
-      summary: () => ctx.stage1Summary(ID),
-      overview: () => ctx.stage1Workspace(ID),
-      answers: () => ctx.yourProjectAnswerRows(p),
-      progress: () => ctx.stage1Progress(p),
-      layout: () => ctx.siteLayout(ID),
-      design: () => ctx.buildingLayout(ID),
-      stage2: () => ctx.stage2Summary(ID)
-    };
-    for (const [name, fn] of Object.entries(checks)) assert.doesNotThrow(fn, name + ': ' + first.buildingDuration);
-    assert.deepStrictEqual(Array.from(p.facts.alreadyHave), Array.from(answered().alreadyHave));
-  }
 });

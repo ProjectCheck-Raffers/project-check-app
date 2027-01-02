@@ -245,15 +245,15 @@ test('confirmed industrial design: checks stored separately, fire doors on confi
   expect(errors).toEqual([]);
 });
 
-test('leisure project with skipped boundaries: fire exits, no boundary result, racking note', async ({ page }) => {
+test('non-industrial project with skipped boundaries: no exits, no boundary result, racking note only', async ({ page }) => {
   await confirmDesign(page, LEISURE_ID);
   const p = await stored(page, LEISURE_ID);
-  expect(p.backgroundChecks.fireExits.doors.length).toBeGreaterThan(0);
+  expect(p.backgroundChecks.fireExits).toBeNull();
   expect(p.backgroundChecks.boundaryDistances).toBeNull();
   await page.goto(`/#quotationSummary/${LEISURE_ID}`);
   const card = page.locator('#stage2BackgroundChecks');
   await expect(card).toBeVisible();
-  await expect(card.locator('#quotationFireExits')).toHaveCount(1);
+  await expect(card.locator('#quotationFireExits')).toHaveCount(0);
   await expect(card).not.toContainText('Distance to boundary');
   await expect(card).toContainText('racking');
 });

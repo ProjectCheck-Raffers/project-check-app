@@ -130,7 +130,7 @@ test('app.js keeps Stage 1 free of upload tips and Stage 2 to tips plus the miss
  const app=read('app.js');
  const slice=(start,len)=>{const i=app.indexOf(start);assert.ok(i>=0,start);return app.slice(i,i+len)};
  // Stage 1: Your Project and the workspace no longer have an upload box, so no upload tips there (29 Dec 2026).
- const yp=slice('function yourProjectMarkup',900);
+ const yp=slice('function yourProjectUploadPanel',400);
  assert.doesNotMatch(yp,/uploadTipsHTML|stage2GuidancePanelHTML/);
  assert.doesNotMatch(app,/workspaceDocumentFiles/);
  assert.doesNotMatch(slice('function stage1Workspace',9000),/uploadTipsHTML/);

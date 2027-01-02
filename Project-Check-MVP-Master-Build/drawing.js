@@ -471,17 +471,16 @@ function pcDesignLegend(geom, x, y, opts, hasFireExits) {
 // Indicative fire exits for project p, mapped as buildingDesignAutoFireDoors does (same source:
 // the project's stored checks, including its Left/Right choices and any locked full-design
 // snapshot). Used by EVERY drawing, free Stage 1 included. [] when the design is unconfirmed or
-// being edited, or the structure is an open canopy or covered loading bay with no walls. Never written into geometry.doors.
+// being edited, or the building is not industrial. Never written into geometry.doors.
 function pcDrawingFireExits(p, opts) {
   if (opts && opts.autoFireExits === false) return [];
   p = (opts && opts.designProject) || p;
   if (!p || typeof pcBackgroundChecksFor !== 'function') return [];
   if (typeof pcFireExitDesignConfirmed === 'function' && !pcFireExitDesignConfirmed(p)) return [];
   const before = (p.backgroundChecks && p.backgroundChecks.sourceFingerprint) || null;
-  const beforeChecks = p.backgroundChecks;
   let checks = null;
   try { checks = pcBackgroundChecksFor(p); } catch (e) { return []; }
-  if ((((checks && checks.sourceFingerprint) || null) !== before || p.backgroundChecks !== beforeChecks) && typeof save === 'function') save();
+  if (((checks && checks.sourceFingerprint) || null) !== before && typeof save === 'function') save();
   return ((checks && checks.fireExits && checks.fireExits.doors) || [])
     .map(d => ({ ...d, type: 'fireExit', height: Number(d.height) || 2.1 }));
 }

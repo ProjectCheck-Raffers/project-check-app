@@ -90,10 +90,7 @@ function clientAnswers(p){
   const g=p&&p.geometry&&Array.isArray(p.geometry.doors)?p.geometry.doors.filter(d=>d&&d.type!=='window'):null;
   if(g&&g.length){
     doors=g.map(d=>({width:pos(d.width),height:pos(d.height)}));
-    let checks=p.backgroundChecks;
-    // Recalculate stale results on a copy: this panel only reads the client's saved answers.
-    if(typeof pcBackgroundChecksFor==='function'&&typeof pcFireExitDesignConfirmed==='function'&&pcFireExitDesignConfirmed(p))checks=pcBackgroundChecksFor(JSON.parse(JSON.stringify(p)));
-    const fires=p.buildingDesign&&p.buildingDesign.status==='confirmed'&&checks&&checks.fireExits&&Array.isArray(checks.fireExits.doors)?checks.fireExits.doors:[];
+    const fires=p.buildingDesign&&p.buildingDesign.status==='confirmed'&&p.backgroundChecks&&p.backgroundChecks.fireExits&&Array.isArray(p.backgroundChecks.fireExits.doors)?p.backgroundChecks.fireExits.doors:[];
     fires.forEach(d=>{if(d)doors.push({width:pos(d.width),height:pos(d.height)})});
   }
   return {buildingWidth:width,buildingLength:length,eavesHeight:eaves,ridgeHeight:ridge,roofPitch:pitchOk,doors};

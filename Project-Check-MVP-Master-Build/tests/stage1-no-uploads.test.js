@@ -76,9 +76,7 @@ test('Stage 1 pages have no file input and point to Stage 2 instead', () => {
     assert.strictEqual(fileInputs(html), 0, r + ' has no file input');
     assert(!/Upload documents here|Upload what you have|upload drawings you already have|Add any drawings you have/.test(html), r + ' has no Stage 1 upload prompt');
   }
-  assert(render(ctx, 'stage1Workspace').includes(NOTE), 'stage1Workspace shows the Stage 2 line');
-  // 30 Dec 2026: Your Project is questions only, with no "Your documents" section.
-  assert(!/Your documents/.test(render(ctx, 'yourProject')), 'yourProject has no documents section');
+  for (const r of ['stage1Workspace', 'yourProject']) assert(render(ctx, r).includes(NOTE), r + ' shows the Stage 2 line');
   const dash = (ctx.location.hash = '#dashboard', ctx.run('dashboard()'), ctx.app.innerHTML);
   assert(dash.includes('Continue your project check'), 'dashboard rendered');
   assert(!/upload/i.test(dash), 'dashboard no longer mentions uploads');
