@@ -353,3 +353,87 @@ body[data-page="buildingLayout"] .sitefooter{display:none}
 .bd-fire-note{margin:8px 0 0;padding:8px 12px;border-radius:10px;background:#f3faf5;border:1px solid #cfe3d6;font-size:.88rem;line-height:1.4;overflow-wrap:anywhere}.bd-fire-note[hidden]{display:none}
 
 .bd-full-summary{margin:16px 0;padding:14px 16px;border:1px solid #cfe3d6;border-radius:12px;background:#f3faf5}.bd-full-summary h2{margin:0 0 8px;font-size:1.15rem}.bd-full-summary h3{margin:12px 0 4px;font-size:1rem}.bd-full-summary dl{margin:0;display:grid;gap:6px}.bd-full-summary dt{font-weight:700}.bd-full-summary dd{margin:0;overflow-wrap:anywhere}.bd-full-summary ul{margin:0;padding-left:20px}.bd-full-summary li{overflow-wrap:anywhere}
+
+/* ---- Canopy and aluminium building modes (1 Jan 2027) ------------------------------------------ */
+.bd-mode-field{margin:0}
+.bd-seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.bd-seg-btn{min-height:44px;height:auto;padding:8px 10px;border:1.5px solid var(--bd-line);border-radius:9px;background:#fff;color:var(--bd-navy);font:inherit;font-size:13px;font-weight:700;line-height:1.2;white-space:normal;cursor:pointer;transition:background .15s ease,border-color .15s ease}
+.bd-seg-btn:hover:not(:disabled):not(.is-active){border-color:var(--bd-green)}
+.bd-seg-btn.is-active{background:var(--bd-green);border-color:var(--bd-green);color:#fff}
+.bd-seg-btn:disabled{opacity:.5;cursor:not-allowed}
+.bd-seg-btn:focus-visible,.bd-side-chip:focus-visible,.bd-chip-btn:focus-visible,.bd-wall-add:focus-visible,.bd-select-field select:focus-visible{outline:3px solid #f5a623;outline-offset:2px}
+.bd-fixed-box{padding:12px 14px;border:1px solid var(--bd-line);border-radius:9px;background:var(--bd-bg);color:var(--bd-navy);font-size:14px;font-weight:600;line-height:1.3}
+.bd-mode-note,.bd-mode-hint{margin:8px 0 0;color:var(--bd-muted);font-size:11px;line-height:1.45}
+.bd-mode-note,.bd-mode-hint.is-green{padding:8px 10px;border-radius:7px;background:var(--bd-pale);color:var(--bd-green)}
+.bd-pitch-row{display:flex;align-items:center;gap:10px;margin-top:8px}
+.bd-chip-btn{min-height:34px;padding:6px 13px;border:1.5px solid var(--bd-line);border-radius:9px;background:#fff;color:var(--bd-navy);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.bd-chip-btn.is-active{background:var(--bd-green);border-color:var(--bd-green);color:#fff}
+.bd-chip-btn:disabled{opacity:.5;cursor:not-allowed}
+.bd-inline-note{color:var(--bd-muted);font-size:11px}
+.bd-wall-add{display:block;width:100%;min-height:46px;margin:0 0 10px;padding:9px 12px;border:1.5px solid var(--bd-green);border-radius:9px;background:#fff;color:var(--bd-green);font:inherit;font-size:13px;font-weight:800;cursor:pointer}
+.bd-wall-add:hover:not(:disabled){background:var(--bd-pale)}
+.bd-wall-add:disabled{opacity:.5;cursor:not-allowed}
+.bd-side-chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.bd-side-chip{display:grid;gap:2px;justify-items:center;min-height:50px;padding:8px 4px;border:1.5px solid var(--bd-line);border-radius:9px;background:var(--bd-bg);color:var(--bd-navy);font:inherit;cursor:pointer}
+.bd-side-chip b{font-size:12px}.bd-side-chip span{color:var(--bd-muted);font-size:10px}
+.bd-side-chip.is-wall{border-color:var(--bd-green);background:var(--bd-pale)}.bd-side-chip.is-wall span{color:var(--bd-green);font-weight:800}
+.bd-side-chip.is-current{box-shadow:0 0 0 2px var(--bd-navy)}
+.bd-side-chip:disabled{opacity:.6;cursor:not-allowed}
+.bd-open-card{padding:13px 14px;border:1px solid var(--bd-line);border-radius:10px;background:var(--bd-bg)}
+.bd-open-card strong{display:block;color:var(--bd-muted);font-size:15px}
+.bd-open-card p{margin:5px 0 0;color:var(--bd-muted);font-size:12px;line-height:1.45}
+.bd-select-field{position:relative}
+.bd-select-field select{width:100%;min-height:46px;padding:10px 40px 10px 14px;border:1.5px solid var(--bd-line);border-radius:9px;background:#fff;color:var(--bd-navy);font:inherit;font-size:14px;font-weight:600}
+.bd-select-tag{position:absolute;left:calc(14px + 4.6em);top:50%;transform:translateY(-50%);padding:2px 8px;border-radius:999px;background:var(--bd-pale);color:var(--bd-green);font-size:10px;font-weight:800;pointer-events:none;white-space:nowrap}
+.bd-bay-row{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.bd-bay-row .bd-mode-hint{flex:1;margin-top:8px}
+.bd-bay-stepper{display:inline-flex;flex:0 0 auto;margin-top:6px;border:1px solid var(--bd-line);border-radius:8px;overflow:hidden}
+.bd-bay-stepper button{width:34px;height:32px;border:0;background:#fff;color:var(--bd-navy);font:inherit;font-weight:800;cursor:pointer}
+.bd-bay-stepper button+button{border-left:1px solid var(--bd-line)}
+.bd-bay-stepper button:disabled{opacity:.45;cursor:not-allowed}
+.bd-add-buttons.is-aluminium .is-wide{grid-column:1/-1}
+.bd-add-buttons.is-aluminium .bd-delete-placement{grid-column:1/-1}
+/* Canopy and aluminium elevations */
+.bd-ground-line{stroke:var(--bd-navy);stroke-width:2.5}
+.bd-mode-caption{fill:var(--bd-muted);font-size:10.5px}
+.bd-canopy-post{fill:#fff;stroke:var(--bd-navy);stroke-width:2}
+.bd-canopy-column.is-aluminium .bd-canopy-post{fill:#e6e9ee;stroke:#8a94a3}
+.bd-canopy-base{fill:var(--bd-navy)}
+.bd-grid-circle{fill:#fff;stroke:var(--bd-green);stroke-width:1.5}
+.bd-grid-circle-text{fill:var(--bd-green);font-size:11px;font-weight:800}
+.bd-canopy-roof{fill:none;stroke:var(--bd-green);stroke-width:6;stroke-linejoin:miter}
+.bd-canopy-roof.is-hard{stroke:#2f4a66}
+.bd-canopy-roof-under{fill:none;stroke:#8fcf9f;stroke-width:2}
+.bd-canopy-roof-under.is-hard{stroke:#9aa9b8}
+.bd-canopy-roof-side{fill:#e3f2e7;stroke:var(--bd-green);stroke-width:3}
+.bd-canopy-roof-side.is-hard,.bd-roof-profile.is-hard{fill:#e3e8ee;stroke:#2f4a66}
+.bd-eaves-line.is-hard{stroke:#2f4a66}
+.bd-alu-roof{fill:#d4ecdc;fill-opacity:.55;stroke:var(--bd-green);stroke-width:2}
+.bd-alu-roof-inner{fill:none;stroke:#8a94a3;stroke-width:2}
+.bd-alu-frame-line{stroke:#8a94a3;stroke-width:1;opacity:.7}
+.bd-alu-column{fill:#e6e9ee;stroke:#8a94a3;stroke-width:1.5}
+.bd-alu-wall{fill:#fff}
+.bd-alu-rib{stroke:var(--bd-line);stroke-width:1}
+.bd-pitch-baseline{stroke:var(--bd-muted);stroke-width:1.2;stroke-dasharray:4 3}
+.bd-pitch-arc{fill:none;stroke:var(--bd-navy);stroke-width:1.5}
+.bd-pitch-label{fill:var(--bd-navy);font-size:12px;font-weight:800}
+.bd-pvc-sliding-fill{fill:#d4ecdc;fill-opacity:.7;stroke:var(--bd-green);stroke-width:2}
+.bd-pvc-sliding-split{stroke:var(--bd-green);stroke-width:2}
+.bd-pvc-curtain-line{stroke:var(--bd-green);stroke-width:1;opacity:.6}
+.bd-opening.has-issue .bd-pvc-sliding-fill{stroke:var(--bd-danger);fill:#fff1f0}
+/* Canopy and aluminium plans */
+.bd-plan-footprint.is-canopy{stroke:none}
+.bd-plan-edge{stroke:var(--bd-navy);stroke-width:4;stroke-linecap:square}
+.bd-plan-edge.is-open{stroke-width:2;stroke-dasharray:9 6;stroke-linecap:butt}
+.bd-plan-post{fill:var(--bd-navy)}.bd-plan-post.is-aluminium{fill:#8a94a3}
+.bd-plan-legend .bd-plan-legend-open{stroke:var(--bd-navy);stroke-width:2;stroke-dasharray:6 4}
+.bd-plan-legend .bd-plan-legend-wall{stroke:var(--bd-navy);stroke-width:4}
+.bd-plan-legend .bd-plan-legend-sliding{fill:#d4ecdc;stroke:var(--bd-green);stroke-width:1.5}
+@media(max-width:560px){
+  .bd-seg{gap:8px}
+  .bd-seg-btn{font-size:12px;padding:8px 6px}
+  .bd-side-chips{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bd-select-tag{left:calc(14px + 5em)}
+  .bd-bay-row{flex-direction:column;gap:0}
+  .bd-pitch-row{flex-wrap:wrap}
+}
