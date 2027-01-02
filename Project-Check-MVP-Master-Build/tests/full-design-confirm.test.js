@@ -185,7 +185,7 @@ test('cache-bust strings for the changed files', () => {
     assert.match(read(f), /building-layout\.js\?v=fire-restore-20270102/);
     assert.match(read(f), /background-checks\.js\?v=fire-restore-20270102/);
     assert.match(read(f), /drawing\.js\?v=fire-restore-20270102/);
-    assert.match(read(f), /app\.js\?v=fire-restore-20270102/);
+    assert.match(read(f), /app\.js\?v=signup-20270102b/);
   });
 });
 
